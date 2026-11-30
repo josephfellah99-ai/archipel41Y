@@ -14,6 +14,8 @@ import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, Num
 const today = () => new Date().toISOString().slice(0, 10);
 const h = (v: any) => (v == null ? "—" : `${Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} h`);
 const money = (v: any) => (v == null ? "—" : eur(Number(v)));
+/** Somme qui reste inconnue (null) dès qu'une composante l'est : une donnée manquante n'est jamais comptée pour zéro. */
+const sumKnown = (...vals: any[]) => (vals.some((v) => v == null) ? null : vals.reduce((a, b) => a + Number(b), 0));
 const Chip = ({ cls = "bg-sunken", children }: any) => <span className={`chip text-xs ${cls}`}>{children}</span>;
 const CONTRACT_TONE: Record<string, string> = { brouillon: "bg-sunken text-muted", signe: "bg-ok/15 text-ok", solde: "bg-forest/15 text-forest", resilie: "bg-danger/15 text-danger" };
 const INV_TONE: Record<string, string> = { brouillon: "bg-sunken text-muted", emise: "bg-info/15 text-info", payee_partiellement: "bg-warn/15 text-warn", payee: "bg-ok/15 text-ok", annulee: "bg-danger/10 text-danger" };
@@ -29,7 +31,7 @@ function LinesEditor({ lines, setLines, phases, parties, allowNegative = false, 
   const total = lines.reduce((s: number, l: any) => s + (Number(String(l.amount_ht ?? "").replace(/\s/g, "").replace(",", ".")) || 0), 0);
   return (
     <div>
-      <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Phase</th>{withParty && <th>Intervenant</th>}{withKind && <th>Nature</th>}<th>Libellé</th><th>Montant HT</th><th /></tr></thead>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th>{withParty && <th>Intervenant</th>}{withKind && <th>Nature</th>}<th>Libellé</th><th>Montant HT</th><th /></tr></thead>
         <tbody>{lines.map((l: any, i: number) => <tr key={i}>
           <td className="w-36"><Select value={l.phase_code || ""} onChange={(v) => upd(i, "phase_code", v)} placeholder="—" options={phases.map((p: any) => ({ value: p.code, label: `${p.code} – ${p.label}` }))} aria-label="Phase" /></td>
           {withParty && <td className="w-48"><Select value={l.party_id || ""} onChange={(v) => upd(i, "party_id", v)} placeholder="Notre agence" options={parties.map((p: any) => ({ value: p.id, label: p.name }))} aria-label="Intervenant" /></td>}
@@ -135,7 +137,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
             <div className="flex flex-wrap items-center gap-2 mb-2"><b>{c.title}</b>{c.reference && <span className="text-xs text-muted">réf. {c.reference}</span>}
               <Chip cls={CONTRACT_TONE[c.status]}>{c.status === "signe" ? `Signé le ${dateFr(c.signed_at)}` : c.status}</Chip><Chip>{c.mode_label}</Chip>
               <span className="ml-auto text-sm">Initial <b>{money(c.initial_ht)}</b> · avenants <b>{money(c.avenants_ht)}</b> · actuel <b>{money(c.actuel_ht)}</b> HT</span></div>
-            <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Phase</th><th>Intervenant</th><th className="text-right">Initial</th><th className="text-right">Avenants</th><th className="text-right">Actuel</th></tr></thead>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th><th>Intervenant</th><th className="text-right">Initial</th><th className="text-right">Avenants</th><th className="text-right">Actuel</th></tr></thead>
               <tbody>{c.grid.map((r: any, i: number) => <tr key={i}><td>{r.phase_code ? `${r.phase_code} – ${r.phase_label || ""}` : <span className="text-muted">hors phase</span>}</td><td>{r.party_name}</td>
                 <td className="text-right tabular-nums">{money(r.initial)}</td><td className="text-right tabular-nums">{r.avenants ? money(r.avenants) : "—"}</td><td className="text-right tabular-nums font-medium">{money(r.actuel)}</td></tr>)}</tbody></table></div>
             <div className="flex flex-wrap gap-2 mt-3">
@@ -159,7 +161,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
           </div>)}
       </Card>
       <Card title="Factures et avoirs d'honoraires" pad={false}>
-        {!data.invoices.length ? <Empty title="Aucune facture" /> : <div className="overflow-x-auto"><table className="table text-sm">
+        {!data.invoices.length ? <Empty title="Aucune facture" /> : <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>N°</th><th>Émise le</th><th>Échéance</th><th className="text-right">HT</th><th className="text-right">TTC</th><th className="text-right">Encaissé</th><th>Statut</th><th /></tr></thead>
           <tbody>{data.invoices.map((i: any) => <tr key={i.id}>
             <td className="font-mono text-xs">{i.number || <span className="text-muted">brouillon</span>}{i.kind === "avoir" && <Chip cls="bg-danger/10 text-danger ml-1">avoir</Chip>}</td>
@@ -262,7 +264,7 @@ export function ProductionPanel({ projectId }: { projectId: string }) {
   return (
     <Card title={`Temps prévus et passés · ${h(data.total_spent)} saisies / ${h(data.total_planned)} prévues`} pad={false}
       actions={canModule(perms, "temps", "write") && <button className="btn-secondary py-1" onClick={() => setAdd(true)}><Timer size={13} /> Saisir du temps</button>}>
-      <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Phase</th><th className="text-right">Prévu</th><th className="text-right">Saisi</th><th className="text-right">Validé</th><th className="text-right">Reste</th><th>Consommation</th></tr></thead>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th><th className="text-right">Prévu</th><th className="text-right">Saisi</th><th className="text-right">Validé</th><th className="text-right">Reste</th><th>Consommation</th></tr></thead>
         <tbody>{data.phases.map((p: any) => [<tr key={p.code} className="cursor-pointer hover:bg-sunken/40" onClick={() => setOpen(open === p.code ? null : p.code)}>
           <td><b>{p.code}</b> <span className="text-muted">{p.label}</span></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
           <td className="text-right tabular-nums">{h(p.validated_hours)}</td><td className={`text-right tabular-nums ${p.overrun ? "text-danger font-medium" : ""}`}>{h(p.remaining_hours)}</td>
@@ -288,14 +290,14 @@ export function EconomicsPanel({ projectId }: { projectId: string }) {
         <Stat label="Honoraires de l'agence" value={money(f.agence_ht)} hint="contrat + avenants signés" />
         <Stat label="Facturé / encaissé" value={money(f.facture_ht)} hint={`encaissé ${money(f.encaisse_ttc)} TTC`} tone="info" />
         <Stat label="Temps" value={h(data.hours.spent)} hint={`prévu ${h(data.hours.planned)}`} tone="sage" />
-        <Stat label="Coût interne" value={money(c.internal)} hint={c.planned_internal != null ? `prévu ${money(c.planned_internal)}` : "coûts horaires non renseignés"} />
+        <Stat label="Coût interne" value={money(c.internal)} hint={c.internal == null ? `non calculé · part valorisée ${money(c.internal_valued_part)}` : c.planned_internal != null ? `prévu ${money(c.planned_internal)}` : "coûts horaires non renseignés"} tone={c.internal == null ? "warn" : undefined} />
         <Stat label="Coûts externes" value={money(c.external)} />
         <Stat label="Marge prévisionnelle" value={m.forecast != null ? money(m.forecast) : "—"} hint={m.rate_forecast_pct != null ? `${String(m.rate_forecast_pct).replace(".", ",")} % des honoraires` : undefined} tone={m.forecast != null && m.forecast < 0 ? "danger" : "ok"} />
       </div>
       {data.notes.map((n: string) => <Notice key={n} tone="info">{n}</Notice>)}
       {data.alerts.length > 0 && <Card title={`Alertes (${data.alerts.length})`}><ul className="space-y-1.5 text-sm">{data.alerts.map((a: any, i: number) => <li key={i} className="flex gap-2 items-start">
         <Chip cls={LEVEL_TONE[a.level]}>{a.level === "urgent" ? "Urgent" : "À traiter"}</Chip><span>{a.message} <span className="text-xs text-muted">— source : {a.source}</span></span></li>)}</ul></Card>}
-      <Card title="Par phase" pad={false}><div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Phase</th><th className="text-right">Budget HT</th><th className="text-right">Heures prévues</th><th className="text-right">Heures saisies</th><th className="text-right">Coût interne</th><th className="text-right">Coûts externes</th><th className="text-right">Marge</th></tr></thead>
+      <Card title="Par phase" pad={false}><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th><th className="text-right">Budget HT</th><th className="text-right">Heures prévues</th><th className="text-right">Heures saisies</th><th className="text-right">Coût interne</th><th className="text-right">Coûts externes</th><th className="text-right">Marge</th></tr></thead>
         <tbody>{data.phases.map((p: any) => <tr key={p.code}><td><b>{p.code}</b> <span className="text-muted">{p.label}</span></td><td className="text-right tabular-nums">{money(p.budget_ht)}</td>
           <td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className={`text-right tabular-nums ${p.planned_hours && p.spent_hours > p.planned_hours ? "text-danger" : ""}`}>{h(p.spent_hours)}</td>
           <td className="text-right tabular-nums">{money(p.internal_cost)}</td><td className="text-right tabular-nums">{money(p.external_cost)}</td>
@@ -330,7 +332,7 @@ function WeekSheet() {
   return (
     <Card title={`Semaine du ${dateFr(start)}`} actions={<div className="flex gap-2"><button className="btn-secondary py-1" onClick={() => setStart(addDays(start, -7))}>←</button>
       <button className="btn-secondary py-1" onClick={() => setStart(monday())}>Cette semaine</button><button className="btn-secondary py-1" onClick={() => setStart(addDays(start, 7))}>→</button></div>}>
-      <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Opération / activité</th><th>Phase</th>{data.days.map((d: string) => <th key={d} className="text-center w-16">{new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</th>)}<th /></tr></thead>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Opération / activité</th><th>Phase</th>{data.days.map((d: string) => <th key={d} className="text-center w-16">{new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</th>)}<th /></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>
           <td className="min-w-[220px]"><Select value={r.project_id || (r.category ? `cat:${r.category}` : "")} onChange={(v) => upd(i, v.startsWith("cat:") ? { project_id: null, phase_code: null, category: v.slice(4) } : { project_id: v, phase_code: "", category: "production" })}
             options={[...projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` })), ...Object.entries(meta?.categories || {}).filter(([k]) => k !== "production").map(([k, l]: any) => ({ value: `cat:${k}`, label: `Hors opération : ${l}` }))]} placeholder="Choisir…" aria-label="Opération ou activité" /></td>
@@ -482,13 +484,13 @@ export function EconomicsPage() {
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
           <Stat label="Honoraires (part agence)" value={money(data.totals.honoraires_agence_ht)} /><Stat label="Facturé HT" value={money(data.totals.facture_ht)} tone="info" />
           <Stat label="Encaissé TTC" value={money(data.totals.encaisse_ttc)} tone="ok" /><Stat label="Créances TTC" value={money(data.totals.creances_ttc)} tone="danger" />
-          <Stat label="Coûts (interne + externe)" value={money(data.totals.cout_interne + data.totals.cout_externe)} /><Stat label="Marge prévisionnelle" value={money(data.totals.marge_prev)} tone={data.totals.marge_prev < 0 ? "danger" : "ok"} /></div>
+          <Stat label="Coûts (interne + externe)" value={money(sumKnown(data.totals.cout_interne, data.totals.cout_externe))} hint={data.totals.incomplets?.cout_interne ? `${data.totals.incomplets.cout_interne} opération(s) sans coût horaire : total non calculé` : undefined} /><Stat label="Marge prévisionnelle" value={money(data.totals.marge_prev)} hint={data.totals.incomplets?.marge_prev ? `${data.totals.incomplets.marge_prev} opération(s) sans marge calculable` : undefined} tone={data.totals.marge_prev != null && data.totals.marge_prev < 0 ? "danger" : "ok"} /></div>
         <div className="grid xl:grid-cols-[1fr_420px] gap-4 items-start">
           <Card title="Par opération" pad={false}>{!data.rows.length ? <Empty title="Aucune opération visible">Le tableau économique d'une opération est visible de son équipe et des personnes habilitées (Coûts et rentabilité).</Empty> :
-            <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right">Honoraires</th><th className="text-right">Facturé</th><th className="text-right">Heures</th><th className="text-right">Coûts</th><th className="text-right">Marge prév.</th><th>Alertes</th></tr></thead>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right">Honoraires</th><th className="text-right">Facturé</th><th className="text-right">Heures</th><th className="text-right">Coûts</th><th className="text-right">Marge prév.</th><th>Alertes</th></tr></thead>
               <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="hover:text-sage" to={`/projets/${r.project_id}?onglet=economie`}>{r.project}</Link></td>
                 <td className="text-right tabular-nums">{money(r.honoraires_agence_ht)}</td><td className="text-right tabular-nums">{money(r.facture_ht)}</td>
-                <td className="text-right tabular-nums">{h(r.heures_saisies)} / {h(r.heures_prevues)}</td><td className="text-right tabular-nums">{money(r.cout_interne + r.cout_externe)}</td>
+                <td className="text-right tabular-nums">{h(r.heures_saisies)} / {h(r.heures_prevues)}</td><td className="text-right tabular-nums">{money(sumKnown(r.cout_interne, r.cout_externe))}</td>
                 <td className={`text-right tabular-nums ${r.marge_prev != null && r.marge_prev < 0 ? "text-danger font-medium" : ""}`}>{money(r.marge_prev)}{r.marge_pct != null && <div className="text-[11px] text-muted">{String(r.marge_pct).replace(".", ",")} %</div>}</td>
                 <td>{r.alertes.length ? <Chip cls={r.alertes.some((a: any) => a.level === "urgent") ? LEVEL_TONE.urgent : LEVEL_TONE.action}>{r.alertes.length}</Chip> : "—"}</td></tr>)}</tbody></table></div>}</Card>
           <Card title={`Alertes (${data.alerts.length})`} actions={<Select className="w-48 py-1 text-xs" value={rule} onChange={setRule} placeholder="Toutes" options={Object.entries(RULES).map(([value, label]) => ({ value, label }))} aria-label="Type d'alerte" />}>

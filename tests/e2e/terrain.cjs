@@ -91,7 +91,7 @@ async function main() {
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Joseph");
+  await page.waitForSelector("text=/Bon(jour|soir) Joseph/");
   const p = (await api(page, "POST", "/api/projects", { code: "26-041", name: "Extension concession (démo)", latitude: 49.0802, longitude: 1.1505, city: "Commune-de-Démo" })).data;
   check("Projet de démonstration localisé créé", !!p?.id);
   await page.evaluate((id) => localStorage.setItem("a41.project", id), p.id);

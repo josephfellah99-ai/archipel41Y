@@ -80,7 +80,7 @@ def to_pdf(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
-    from reportlab.platypus import (KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
+    from reportlab.platypus import (PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
                                     TableStyle)
 
     meta = meta or {}
@@ -317,8 +317,12 @@ RENDERERS = {"pdf": (to_pdf, "application/pdf"),
              "csv": (to_csv, "text/csv; charset=utf-8")}
 
 
+class UnsupportedFormat(ValueError):
+    """Format d'export demandé inconnu : erreur de saisie (422), jamais une erreur serveur."""
+
+
 def render(fmt: str, title: str, blocks: list[dict], meta: dict | None = None) -> tuple[bytes, str]:
     if fmt not in RENDERERS:
-        raise ValueError(f"Format non pris en charge : {fmt}")
+        raise UnsupportedFormat(f"Format d'export non pris en charge : {str(fmt)[:20]} (formats : {', '.join(sorted(RENDERERS))}).")
     fn, mime = RENDERERS[fmt]
     return fn(title, blocks, meta), mime

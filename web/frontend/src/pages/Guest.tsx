@@ -72,7 +72,7 @@ function GuestProject({ id }: { id: string }) {
               <div className="min-w-0 flex-1"><div className="text-sm font-medium truncate">{d.name}</div>
                 <div className="text-xs text-muted">{DOC_CATEGORIES[d.category] || d.category} · {bytes(d.size)} · mis à jour le {dateFr(d.updated_at)}</div></div>
               <button className="btn-secondary py-1" onClick={() => setView(d)}><Eye size={14} /> Consulter</button>
-              {guest?.can_download && <button className="btn-secondary py-1" onClick={async () => { try { await download(`/api/guest/documents/${d.id}/file?download=true`, d.name); } catch (e) { toastError(e); } }}><Download size={14} /></button>}
+              {guest?.can_download && <button aria-label="Télécharger" className="btn-secondary py-1" onClick={async () => { try { await download(`/api/guest/documents/${d.id}/file?download=true`, d.name); } catch (e) { toastError(e); } }}><Download size={14} /></button>}
             </li>))}</ul>)}</Card>)}
       {tab === "planning" && (
         <Card pad={false}>{!plan.data?.length ? <Empty title="Aucune tâche planifiée" /> : (

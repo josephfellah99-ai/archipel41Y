@@ -17,6 +17,7 @@ from ..models import Client, FeeContract, FeeContractLine, FeeProposal, MissionP
 from ..security import module_level, require
 from ..services import fees as fs
 from ..services import mission as ms
+from ..validation import decimal as _decimal
 
 router = APIRouter(prefix="/api", tags=["commercial"])
 STAGES = {"demande": "Demande / consultation", "etude": "En étude", "offre": "Offre transmise", "negociation": "Négociation",
@@ -36,15 +37,10 @@ def _date(v):
 
 
 def _amount(v, label):
-    if v in (None, ""):
-        return None
-    try:
-        x = Decimal(str(v).replace(" ", "").replace(" ", "").replace(",", "."))
-    except Exception:  # noqa: BLE001
-        raise HTTPException(422, f"{label} : montant attendu.")
-    if x < 0:
-        raise HTTPException(422, f"{label} : montant négatif refusé.")
-    return fs.money(x)
+    from ..validation import decimal
+
+    x = decimal(v, label)
+    return None if x is None else fs.money(x)
 
 
 @router.get("/commercial/meta")
@@ -83,7 +79,9 @@ FIELDS = {"client_id", "title", "source", "stage", "owner_id", "program", "city"
 
 
 def _clean(db: Session, user: User, data: dict, current: Opportunity | None = None) -> dict:
-    out = {k: v for k, v in data.items() if k in FIELDS}
+    from ..validation import columns
+
+    out = columns(Opportunity, {k: v for k, v in data.items() if k in FIELDS}, {"title": "Intitulé"})
     if "title" in out and not str(out["title"] or "").strip():
         raise HTTPException(422, "Intitulé obligatoire.")
     if "stage" in out and out["stage"] not in STAGES:
@@ -98,7 +96,10 @@ def _clean(db: Session, user: User, data: dict, current: Opportunity | None = No
         if k in out:
             out[k] = _amount(out[k], k)
     if "probability" in out:
-        out["probability"] = None if out["probability"] in (None, "") else max(0, min(int(float(str(out["probability"]).replace(",", "."))), 100))
+        pr = _decimal(out["probability"], "Probabilité")
+        if pr is not None and pr > 100:
+            raise HTTPException(422, "Probabilité : valeur entre 0 et 100 %.")
+        out["probability"] = None if pr is None else int(pr)
     if "response_date" in out:
         out["response_date"] = _date(out["response_date"])
     stage = out.get("stage", current.stage if current else "demande")
@@ -111,6 +112,8 @@ def _clean(db: Session, user: User, data: dict, current: Opportunity | None = No
 
 @router.post("/opportunities", status_code=201)
 def create_opp(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    if not str(payload.get("title") or "").strip():
+        raise HTTPException(422, "Intitulé de l'opportunité obligatoire.")
     data = _clean(db, user, {"stage": "demande", "owner_id": user.id, **payload})
     o = create_obj(db, Opportunity, data, user, request)
     db.commit()
@@ -128,9 +131,12 @@ def update_opp(oid: str, payload: dict, request: Request, user: User = Depends(r
 # ---------------------------------------------------------------------------------- propositions
 def _lines(payload: dict) -> tuple[list, Decimal]:
     out, total = [], Decimal(0)
-    for i, l in enumerate(payload.get("lines") or []):
+    from ..validation import dict_list, text
+
+    for i, l in enumerate(dict_list(payload.get("lines"), "Lignes")):
         amt = _amount(l.get("amount_ht"), f"Ligne {i + 1}") or Decimal(0)
-        label = (l.get("label") or "").strip() or (f"Phase {l.get('phase_code')}" if l.get("phase_code") else "")
+        l["phase_code"] = text(l.get("phase_code"), "Phase", 20)
+        label = text(l.get("label"), f"Ligne {i + 1} : libellé", 300) or "" or (f"Phase {l.get('phase_code')}" if l.get("phase_code") else "")
         if not label:
             raise HTTPException(422, f"Ligne {i + 1} : libellé ou phase obligatoire.")
         out.append({"phase_code": (l.get("phase_code") or None), "label": label[:300], "amount_ht": float(amt)})
@@ -159,7 +165,9 @@ def update_proposal(xid: str, payload: dict, request: Request, user: User = Depe
     x = get_owned(db, FeeProposal, xid, user)
     if x.status != "brouillon":
         raise HTTPException(409, "Proposition transmise : créez une nouvelle version (la précédente est conservée).")
-    data = {k: payload[k] for k in ("title", "notes") if k in payload}
+    from ..validation import text
+
+    data = {k: text(payload[k], k, 300 if k == "title" else 20000) for k in ("title", "notes") if k in payload}
     if "lines" in payload:
         data["lines"], data["total_ht"] = _lines(payload)
     update_obj(db, x, data, user, payload.get("version"), request)

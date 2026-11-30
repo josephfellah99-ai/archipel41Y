@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.extract import find_libreoffice, find_tesseract
 from ai.llm.providers import AIError
 
 from ..config import APP_VERSION, get_settings
-from ..crud import audit, jsonable, scoped_query, to_dict
+from ..crud import audit, jsonable
 from ..db import get_db, utcnow
 from ..models import (Agency, AuditLog, Document, DocumentVersion, SYNC_MODELS, SyncConflict, User)
 from ..security import get_current_user, require
@@ -105,9 +105,17 @@ def test_ai(user: User = Depends(require("admin")), db: Session = Depends(get_db
 @router.post("/settings/{key}/test")
 def test_service(key: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     cfg = settings_store.get(db, user.agency_id, key)
-    targets = {"weather": [cfg.get("base_url"), cfg.get("geocoder")],
-               "urbanisme": [cfg.get("apicarto") + "/gpu/municipality?insee=44109", cfg.get("georisques") + "/gaspar/risques?code_insee=44109",
-                             cfg.get("geocoder") + "?q=nantes&limit=1"]}.get(key)
+    # construit uniquement pour le service demandé ; une adresse non configurée est signalée, jamais concaténée à None
+    if key == "weather":
+        targets = [cfg.get("base_url"), cfg.get("geocoder")]
+    elif key == "urbanisme":
+        targets = [(cfg.get("apicarto") or "") and cfg["apicarto"] + "/gpu/municipality?insee=44109",
+                   (cfg.get("georisques") or "") and cfg["georisques"] + "/gaspar/risques?code_insee=44109",
+                   (cfg.get("geocoder") or "") and cfg["geocoder"] + "?q=nantes&limit=1"]
+    else:
+        targets = None
+    if targets is not None and not all(targets):
+        raise HTTPException(422, "Adresse du service non configurée : complétez les paramètres puis relancez le test.")
     if not targets:
         raise HTTPException(404, "Aucun test pour ce service.")
     res = []
@@ -195,15 +203,18 @@ async def restore(request: Request, file: UploadFile = File(...), confirm: str =
 
 
 # ------------------------------------------------------------------ synchronisation (serveur)
+# Réservée aux comptes ADMINISTRATEURS du serveur (audit 1.6) : la synchronisation échange des lignes complètes de toutes les
+# tables de l'agence (empreintes de mots de passe comprises, pour la connexion hors ligne) sans les filtres par opération et
+# par module des routes ordinaires. Un poste se raccorde donc toujours avec un compte administrateur.
 @router.post("/sync/push")
-def sync_push(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def sync_push(payload: dict, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     if get_settings().mode != "server":
         raise HTTPException(409, "Ce poste n'est pas un serveur de synchronisation.")
     return {"results": sync_svc.server_push(db, user, str(payload.get("device_id") or "")[:64], payload.get("changes") or [])}
 
 
 @router.get("/sync/pull")
-def sync_pull(since: int = 0, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def sync_pull(since: int = 0, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     if get_settings().mode != "server":
         raise HTTPException(409, "Ce poste n'est pas un serveur de synchronisation.")
     return sync_svc.server_pull(db, user, since)
@@ -352,7 +363,6 @@ def create_demo(payload: dict, db: Session = Depends(get_db)):
     pw = payload.get("password") or ""
     validate_password_strength(pw)
     import sys
-    from pathlib import Path
 
     from ..config import ROOT_DIR
 
@@ -362,3 +372,11 @@ def create_demo(payload: dict, db: Session = Depends(get_db)):
     info = seed_demo(db, pw)
     db.commit()
     return info
+
+
+@router.get("/system/integrity")
+def integrity_check(user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Contrôle d'intégrité des références (lecture seule) : orphelines, vers une autre agence, vers un élément supprimé."""
+    from ..services.integrity import check
+
+    return check(db, user.agency_id)

@@ -44,6 +44,8 @@ def check_upload(filename: str, data: bytes) -> None:
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(415, f"Type de fichier non autorisé : {ext or 'sans extension'}.")
+    if not data:
+        raise HTTPException(422, f"Fichier vide : « {filename} » (0 octet) n'a pas été enregistré.")
     max_mb = get_settings().max_upload_mb
     if len(data) > max_mb * 1024 * 1024:
         raise HTTPException(413, f"Fichier trop volumineux (maximum {max_mb} Mo).")

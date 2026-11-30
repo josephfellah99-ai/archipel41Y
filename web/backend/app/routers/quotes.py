@@ -18,6 +18,8 @@ from ai.document_analysis.quote_parser import ParsedLine, ParsedQuote, parse_quo
 from ai.document_analysis.specs import parse_cctp, parse_dpgf
 from ai.prompts import load as load_prompt
 
+from decimal import InvalidOperation
+from ..validation import parse_number
 from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
 from ..models import (Agency, CctpRequirement, Company, Comparison, Document, DpgfItem, Lot, Project, Quote, QuoteLine,
@@ -388,8 +390,11 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
                 data[k] = None
             else:
                 try:
-                    data[k] = float(str(data[k]).replace(" ", "").replace(",", "."))
-                except ValueError:
+                    d = parse_number(data[k])
+                    if not d.is_finite() or abs(d) >= 10**11:
+                        raise InvalidOperation(data[k])
+                    data[k] = float(d)
+                except (InvalidOperation, ValueError):
                     raise HTTPException(422, f"Ligne {i + 1} : valeur numérique invalide ({k}).")
         if data["vat_rate"] is not None and not 0 <= data["vat_rate"] <= 100:
             raise HTTPException(422, f"Ligne {i + 1} : le taux de TVA doit être compris entre 0 et 100 %.")

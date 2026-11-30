@@ -100,7 +100,7 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Claire");
+  await page.waitForSelector("text=/Bon(jour|soir) Claire/");
   const p = (await api(page, "POST", "/api/projects", { code: "26-077", name: "Réhabilitation – audit (démo)" })).data;
   const lot = (await api(page, "POST", "/api/lots", { project_id: p.id, code: "02", name: "Gros œuvre" })).data;
   await page.evaluate((id) => localStorage.setItem("a41.project", id), p.id);
@@ -223,7 +223,9 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   await page.goto(BASE + "#/parametres?tab=compte"); await page.reload();
   await page.locator("button[role=tab]:has-text('Mon compte')").click().catch(() => {});
   await page.waitForSelector("text=Mes sessions");
-  check("Sessions listées (session en cours identifiée)", (await page.locator("text=Session en cours").count()) === 1);
+  await page.waitForSelector("text=Session en cours", { timeout: 15000 }).catch(() => {}); // la liste se charge après le titre
+  const nCur = await page.locator("text=Session en cours").count();
+  check("Sessions listées (session en cours identifiée)", nCur === 1, `${nCur} mention(s)`);
   await page.locator("button:has-text('Configurer')").click();
   await page.waitForSelector("text=ajoutez un compte avec cette clé");
   const secret = (await page.locator(".font-mono.select-all").textContent()).replace(/\s/g, "");
@@ -242,8 +244,8 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   check("Connexion : code de double authentification demandé", true);
   await page.locator("input[aria-label='Code de double authentification']").fill(totp(secret, 1));
   await page.locator("form button.btn-primary").click();
-  await page.waitForSelector("text=Bonjour Claire", { timeout: 15000 }).catch(() => {});
-  check("Connexion réussie avec le code", (await page.locator("text=Bonjour Claire").count()) > 0);
+  await page.waitForSelector("text=/Bon(jour|soir) Claire/", { timeout: 15000 }).catch(() => {});
+  check("Connexion réussie avec le code", (await page.locator("text=/Bon(jour|soir) Claire/").count()) > 0);
 
   check("Moteur toujours disponible", await healthy());
   check("Aucune erreur JavaScript", errors.length === 0, errors.slice(0, 3).join(" | "));

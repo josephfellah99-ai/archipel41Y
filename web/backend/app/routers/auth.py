@@ -283,9 +283,11 @@ def change_password(payload: dict, request: Request, user: User = Depends(get_cu
 @router.put("/agency")
 def update_agency(payload: dict, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     a = db.get(Agency, user.agency_id)
-    for k in ("name", "siret", "address", "email", "phone"):
+    from ..validation import text
+
+    for k, n in (("name", 200), ("siret", 20), ("address", 300), ("email", 200), ("phone", 50)):
         if k in payload:
-            v = (payload[k] or "").strip() or None
+            v = text(payload[k], {"name": "Nom de l'agence", "siret": "SIRET", "address": "Adresse", "email": "E-mail", "phone": "Téléphone"}[k], max_len=n)
             if k == "name" and not v:
                 raise HTTPException(422, "Le nom de l'agence est obligatoire.")
             setattr(a, k, v)

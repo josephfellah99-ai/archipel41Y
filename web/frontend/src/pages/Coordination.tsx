@@ -163,7 +163,7 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
 
 function TaskTable({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen: (id: string) => void }) {
   return (
-    <div className="overflow-x-auto"><table className="table text-sm">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
       <thead><tr><th>Tâche</th><th>Opération</th><th>Responsable</th><th>Échéance</th><th>Priorité</th><th>Statut</th></tr></thead>
       <tbody>{rows.map((a) => <tr key={a.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(a.id)}>
         <td className="font-medium">{a.title}{a.source_label && <div className="text-[11px] text-muted">{a.source_label}</div>}
@@ -329,7 +329,7 @@ export function TransmitModal({ initial, onClose, onDone }: { initial: { project
       <Notice tone="warn">Aucun courriel n'est envoyé par l'application : transmettez chaque lien à son destinataire. Il ne sera plus affiché (il peut être renouvelé, l'ancien étant alors révoqué).</Notice>
       <ul className="mt-3 space-y-2">{links.map((l) => { const url = window.location.origin + window.location.pathname + l.url.slice(1);
         return <li key={l.recipient_id} className="text-sm"><b>{l.name}</b><div className="flex gap-2 mt-1"><input className="input text-xs font-mono" readOnly value={url} aria-label={`Lien pour ${l.name}`} />
-          <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(url)}><Copy size={14} /></button></div></li>; })}</ul>
+          <button aria-label="Copier" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(url)}><Copy size={14} /></button></div></li>; })}</ul>
     </Modal>);
   const docOpts = (docs.data || []).map((d) => ({ value: d.id, label: `${d.name}${d.revision ? ` – ind. ${d.revision}` : ""} (v${d.current_version})` }));
   return (
@@ -410,7 +410,7 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
           <td>{i.revision || "—"}</td><td>v{i.version_number}{i.current_version > i.version_number && <span className="text-xs text-warn"> (actuelle : v{i.current_version})</span>}</td>
           <td>{L?.purposes?.[i.purpose] || i.purpose}</td><td><Chip cls={VALIDITY[i.validity]?.cls}>{VALIDITY[i.validity]?.label || i.validity}</Chip></td></tr>)}</tbody></table>}
       {tab === "destinataires" && <div>
-        {newLink && <Notice tone="warn"><div className="text-xs mb-1">Nouveau lien (à transmettre ; il ne sera plus affiché) :</div><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={newLink} /><button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(newLink)}><Copy size={14} /></button></div></Notice>}
+        {newLink && <Notice tone="warn"><div className="text-xs mb-1">Nouveau lien (à transmettre ; il ne sera plus affiché) :</div><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={newLink} /><button aria-label="Copier" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(newLink)}><Copy size={14} /></button></div></Notice>}
         <table className="table text-sm mt-2"><thead><tr><th>Destinataire</th><th>État</th><th>Accusé de réception</th><th>Réponse</th><th>Lien externe</th></tr></thead>
           <tbody>{t.recipients.map((r: any) => <tr key={r.id}><td>{r.name}<div className="text-xs text-muted">{r.organisation || (r.user_id ? "Agence" : "")}{r.role === "copie" ? " · copie" : ""}</div></td>
             <td><Chip cls={["termine", "corrige"].includes(r.state) ? "bg-ok/15 text-ok" : ["refuse", "precision"].includes(r.state) ? "bg-warn/15 text-warn" : ""}>{L?.recipient_states?.[r.state] || r.state}</Chip></td>
@@ -670,7 +670,7 @@ export function ReservesPage() {
         <div className="flex gap-2 items-center mb-3"><Select className="w-64" value={shareCo} onChange={setShareCo} placeholder="Entreprise…" options={(companies.data || []).map((c) => ({ value: c.id, label: c.name }))} aria-label="Entreprise du lien" />
           <AsyncButton disabled={!shareCo} onClick={async () => { try { const r = await api.call("POST", "/api/observations/share", { project_id: projectId, company_id: shareCo });
             setShare(window.location.origin + window.location.pathname + r.url.slice(1)); links.reload(); reload(); } catch (e) { toastError(e); } }}><Link2 size={14} /> Créer le lien</AsyncButton></div>
-        {share && <Notice tone="warn"><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={share} aria-label="Lien de l'entreprise" /><button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(share)}><Copy size={14} /></button></div></Notice>}
+        {share && <Notice tone="warn"><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={share} aria-label="Lien de l'entreprise" /><button aria-label="Copier" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(share)}><Copy size={14} /></button></div></Notice>}
         <table className="table text-xs mt-2"><tbody>{(links.data || []).map((l) => <tr key={l.id}><td>{l.company}</td><td><Chip cls={l.state === "actif" ? "bg-ok/15 text-ok" : "bg-sunken text-muted"}>{l.state}</Chip></td>
           <td>jusqu'au {dateFr(l.expires_at)} · {l.access_count} accès</td><td>{l.state === "actif" && <button className="btn-ghost py-0.5 text-danger" onClick={async () => { await api.call("POST", `/api/observations-links/${l.id}/revoke`); links.reload(); }}><Ban size={12} /> Révoquer</button>}</td></tr>)}</tbody></table>
       </Card>}
@@ -757,9 +757,9 @@ export function CoordinationPanel({ projectId }: { projectId?: string | null }) 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-        <Stat label="Mes tâches" value={data.mes_taches.length} /><Stat label="À valider par moi" value={data.a_valider_par_moi.length} />
-        <Stat label="En retard" value={data.taches_en_retard.length} tone="danger" /><Stat label="Bloquées" value={data.taches_bloquees.length} tone="danger" />
-        <Stat label="Sans responsable" value={data.taches_sans_responsable.length} tone="warn" /><Stat label="Réponses attendues" value={data.transmissions_en_attente.length} />
+        <Stat label="Mes tâches" value={data.compteurs?.mes_taches ?? data.mes_taches.length} /><Stat label="À valider par moi" value={data.compteurs?.a_valider_par_moi ?? data.a_valider_par_moi.length} />
+        <Stat label="En retard" value={data.compteurs?.taches_en_retard ?? data.taches_en_retard.length} tone="danger" /><Stat label="Bloquées" value={data.compteurs?.taches_bloquees ?? data.taches_bloquees.length} tone="danger" />
+        <Stat label="Sans responsable" value={data.compteurs?.taches_sans_responsable ?? data.taches_sans_responsable.length} tone="warn" /><Stat label="Réponses attendues" value={data.compteurs?.transmissions_en_attente ?? data.transmissions_en_attente.length} />
         <Stat label="Réserves à vérifier" value={data.reserves.a_verifier} tone="warn" /><Stat label="Réserves ouvertes" value={data.reserves.ouvertes + data.reserves.en_traitement} />
       </div>
       <div className="grid lg:grid-cols-3 gap-4">

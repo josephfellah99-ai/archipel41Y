@@ -1,12 +1,12 @@
 """Modules 02 (projets, lots, incidents), 05 (tâches), 09 (clients, entreprises), 10 (finances)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.calc import ttc_from_ht
 
-from ..crud import create_obj, crud_router, get_owned, scoped_query, to_dict
+from ..crud import crud_router, get_owned, scoped_query, to_dict
 from ..db import get_db
 from ..models import (BudgetLine, Client, Comparison, Company, Document, DpgfItem, Event, FinanceEntry, Incident, Lot,
                       Project, Quote, Task, User)

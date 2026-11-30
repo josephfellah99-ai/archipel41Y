@@ -74,7 +74,7 @@ w.write(sys.argv[2])`, path.join(ROOT, "database/seeds/demo_files"), pdf]);
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Joseph");
+  await page.waitForSelector("text=/Bon(jour|soir) Joseph/");
   const p = (await api(page, "POST", "/api/projects", { code: "26-030", name: "Concession automobile", budget_initial: 850000 })).data;
   await api(page, "PUT", `/api/projects/${p.id}`, { budget_initial: 910000, status: "consultation", version: p.version });
 

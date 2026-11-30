@@ -112,7 +112,7 @@ export function MissionPhases({ projectId }: { projectId: string }) {
   return (
     <Card title="Mission et phases" pad={false} actions={perms.write && <button className="btn-secondary py-1" onClick={() => setAdd({ code: "", label: "" })}><Plus size={14} /> Ajouter une phase</button>}>
       <div className="px-4 py-2 text-xs text-muted border-b border-line">Ordre et phases de l'arborescence ARCHIPEL 41, modifiables pour cette opération. Phases actives : {phases.filter((p) => p.enabled).length} · temps prévu {totalHours ? `${totalHours.toLocaleString("fr-FR")} h` : "—"} · budget d'honoraires {totalBudget ? eur(totalBudget, 0) : "—"}</div>
-      <div className="overflow-x-auto"><table className="table text-sm">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
         <thead><tr><th /><th>Phase</th><th>Responsable</th><th>Dates</th><th>Temps prévu</th><th>Budget HT</th><th>Avancement</th><th>Statut</th><th /></tr></thead>
         <tbody>{phases.map((p, i) => [
           <tr key={p.id} className={`${p.enabled ? "" : "opacity-50"} hover:bg-sunken/40`}>
@@ -163,7 +163,7 @@ export function PartiesPanel({ projectId }: { projectId: string }) {
     <Card title="Intervenants de l'opération" pad={false} actions={perms.write && <button className="btn-secondary py-1" onClick={() => setF({ org_kind: "company", org_id: "", role: "cotraitant", is_mandataire: false, share_percent: "" })}><Plus size={14} /> Intervenant</button>}>
       {data.warnings.map((w: string) => <div key={w} className="px-4 pt-3"><Notice tone="warn">{w}</Notice></div>)}
       {!data.parties.length ? <Empty title="Aucun intervenant">Ajoutez le mandataire, les cotraitants, BET, contrôleur technique, SPS… depuis l'annuaire.</Empty> : (
-        <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Rôle</th><th>Intervenant</th><th>Contact</th><th>Part d'honoraires</th><th>Mission</th><th /></tr></thead>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Rôle</th><th>Intervenant</th><th>Contact</th><th>Part d'honoraires</th><th>Mission</th><th /></tr></thead>
           <tbody>{data.parties.map((x: any) => <tr key={x.id || "moa"}>
             <td><b>{x.role_label}</b>{x.is_mandataire && <span className="chip bg-forest/15 text-forest text-xs ml-1">mandataire</span>}</td>
             <td>{x.org_kind === "client" && x.org_id ? <Link className="hover:text-sage" to={`/annuaire/clients/${x.org_id}`}>{x.name}</Link> : x.org_kind === "company" && x.org_id ? <Link className="hover:text-sage" to={`/annuaire/entreprises/${x.org_id}`}>{x.name}</Link> : x.name}
@@ -205,7 +205,7 @@ export function MissionCatalogTab() {
   return (
     <Card title="Catalogue des phases de mission" className="mt-4">
       <p className="text-sm text-muted mb-3">Ordre de l'arborescence ARCHIPEL 41 par défaut. Le catalogue sert aux nouvelles opérations et à l'ajout d'une phase ; il ne modifie jamais une opération existante.</p>
-      <div className="overflow-x-auto"><table className="table text-sm"><thead><tr><th>Code</th><th>Libellé</th><th>Dossier des livrables</th><th>Active par défaut</th><th /></tr></thead>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Code</th><th>Libellé</th><th>Dossier des livrables</th><th>Active par défaut</th><th /></tr></thead>
         <tbody>{list.map((c: any, i: number) => <tr key={i}>
           <td className="w-24"><input className="input py-1" value={c.code} onChange={(e) => upd(i, "code", e.target.value.toUpperCase())} aria-label="Code" /></td>
           <td><input className="input py-1" value={c.label} onChange={(e) => upd(i, "label", e.target.value)} aria-label="Libellé" /></td>

@@ -148,7 +148,7 @@ function Notifications() {
   const go = async (n: any) => {
     setOpen(false);
     if (!n.read_at) { try { await api.call("POST", "/api/notifications/read", { ids: [n.id] }); load(); } catch { /* */ } }
-    if (n.link) nav(n.link);
+    if (n.link && /^\/(?![\/\\])/.test(n.link)) nav(n.link); // chemin interne uniquement (jamais « // » ni « /\\ » : redirection ouverte)
   };
   const count = data.unread + reminders.length;
   return (
@@ -259,7 +259,7 @@ export function Layout({ children }: { children: ReactNode }) {
               className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
               <n.icon size={17} strokeWidth={1.8} />
               <span className="flex-1 truncate">{n.label}</span>
-              <span className="text-[10px] opacity-50 tabular-nums">{n.n}</span>
+              <span className="text-[10px] tabular-nums">{n.n}</span>
             </NavLink>
             {n.sub?.map((x: NavItem) => (
               <NavLink key={x.to} to={x.to} onClick={() => setMobile(false)}
@@ -272,10 +272,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="p-3 border-t border-line space-y-0.5">
         <NavLink to="/parametres" onClick={() => setMobile(false)}
           className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
-          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] opacity-50 tabular-nums">09</span>
+          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] tabular-nums">09</span>
         </NavLink>
         <div className="flex items-center gap-2.5 px-3 py-2">
-          <div className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#718578" }}>
+          <div className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#58675D" }}>
             {user?.full_name.split(" ").map((s) => s[0]).slice(0, 2).join("")}
           </div>
           <div className="min-w-0 flex-1 leading-tight">
@@ -317,12 +317,12 @@ export function Layout({ children }: { children: ReactNode }) {
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
           {perms.read && (
-            <button className="btn-primary h-8 px-3" onClick={() => setAssistantOpen(true)}>
+            <button className="btn-primary h-8 px-3" aria-label="Assistant" onClick={() => setAssistantOpen(true)}>
               <Sparkles size={15} /> <span className="hidden sm:inline">Assistant</span>
             </button>
           )}
         </header>
-        <main className="flex-1 overflow-y-auto scrollbar-thin">
+        <main className="flex-1 overflow-y-auto scrollbar-thin" tabIndex={0} id="contenu">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</div>
         </main>
       </div>
@@ -332,5 +332,5 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 export function MobileClose({ onClick }: { onClick: () => void }) {
-  return <button className="btn-ghost p-1.5" onClick={onClick}><X size={18} /></button>;
+  return <button aria-label="Fermer" className="btn-ghost p-1.5" onClick={onClick}><X size={18} /></button>;
 }

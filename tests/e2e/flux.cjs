@@ -62,7 +62,7 @@ async function loginContext(browser, email, projectId) {
     body: JSON.stringify({ email, password: pw, mode: "collaborateur" }) })).json(), { email, pw: PASSWORD });
   await page.evaluate(({ t, p }) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", p); }, { t: r.token, p: projectId });
   await page.reload();
-  await page.waitForSelector("text=Bonjour");
+  await page.waitForSelector("text=/Bon(jour|soir)/");
   await page.waitForLoadState("networkidle");
   return { ctx, page };
 }
@@ -108,7 +108,7 @@ Image.new("RGB", (320, 200), (90, 150, 100)).save(d / "Enduit-repris.png")
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Claire");
+  await page.waitForSelector("text=/Bon(jour|soir) Claire/");
   const marc = (await api(page, "POST", "/api/users", { email: "marc@atelier-flux.fr", full_name: "Marc Lemaire", password: PASSWORD, role: "member" })).data;
   const p = (await api(page, "POST", "/api/projects", { code: "26-090", name: "Maison Flux (démo)" })).data;
   await api(page, "PUT", `/api/projects/${p.id}`, { team: [{ user_id: marc.id, role: "Architecte" }], version: p.version });

@@ -173,6 +173,12 @@ def create_app(migrate: bool = True) -> FastAPI:
         _log_validation(request, exc.errors())
         return _validation_response(exc.errors())
 
+    from .services.exports import UnsupportedFormat
+
+    @app.exception_handler(UnsupportedFormat)
+    async def export_format_handler(request: Request, exc: UnsupportedFormat):
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
     @app.exception_handler(Exception)
     async def crash_handler(request: Request, exc: Exception):
         log.exception("Erreur non gérée sur %s %s", request.method, request.url.path)
@@ -182,10 +188,17 @@ def create_app(migrate: bool = True) -> FastAPI:
         from .services.journal import log_error_isolated
 
         user = getattr(request.state, "user", None)
+
+        def _attr(name):  # l'utilisateur peut être détaché de sa session après une erreur de base : ne jamais relancer d'erreur ici
+            try:
+                return getattr(user, name, None)
+            except Exception:  # noqa: BLE001
+                return None
+        uid, aid = _attr("id"), _attr("agency_id")
         source = "base" if isinstance(exc, SQLAlchemyError) else "python"
         ref = log_error_isolated(source=source, severity="critique" if source == "base" else "erreur", module=module_for_path(request.url.path),
-                                 message=f"{type(exc).__name__} : {exc}", path=f"{request.method} {request.url.path}",
-                                 agency_id=getattr(user, "agency_id", None), user_id=None if str(getattr(user, "id", "")).startswith("guest:") else getattr(user, "id", None),
+                                 message=f"{type(exc).__name__} : {str(exc)[:2000]}", path=f"{request.method} {request.url.path}",
+                                 agency_id=aid, user_id=None if str(uid or "").startswith("guest:") else uid,
                                  context={"exception": type(exc).__name__, "trace": "".join(__import__("traceback").format_exception(exc))[-3500:]})
         msg = "Erreur interne : l'incident a été consigné dans le journal" + (f" (référence {ref})." if ref else ".")
         return JSONResponse(status_code=500, content={"detail": msg, "ref": ref})

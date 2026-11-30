@@ -223,7 +223,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
         ["<code>docker compose ps</code> : db non « healthy »", "Mémoire ou disque insuffisant", "<code>docker compose logs db</code> ; agrandir le serveur"],
         ["Erreur 429 « Too Many Requests » pendant l'installation", "Limite de téléchargement anonyme de Docker Hub atteinte",
          "Attendre une heure et relancer, ou <code>docker login</code> avec un compte Docker gratuit"],
-        ["Le poste ne se raccorde pas", "Adresse sans <code>https://</code>, ou mauvais compte", "Saisir l'adresse complète ; tester l'adresse dans le navigateur du poste"],
+        ["Le poste ne se raccorde pas", "Adresse sans <code>https://</code>, mauvais compte, ou compte non administrateur du serveur (exigé depuis la 1.6)", "Saisir l'adresse complète ; tester l'adresse dans le navigateur du poste"],
         ["Mot de passe administrateur perdu", "—", "Serveur : <code>docker compose exec app python /app/scripts/install/reset_admin_password.py --email votre@adresse.fr</code> ; poste Windows : <code>reinitialiser_mot_de_passe.bat</code> (guide d'installation)"],
         ["Message avec une référence E-XXXXXX", "Erreur enregistrée", "Historique › Erreurs et diagnostic ; communiquer la référence au prestataire"],
     ], [30, 30, 40])

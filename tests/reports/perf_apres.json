@@ -1,0 +1,155 @@
+{
+ "projets (liste)": {
+  "path": "/api/projects",
+  "status": 200,
+  "p50_ms": 58.1,
+  "p95_ms": 60.2,
+  "max_ms": 142.8,
+  "bytes": 538691
+ },
+ "projets (collaborateur)": {
+  "path": "/api/projects",
+  "status": 200,
+  "p50_ms": 57.0,
+  "p95_ms": 63.2,
+  "max_ms": 63.4,
+  "bytes": 538691
+ },
+ "tableau de bord": {
+  "path": "/api/dashboard",
+  "status": 200,
+  "p50_ms": 800.2,
+  "p95_ms": 903.6,
+  "max_ms": 955.7,
+  "bytes": 87793
+ },
+ "pilotage économique agence": {
+  "path": "/api/economie/overview",
+  "status": 200,
+  "p50_ms": 2681.9,
+  "p95_ms": 2721.5,
+  "max_ms": 2842.7,
+  "bytes": 187118
+ },
+ "économie d'une opération": {
+  "path": "/api/projects/6958b220-9465-4530-8d93-0e5651d3dd34/economie",
+  "status": 200,
+  "p50_ms": 24.9,
+  "p95_ms": 25.0,
+  "max_ms": 25.4,
+  "bytes": 3692
+ },
+ "honoraires d'une opération": {
+  "path": "/api/projects/6958b220-9465-4530-8d93-0e5651d3dd34/fees",
+  "status": 200,
+  "p50_ms": 18.0,
+  "p95_ms": 18.7,
+  "max_ms": 39.7,
+  "bytes": 5519
+ },
+ "honoraires agence": {
+  "path": "/api/fees/overview",
+  "status": 200,
+  "p50_ms": 218.9,
+  "p95_ms": 221.3,
+  "max_ms": 332.8,
+  "bytes": 71420
+ },
+ "journal d'activité": {
+  "path": "/api/history/activity",
+  "status": 200,
+  "p50_ms": 40.8,
+  "p95_ms": 41.0,
+  "max_ms": 41.5,
+  "bytes": 40055
+ },
+ "journal (collaborateur)": {
+  "path": "/api/history/activity",
+  "status": 200,
+  "p50_ms": 101.3,
+  "p95_ms": 102.9,
+  "max_ms": 121.0,
+  "bytes": 38694
+ },
+ "documents d'une opération": {
+  "path": "/api/documents",
+  "status": 200,
+  "p50_ms": 18.7,
+  "p95_ms": 18.9,
+  "max_ms": 19.1,
+  "bytes": 61362
+ },
+ "documents (tous)": {
+  "path": "/api/documents",
+  "status": 200,
+  "p50_ms": 61.7,
+  "p95_ms": 69.1,
+  "max_ms": 72.5,
+  "bytes": 370001
+ },
+ "tâches d'une opération": {
+  "path": "/api/tasks",
+  "status": 200,
+  "p50_ms": 19.3,
+  "p95_ms": 21.6,
+  "max_ms": 42.2,
+  "bytes": 62706
+ },
+ "charge de l'équipe": {
+  "path": "/api/workload",
+  "status": 200,
+  "p50_ms": 321.1,
+  "p95_ms": 352.8,
+  "max_ms": 447.4,
+  "bytes": 5356
+ },
+ "feuille de temps semaine": {
+  "path": "/api/time-entries/week",
+  "status": 200,
+  "p50_ms": 24.7,
+  "p95_ms": 26.4,
+  "max_ms": 26.7,
+  "bytes": 1129
+ },
+ "coordination (synthèse)": {
+  "path": "/api/coordination/overview",
+  "status": 200,
+  "p50_ms": 437.6,
+  "p95_ms": 499.2,
+  "max_ms": 502.7,
+  "bytes": 62851
+ },
+ "notifications": {
+  "path": "/api/notifications",
+  "status": 200,
+  "p50_ms": 18.2,
+  "p95_ms": 19.8,
+  "max_ms": 21.5,
+  "bytes": 22024
+ },
+ "recherche transversale": {
+  "path": "/api/search",
+  "status": 200,
+  "p50_ms": 438.6,
+  "p95_ms": 445.5,
+  "max_ms": 491.0,
+  "bytes": 3763
+ },
+ "_concurrence": {
+  "utilisateurs": 16,
+  "requetes": 160,
+  "erreurs": 0,
+  "non_200": 16,
+  "debit_req_s": 12.0,
+  "detail_non_200": [
+   [
+    "/api/projects/6958b220-9465-4530-8d93-0e5651d3dd34/fees",
+    "membre",
+    403,
+    "{\"detail\":\"Vous n'êtes pas autorisé(e) à consulter le module « Honoraires et facturation de l'agence ».\"}"
+   ]
+  ],
+  "p50_ms": 1041.7,
+  "p95_ms": 2477.3
+ }
+}

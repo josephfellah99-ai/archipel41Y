@@ -198,7 +198,7 @@ function BackupTab() {
         <p className="text-sm text-muted">L'archive ZIP contient toutes les données de l'agence (projets, devis, agenda, finances, paramètres, historique) et les fichiers des documents, avec un manifeste et des empreintes SHA-256 pour vérifier son intégrité. Les clés API restent chiffrées.</p>
         <table className="table mt-3"><thead><tr><th>Sauvegarde</th><th>Taille</th><th>Date</th><th /></tr></thead>
           <tbody>{(list.data || []).map((b) => <tr key={b.name}><td>{b.name}</td><td>{bytes(b.size)}</td><td>{new Date(b.created_at * 1000).toLocaleString("fr-FR")}</td>
-            <td><button className="btn-ghost p-1" onClick={() => download(`/api/backups/${b.name}`, b.name).catch(toastError)}><Download size={15} /></button></td></tr>)}</tbody></table>
+            <td><button aria-label="Télécharger" className="btn-ghost p-1" onClick={() => download(`/api/backups/${b.name}`, b.name).catch(toastError)}><Download size={15} /></button></td></tr>)}</tbody></table>
       </Card>
       <Card title="Restaurer une sauvegarde">
         <Notice tone="danger">La restauration <b>remplace</b> toutes les données actuelles de l'agence. Une sauvegarde de sécurité est créée automatiquement juste avant.</Notice>
@@ -216,7 +216,7 @@ function BackupTab() {
 function AuditTab() {
   const { data, loading } = useApi<any[]>("/api/audit?limit=300");
   if (loading && !data) return <Spinner />;
-  return <Card title="Journal d'audit" pad={false}><div className="overflow-x-auto max-h-[70vh] scrollbar-thin"><table className="table text-xs"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détail</th><th>IP</th></tr></thead>
+  return <Card title="Journal d'audit" pad={false}><div className="overflow-x-auto max-h-[70vh] scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détail</th><th>IP</th></tr></thead>
     <tbody>{(data || []).map((a, i) => <tr key={i}><td className="whitespace-nowrap">{dateTimeFr(a.at)}</td><td>{a.user}</td><td>{a.action}</td><td>{a.entity}</td><td className="max-w-md truncate">{a.summary}</td><td className="text-muted">{a.ip}</td></tr>)}</tbody></table></div></Card>;
 }
 
@@ -289,7 +289,7 @@ function AccountTab() {
       {mode === "server" && <TwoFactorCard />}
       <Card title="Mes sessions" pad={false} className="lg:col-span-2">
         {!sessions.data ? <Spinner /> : (
-          <div className="overflow-x-auto"><table className="table text-xs">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
             <thead><tr><th>Ouverte le</th><th>Dernière activité</th><th>Appareil</th><th>Adresse</th><th>État</th></tr></thead>
             <tbody>{sessions.data.map((x: any) => <tr key={x.id}>
               <td>{dateTimeFr(x.created_at)}</td><td>{dateTimeFr(x.last_seen_at)}</td><td className="max-w-[320px] truncate" title={x.user_agent || ""}>{x.user_agent || "—"}</td><td>{x.ip || "—"}</td>
@@ -355,7 +355,7 @@ function SystemTab() {
         <dt className="text-muted">LibreOffice (.doc)</dt><dd>{data.libreoffice ? <span className="text-ok">disponible</span> : <span className="text-muted">non installé – les fichiers Word 97-2003 (.doc) doivent être enregistrés en .docx</span>}</dd>
         <dt className="text-muted">IA</dt><dd>{data.ai.available ? `${data.ai.provider} – ${data.ai.model || ""}` : "Mode sans IA générative"}</dd>
         {data.data_dir && <><dt className="text-muted">Dossier des données</dt><dd className="break-all">{data.data_dir}</dd></>}
-        <dt className="text-muted">API</dt><dd><a className="text-sage" href="./api/docs" target="_blank" rel="noreferrer">Documentation interactive (OpenAPI)</a></dd>
+        <dt className="text-muted">API</dt><dd>Documentation interactive (OpenAPI) désactivée par défaut ; activable sur un serveur de développement par la variable <code>ARCHIPEL_API_DOCS=1</code> (voir la documentation technique).</dd>
       </dl>
     </Card>
   );

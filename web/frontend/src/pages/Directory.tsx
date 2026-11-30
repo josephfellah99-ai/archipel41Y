@@ -118,7 +118,7 @@ function Detail({ kind }: { kind: "client" | "company" }) {
   return (
     <div>
       <PageHeader title={f.name} icon={kind === "client" ? <User size={22} /> : <Building2 size={22} />} subtitle={kind === "client" ? KINDS[f.kind] : (f.specialties || []).join(" · ")}
-        actions={<><Link className="btn-secondary" to="/annuaire">← Annuaire</Link>{perms.delete && <button className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}</>} />
+        actions={<><Link className="btn-secondary" to="/annuaire">← Annuaire</Link>{perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}</>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "fiche", label: "Fiche" }, { id: "projets", label: `Projets (${r.projects?.length || 0})` },
         ...(kind === "company" ? [{ id: "devis", label: `Devis (${r.quotes?.length || 0})` }, { id: "marches", label: `Marchés (${(r.lots?.length || 0) + (r.markets?.length || 0)})` }] : []),
         { id: "documents", label: `Documents (${r.documents?.length || 0})` }, { id: "historique", label: "Historique" }]} />

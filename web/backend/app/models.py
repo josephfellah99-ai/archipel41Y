@@ -282,7 +282,7 @@ class DocumentVersion(SyncMixin, Base):
     number: Mapped[int] = mapped_column(Integer)
     filename: Mapped[str] = mapped_column(String(300))
     storage_key: Mapped[str] = mapped_column(String(300))
-    sha256: Mapped[str] = mapped_column(String(64))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
     size: Mapped[int] = mapped_column(Integer)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -683,7 +683,7 @@ class AuditLog(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     action: Mapped[str] = mapped_column(String(40))
     entity: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     ip: Mapped[str | None] = mapped_column(String(60), nullable=True)
     module: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
@@ -702,7 +702,7 @@ class ChangeLog(Base):
     seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     agency_id: Mapped[str] = mapped_column(String(36), index=True)
     entity: Mapped[str] = mapped_column(String(40))
-    entity_id: Mapped[str] = mapped_column(String(36))
+    entity_id: Mapped[str] = mapped_column(String(36), index=True)
     version: Mapped[int] = mapped_column(Integer)
     op: Mapped[str] = mapped_column(String(10))  # create|update|delete
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -1043,7 +1043,7 @@ class FeeInvoice(SyncMixin, Base):
     contract_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     kind: Mapped[str] = mapped_column(String(10), default="facture")  # facture|avoir
     number: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    credited_invoice_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    credited_invoice_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     issue_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     lines: Mapped[list] = mapped_column(JSONType, default=list)  # [{phase_code, label, amount_ht}]

@@ -76,6 +76,26 @@ def invoice_paid(db: Session, inv: FeeInvoice) -> Decimal:
     return sum((money(p.amount_ttc) for p in db.query(FeePayment).filter(FeePayment.invoice_id == inv.id, FeePayment.deleted.is_(False))), Decimal(0))
 
 
+def _credit_notes(db: Session, inv: FeeInvoice, *, with_drafts: bool = False) -> list[FeeInvoice]:
+    q = db.query(FeeInvoice).filter(FeeInvoice.credited_invoice_id == inv.id, FeeInvoice.kind == "avoir", FeeInvoice.deleted.is_(False))
+    return [a for a in q if a.status == "emise" or (with_drafts and a.status == "brouillon")]
+
+
+def invoice_credited_ttc(db: Session, inv: FeeInvoice) -> Decimal:
+    """Total TTC (négatif) des avoirs ÉMIS sur cette facture."""
+    return sum((money(a.amount_ttc) for a in _credit_notes(db, inv)), Decimal(0))
+
+
+def invoice_creditable_ht(db: Session, inv: FeeInvoice) -> Decimal:
+    """Reste à créditer HT : montant HT de la facture moins les avoirs déjà émis ou en préparation (brouillons)."""
+    return money(inv.amount_ht) + sum((money(a.amount_ht) for a in _credit_notes(db, inv, with_drafts=True)), Decimal(0))
+
+
+def invoice_net_due(db: Session, inv: FeeInvoice) -> Decimal:
+    """Reste dû TTC d'une facture = TTC facturé + avoirs émis (négatifs) − encaissements. Un avoir partiel réduit la créance."""
+    return money(inv.amount_ttc) + invoice_credited_ttc(db, inv) - invoice_paid(db, inv)
+
+
 def project_fee_summary(db: Session, project: Project) -> dict:
     """Synthèse d'honoraires d'une opération : contractuel, facturé, encaissé, reste à facturer, créances, retards."""
     contracts = db.query(FeeContract).filter(FeeContract.project_id == project.id, FeeContract.deleted.is_(False)).all()
@@ -90,13 +110,14 @@ def project_fee_summary(db: Session, project: Project) -> dict:
     billed_ht = sum((money(i.amount_ht) for i in invs), Decimal(0))  # avoirs négatifs inclus
     billed_ttc = sum((money(i.amount_ttc) for i in invs), Decimal(0))
     paid = sum((invoice_paid(db, i) for i in invs), Decimal(0))
-    overdue = [i for i in invs if i.kind == "facture" and i.status in ("emise", "payee_partiellement") and i.due_date and i.due_date < today]
+    overdue = [i for i in invs if i.kind == "facture" and i.status in ("emise", "payee_partiellement") and i.due_date and i.due_date < today
+               and invoice_net_due(db, i) > 0]
     items = db.query(FeeBillingItem).filter(FeeBillingItem.project_id == project.id, FeeBillingItem.deleted.is_(False)).all()
     late_billing = [b for b in items if not b.invoice_id and b.planned_date and b.planned_date < today]
     return {"contracts": len(contracts), "signed": len(signed), "initial_ht": f2(initial), "avenants_ht": f2(avenants), "actuel_ht": f2(actuel),
             "agence_ht": f2(agence), "facture_ht": f2(billed_ht), "facture_ttc": f2(billed_ttc), "encaisse_ttc": f2(paid),
             "reste_a_facturer_ht": f2(actuel - billed_ht), "creances_ttc": f2(billed_ttc - paid),
-            "factures_en_retard": [{"id": i.id, "number": i.number, "due_date": i.due_date.isoformat(), "reste_ttc": f2(money(i.amount_ttc) - invoice_paid(db, i))}
+            "factures_en_retard": [{"id": i.id, "number": i.number, "due_date": i.due_date.isoformat(), "reste_ttc": f2(invoice_net_due(db, i))}
                                    for i in overdue],
             "facturation_en_retard": [{"id": b.id, "label": b.label, "planned_date": b.planned_date.isoformat(), "amount_ht": f2(b.amount_ht)}
                                       for b in late_billing]}

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .db import get_db, utcnow
 from .models import AuditLog, ChangeLog, Project, SYNC_MODELS, User
-from .security import accessible_project_ids, check_project_access, get_current_user, require
+from .security import accessible_project_ids, check_project_access, require
 
 INTERNAL_FIELDS = {"dirty", "base_version", "password_hash"}
 # Jamais exportés, ni par l'API, ni par la synchronisation (secret de double authentification, propre au serveur)
@@ -88,6 +88,14 @@ ENTITY_MODULES = {
     "companies": "annuaire", "finance_entries": "finances", "budget_lines": "finances", "parcel_analyses": "terrain",
     "geo_layers": "terrain", "reports": "rapports", "conversations": "assistant", "users": "equipe", "invitations": "equipe",
     "comments": "equipe", "agencies": "parametres", "settings": "parametres", "notifications": "equipe",
+    # ERP et coordination (audit 1.6 : sans module, ces entrées échappaient au filtrage par module du journal)
+    "cost_rates": "couts", "external_costs": "couts",
+    "fee_contracts": "honoraires", "fee_contract_lines": "honoraires", "fee_amendments": "honoraires", "fee_billing_items": "honoraires",
+    "fee_invoices": "honoraires", "fee_payments": "honoraires", "fee_proposals": "commercial", "opportunities": "commercial",
+    "time_entries": "temps", "absences": "temps", "mission_phases": "projets", "project_parties": "projets",
+    "actions": "projets", "transmittals": "projets", "transmittal_items": "projets", "transmittal_recipients": "projets",
+    "share_links": "projets", "observations": "projets", "observation_events": "projets", "observation_photos": "projets",
+    "meeting_points": "projets", "document_annotations": "documents",
 }
 
 
@@ -131,6 +139,34 @@ def get_owned(db: Session, model, obj_id: str, user: User, allow_deleted: bool =
     return obj
 
 
+LIST_REFS = {"assignees": "User", "document_ids": "Document", "depends_on": None, "related_ids": "Document", "quote_ids": "Quote"}  # None : même modèle
+
+
+def check_refs(db: Session, user, model, data: dict) -> None:
+    """Toute référence enregistrée (identifiant d'un autre objet) doit désigner un objet EXISTANT de la MÊME agence.
+    Appliqué à chaque création et modification : un identifiant d'une autre agence n'est jamais accepté."""
+    from . import models as M
+    from .services.integrity import REFS
+
+    agency = getattr(user, "agency_id", None)
+    cols = model.__table__.columns
+    for k, v in data.items():
+        if k not in cols or not v:
+            continue
+        target = None
+        values: list = []
+        if k in REFS and isinstance(v, str):
+            target, values = REFS[k] or model, [v]
+        elif k in LIST_REFS and isinstance(v, list):
+            target, values = (getattr(M, LIST_REFS[k]) if LIST_REFS[k] else model), [x for x in v if isinstance(x, str) and x]
+        if target is None:
+            continue
+        for oid in values:
+            o = db.get(target, oid)
+            if o is None or getattr(o, "agency_id", agency) != agency:
+                raise HTTPException(422, f"Référence invalide ({k}) : élément introuvable dans votre agence.")
+
+
 def create_obj(db: Session, model, data: dict, user: User, request: Request | None = None):
     cols = column_names(model)
     # password_hash n'est jamais présent dans un schéma de formulaire (extra="forbid") : seul le code serveur le fournit
@@ -139,6 +175,8 @@ def create_obj(db: Session, model, data: dict, user: User, request: Request | No
     data = {k: (jsonable(v) if k in jcols else v) for k, v in data.items()}
     if "project_id" in data and data["project_id"]:
         check_project_access(db, user, data["project_id"], write=True)
+    if model is not User:
+        check_refs(db, user, model, {k: v for k, v in data.items() if k != "id"})
     obj = model(**data)
     obj.agency_id = user.agency_id
     obj.updated_by = user.id
@@ -169,6 +207,8 @@ def update_obj(db: Session, obj, data: dict, user: User, expected_version: int |
         check_project_access(db, user, pid0, write=True)
     cols = column_names(type(obj))
     jcols = json_columns(type(obj))
+    if not isinstance(obj, User):
+        check_refs(db, user, type(obj), {k: v for k, v in data.items() if k in cols and jsonable(getattr(obj, k)) != jsonable(v)})
     changes = {}
     for k, v in data.items():
         if k in jcols:

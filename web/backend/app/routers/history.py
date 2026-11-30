@@ -15,11 +15,11 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
-from sqlalchemy import func, or_, text
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..crud import audit
+from ..crud import ENTITY_MODULES, audit
 from ..db import get_db, utcnow
 from ..models import AuditLog, ConnectionLog, ErrorLog, Project, User
 from ..security import MODULES, accessible_project_ids, get_current_user, module_level, require
@@ -82,6 +82,13 @@ def _activity_query(db: Session, user: User, user_id=None, project_id=None, modu
         hidden = [m for m in MODULES if module_level(user, m) == "none"]
         if hidden:
             qy = qy.filter(or_(AuditLog.module.is_(None), ~AuditLog.module.in_(hidden)))
+            # entrées antérieures à l'audit 1.6 enregistrées sans module : filtrées d'après l'entité (jamais réécrites :
+            # le module fait partie de l'empreinte chaînée de l'entrée)
+            hidden_entities = sorted(e for e, m in ENTITY_MODULES.items() if m in hidden)
+            qy = qy.filter(or_(AuditLog.entity.is_(None), ~AuditLog.entity.in_(hidden_entities)))
+        # coûts horaires individuels : jamais visibles sans accès au module « Coûts et rentabilité », quel que soit le module
+        if module_level(user, "couts") == "none":
+            qy = qy.filter(or_(AuditLog.entity.is_(None), AuditLog.entity != "cost_rates"))
     if user_id:
         qy = qy.filter(AuditLog.user_id == user_id)
     if project_id:

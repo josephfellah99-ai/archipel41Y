@@ -80,11 +80,11 @@ export function ProjectsList() {
       </div>
       <ErrorBox error={error} />
       {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucun projet">Créez votre premier projet avec le bouton « Nouveau projet ».</Empty> : (
-        <div className="card overflow-x-auto"><table className="table">
+        <div className="card overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Code</th><th>Projet</th><th>Maître d'ouvrage</th><th>Commune</th><th>Statut</th><th>Phase</th><th className="w-40">Avancement</th><th className="text-right">Budget HT</th></tr></thead>
           <tbody>{data.map((p) => (
             <tr key={p.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/projets/${p.id}`)}>
-              <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#718578" }} />{p.code}</td>
+              <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#58675D" }} />{p.code}</td>
               <td>{p.name} {p.confidential && <Lock size={12} className="inline text-muted" />}</td><td className="text-muted">{clientName[p.client_id] || "—"}</td>
               <td className="text-muted">{p.city || "—"}</td><td><span className="chip bg-sunken">{STATUS_PROJECT[p.status]}</span></td><td>{p.current_phase || "—"}</td>
               <td><div className="flex items-center gap-2"><Progress value={p.progress} /><span className="text-xs text-muted w-9">{p.progress} %</span></div></td>
@@ -123,7 +123,7 @@ function Lots({ projectId, companies }: { projectId: string; companies: any[] })
   return (
     <Card title="Lots et entreprises" actions={perms.write && <button className="btn-secondary" onClick={() => setEdit({ code: "", name: "", budget: "", status: "a_consulter", company_id: "", progress: 0, contract_amount: "" })}><Plus size={15} /> Ajouter un lot</button>}>
       {!data?.length ? <Empty title="Aucun lot">Créez les lots de travaux (Gros œuvre, Charpente, Menuiseries…).</Empty> : (
-        <div className="overflow-x-auto"><table className="table">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Lot</th><th>Désignation</th><th>Entreprise</th><th>Statut</th><th className="text-right">Budget HT</th><th className="text-right">Marché HT</th><th>Avancement</th></tr></thead>
           <tbody>{data.map((l) => (
             <tr key={l.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => perms.write && setEdit({ ...l, budget: l.budget ?? "", contract_amount: l.contract_amount ?? "", company_id: l.company_id || "" })}>
@@ -195,7 +195,7 @@ function Team({ project, users, onSave, canEdit }: { project: any; users: any[];
       <StaleNotice stale={ed.stale} onDiscard={ed.discard} />
       <ul className="divide-y divide-line">{team.map((m, i) => (
         <li key={m.user_id} className="py-2 flex items-center gap-3">
-          <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#718578" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
+          <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#58675D" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
           <div className="flex-1"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
           <input className="input w-56" placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
           {canEdit && <button className="btn-ghost p-1.5 text-danger" onClick={() => setTeam(team.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={15} /></button>}
@@ -248,7 +248,7 @@ function OperationSummary({ projectId }: { projectId: string }) {
         </Card>
       </div>
       <Card title="Par lot : offres, marché, facturation" pad={false}>
-        {!data.lots.length ? <Empty title="Aucun lot ni aucune pièce" /> : <div className="overflow-x-auto"><table className="table text-xs">
+        {!data.lots.length ? <Empty title="Aucun lot ni aucune pièce" /> : <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
           <thead><tr><th>Lot</th>{data.visible.devis && <><th className="text-right">Offres</th><th>Comparaison</th></>}
             {data.visible.finances && <><th className="text-right">Marché initial HT</th><th className="text-right">Avenants HT</th><th className="text-right">Demandé net HT</th><th className="text-right">Réglé TTC</th><th className="text-right">Reste à payer TTC</th></>}</tr></thead>
           <tbody>{data.lots.map((l: any) => <tr key={l.lot_id || "none"}>
@@ -303,7 +303,7 @@ export function ProjectDetail() {
         actions={<>
           <Link className="btn-secondary" to="/devis">Devis ({data.counts.quotes})</Link>
           <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
-          {perms.delete && <button className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
+          {perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
         </>} />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         <div className="card p-4"><div className="text-xs text-muted">Avancement</div><div className="text-xl font-semibold">{p.progress} %</div><Progress value={p.progress} /></div>

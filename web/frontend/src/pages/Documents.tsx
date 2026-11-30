@@ -264,7 +264,7 @@ function Trash({ projectId }: { projectId?: string | null }) {
     <Card pad={false} title={`Corbeille (${data?.length ?? 0})`}>
       <div className="px-5 pb-2 text-xs text-muted">Un document supprimé reste restaurable, avec toutes ses versions et son historique. La suppression définitive efface le contenu des fichiers ; la fiche et son historique restent dans le journal.</div>
       {loading && !data ? <Spinner /> : !data?.length ? <Empty title="La corbeille est vide" /> : (
-        <div className="overflow-x-auto"><table className="table">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Nom</th><th>Nature</th><th>Supprimé par</th><th>Le</th><th /></tr></thead>
           <tbody>{data.map((d) => <tr key={d.id}>
             <td><span className="chip bg-sunken text-muted uppercase mr-2">{d.extension}</span>{d.name}</td>
@@ -482,7 +482,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); perms.write && upload(Array.from(e.dataTransfer.files)); }}>
         <ErrorBox error={error} />
         {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucun document" icon={<Files size={18} />}>Glissez-déposez des fichiers ici : PDF, Word, Excel, images, DWG, DXF, IFC, PLN, PLA…</Empty> : (
-          <div className="overflow-x-auto"><table className="table">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th className="w-8" /><th>Nom</th>{projectId && <th>Dossier</th>}<th>Statut</th><th>Catégorie</th><th>Version</th><th>Taille</th><th>Modifié</th><th /></tr></thead>
             <tbody>{data.map((d) => (
               <tr key={d.id} className="hover:bg-sunken/50">
@@ -536,7 +536,7 @@ export default function Documents() {
   return (
     <div>
       <PageHeader title="Documents" icon={<Files size={22} />} subtitle="Bibliothèque documentaire : arborescence de l'agence, classement, versions, visionneuses, annotations, recherche et exports."
-        actions={projectId && <Select className="w-64" value={scope} onChange={(v) => setScope(v as any)} options={[{ value: "projet", label: `Projet ${p?.code || ""}` }, { value: "tous", label: "Toute l'agence" }]} />} />
+        actions={projectId && <Select className="w-64" aria-label="Périmètre des documents" value={scope} onChange={(v) => setScope(v as any)} options={[{ value: "projet", label: `Projet ${p?.code || ""}` }, { value: "tous", label: "Toute l'agence" }]} />} />
       <Tabs value={view} onChange={setView} tabs={[{ id: "bibliotheque", label: "Bibliothèque" }, { id: "corbeille", label: "Corbeille" }]} />
       {view === "corbeille" ? <Trash projectId={inProject ? projectId : null} /> : <div className="space-y-6">
         {inProject ? <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">

@@ -185,9 +185,9 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
   );
 }
 
-export function Progress({ value, tone = "forest" }: { value: number; tone?: string }) {
+export function Progress({ value, tone = "forest", label = "Avancement" }: { value: number; tone?: string; label?: string }) {
   return (
-    <div className="h-1.5 rounded-full bg-sunken overflow-hidden" aria-valuenow={value} role="progressbar">
+    <div className="h-1.5 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full bg-${tone} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
@@ -252,7 +252,8 @@ export function Select({ value, onChange, options, placeholder, className = "", 
   value: string | null | undefined; onChange: (v: string) => void; options: { value: string; label: string; disabled?: boolean }[]; placeholder?: string; className?: string; [k: string]: any;
 }) {
   return (
-    <select className={`input ${className}`} value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...rest}>
+    <select className={`input ${className}`} value={value ?? ""} onChange={(e) => onChange(e.target.value)}
+      aria-label={rest["aria-label"] ?? (rest.id || rest["aria-labelledby"] ? undefined : placeholder)} {...rest}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
     </select>

@@ -1,5 +1,27 @@
 # Journal des versions
 
+## 1.6.0 – 30/11/2026
+Audit technique intégral, tests approfondis, corrections et fiabilisation (aucune fonctionnalité retirée, aucune donnée modifiée).
+Rapport complet : docs/RAPPORT_AUDIT_ARCHIPEL41_1.6.pdf (anomalies, causes, corrections, tests, mesures, risques résiduels).
+- Sécurité (critique) : la synchronisation poste ↔ serveur est réservée aux administrateurs ; avant correction, tout compte
+  connecté pouvait tirer les données de l'agence (empreintes de mots de passe comprises) et s'attribuer le rôle administrateur.
+  Pièces émises ou signées figées face à la synchronisation. Mettez à jour tout serveur sans attendre.
+- Sécurité (critique) : le journal d'activité ne montre plus les coûts horaires individuels ni la facturation aux personnes
+  sans accès ; références vers une autre agence refusées partout ; contrôle d'intégrité /api/system/integrity.
+- Dépendances : 238 signalements pip-audit → 0 ; npm : plus aucune vulnérabilité critique ou élevée (FastAPI 0.165,
+  Starlette 1.10, pypdf 6.21, Pillow 13, PyJWT 2.15, cryptography 50, defusedxml ; react-router 6.30.6, Vite 6).
+- Calculs : avoir partiel déduit du reste dû (statut, créances, retards) et plafonné au reste à créditer ; une heure sans
+  coût horaire rend coût interne et marge « inconnus » au lieu de zéro ; saisie « 1.250,50 » acceptée, saisies ambiguës refusées.
+- Fiabilité : plus aucune erreur serveur sur une saisie malformée (422 explicite) ni sur un format d'export inconnu ;
+  doublons signalés au dépôt ; fichier vide refusé ; XML durci ; OpenAPI désactivée par défaut (ARCHIPEL_API_DOCS=1).
+- Performance (agence fictive de 200 opérations, 60 000 temps saisis) : synthèse de coordination 4,5 s → 0,44 s
+  (1,6 Mo → 61 Ko), tableau de bord 2,2 s → 0,8 s, pilotage d'agence 3,0 s → 2,7 s ; résultats vérifiés identiques ;
+  compteurs exacts (« En retard » affichait au plus 100) ; 4 index (migration 0009, réversible).
+- Accessibilité (WCAG 2.1 AA) : noms accessibles des boutons à icône et des filtres, tableaux défilants accessibles au
+  clavier, contraste des textes (jetons sauge, alerte, gris légèrement assombris).
+- Tests : 4 nouvelles familles (sécurité, calculs, fichiers, traçabilité), suite ergonomie (31 routes × 3 largeurs, axe-core),
+  mesures de charge reproductibles (tests/perf), restauration réelle vérifiée dans un environnement distinct.
+
 ## 1.5.0 – 30/11/2026
 ERP d'agence : mission, honoraires, facturation, temps, charge, pilotage économique, commercial — intégrés à l'existant.
 - Opération : phases de mission en table (catalogue de l'agence dans l'ordre de l'arborescence ARCHIPEL 41, modifiable ;

@@ -66,7 +66,7 @@ function Activity() {
       </div>
       <ErrorBox error={error} />
       {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="Aucune opération ne correspond aux filtres" /> : (
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th className="w-6" /><th>Date et heure</th><th>Auteur</th><th>Module</th><th>Projet</th><th>Opération</th><th>Élément</th><th>Résultat</th></tr></thead>
           <tbody>{data.items.map((a: any) => (
             <Fragment key={a.id}>
@@ -101,7 +101,7 @@ function Connections() {
         <input className="input" placeholder="E-mail, adresse IP…" value={f.q} onChange={(e) => set("q", e.target.value)} aria-label="Recherche" />
       </div>
       {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="Aucune connexion" icon={<LogIn size={18} />} /> : (
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>Date et heure</th><th>Utilisateur / identifiant</th><th>Type</th><th>Résultat</th><th>Appareil</th><th>Adresse IP</th><th>Sécurité</th></tr></thead>
           <tbody>{data.items.map((c: any) => (
             <tr key={c.id}><td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(c.at)}</td><td>{c.user || c.identity || "—"}{c.user && c.identity && <div className="text-xs text-muted">{c.identity}</div>}</td>
@@ -177,7 +177,7 @@ function Diagnostic() {
           <input className="input" placeholder="Rechercher dans les messages…" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setPage(1); }} aria-label="Recherche" />
         </div>
         {!errs.data?.items.length ? <Empty title="Aucune erreur" icon={<Bug size={18} />}>Aucune erreur ne correspond aux filtres.</Empty> : (
-          <div className="overflow-x-auto"><table className="table text-sm">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
             <thead><tr><th>Référence</th><th>Date et heure</th><th>Gravité</th><th>Origine</th><th>Module</th><th>Explication</th></tr></thead>
             <tbody>{errs.data.items.map((e: any) => (
               <tr key={e.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setSel(e.ref)}>

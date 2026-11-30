@@ -141,7 +141,12 @@ def main():
         ok(A.post(f"/api/fee-amendments/{av['id']}/sign", json={}, headers=h))
         inv = ok(A.post("/api/fee-invoices", json={"project_id": p["id"], "contract_id": k["id"], "lines": [{"phase_code": "ESQ", "amount_ht": 5000}]}, headers=h), 201)
         inv = ok(A.post(f"/api/fee-invoices/{inv['id']}/issue", json={"force": True}, headers=h))
-        ok(A.post(f"/api/fee-invoices/{inv['id']}/payments", json={"amount_ttc": 6000}, headers=h), 201)
+        # audit 1.6 : avoir partiel émis puis encaissement du net (reste dû = TTC − avoir − encaissé)
+        cr = ok(A.post(f"/api/fee-invoices/{inv['id']}/credit", json={"reason": "Remise", "amount_ht": 1000}, headers=h), 201)
+        ok(A.post(f"/api/fee-invoices/{cr['id']}/issue", json={"force": True}, headers=h))
+        ok(A.post(f"/api/fee-invoices/{inv['id']}/payments", json={"amount_ttc": 4800}, headers=h), 201)
+        me = ok(A.get("/api/auth/me", headers=h)); me = me.get("user") or me
+        ok(A.post("/api/cost-rates", json={"user_id": me["id"], "hourly_cost": 48.5, "valid_from": "2026-01-01"}, headers=h), 201)
         ok(A.post("/api/time-entries", json={"project_id": p["id"], "phase_code": "PRO", "hours": "3,5"}, headers=h), 201)
         ok(A.post("/api/opportunities", json={"title": "Affaire test", "estimated_fees_ht": 10000}, headers=h), 201)
         before = snapshot(A, h, p["id"])

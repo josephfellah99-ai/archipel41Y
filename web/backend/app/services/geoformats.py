@@ -16,7 +16,8 @@ import re
 import struct
 import zipfile
 from dataclasses import dataclass, field
-from xml.etree import ElementTree as ET
+from defusedxml import DefusedXmlException
+from defusedxml import ElementTree as ET  # refuse entités externes et « billion laughs » (fichiers déposés non fiables)
 
 from . import geocrs
 
@@ -43,6 +44,11 @@ class GeoResult:
 
 
 # ------------------------------------------------------------------ outils géométriques
+def _q(identifier: str) -> str:
+    """Échappe un nom de table SQLite lu dans le fichier (guillemets doublés)."""
+    return str(identifier).replace('"', '""')
+
+
 def _walk(coords, fn):
     if isinstance(coords, (list, tuple)) and coords and isinstance(coords[0], (int, float)):
         return fn(coords)
@@ -185,7 +191,7 @@ def _kml_geom(el) -> dict | None:
 def read_kml(data: bytes, images: dict | None = None) -> GeoResult:
     try:
         root = ET.fromstring(data)
-    except ET.ParseError as ex:
+    except (ET.ParseError, DefusedXmlException) as ex:
         raise GeoError(f"Fichier KML illisible : {ex}")
     res = GeoResult(format="KML")
     for pm in root.iter():
@@ -233,7 +239,7 @@ def read_kmz(data: bytes) -> GeoResult:
 def read_gpx(data: bytes) -> GeoResult:
     try:
         root = ET.fromstring(data)
-    except ET.ParseError as ex:
+    except (ET.ParseError, DefusedXmlException) as ex:
         raise GeoError(f"Fichier GPX illisible : {ex}")
     res = GeoResult(format="GPX")
 
@@ -324,8 +330,8 @@ def read_gpkg(data: bytes) -> GeoResult:
         srs = {layers[0][2]}
         for table, gcol, srs_id in layers:
             srs.add(srs_id)
-            cols = [r[1] for r in con.execute(f'PRAGMA table_info("{table}")')]
-            for row in con.execute(f'SELECT * FROM "{table}" LIMIT {MAX_FEATURES}'):
+            cols = [r[1] for r in con.execute(f'PRAGMA table_info("{_q(table)}")')]
+            for row in con.execute(f'SELECT * FROM "{_q(table)}" LIMIT {int(MAX_FEATURES)}'):  # noqa: S608  # nosec B608 (identifiant échappé par _q)
                 rec = dict(zip(cols, row))
                 blob = rec.pop(gcol, None)
                 if not blob or blob[:2] != b"GP":

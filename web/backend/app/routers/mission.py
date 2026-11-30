@@ -10,6 +10,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from decimal import InvalidOperation
+from ..validation import parse_number
 from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
 from ..models import Client, Company, Document, MissionPhase, Project, ProjectParty, User
@@ -40,8 +42,11 @@ def _num(v, label: str, lo: float = 0, hi: float = 1e9) -> float | None:
     if v in (None, ""):
         return None
     try:
-        x = float(str(v).replace(" ", "").replace(" ", "").replace(",", "."))
-    except ValueError:
+        d = parse_number(v)
+        if not d.is_finite():
+            raise InvalidOperation(v)
+        x = float(d)
+    except (InvalidOperation, ValueError):
         raise HTTPException(422, f"{label} : nombre attendu.")
     if not lo <= x <= hi:
         raise HTTPException(422, f"{label} : valeur hors limites.")
@@ -59,7 +64,9 @@ def mission_meta(user: User = Depends(require("read")), db: Session = Depends(ge
 def put_catalog(payload: dict, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     """Catalogue des phases de l'agence (codes, libellés, ordre, dossier, active par défaut). N'altère aucune opération
     existante : il sert aux nouvelles opérations et à l'ajout d'une phase."""
-    items = ms.clean_catalog(payload.get("items"))
+    from ..validation import dict_list
+
+    items = ms.clean_catalog(dict_list(payload.get("items"), "Catalogue"))
     if not items:
         raise HTTPException(422, "Le catalogue doit contenir au moins une phase (code et libellé).")
     settings_store.put(db, user.agency_id, "mission_catalog", {"items": items})
@@ -124,7 +131,12 @@ PHASE_FIELDS = {"label", "enabled", "folder", "responsible_id", "members", "star
 
 
 def _clean_phase(db: Session, user: User, p: Project, data: dict) -> dict:
-    out = {k: v for k, v in data.items() if k in PHASE_FIELDS}
+    from ..validation import columns, dict_list
+
+    out = columns(MissionPhase, {k: v for k, v in data.items() if k in PHASE_FIELDS}, {"label": "Libellé de la phase"})
+    for k in ("members", "milestones", "deliverables"):
+        if k in out:
+            out[k] = dict_list(out[k], k)
     for k in ("start_date", "end_date"):
         if k in out:
             out[k] = _date(out[k])
@@ -318,7 +330,9 @@ PARTY_FIELDS = {"org_kind", "org_id", "name", "role", "is_mandataire", "mission"
 
 
 def _clean_party(db: Session, user: User, data: dict, current: ProjectParty | None = None) -> dict:
-    out = {k: v for k, v in data.items() if k in PARTY_FIELDS}
+    from ..validation import columns
+
+    out = columns(ProjectParty, {k: v for k, v in data.items() if k in PARTY_FIELDS}, {"name": "Nom"})
     kind = out.get("org_kind", current.org_kind if current else "company")
     if kind not in ("client", "company", "libre"):
         raise HTTPException(422, "Type d'organisation inconnu.")

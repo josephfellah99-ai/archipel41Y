@@ -6,11 +6,11 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from ai.llm.providers import AIError, NoProvider, Provider, build_provider
+from ai.llm.providers import AIError, Provider, build_provider
 from ai.prompts import load as load_prompt
 from ai.rag.engine import LOCAL_MODEL, hybrid_rank, local_embed
 
-from ..crud import scoped_query, to_dict
+from ..crud import scoped_query
 from ..models import (Agency, Company, Document, DocumentChunk, Event, Incident, Lot, Project, Quote, Task, User)
 from . import settings_store
 

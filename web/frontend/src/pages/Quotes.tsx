@@ -81,7 +81,7 @@ function Specs({ projectId, lotId, lots }: { projectId: string; lotId: string; l
       <Card title={`DPGF ${lotName ? `– Lot ${lotName.code}` : "(tous lots)"}`} actions={<span className="text-xs text-muted">{dp.data?.length || 0} ligne(s)</span>}>
         {perms.write && <div className="mb-3"><Dropzone label={busy ? "Import en cours…" : "Importer la DPGF (Excel, CSV ou PDF)"} onFiles={(f) => upload("dpgf", f)} /></div>}
         {!dp.data?.length ? <Empty title="Aucune DPGF">La DPGF sert de référence au comparateur (quantités, unités, prix estimés).</Empty> : (
-          <div className="overflow-x-auto max-h-96 scrollbar-thin"><table className="table">
+          <div className="overflow-x-auto max-h-96 scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th>N°</th><th>Désignation</th><th>U</th><th className="text-right">Qté</th><th className="text-right">PU estimé</th><th>CCTP</th></tr></thead>
             <tbody>{dp.data.map((d) => <tr key={d.id}><td>{d.code}</td><td>{d.designation}</td><td>{d.unit}</td><td className="text-right tabular-nums">{num(d.quantity)}</td>
               <td className="text-right tabular-nums">{eur(d.estimated_unit_price)}</td><td className="text-muted">{d.cctp_ref}</td></tr>)}</tbody>
@@ -246,7 +246,7 @@ export function QuotesPage() {
               <button className="btn-primary" onClick={compareNow}><Scale size={15} /> Comparer {sel.size} offres</button>
             </div>)} pad={false}>
             {quotes.loading && !quotes.data ? <Spinner /> : !quotes.data?.length ? <Empty title="Aucun devis importé">Déposez vos devis ci-dessus pour lancer l'extraction automatique.</Empty> : (
-              <div className="overflow-x-auto"><table className="table">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
                 <thead><tr><th className="w-8"></th><th>Entreprise</th><th>Nature</th><th>Référence</th><th>Date</th><th>Lot</th><th className="text-right">Total HT recalculé</th><th>Contrôle</th><th>Fiabilité</th><th>Statut</th></tr></thead>
                 <tbody>{quotes.data.map((q) => {
                   const high = (q.anomalies || []).filter((a: any) => a.severity === "haute").length;
@@ -297,7 +297,7 @@ function ListEditor({ label, items, onChange, disabled }: { label: string; items
         {!items.length && <li className="text-xs text-muted">Aucun élément détecté.</li>}</ul>
       {!disabled && <div className="flex gap-2 mt-1.5"><input className="input py-1" value={v} onChange={(e) => setV(e.target.value)} placeholder="Ajouter…"
         onKeyDown={(e) => { if (e.key === "Enter" && v.trim()) { onChange([...items, v.trim()]); setV(""); } }} />
-        <button className="btn-secondary py-1" onClick={() => { if (v.trim()) { onChange([...items, v.trim()]); setV(""); } }}><Plus size={14} /></button></div>}
+        <button aria-label="Ajouter" className="btn-secondary py-1" onClick={() => { if (v.trim()) { onChange([...items, v.trim()]); setV(""); } }}><Plus size={14} /></button></div>}
     </div>
   );
 }
@@ -442,7 +442,7 @@ export function QuoteReview() {
             </div>
           </Card>
           <Card title={`Lignes extraites (${lines.length})`} pad={false} actions={canEdit && <button className="btn-secondary" onClick={() => { setLines([...lines, { designation: "", status: "inclus", quantity: "", unit: "", unit_price: "", total_ht: "", vat_rate: q.computed?.by_rate?.[0]?.rate ?? 20 }]); setDirty(true); }}><Plus size={15} /> Ligne</button>}>
-            <div className="overflow-x-auto scrollbar-thin"><table className="table text-xs">
+            <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
               <thead><tr><th>N°</th><th className="min-w-[260px]">Désignation</th><th>Qté</th><th>U</th><th>PU HT</th><th>Montant HT</th><th>TVA %</th><th>Statut</th><th>DPGF</th><th>Fiab.</th><th></th></tr></thead>
               <tbody>{lines.map((l, i) => {
                 const qn = parseNum(String(l.quantity ?? "")), pu = parseNum(String(l.unit_price ?? "")), t = parseNum(String(l.total_ht ?? ""));
@@ -576,7 +576,7 @@ export function ComparisonView() {
             <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={showPU} onChange={(e) => setShowPU(e.target.checked)} /> Prix unitaires</label>
             <Select className="py-1 w-56" value={filter} onChange={setFilter} options={[{ value: "tous", label: "Toutes les prestations" }, { value: "ecarts", label: "Écarts et divergences" }, { value: "manquants", label: "Non renseignés / exclus" }, { value: "verifier", label: "À vérifier / non comparables" }]} />
           </div>}>
-          <div className="overflow-x-auto scrollbar-thin"><table className="table text-xs">
+          <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
             <thead><tr><th>N°</th><th className="min-w-[240px]">Prestation</th><th>U</th><th className="text-right">Qté réf.</th>
               {S.map((s: any) => <th key={s.quote_id} className="text-right min-w-[150px]">{s.company}</th>)}<th className="text-right">Médiane</th></tr></thead>
             <tbody>{rows.map((row: any) => (
@@ -615,7 +615,7 @@ export function ComparisonView() {
       {tab === "conclusion" && <Card><Markdown text={c.conclusion || ""} /><div className="text-xs text-muted mt-3">Source : {c.conclusion_source === "moteur_regles" ? "moteur de règles d'Archipel41 (calculs déterministes)" : "assistant IA à partir des faits calculés, suivi de la conclusion du moteur de règles"}.</div></Card>}
       {tab === "cctp" && (
         <Card pad={false}>{!r.cctp.length ? <Empty title="Aucun CCTP importé">Importez le CCTP dans l'onglet « DPGF et CCTP » pour contrôler la mention des exigences techniques.</Empty> : (
-          <div className="overflow-x-auto"><table className="table text-xs"><thead><tr><th>Article</th><th>Exigences repérées</th>{S.map((s: any) => <th key={s.quote_id}>{s.company}</th>)}</tr></thead>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs"><thead><tr><th>Article</th><th>Exigences repérées</th>{S.map((s: any) => <th key={s.quote_id}>{s.company}</th>)}</tr></thead>
             <tbody>{r.cctp.map((x: any) => <tr key={x.article}><td className="font-medium">{x.article} {x.title}</td><td className="text-muted">{[...x.specs, ...x.references].join(", ") || "—"}</td>
               {S.map((s: any) => { const v = x.quotes[s.quote_id]; return <td key={s.quote_id}><span className={`chip ${v.status === "mentionne" ? "bg-ok/15 text-ok" : v.status === "absent" ? "bg-danger/15 text-danger" : "bg-warn/15 text-warn"}`}>{v.status === "mentionne" ? "Mentionné" : v.status === "absent" ? "Ouvrage absent" : "À vérifier"}</span>
                 {v.missing.length > 0 && <div className="text-[10px] text-muted mt-0.5">Non cité : {v.missing.join(", ")}</div>}</td>; })}</tr>)}</tbody></table></div>)}
@@ -648,7 +648,7 @@ function Recommendations({ recs }: { recs: any[] | undefined }) {
     <Card pad={false} title={`${list.length} point(s)`} actions={<Select className="py-1 w-56" value={theme} onChange={setTheme} placeholder="Tous les thèmes"
       options={[...new Set(recs.map((x) => x.theme))].map((t) => ({ value: t, label: themes[t] || t }))} />}>
       {!list.length ? <Empty title="Aucun point à éclaircir" /> : (
-        <div className="overflow-x-auto"><table className="table text-xs">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
           <thead><tr><th>N°</th><th>Gravité</th><th className="min-w-[260px]">Constat</th><th>Source</th><th className="min-w-[180px]">Incidence possible</th><th className="min-w-[200px]">Action recommandée</th><th>Confiance</th></tr></thead>
           <tbody>{list.map((x) => (
             <tr key={x.id}>
@@ -681,7 +681,7 @@ function Optimization({ opt }: { opt: any }) {
         et les quantités sous-estimées. Les <b>économies négociables</b> visent la médiane des offres <b>conformes</b> : un prix anormalement bas ou une prestation
         de qualité inférieure ne sert jamais de cible.</Notice>
       <Card title="Coût réel probable par offre" pad={false}>
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>Entreprise</th><th className="text-right">Annoncé HT</th><th className="text-right">+ Coûts cachés</th><th className="text-right">= Coût réel probable</th>
             <th className="text-right">− Négociable</th><th className="text-right">Objectif HT</th><th>Qualité</th></tr></thead>
           <tbody>{opt.offers.map((o: any) => (

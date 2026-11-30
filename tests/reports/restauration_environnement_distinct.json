@@ -15,8 +15,8 @@
       "tasks": 0,
       "proposals": 0,
       "events": 0,
-      "documents": 5,
-      "document_versions": 6,
+      "documents": 6,
+      "document_versions": 7,
       "document_annotations": 0,
       "quotes": 2,
       "quote_lines": 27,
@@ -43,38 +43,38 @@
       "fee_contract_lines": 2,
       "fee_amendments": 1,
       "fee_billing_items": 0,
-      "fee_invoices": 1,
+      "fee_invoices": 2,
       "fee_payments": 1,
-      "cost_rates": 0,
+      "cost_rates": 1,
       "external_costs": 0,
       "time_entries": 1,
       "absences": 0,
       "opportunities": 1,
       "fee_proposals": 0,
       "settings": 0,
-      "change_log": 76,
-      "audit_logs": 80,
+      "change_log": 81,
+      "audit_logs": 85,
       "sync_conflicts": 0
     },
-    "files": 6,
+    "files": 7,
     "source": {
-      "created_at": "2026-11-30T12:15:40.162891+00:00",
+      "created_at": "2026-11-30T16:47:37.192646+00:00",
       "agency_name": "Agence A",
-      "app_version": "1.4.0"
+      "app_version": "1.5.0"
     },
     "journal": {
-      "entrees_verifiees": 80,
+      "entrees_verifiees": 85,
       "chaine_sauvegarde_intacte": true,
       "anomalies": 0,
-      "rescelle": 80
+      "rescelle": 85
     },
     "notice": "Double authentification désactivée pour 1 compte(s) (sauvegarde issue d'un autre serveur) : à reconfigurer dans Paramètres › Mon compte."
   },
   "identique": true,
   "ecarts": {},
   "elements_compares": {
-    "documents": 4,
-    "fichiers_sha256": 5,
+    "documents": 5,
+    "fichiers_sha256": 6,
     "corbeille": 1,
     "devis": 2,
     "comparaison": 3,
@@ -86,16 +86,16 @@
     "phases": 14,
     "intervenants": 1,
     "honoraires": 11,
-    "factures": 1,
+    "factures": 2,
     "temps": 1,
     "opportunites": 1
   },
   "historique": {
-    "avant": 80,
-    "apres_restauration": 82
+    "avant": 85,
+    "apres_restauration": 87
   },
   "integrite_journal": {
-    "entries": 82,
+    "entries": 87,
     "intact": true,
     "anomalies": []
   }

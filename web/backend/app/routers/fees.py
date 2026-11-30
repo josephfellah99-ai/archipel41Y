@@ -23,6 +23,7 @@ from ..security import check_project_access, module_level, require
 from ..services import exports, settings_store
 from ..services import fees as fs
 from ..services import mission as ms
+from ..validation import parse_number, columns, dict_list, text
 
 router = APIRouter(prefix="/api", tags=["honoraires"])
 INVOICE_FOLDER = "1-Administration/10_General/1_Contrat - Factures/Factures"
@@ -49,7 +50,7 @@ def _amount(v, label: str, allow_negative: bool = False) -> Decimal:
     if v in (None, ""):
         return Decimal(0)
     try:
-        x = Decimal(str(v).replace(" ", "").replace("\xa0", "").replace(" ", "").replace(",", "."))
+        x = parse_number(v)
     except Exception:  # noqa: BLE001
         raise HTTPException(422, f"{label} : montant attendu.")
     if not allow_negative and x < 0:
@@ -116,9 +117,11 @@ def _contract_out(db: Session, c: FeeContract, phases: dict, parties: dict, name
 def _invoice_out(db: Session, i: FeeInvoice, names: dict) -> dict:
     paid = fs.invoice_paid(db, i)
     return to_dict(i) | {"status_label": fs.INVOICE_STATUSES.get(i.status, i.status), "paid_ttc": fs.f2(paid),
-                         "remaining_ttc": fs.f2(fs.money(i.amount_ttc) - paid) if i.status != "brouillon" else None,
+                         "credited_ttc": fs.f2(fs.invoice_credited_ttc(db, i)) if i.kind == "facture" else None,
+                         "remaining_ttc": (fs.f2(fs.invoice_net_due(db, i)) if i.kind == "facture" else 0.0) if i.status != "brouillon" else None,
                          "issued_by_name": names.get(i.issued_by),
-                         "overdue": bool(i.kind == "facture" and i.status in ("emise", "payee_partiellement") and i.due_date and i.due_date < date.today()),
+                         "overdue": bool(i.kind == "facture" and i.status in ("emise", "payee_partiellement") and i.due_date and i.due_date < date.today()
+                                         and fs.invoice_net_due(db, i) > 0),
                          "payments": [to_dict(p) for p in db.query(FeePayment).filter(FeePayment.invoice_id == i.id, FeePayment.deleted.is_(False)).order_by(FeePayment.paid_on)]}
 
 
@@ -162,7 +165,7 @@ FROZEN_AFTER_SIGNATURE = {"mode", "works_amount_ht", "rate_percent", "hourly_rat
 
 
 def _clean_contract(db: Session, user: User, p: Project, data: dict) -> dict:
-    out = {k: v for k, v in data.items() if k in CONTRACT_FIELDS}
+    out = columns(FeeContract, {k: v for k, v in data.items() if k in CONTRACT_FIELDS}, {"title": "Intitulé du contrat", "reference": "Référence"})
     if "title" in out and not str(out["title"] or "").strip():
         raise HTTPException(422, "Intitulé du contrat obligatoire.")
     if "mode" in out and out["mode"] not in fs.MODES:
@@ -187,8 +190,9 @@ def _clean_contract(db: Session, user: User, p: Project, data: dict) -> dict:
 def _set_lines(db: Session, user: User, p: Project, c: FeeContract, lines: list, request: Request | None) -> None:
     for old in db.query(FeeContractLine).filter(FeeContractLine.contract_id == c.id, FeeContractLine.deleted.is_(False)):
         delete_obj(db, old, user, request)
-    for i, l in enumerate(lines or []):
-        _check_line_refs(db, p, l.get("phase_code"), l.get("party_id"))
+    for i, l in enumerate(dict_list(lines, "Ventilation")):
+        _check_line_refs(db, p, text(l.get("phase_code"), "Phase", 20), text(l.get("party_id"), "Intervenant", 36))
+        l["label"] = text(l.get("label"), f"Ligne {i + 1} : libellé", 300)
         amt = _amount(l.get("amount_ht"), f"Ligne {i + 1}")
         if not l.get("phase_code") and not (l.get("label") or "").strip():
             raise HTTPException(422, f"Ligne {i + 1} : indiquez une phase ou un libellé.")
@@ -298,22 +302,21 @@ def propose_from_document(payload: dict, user: User = Depends(require("write")),
 def _clean_amendment(db: Session, p: Project, payload: dict) -> dict:
     out = {}
     if "title" in payload:
-        if not str(payload["title"] or "").strip():
-            raise HTTPException(422, "Intitulé de l'avenant obligatoire.")
-        out["title"] = str(payload["title"])[:300]
+        out["title"] = text(payload["title"], "Intitulé de l'avenant", 300, required=True)
     if "kind" in payload:
         if payload["kind"] not in fs.AMENDMENT_KINDS:
             raise HTTPException(422, "Nature d'avenant inconnue.")
         out["kind"] = payload["kind"]
     if "reason" in payload:
-        out["reason"] = payload["reason"]
+        out["reason"] = text(payload["reason"], "Motif", 20000)
     if "document_id" in payload:
         _check_doc(db, p, payload["document_id"])
         out["document_id"] = payload["document_id"] or None
     if "lines" in payload:
         lines, total = [], Decimal(0)
-        for i, l in enumerate(payload["lines"] or []):
-            _check_line_refs(db, p, l.get("phase_code"), l.get("party_id"))
+        for i, l in enumerate(dict_list(payload["lines"], "Variations")):
+            _check_line_refs(db, p, text(l.get("phase_code"), "Phase", 20), text(l.get("party_id"), "Intervenant", 36))
+            l["label"] = text(l.get("label"), f"Ligne {i + 1} : libellé", 300)
             amt = _amount(l.get("amount_ht"), f"Ligne {i + 1}", allow_negative=True)
             if amt == 0:
                 continue
@@ -381,9 +384,9 @@ def put_billing_plan(cid: str, payload: dict, request: Request, user: User = Dep
     p = get_owned(db, Project, c.project_id, user)
     for b in db.query(FeeBillingItem).filter(FeeBillingItem.contract_id == c.id, FeeBillingItem.deleted.is_(False), FeeBillingItem.invoice_id.is_(None)):
         delete_obj(db, b, user, request)
-    for i, it in enumerate(payload.get("items") or []):
-        _check_line_refs(db, p, it.get("phase_code"), None)
-        label = (it.get("label") or "").strip() or (f"Phase {it.get('phase_code')}" if it.get("phase_code") else "")
+    for i, it in enumerate(dict_list(payload.get("items"), "Échéancier")):
+        _check_line_refs(db, p, text(it.get("phase_code"), "Phase", 20), None)
+        label = text(it.get("label"), f"Échéance {i + 1} : libellé", 300) or "" or (f"Phase {it.get('phase_code')}" if it.get("phase_code") else "")
         if not label:
             raise HTTPException(422, f"Échéance {i + 1} : libellé obligatoire.")
         create_obj(db, FeeBillingItem, {"contract_id": c.id, "project_id": p.id, "phase_code": it.get("phase_code") or None, "label": label[:300],
@@ -417,10 +420,10 @@ def billing_from_phases(cid: str, request: Request, user: User = Depends(require
 # ======================================================================================== FACTURES ET AVOIRS
 def _clean_lines(db: Session, p: Project, lines: list, kind: str) -> tuple[list, Decimal]:
     out, total = [], Decimal(0)
-    for i, l in enumerate(lines or []):
-        _check_line_refs(db, p, l.get("phase_code"), None)
+    for i, l in enumerate(dict_list(lines, "Lignes de facture")):
+        _check_line_refs(db, p, text(l.get("phase_code"), "Phase", 20), None)
         amt = _amount(l.get("amount_ht"), f"Ligne {i + 1}", allow_negative=(kind == "avoir"))
-        label = (l.get("label") or "").strip() or (f"Phase {l.get('phase_code')}" if l.get("phase_code") else "")
+        label = text(l.get("label"), f"Ligne {i + 1} : libellé", 300) or "" or (f"Phase {l.get('phase_code')}" if l.get("phase_code") else "")
         if not label:
             raise HTTPException(422, f"Ligne {i + 1} : libellé obligatoire.")
         if amt == 0:
@@ -588,10 +591,13 @@ def issue_invoice(iid: str, payload: dict, request: Request, user: User = Depend
                 b.invoice_id, b.version = inv.id, b.version + 1
     if inv.kind == "avoir" and inv.credited_invoice_id:
         orig = db.get(FeeInvoice, inv.credited_invoice_id)
-        credited = sum((fs.money(x.amount_ttc) for x in db.query(FeeInvoice).filter(FeeInvoice.credited_invoice_id == orig.id, FeeInvoice.status == "emise")), Decimal(0))
-        if orig and -credited >= fs.money(orig.amount_ttc) - fs.invoice_paid(db, orig):
-            orig.status, orig.version = "annulee", orig.version + 1
-            record_change(db, orig, "update", user, {"status": {"avant": "emise", "apres": "annulee"}, "avoir": number})
+        db.flush()
+        if orig and fs.invoice_net_due(db, orig) <= 0:
+            # soldée par l'avoir : annulée si rien n'a été encaissé, payée si l'avoir couvre le solde d'un paiement partiel
+            new = "payee" if fs.invoice_paid(db, orig) > 0 else "annulee"
+            before = orig.status
+            orig.status, orig.version = new, orig.version + 1
+            record_change(db, orig, "update", user, {"status": {"avant": before, "apres": new}, "avoir": number})
     over = []
     if c and inv.kind == "facture":
         grid = {r["phase_code"]: r["actuel"] for r in fs.contract_amounts(db, c)["grid"] if not r["party_id"]}
@@ -617,9 +623,11 @@ def credit_invoice(iid: str, payload: dict, request: Request, user: User = Depen
         raise HTTPException(409, "Un avoir porte sur une facture émise non soldée.")
     if not reason:
         raise HTTPException(422, "Motif de l'avoir obligatoire.")
-    amt = _amount(payload.get("amount_ht"), "Montant") if payload.get("amount_ht") not in (None, "") else fs.money(inv.amount_ht)
-    if amt <= 0 or amt > fs.money(inv.amount_ht):
-        raise HTTPException(422, "Montant de l'avoir compris entre 0 et le montant HT de la facture.")
+    creditable = fs.invoice_creditable_ht(db, inv)
+    amt = _amount(payload.get("amount_ht"), "Montant") if payload.get("amount_ht") not in (None, "") else creditable
+    if amt <= 0 or amt > creditable:
+        raise HTTPException(422, f"Montant de l'avoir compris entre 0 et le reste à créditer ({fs.f2(creditable):.2f} € HT, "
+                                 "avoirs déjà émis ou en préparation déduits).")
     lines = [{"phase_code": None, "label": f"Avoir sur facture {inv.number} – {reason}"[:300], "amount_ht": float(-amt)}]
     av = create_obj(db, FeeInvoice, {"project_id": p.id, "contract_id": inv.contract_id, "kind": "avoir", "status": "brouillon",
                                      "credited_invoice_id": inv.id, "lines": lines, "vat_rate": float(inv.vat_rate), "notes": f"Avoir sur la facture {inv.number} : {reason}"}
@@ -634,7 +642,7 @@ def add_payment(iid: str, payload: dict, request: Request, user: User = Depends(
     if inv.kind != "facture" or inv.status not in ("emise", "payee_partiellement"):
         raise HTTPException(409, "Encaissement possible sur une facture émise non soldée.")
     amt = _amount(payload.get("amount_ttc"), "Montant encaissé")
-    remaining = fs.money(inv.amount_ttc) - fs.invoice_paid(db, inv)
+    remaining = fs.invoice_net_due(db, inv)  # avoirs émis déduits
     if amt <= 0 or amt > remaining:
         raise HTTPException(422, f"Montant encaissé compris entre 0 et le reste dû ({fs.f2(remaining):.2f} € TTC).")
     paid_on = _date(payload.get("paid_on"), "Date d'encaissement") or date.today()
@@ -703,7 +711,7 @@ COST_FIELDS = {"phase_code", "company_id", "kind", "label", "amount_ht", "cost_d
 
 
 def _clean_cost(db: Session, p: Project, data: dict) -> dict:
-    out = {k: v for k, v in data.items() if k in COST_FIELDS}
+    out = columns(ExternalCost, {k: v for k, v in data.items() if k in COST_FIELDS}, {"label": "Libellé"})
     if "label" in out and not str(out["label"] or "").strip():
         raise HTTPException(422, "Libellé obligatoire.")
     if "kind" in out and out["kind"] not in fs.COST_KINDS:
@@ -723,6 +731,8 @@ def _clean_cost(db: Session, p: Project, data: dict) -> dict:
 @router.post("/external-costs", status_code=201)
 def add_cost(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     p = get_owned(db, Project, payload.get("project_id") or "", user)
+    if payload.get("amount_ht") in (None, "") or not text(payload.get("label"), "Libellé", 300):
+        raise HTTPException(422, "Libellé et montant HT obligatoires.")
     x = create_obj(db, ExternalCost, _clean_cost(db, p, {"kind": "sous_traitance", **payload}) | {"project_id": p.id}, user, request)
     db.commit()
     return to_dict(x)

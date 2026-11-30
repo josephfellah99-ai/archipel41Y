@@ -108,7 +108,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
           onEachFeature: (f, lay) => {
             const p = f.properties || {};
             const rows = Object.entries(p).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").slice(0, 12)
-              .map(([k, v]) => `<tr><td style="color:#718578;padding-right:8px">${String(k).replace(/</g, "&lt;")}</td><td>${String(v).replace(/</g, "&lt;")}</td></tr>`).join("");
+              .map(([k, v]) => `<tr><td style="color:#58675D;padding-right:8px">${String(k).replace(/</g, "&lt;")}</td><td>${String(v).replace(/</g, "&lt;")}</td></tr>`).join("");
             lay.bindPopup(`<div style="font:12px Inter,sans-serif"><b>${String(p.label || p.name || p.nom || l.name).replace(/</g, "&lt;")}</b><table>${rows}</table></div>`);
           },
         });
@@ -241,7 +241,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
               <li key={l.id} className="flex items-center gap-2 text-sm">
                 <button className="btn-ghost p-1" aria-label={l.visible ? "Masquer" : "Afficher"} onClick={async () => { try { await api.call("PUT", `/api/geo/layers/${l.id}`, { visible: !l.visible }); onChanged(); } catch (e) { toastError(e); } }}>
                   {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-muted" />}</button>
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.style?.color || "#718578" }} />
+                <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.style?.color || "#58675D" }} />
                 <span className={`flex-1 truncate ${l.visible ? "" : "text-muted"}`} title={l.notes || ""}>{l.name}</span>
                 <span className="text-[10px] text-muted">{l.kind === "image" ? "image" : l.kind === "wms" || l.kind === "wmts" ? l.kind.toUpperCase() : `${l.feature_count}`}</span>
                 <button className="btn-ghost p-1" aria-label="Cadrer" onClick={() => l.bounds && map.current?.fitBounds([[l.bounds[1], l.bounds[0]], [l.bounds[3], l.bounds[2]]], { padding: [30, 30] })}><Crosshair size={13} /></button>
@@ -394,7 +394,7 @@ function Imports({ project, layers, onChanged }: { project: any; layers: any[]; 
         </Card>
       </div>}
       <Card title={`Couches (${layers.length})`} pad={false}>{!layers.length ? <Empty title="Aucune couche" icon={<Layers size={18} />} /> : (
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>Couche</th><th>Format</th><th>Objets</th><th>Système source</th><th>Remarques</th><th /></tr></thead>
           <tbody>{layers.map((l) => (
             <tr key={l.id}><td className="font-medium">{l.name}</td><td>{l.source_format || l.kind}</td><td>{l.kind === "image" ? "image" : l.feature_count || "—"}</td>

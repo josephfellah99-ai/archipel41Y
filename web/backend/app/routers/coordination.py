@@ -15,7 +15,7 @@ from ..crud import audit, create_obj, get_owned, record_change, scoped_query, to
 from ..db import get_db, utcnow
 from ..models import (Action, Agency, ChangeLog, Comment, Company, Document, DocumentVersion, Event, Lot, MeetingPoint, Observation,
                       ObservationEvent, ObservationPhoto, Project, ShareLink, Transmittal, TransmittalItem, TransmittalRecipient, User)
-from ..security import accessible_project_ids, check_project_access, module_level, require
+from ..security import check_project_access, module_level, require
 from ..services import coordination as co
 from ..services import documents as docsvc
 from ..services import exports, settings_store, storage
@@ -34,8 +34,15 @@ def _companies(db: Session, agency_id: str) -> dict:
 
 
 def _proj_label(db: Session, pid: str | None) -> str | None:
-    p = db.get(Project, pid) if pid else None
-    return f"{p.code} – {p.name}" if p else None
+    """Libellé « code – nom » ; mémorisé pour la durée de la requête (une session par requête) : évite une lecture par ligne
+    dans les synthèses (audit 1.6 : 30 000 appels sur la synthèse de coordination d'une agence chargée)."""
+    if not pid:
+        return None
+    cache = db.info.setdefault("proj_labels", {})
+    if pid not in cache:
+        p = db.get(Project, pid)
+        cache[pid] = f"{p.code} – {p.name}" if p else None
+    return cache[pid]
 
 
 def _can_decide(user: User, module: str) -> bool:
@@ -90,7 +97,7 @@ def action_out(db: Session, a: Action, names: dict | None = None, companies: dic
     if a.company_id:
         d["company_name"] = (companies or _companies(db, a.agency_id)).get(a.company_id)
     if a.depends_on:
-        deps = db.query(Action).filter(Action.id.in_(a.depends_on)).all()
+        deps = db.query(Action).filter(Action.id.in_(a.depends_on), Action.agency_id == a.agency_id).all()
         d["blocking"] = [{"id": x.id, "title": x.title, "status": x.status} for x in deps if x.status != "terminee"]
     else:
         d["blocking"] = []
@@ -105,7 +112,12 @@ ACTION_FIELDS = {"title", "description", "expected_result", "result", "lot_id", 
 
 
 def _clean_action(db: Session, user: User, data: dict) -> dict:
-    out = {k: v for k, v in data.items() if k in ACTION_FIELDS}
+    from ..validation import columns, str_list
+
+    out = columns(Action, {k: v for k, v in data.items() if k in ACTION_FIELDS}, {"title": "Titre de la tâche", "recipient": "Destinataire"})
+    for k in ("assignees", "depends_on", "document_ids"):
+        if k in out:
+            out[k] = str_list(out[k], k)
     if "title" in out and not (out["title"] or "").strip():
         raise HTTPException(422, "Le titre de la tâche est obligatoire.")
     for k in ("start_date", "due_date"):
@@ -209,7 +221,8 @@ def get_action(aid: str, user: User = Depends(require("read")), db: Session = De
     d["children"] = [action_out(db, x, names) for x in db.query(Action).filter(Action.parent_id == a.id, Action.deleted.is_(False))
                      .order_by(Action.created_at)]
     d["documents"] = [{"id": x.id, "name": x.name, "current_version": x.current_version}
-                      for x in db.query(Document).filter(Document.id.in_(a.document_ids or [""]), Document.deleted.is_(False))]
+                      for x in db.query(Document).filter(Document.id.in_(a.document_ids or [""]), Document.deleted.is_(False),
+                                                         Document.agency_id == a.agency_id)]
     d["history"] = [{"at": r.at.isoformat(), "user": names.get(r.user_id, "—"), "op": r.op, "changes": r.changes}
                     for r in db.query(ChangeLog).filter(ChangeLog.entity_id == a.id).order_by(ChangeLog.seq.desc()).limit(100)]
     return d
@@ -826,6 +839,7 @@ def obs_out(db: Session, o: Observation, names: dict | None = None, companies: d
                       "verified_by_name": names.get(o.verified_by), "company_name": (companies or _companies(db, o.agency_id)).get(o.company_id),
                       "overdue": bool(o.due_date and o.due_date < date.today() and o.status in co.OBS_OPEN), "anchor_state": _anchor_state(db, o)}
     lot = db.get(Lot, o.lot_id) if o.lot_id else None
+    lot = lot if lot and lot.agency_id == o.agency_id else None
     d["lot"] = f"Lot {lot.code} – {lot.name}" if lot else None
     photos = db.query(ObservationPhoto).filter(ObservationPhoto.observation_id == o.id, ObservationPhoto.deleted.is_(False)).all()
     d["photo_count"] = len(photos)
@@ -870,14 +884,20 @@ def list_observations(project_id: str | None = None, kind: str | None = None, st
 
 
 def _clean_obs(db: Session, user: User, data: dict) -> dict:
-    out = {k: v for k, v in data.items() if k in OBS_FIELDS}
+    from ..validation import columns
+
+    out = columns(Observation, {k: v for k, v in data.items() if k in OBS_FIELDS}, {"title": "Constat (titre)"})
+    if out.get("anchor") is not None and not isinstance(out["anchor"], dict):
+        raise HTTPException(422, "Repère sur plan invalide.")
     if out.get("kind") and out["kind"] not in co.OBS_KINDS:
         raise HTTPException(422, "Catégorie inconnue.")
     for k in ("observed_at", "due_date"):
         if k in out:
             out[k] = _date(out[k])
-    if out.get("company_id") and not db.get(Company, out["company_id"]):
-        raise HTTPException(422, "Entreprise introuvable.")
+    if out.get("company_id"):
+        c = db.get(Company, out["company_id"])
+        if not c or c.agency_id != user.agency_id:  # jamais une entreprise d'une autre agence
+            raise HTTPException(422, "Entreprise introuvable.")
     if out.get("anchor"):
         a = out["anchor"]
         d = get_owned(db, Document, a.get("document_id"), user)
@@ -1438,15 +1458,23 @@ def coordination_overview(project_id: str | None = None, user: User = Depends(re
                         for o in obs if o.status in co.OBS_OPEN and o.due_date and today <= o.due_date <= horizon] +
                        [{"kind": "transmission", "id": t["id"], "label": f"{t['number']} {t['subject']}", "date": t["due_date"], "who": None}
                         for t in tr_wait if t["due_date"] and today.isoformat() <= t["due_date"] <= horizon.isoformat()], key=lambda x: x["date"])
+    mine = [a for a in open_acts if a.responsible_id == user.id or user.id in (a.assignees or [])]
+    to_me = [a for a in acts if a.status == "a_valider" and a.validator_id == user.id]
+    late = sorted((a for a in open_acts if a.due_date and a.due_date < today), key=lambda a: a.due_date)
+    blocked = [a for a in open_acts if a.status == "bloquee"]
+    orphan = [a for a in open_acts if not a.responsible_id]
+    cap = 50  # listes abrégées (l'écran en montre 8) ; les totaux exacts sont dans « compteurs »
     out = {
-        "mes_taches": [small(a) for a in open_acts if a.responsible_id == user.id or user.id in (a.assignees or [])][:50],
-        "a_valider_par_moi": [small(a) for a in acts if a.status == "a_valider" and a.validator_id == user.id],
-        "taches_en_retard": [small(a) for a in open_acts if a.due_date and a.due_date < today][:100],
-        "taches_bloquees": [small(a) | {"reason": a.blocked_reason} for a in open_acts if a.status == "bloquee"],
-        "taches_sans_responsable": [small(a) for a in open_acts if not a.responsible_id],
+        "compteurs": {"mes_taches": len(mine), "a_valider_par_moi": len(to_me), "taches_en_retard": len(late), "taches_bloquees": len(blocked),
+                      "taches_sans_responsable": len(orphan), "transmissions_en_attente": len(tr_wait)},
+        "mes_taches": [small(a) for a in mine[:cap]],
+        "a_valider_par_moi": [small(a) for a in to_me[:cap]],
+        "taches_en_retard": [small(a) for a in late[:cap]],
+        "taches_bloquees": [small(a) | {"reason": a.blocked_reason} for a in blocked[:cap]],
+        "taches_sans_responsable": [small(a) for a in orphan[:cap]],
         "transmissions_en_attente": tr_wait, "documents_recus": received, "documents_a_valider": to_validate,
         "reserves": {k: len(v) for k, v in obs_groups.items()},
-        "reserves_a_verifier": [{"id": o.id, "ref": co.obs_ref(o), "title": o.title, "project": _proj_label(db, o.project_id)} for o in obs_groups["a_verifier"]],
+        "reserves_a_verifier": [{"id": o.id, "ref": co.obs_ref(o), "title": o.title, "project": _proj_label(db, o.project_id)} for o in obs_groups["a_verifier"][:cap]],
         "echeances": deadlines[:40],
     }
     if not project_id:
@@ -1461,8 +1489,9 @@ def coordination_overview(project_id: str | None = None, user: User = Depends(re
             if o.status in co.OBS_OPEN:
                 by_project.setdefault(o.project_id, {"project": _proj_label(db, o.project_id), "taches": 0, "retard": 0, "bloquees": 0,
                                                      "reserves_ouvertes": 0, "transmissions": 0})["reserves_ouvertes"] += 1
+        tr_pid = {x.id: x.project_id for x in trs}
         for t in tr_wait:
-            pid = next((x.project_id for x in trs if x.id == t["id"]), None)
+            pid = tr_pid.get(t["id"])
             by_project.setdefault(pid, {"project": t["project"] or "Hors opération", "taches": 0, "retard": 0, "bloquees": 0,
                                         "reserves_ouvertes": 0, "transmissions": 0})["transmissions"] += 1
         by_user: dict = {}

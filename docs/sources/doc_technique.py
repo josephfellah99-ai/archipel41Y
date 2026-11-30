@@ -73,7 +73,7 @@ def build() -> Doc:
     ], [24, 76])
 
     d.part("API REST")
-    d.p("L'API est documentée automatiquement (OpenAPI) : <code>/api/docs</code> (Swagger) et <code>/api/redoc</code>. Authentification par jeton JWT (HS256, 12 h) "
+    d.p("La documentation OpenAPI (<code>/api/docs</code>, <code>/api/redoc</code>, <code>/api/openapi.json</code>) n'est plus publique depuis l'audit 1.6 : elle n'est servie que si <code>ARCHIPEL_API_DOCS=1</code> (serveur de développement). Authentification par jeton JWT (HS256, 12 h) "
         "dans l'en-tête <code>Authorization: Bearer</code>. Principales routes :")
     d.table(["Route", "Rôle"], [
         ["POST /api/setup · POST /api/auth/login · GET /api/auth/me", "Configuration initiale, connexion, profil et permissions"],
@@ -118,6 +118,7 @@ def build() -> Doc:
          "PULL : curseur sur <code>change_log.seq</code> ; les lignes en conflit ouvert ne sont jamais écrasées.",
          "Fichiers : transfert séparé, vérification SHA-256. Index RAG reconstruit localement.",
          "Raccordement : l'agence locale adopte l'identifiant de l'agence serveur ; comptes de même e-mail fusionnés.",
+         "Depuis la 1.6 : /api/sync/pull et /push réservés aux administrateurs ; factures et avoirs émis, contrats et avenants signés (et leurs lignes) figés face à la synchronisation — seules les transitions de statut prévues sont acceptées.",
          "Navigateur : cache IndexedDB des lectures, file d'attente des écritures (rejeu idempotent par X-Client-Id), conflits 409 présentés à l'utilisateur.")
 
     d.part("Sécurité")

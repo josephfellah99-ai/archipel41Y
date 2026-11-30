@@ -90,7 +90,7 @@ function Contracts({ data, onOpen }: { data: any; onOpen: (id: string) => void }
       </Card>
       <Card title="Marchés et bons de commande (HT, sauf mention)" pad={false}>
         {!data.contracts.length ? <Empty title="Aucun marché enregistré">Enregistrez les marchés (onglet Écritures) puis rattachez-leur avenants, situations, factures, avoirs et paiements.</Empty> : (
-          <div className="overflow-x-auto"><table className="table text-xs">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
             <thead><tr><th>Marché</th><th className="text-right">Initial</th><th className="text-right">Avenants</th><th className="text-right">Actualisé</th><th className="text-right">Demandé</th>
               <th className="text-right">Avoirs</th><th className="text-right">Net demandé</th><th className="text-right">Disponible</th><th className="text-right">Réglé TTC</th><th className="text-right">Reste à payer TTC</th></tr></thead>
             <tbody>{data.contracts.map((c: any) => <tr key={c.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(c.id)}>
@@ -164,7 +164,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
       {tab === "marches" && <Contracts data={control.data} onOpen={(eid: string) => { const e = (entries.data || []).find((x) => x.id === eid); if (e) setEdit({ ...e }); }} />}
       {tab === "synthese" && <div className="grid lg:grid-cols-2 gap-6">
         <Card title="Budget, engagements et facturation par lot">{d.by_lot.length ? <LotBars lots={d.by_lot} /> : <Empty title="Aucun lot" />}</Card>
-        <Card title="Détail par lot (HT)" pad={false}><div className="overflow-x-auto"><table className="table text-xs">
+        <Card title="Détail par lot (HT)" pad={false}><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
           <thead><tr><th>Lot</th><th className="text-right">Budget</th><th className="text-right">Marché</th><th className="text-right">TS</th><th className="text-right">Facturé</th><th className="text-right">Écart</th></tr></thead>
           <tbody>{d.by_lot.map((l: any) => <tr key={l.lot_id}><td>{l.code} {l.name}<div className="text-muted">{l.company || "non attribué"}</div></td><td className="text-right tabular-nums">{eur(l.budget, 0)}</td>
             <td className="text-right tabular-nums">{eur(l.marche, 0)}</td><td className="text-right tabular-nums">{eur(l.travaux_supp, 0)}</td><td className="text-right tabular-nums">{eur(l.facture, 0)}</td>
@@ -174,7 +174,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
         <Card pad={false} title={<Select className="py-1 w-56" value={kind} onChange={setKind} placeholder="Toutes les natures" options={Object.entries(FINANCE_KINDS).map(([v, l]) => ({ value: v, label: l }))} />}
           actions={perms.write && <button className="btn-primary" onClick={() => setEdit({ kind: kind || "facture", label: "", amount_ht: "", vat_rate: 20, entry_date: new Date().toISOString().slice(0, 10), status: "prevu" })}><Plus size={15} /> Écriture</button>}>
           {!rows.length ? <Empty title="Aucune écriture">Enregistrez marchés, bons de commande, avenants, situations, factures, avoirs, paiements et dépenses.</Empty> : (
-            <div className="overflow-x-auto"><table className="table">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
               <thead><tr><th>Date</th><th>Nature</th><th>Libellé</th><th>Entreprise</th><th className="text-right">HT</th><th className="text-right">TTC</th><th>Échéance</th><th>Statut</th></tr></thead>
               <tbody>{rows.map((e) => (
                 <tr key={e.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setEdit({ ...e })}>
@@ -209,7 +209,7 @@ export default function Finances() {
         actions={projectId && perms.write && <button className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", "/api/reports", { kind: "financier", fmt: "xlsx", project_id: projectId }); await download(r.download_url); } catch (e) { toastError(e); } }}><FileText size={15} /> Rapport financier (Excel)</button>} />
       {!projectId && (
         <Card title="Vue d'ensemble des projets" pad={false}>
-          {!ov.data?.length ? <Empty title="Aucun projet" /> : <div className="overflow-x-auto"><table className="table">
+          {!ov.data?.length ? <Empty title="Aucun projet" /> : <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th>Projet</th><th className="text-right">Budget actualisé</th><th className="text-right">Engagé</th><th className="text-right">Facturé</th><th className="text-right">Payé</th><th className="text-right">Écart</th><th>Alertes</th></tr></thead>
             <tbody>{ov.data.map((p) => <tr key={p.project_id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setProjectId(p.project_id)}>
               <td className="font-medium">{p.code} – {p.name}</td><td className="text-right tabular-nums">{eur(p.budget_actualise, 0)}</td><td className="text-right tabular-nums">{eur(p.engage, 0)}</td>

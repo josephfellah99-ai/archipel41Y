@@ -80,7 +80,7 @@ async function main() {
   await inputs.nth(6).fill(PASSWORD);
   await shot(page, "02_creation_agence");
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Camille");
+  await page.waitForSelector("text=/Bon(jour|soir) Camille/");
   check("Installation : création de l'agence et du compte administrateur", true);
   await shot(page, "03_tableau_de_bord_vide");
 

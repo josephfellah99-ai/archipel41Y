@@ -188,7 +188,7 @@ def build() -> Doc:
     d.pre("cp .env.example .env      # puis modifier mots de passe et domaine\ndocker compose up -d --build")
     d.sec("Raccorder un poste Windows au serveur")
     d.steps("Sur le poste, ouvrez <b>Paramètres › Synchronisation</b> (compte administrateur du poste).",
-            "Saisissez l'<b>adresse du serveur</b> (ex. <code>https://archipel41.monagence.fr</code>), l'<b>e-mail</b> et le <b>mot de passe</b> de votre compte sur le serveur, et l'intervalle de synchronisation.",
+            "Saisissez l'<b>adresse du serveur</b> (ex. <code>https://archipel41.monagence.fr</code>), l'<b>e-mail</b> et le <b>mot de passe</b> d'un compte <b>administrateur</b> du serveur (exigé depuis la 1.6 : la synchronisation échange toutes les données de l'agence), et l'intervalle de synchronisation.",
             "Cliquez sur <b>Raccorder ce poste</b>. Le poste adopte l'agence du serveur ; ses données locales existantes lui seront envoyées. Reconnectez-vous si l'application le demande.",
             "Cliquez sur <b>Synchroniser maintenant</b> : l'état indique le nombre d'éléments envoyés et reçus.")
     d.img("39_parametres_synchronisation", "Écran de synchronisation : état, raccordement, conflits et file d'attente hors connexion.", maxh=160)

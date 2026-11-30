@@ -241,7 +241,7 @@ export default function Planning() {
       )}
       {data && tab === "meteo" && <WeatherPanel projectId={projectId} onChanged={reload} />}
       {data && tab === "liste" && (
-        <Card pad={false}><div className="overflow-x-auto"><table className="table">
+        <Card pad={false}><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Tâche</th><th>Activité</th><th>Début</th><th>Fin</th><th>Durée</th><th>Avancement</th><th>État</th></tr></thead>
           <tbody>{[...data.tasks].sort((a: any, b: any) => a.start_date.localeCompare(b.start_date)).map((t: any) => (
             <tr key={t.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setEdit(t)}>

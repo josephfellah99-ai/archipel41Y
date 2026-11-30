@@ -87,7 +87,9 @@ def set_notification_prefs(payload: dict, user: User = Depends(get_current_user)
 @router.post("/notifications/read")
 def mark_read(payload: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     q = db.query(Notification).filter(Notification.user_id == user.id, Notification.read_at.is_(None))
-    ids = payload.get("ids")
+    from ..validation import str_list
+
+    ids = str_list(payload.get("ids"), "Notifications")
     if ids:
         q = q.filter(Notification.id.in_(ids))
     n = 0

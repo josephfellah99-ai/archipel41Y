@@ -26,7 +26,7 @@ function initials(n: string) { return n.split(" ").map((s) => s[0]).slice(0, 2).
 
 function Avatar({ name, color, size = 9 }: { name: string; color?: string; size?: number }) {
   const px = size * 4;
-  return <div className="rounded-full shrink-0 flex items-center justify-center text-xs font-semibold text-white" style={{ background: color || "#718578", width: px, height: px }}>{initials(name)}</div>;
+  return <div className="rounded-full shrink-0 flex items-center justify-center text-xs font-semibold text-white" style={{ background: color || "#58675D", width: px, height: px }}>{initials(name)}</div>;
 }
 
 export function ActivityFeed({ items }: { items: any[] }) {
@@ -132,7 +132,7 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           <Field label="Capacité hebdomadaire (heures)"><input className="input" inputMode="decimal" value={f.weekly_hours ?? ""} onChange={(e) => setF({ ...f, weekly_hours: e.target.value })} placeholder="35" /></Field>
           <Field label="Compétences (séparées par des virgules)" className="sm:col-span-2"><input className="input" value={(f.skills || []).join(", ")} onChange={(e) => setF({ ...f, skills: e.target.value.split(",").map((x: string) => x.trim()).filter(Boolean) })} placeholder="BIM, réhabilitation, économie de la construction…" /></Field>
           <Field label="Téléphone"><input className="input" value={f.phone || ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-          <Field label="Couleur (agenda, planning)"><input className="input h-10 p-1" type="color" value={f.color || "#718578"} onChange={(e) => setF({ ...f, color: e.target.value })} /></Field>
+          <Field label="Couleur (agenda, planning)"><input className="input h-10 p-1" type="color" value={f.color || "#58675D"} onChange={(e) => setF({ ...f, color: e.target.value })} /></Field>
           <Field label={f.id ? "Nouveau mot de passe (facultatif)" : "Mot de passe initial"} required={!f.id} hint="10 caractères minimum, 3 types de caractères. À changer par la personne à sa première connexion.">
             <input className="input" type="password" autoComplete="new-password" value={f.password || ""} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           {f.id && f.id !== user?.id && <label className="text-sm flex items-center gap-2 self-end pb-2"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Compte actif (décochez pour désactiver sans supprimer)</label>}
@@ -159,7 +159,7 @@ function Members() {
   if (team.loading && !team.data) return <Spinner />;
   return (
     <div className="grid xl:grid-cols-[1fr_380px] gap-6">
-      <Card title={`${team.data?.length || 0} collaborateur(s)`} pad={false} actions={perms.admin && <button className="btn-primary" onClick={() => setEdit({ email: "", full_name: "", role: "member", password: "", active: true, color: "#718578", permissions: {} })}><Plus size={15} /> Collaborateur</button>}>
+      <Card title={`${team.data?.length || 0} collaborateur(s)`} pad={false} actions={perms.admin && <button className="btn-primary" onClick={() => setEdit({ email: "", full_name: "", role: "member", password: "", active: true, color: "#58675D", permissions: {} })}><Plus size={15} /> Collaborateur</button>}>
         <ul className="divide-y divide-line">{(team.data || []).map((u) => (
           <li key={u.id} className={`px-5 py-3 flex items-center gap-3 cursor-pointer hover:bg-sunken/50 ${sel === u.id ? "bg-sunken/60" : ""}`} onClick={() => setSel(u.id)}>
             <Avatar name={u.full_name} color={u.color} />
@@ -232,7 +232,7 @@ function Invitations() {
       <Card title="Invitations" pad={false} actions={<button className="btn-primary" onClick={() => setF({ kind: "projet", label: "", guest_name: "", guest_email: "", valid_days: 7, max_uses: 3, session_hours: 8,
         project_ids: [], modules: ["fiche", "documents"], doc_categories: [], can_download: false, can_comment: false })}><Plus size={15} /> Créer une invitation</button>}>
         {!list.data?.length ? <Empty title="Aucune invitation" icon={<KeyRound size={18} />} /> : (
-          <div className="overflow-x-auto"><table className="table">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th>Invitation</th><th>Type</th><th>Accès</th><th>Code</th><th>Expire le</th><th>Utilisations</th><th>État</th><th /></tr></thead>
             <tbody>{list.data.map((i) => (
               <tr key={i.id}>

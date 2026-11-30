@@ -15,3 +15,6 @@ web/frontend/dist/
 desktop/build/
 docs/sources/*.html
 tests/e2e/e2e-results.json
+
+# Journaux bruts de la campagne de non-régression (tests/non_regression.sh)
+tests/reports/.*.log

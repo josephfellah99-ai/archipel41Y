@@ -17,7 +17,7 @@ function AgencyEconomy() {
     <Card title="Économie" actions={<Link to="/pilotage-economique" className="text-xs text-sage">Pilotage et analyse</Link>}>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Stat label="Honoraires (part agence)" value={eurFmt(t.honoraires_agence_ht, 0)} /><Stat label="Facturé HT" value={eurFmt(t.facture_ht, 0)} tone="info" />
-        <Stat label="Créances TTC" value={eurFmt(t.creances_ttc, 0)} tone="danger" /><Stat label="Marge prévisionnelle" value={eurFmt(t.marge_prev, 0)} tone={t.marge_prev < 0 ? "danger" : "ok"} />
+        <Stat label="Créances TTC" value={eurFmt(t.creances_ttc, 0)} tone="danger" /><Stat label="Marge prévisionnelle" value={t.marge_prev == null ? "—" : eurFmt(t.marge_prev, 0)} hint={t.marge_prev == null ? "incomplète : coûts horaires ou contrat manquants" : undefined} tone={t.marge_prev != null && t.marge_prev < 0 ? "danger" : "ok"} />
         <Stat label="Alertes" value={data.alerts.length} hint={urgent ? `${urgent} urgente(s)` : undefined} tone={urgent ? "danger" : "warn"} />
       </div>
     </Card>
@@ -139,7 +139,7 @@ export default function Dashboard() {
                 <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
                   {data.projects.map((p: any) => (
                     <Link key={p.id} to={`/projets/${p.id}`} className="rounded-lg border border-line p-3 hover:border-sage transition">
-                      <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color || "#718578" }} />
+                      <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color || "#58675D" }} />
                         <span className="text-xs text-muted">{p.code}</span><span className="chip bg-sunken text-muted ml-auto">{STATUS_PROJECT[p.status]}</span></div>
                       <div className="text-sm font-medium mt-1.5 line-clamp-2">{p.name}</div>
                       <div className="text-xs text-muted mt-1">{p.city || "—"} · phase {p.current_phase || "—"}</div>
@@ -149,7 +149,7 @@ export default function Dashboard() {
                 </div>
               </Card>
               <Card title="Budgets (HT)">
-                <div className="overflow-x-auto"><table className="table">
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
                   <thead><tr><th>Projet</th><th className="text-right">Budget actualisé</th><th className="text-right">Engagé</th><th className="text-right">Facturé</th><th className="text-right">Écart</th></tr></thead>
                   <tbody>{data.budgets.map((b: any) => (
                     <tr key={b.project_id}><td>{b.code} – {b.name}</td><td className="text-right tabular-nums">{eur(b.budget, 0)}</td>

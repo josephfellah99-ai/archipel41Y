@@ -67,7 +67,7 @@ async function loginContext(browser, email, projectId) {
     body: JSON.stringify({ email, password: pw, mode: "collaborateur" }) })).json(), { email, pw: PASSWORD });
   await page.evaluate(({ t, p }) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", p); }, { t: r.token, p: projectId });
   await page.reload();
-  await page.waitForSelector("text=Bonjour");
+  await page.waitForSelector("text=/Bon(jour|soir)/");
   await page.waitForLoadState("networkidle");
   return { ctx, page };
 }
@@ -81,7 +81,7 @@ async function loginContext(browser, email, projectId) {
     body: JSON.stringify({ email, password: pw, mode: "collaborateur" }) })).json(), { email, pw: PASSWORD });
   await page.evaluate(({ t, p }) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", p); }, { t: r.token, p: projectId });
   await page.reload();
-  await page.waitForSelector("text=Bonjour");
+  await page.waitForSelector("text=/Bon(jour|soir)/");
   await page.waitForLoadState("networkidle");
   return { ctx, page };
 }
@@ -106,7 +106,7 @@ async function main() {
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Claire");
+  await page.waitForSelector("text=/Bon(jour|soir) Claire/");
   const marc = (await api(page, "POST", "/api/users", { email: "marc@atelier-erp.fr", full_name: "Marc Lemaire", password: PASSWORD, role: "member" })).data;
   const moa = (await api(page, "POST", "/api/clients", { name: "Commune de Saint-Exemple (démo)", kind: "collectivite" })).data;
   const bet = (await api(page, "POST", "/api/companies", { name: "BET Structure Ouest (démo)", category: "bet" })).data;

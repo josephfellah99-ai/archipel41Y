@@ -80,7 +80,7 @@ async function main() {
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Camille");
+  await page.waitForSelector("text=/Bon(jour|soir) Camille/");
   const p1 = (await api(page, "POST", "/api/projects", { code: "26-014", name: "Maison Martin", city: "Nantes", status: "chantier", description: "Extension bois de 45 m²." })).data;
   const p2 = (await api(page, "POST", "/api/projects", { code: "26-020", name: "Bureaux Erdre (confidentiel)", confidential: true })).data;
   await api(page, "POST", "/api/finance-entries", { project_id: p1.id, kind: "marche", label: "Marché GO", amount_ht: 34783, vat_rate: 20, entry_date: "2026-11-02", status: "valide" });
@@ -135,7 +135,7 @@ async function main() {
   await page.click("button[role=tab]:has-text('Collaborateur')");
   await page.fill("input[type=password]", "LeaPetit#2026");
   await page.click("form button.btn-primary");
-  await page.waitForSelector("text=Bonjour Léa");
+  await page.waitForSelector("text=/Bon(jour|soir) Léa/");
   check("Collaborateur : « Finances » absent de la navigation", (await page.locator("aside nav >> text=Finances").count()) === 0);
   r = await api(page, "GET", "/api/finance-entries");
   check("Collaborateur : finances refusées par le serveur (pas seulement masquées)", r.status === 403, String(r.status));
@@ -174,7 +174,7 @@ async function main() {
 
   // ---------------------------------------------------------- Administratrice : notifications, révocation
   await loginAs(page, "Administrateur", "camille@atelier-acces.fr", PASSWORD);
-  await page.waitForSelector("text=Bonjour Camille");
+  await page.waitForSelector("text=/Bon(jour|soir) Camille/");
   await page.click("button[aria-label^='Notifications']");
   await page.waitForSelector("text=vous a mentionné");
   check("Notifications : mention par Léa reçue", true);

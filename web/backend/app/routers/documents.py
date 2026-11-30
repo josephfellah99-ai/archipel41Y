@@ -103,14 +103,14 @@ def _after_new_version(db: Session, user: User, d: Document, previous: DocumentV
     rev = revision or _next_revision(d.revision)
     if rev:
         v.revision, d.revision = rev, rev
-    if previous.text and v.text:
+    if previous.sha256 == v.sha256:
+        v.change_summary = "Fichier identique à la version précédente (même empreinte SHA-256)."
+    elif previous.text and v.text:
         diff = [ln for ln in difflib.unified_diff(previous.text.splitlines(), v.text.splitlines(), lineterm="", n=0)
                 if not ln.startswith(("---", "+++", "@@"))]
         add, rem = len([x for x in diff if x.startswith("+")]), len([x for x in diff if x.startswith("-")])
         v.change_summary = (f"{add} ligne(s) ajoutée(s), {rem} supprimée(s) par rapport à la version {previous.number}."
                             if add or rem else f"Texte identique à la version {previous.number} (changement de mise en page ou d'image ?).")
-    elif previous.sha256 == v.sha256:
-        v.change_summary = "Fichier identique à la version précédente."
     else:
         v.change_summary = "Changements non détectables automatiquement (plan, image) : comparez visuellement."
     if d.status in ("valide", "diffuse", "a_corriger", "refuse"):
@@ -244,12 +244,31 @@ async def upload(request: Request, files: list[UploadFile] = File(...), project_
             finally:
                 tmp.unlink(missing_ok=True)
         for name, content in items:
+            dups = _duplicates(db, user, content)
             doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
                                           confidential=confidential, tags=tag_list)
             created.append(doc_out(db, doc))
-            report.append({"document_id": doc.id, "name": doc.name, **ex.to_dict(), **_advice(db, doc, ex.text)})
+            rep = {"document_id": doc.id, "name": doc.name, **ex.to_dict(), **_advice(db, doc, ex.text), "doublon_de": dups}
+            if dups:  # signalé, jamais bloqué ni fusionné : la décision reste à l'utilisateur
+                rep["warnings"] = list(rep.get("warnings") or []) + [
+                    f"Contenu identique à un document déjà présent : « {dups[0]['name']} »" + (f" et {len(dups) - 1} autre(s)" if len(dups) > 1 else "") + "."]
+            report.append(rep)
     db.commit()
     return {"documents": created, "extraction": report}
+
+
+def _duplicates(db: Session, user: User, content: bytes) -> list[dict]:
+    """Documents déjà présents (visibles de l'utilisateur) dont une version a exactement le même contenu (SHA-256)."""
+    import hashlib
+
+    from ..models import DocumentVersion
+
+    sha = hashlib.sha256(content).hexdigest()
+    ids = {r[0] for r in db.query(DocumentVersion.document_id).filter(DocumentVersion.sha256 == sha)}
+    if not ids:
+        return []
+    docs = scoped_query(db, Document, user).filter(Document.id.in_(ids)).limit(5).all()
+    return [{"id": d.id, "name": d.name, "project_id": d.project_id} for d in docs]
 
 
 @router.get("/search")
