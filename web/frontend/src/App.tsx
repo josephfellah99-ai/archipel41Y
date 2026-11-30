@@ -23,6 +23,7 @@ import HistoryPage from "./pages/History";
 import TerrainPage from "./pages/Terrain";
 import { MeetingsPage, PilotagePage, ReservesPage, TasksPage, TransmittalsPage } from "./pages/Coordination";
 import SharePortal from "./pages/SharePortal";
+import { CommercialPage, EconomicsPage, HonorairesPage, TimePage, WorkloadPage } from "./pages/Erp";
 
 /** Lien d'accès externe (#/partage/<jeton>) : affiché sans compte, avant toute connexion. */
 const shareToken = () => { const m = /^#\/partage\/([A-Za-z0-9_-]{20,})/.exec(window.location.hash); return m ? m[1] : null; };
@@ -53,6 +54,11 @@ export default function App() {
         <Route path="/transmissions" element={<TransmittalsPage />} />
         <Route path="/reserves" element={<ReservesPage />} />
         <Route path="/reunions" element={<MeetingsPage />} />
+        <Route path="/temps" element={<TimePage />} />
+        <Route path="/charge" element={<WorkloadPage />} />
+        <Route path="/commercial" element={<CommercialPage />} />
+        <Route path="/honoraires" element={<HonorairesPage />} />
+        <Route path="/pilotage-economique" element={<EconomicsPage />} />
         <Route path="/equipe" element={<TeamPage />} />
         <Route path="/historique" element={<HistoryPage />} />
         <Route path="/assistant" element={<AssistantPage />} />

@@ -10,11 +10,12 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, blobUrl, download } from "../lib/api";
-import { useApi, useApp } from "../lib/app";
+import { canModule, useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, OBS_STATUS_TONE, PRIORITY_TONE, TASK_STATUS_TONE, VALIDITY } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { Comments } from "../components/Comments";
 import { PdfPages } from "./Documents";
+import { QuickTimeModal } from "./Erp";
 
 const today = () => new Date().toISOString().slice(0, 10);
 function useLabels() { return useApi<any>("/api/coordination/labels").data; }
@@ -28,6 +29,7 @@ export function ActionForm({ initial, onClose, onSaved }: { initial: any; onClos
   const companies = useApi<any[]>("/api/companies");
   const [f, setF] = useState<any>({ priority: "normale", assignees: [], ...initial });
   const lots = useApi<any[]>(f.project_id ? `/api/lots?project_id=${f.project_id}` : null);
+  const phases = useApi<any>(f.project_id ? `/api/projects/${f.project_id}/phases` : null);
   const editing = !!f.id;
   const save = async () => {
     try {
@@ -35,7 +37,7 @@ export function ActionForm({ initial, onClose, onSaved }: { initial: any; onClos
         lot_id: f.lot_id || null, company_id: f.company_id || null, recipient: f.recipient || null, responsible_id: f.responsible_id || null,
         assignees: f.assignees || [], validator_id: f.validator_id || null, due_date: f.due_date || null, start_date: f.start_date || null,
         priority: f.priority, parent_id: f.parent_id || null, depends_on: f.depends_on || [], document_ids: f.document_ids || [],
-        source_kind: f.source_kind || null, source_id: f.source_id || null, source_label: f.source_label || null };
+        source_kind: f.source_kind || null, source_id: f.source_id || null, source_label: f.source_label || null, phase_code: f.phase_code || null };
       if (editing) { body.version = f.version; if (f.reason) body.reason = f.reason; }
       const r = editing ? await api.call("PUT", `/api/actions/${f.id}`, body) : await api.call("POST", "/api/actions", body);
       onSaved(r); onClose();
@@ -54,6 +56,7 @@ export function ActionForm({ initial, onClose, onSaved }: { initial: any; onClos
         <Field label="Résultat attendu" className="sm:col-span-2"><input className="input" value={f.expected_result || ""} onChange={(e) => setF({ ...f, expected_result: e.target.value })} /></Field>
         <Field label="Opération"><Select value={f.project_id || ""} onChange={(v) => setF({ ...f, project_id: v, lot_id: "" })} placeholder="— Agence —" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} /></Field>
         <Field label="Lot"><Select value={f.lot_id || ""} onChange={(v) => setF({ ...f, lot_id: v })} placeholder="—" options={(lots.data || []).map((l) => ({ value: l.id, label: `${l.code} ${l.name}` }))} /></Field>
+        <Field label="Phase de mission"><Select value={f.phase_code || ""} onChange={(v) => setF({ ...f, phase_code: v })} placeholder="—" options={(phases.data?.phases || []).filter((p: any) => p.enabled).map((p: any) => ({ value: p.code, label: `${p.code} – ${p.label}` }))} /></Field>
         <Field label="Responsable de l'exécution" hint="Une seule personne, clairement identifiée."><Select value={f.responsible_id || ""} onChange={(v) => setF({ ...f, responsible_id: v })} placeholder="— À attribuer —" options={uopts} /></Field>
         <Field label="Validateur du résultat" hint="Par défaut : le créateur de la tâche."><Select value={f.validator_id || ""} onChange={(v) => setF({ ...f, validator_id: v })} placeholder="— Créateur —" options={uopts} /></Field>
         <Field label="Collaborateurs associés" className="sm:col-span-2" group>
@@ -89,6 +92,7 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
   const [comment, setComment] = useState("");
   const [edit, setEdit] = useState(false);
   const [sub, setSub] = useState(false);
+  const [time, setTime] = useState(false);
   if (error) return <Modal open onClose={onClose} title="Tâche"><ErrorBox error={error} /></Modal>;
   if (!a) return <Modal open onClose={onClose} title="Tâche"><Spinner /></Modal>;
   const go = async (to: string, needs?: boolean) => {
@@ -138,7 +142,9 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
           <dt className="text-muted">Destinataire</dt><dd>{a.recipient || "—"}</dd>
           <dt className="text-muted">Échéance</dt><dd className={a.overdue ? "text-danger font-medium" : ""}>{dateFr(a.due_date)}</dd>
           {a.closed_at && <><dt className="text-muted">Clôturée</dt><dd>{dateTimeFr(a.closed_at)}</dd></>}
+          {a.phase_code && <><dt className="text-muted">Phase</dt><dd>{a.phase_code}</dd></>}
           {perms.write && <dd className="col-span-2 pt-2"><button className="btn-secondary py-1 w-full" onClick={() => setEdit(true)}>Modifier</button></dd>}
+          {canModule(perms, "temps", "write") && <dd className="col-span-2"><button className="btn-ghost py-1 w-full" onClick={() => setTime(true)}>Saisir du temps sur cette tâche</button></dd>}
         </dl>
       </div>}
       {tab === "sous" && <div>
@@ -149,6 +155,7 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
       {tab === "historique" && <ul className="space-y-1.5 text-xs">{a.history.map((h: any, i: number) => <li key={i}><b>{h.user}</b> · {dateTimeFr(h.at)} · {h.op}
         {h.changes && <span className="text-muted"> — {Object.entries(h.changes).map(([k, v]: any) => typeof v === "object" && v && "apres" in v ? `${k} : ${v.avant ?? "—"} → ${v.apres ?? "—"}` : `${k} : ${typeof v === "string" ? v : ""}`).join(" ; ")}</span>}</li>)}</ul>}
       {edit && <ActionForm initial={a} onClose={() => setEdit(false)} onSaved={() => { reload(); onChanged?.(); }} />}
+      {time && <QuickTimeModal initial={{ action_id: a.id, project_id: a.project_id }} onClose={() => setTime(false)} />}
       {sub && <ActionForm initial={{ parent_id: a.id, project_id: a.project_id, title: "" }} onClose={() => setSub(false)} onSaved={() => reload()} />}
     </Modal>
   );

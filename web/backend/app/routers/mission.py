@@ -106,7 +106,17 @@ def list_phases(pid: str, user: User = Depends(require("read")), db: Session = D
     doc_ids = {i for r in rows for dl in r.deliverables or [] for i in dl.get("document_ids") or []}
     docs = {x.id: {"id": x.id, "name": x.name, "status": x.status, "current_version": x.current_version, "revision": x.revision}
             for x in db.query(Document).filter(Document.id.in_(doc_ids), Document.deleted.is_(False))} if doc_ids else {}
-    return {"project_id": p.id, "current_phase": p.current_phase, "phases": [_phase_out(db, r, names, docs) for r in rows]}
+    from .timesheets import phase_hours
+
+    hours = phase_hours(db, p.id)
+    out = []
+    for r in rows:
+        d = _phase_out(db, r, names, docs)
+        h = hours.get(r.code)
+        d["spent_hours"] = round(h["spent"], 2) if h else 0
+        d["overrun"] = bool(d["planned_hours_total"] and d["spent_hours"] > d["planned_hours_total"])
+        out.append(d)
+    return {"project_id": p.id, "current_phase": p.current_phase, "phases": out}
 
 
 PHASE_FIELDS = {"label", "enabled", "folder", "responsible_id", "members", "start_date", "end_date", "milestones", "deliverables",

@@ -190,7 +190,7 @@ def build() -> Doc:
         rj = json.loads(rst.read_text(encoding="utf-8"))
         d.p(f"Restauration dans un environnement distinct (serveur A SQLite → serveur B PostgreSQL, autre clé secrète) : "
             f"{'données identiques' if rj['identique'] else 'ÉCARTS : ' + ', '.join(rj['ecarts'])} — documents et empreintes des fichiers, corbeille, devis, comparaison validée "
-            f"et versions, marchés, alertes, tâches, bordereaux et destinataires, réserves et leur historique ; journal : {rj['restauration']['journal']['entrees_verifiees']} entrée(s) vérifiée(s), intégrité "
+            f"et versions, marchés, alertes, tâches, bordereaux et destinataires, réserves et leur historique, phases, intervenants, honoraires, factures d'honoraires, temps, opportunités ; journal : {rj['restauration']['journal']['entrees_verifiees']} entrée(s) vérifiée(s), intégrité "
             f"{'confirmée' if rj['integrite_journal']['intact'] else 'en défaut'} après restauration.")
 
     d.part("Évolutions de la version 1.4 — flux documentaires, transmissions, tâches et réserves")
@@ -228,6 +228,32 @@ def build() -> Doc:
         "document, commentaire (→ visibilité « interne ») et notification (→ niveau « info ») conservés, descente vers 0005 puis remontée.")
     d.p("Tests : tests/backend/test_flux.py (scénarios A à E, tableau de bord, rappels, réglages, préférences de notification) ; tests/e2e/flux.cjs "
         "(les mêmes scénarios joués dans le navigateur, portail externe compris).")
+
+    d.part("Évolutions de la version 1.5 — ERP d'agence")
+    d.p("Évolution de l'existant (aucun module reconstruit) : l'opération reste la table <code>projects</code>, l'annuaire reste <code>clients</code> / "
+        "<code>companies</code>, la bibliothèque reste <code>documents</code>. Les nouveaux registres s'y rattachent par <code>project_id</code> ; ils héritent "
+        "de <code>SyncMixin</code> et figurent dans <code>SYNC_MODELS</code> (synchronisation, sauvegarde, historique).")
+    d.table(["Domaine", "Tables", "Services et routes"], [
+        ["Socle de l'opération", "mission_phases, project_parties ; users.position, skills, weekly_hours ; companies.category ; clients.status",
+         "services/mission.py (catalogue ARCHIPEL 41, reprise de la liste historique, identifiants uuid5 projet+code) ; routers/mission.py : /api/mission/meta|catalog, "
+         "/api/projects/{id}/phases (ajout, ordre), /api/mission-phases/{id} (+ /validate), /api/projects/{id}/parties, /api/project-parties/{id}"],
+        ["Honoraires et facturation", "fee_contracts, fee_contract_lines, fee_amendments, fee_billing_items, fee_invoices (unique agence+numéro), fee_payments, cost_rates, external_costs",
+         "services/fees.py (montants calculés, numérotation, synthèse) ; routers/fees.py : /api/projects/{id}/fees, /api/fee-contracts (+ /sign, /close, /amendments, "
+         "/billing-plan, /propose), /api/fee-amendments/{id}/sign|cancel, /api/fee-invoices (+ /issue, /credit, /payments, /pdf), /api/cost-rates, /api/external-costs, /api/fees/settings"],
+        ["Temps et charge", "time_entries, absences ; actions.phase_code, tasks.phase_code",
+         "routers/timesheets.py : /api/time-entries (+ /week, /submit, /validate), /api/projects/{id}/production, /api/workload, /api/absences"],
+        ["Pilotage économique", "— (calculs sur les tables ci-dessus)", "routers/economics.py : /api/projects/{id}/economie (+ /synthese), /api/economie/overview ; 7 règles d'alerte sourcées"],
+        ["Commercial", "opportunities, fee_proposals", "routers/commercial.py : /api/opportunities (+ /proposals, /convert), /api/fee-proposals/{id}/send|accept|refuse"],
+        ["IA", "—", "ai/document_analysis/fee_extract.py : lecture d'un contrat d'honoraires (phases, montants, total, taux, coût des travaux) avec extraits ; proposition seulement"],
+    ], [16, 36, 48])
+    d.p("Droits : modules <b>commercial</b>, <b>honoraires</b>, <b>temps</b>, <b>couts</b> (MODULE_ROLE_DEFAULTS : gestionnaire complet sur commercial et "
+        "honoraires, collaborateur en modification sur temps, coûts fermés à tous sauf l'administrateur). Signature d'un contrat ou d'un avenant, émission "
+        "d'une facture ou d'un avoir : gestion complète du module Honoraires. Tableau économique d'une opération : équipe de l'opération, module couts ou "
+        "administrateur ; coûts agrégés, jamais de coût horaire individuel. Émission refusée sur un poste synchronisé (numérotation continue garantie par le serveur).")
+    d.p("Migrations <b>0007</b> (phases, intervenants, profil, catégorie ; reprise des phases depuis la liste historique, qui n'est pas modifiée) et <b>0008</b> "
+        "(honoraires, facturation, coûts, temps, absences, commercial ; colonnes phase_code et clients.status) : ajouts uniquement, vérifiées sous SQLite et "
+        "PostgreSQL sur des bases 1.3 et 1.4 avec données (sauvegarde préalable, aucun écart modèle / base, descente et remontée).")
+    d.p("Tests : tests/backend/test_erp_socle.py, test_erp_honoraires.py, test_erp_temps_pilotage.py ; tests/e2e/erp.cjs (parcours complet dans le navigateur).")
 
     d.part("Tests et résultats")
     rows = []

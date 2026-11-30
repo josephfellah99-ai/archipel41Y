@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 1.5.0 – 30/11/2026
+ERP d'agence : mission, honoraires, facturation, temps, charge, pilotage économique, commercial — intégrés à l'existant.
+- Opération : phases de mission en table (catalogue de l'agence dans l'ordre de l'arborescence ARCHIPEL 41, modifiable ;
+  responsable, collaborateurs et heures prévues, dates, livrables reliés aux documents, budget, avancement, validation tracée) ;
+  intervenants reliés à l'annuaire (mandataire, cotraitants, BET, contrôle, SPS…) ; catégorie des organisations.
+- Honoraires : contrat (forfait, pourcentage, régie, mixte) ventilé par phase et intervenant, figé à la signature ; avenants
+  sans écrasement de l'initial ; échéancier ; factures et avoirs d'honoraires numérotés (série continue), PDF conservé,
+  encaissements ; coûts externes ; lecture d'un contrat en proposition sourcée.
+- Temps : saisie manuelle, feuille hebdomadaire ou depuis une tâche ; validation par le responsable de phase (jamais par
+  l'auteur) ; prévu / réel par phase ; charge par collaborateur avec capacité et absences validées.
+- Pilotage : tableau économique par opération et pour l'agence (honoraires, facturé, encaissé, coûts interne et externe,
+  marge), sept alertes sourcées, notification quotidienne regroupée ; synthèse économique proposée.
+- Commercial : prospects, opportunités, propositions d'honoraires versionnées, transformation unique en opération et contrat.
+- Collaborateurs : niveau de responsabilité, compétences, capacité (sans effet sur les droits) ; modules de droits Commercial,
+  Honoraires, Temps, Coûts et rentabilité ; coûts horaires datés et confidentiels.
+- Navigation par espaces (Opérations, Production, Collaborateurs, Commercial, Finances, Documents, Pilotage), adresses inchangées.
+- Migrations 0007 et 0008 (ajouts, sauvegarde préalable, réversibles), vérifiées sous SQLite et PostgreSQL.
+
 ## 1.4.0 – 30/11/2026
 Flux documentaires, transmissions, tâches et suivi des réserves : un système relié, du document à la levée de réserve.
 - Circuit documentaire : 13 statuts (travail → archivé) distincts des statuts de tâche ; décisions (validé, refusé, diffusé,

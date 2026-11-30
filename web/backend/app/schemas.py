@@ -117,6 +117,7 @@ class Participant(BaseModel):
 
 # ---------------------------------------------------------------- Clients
 class ClientIn(Strict):
+    status: Literal["client", "prospect"] = "client"
     name: str = Field(min_length=1, max_length=200)
     kind: Literal["particulier", "entreprise", "collectivite", "promoteur"] = "particulier"
     email: EmailStr | None = None
@@ -259,6 +260,7 @@ class TaskIn(Strict):
     baseline_start: date | None = None
     baseline_end: date | None = None
     notes: str | None = None
+    phase_code: str | None = Field(None, max_length=20)
 
     @field_validator("activity")
     @classmethod

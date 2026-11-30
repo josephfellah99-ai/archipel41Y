@@ -12,6 +12,7 @@ const SUITES = [
   ["terrain.cjs", "terrain et cartographie"], ["documents.cjs", "bibliothèque documentaire, visionneuses, annotations, aide"],
   ["audit.cjs", "audit : nature des pièces, finances, comparaison validée, corbeille, sessions, double authentification"],
   ["flux.cjs", "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)"],
+  ["erp.cjs", "ERP d'agence : phases, intervenants, honoraires et facturation, temps, économie, commercial"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

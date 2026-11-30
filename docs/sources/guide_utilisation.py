@@ -500,6 +500,61 @@ def build() -> Doc:
     d.img("117_reglages_coordination", "Réglages de coordination.")
     d.raw("</div>")
 
+    d.part("Nouveautés de la version 1.5 — gestion de l'agence")
+    d.p("Archipel41 gère désormais aussi l'économie de l'agence : mission et phases, intervenants, honoraires, facturation, temps passés, charge, "
+        "pilotage et commercial. Tout se rattache à l'opération : rien n'est à ressaisir d'un module à l'autre. Le menu est regroupé en espaces : "
+        "Opérations, Production, Collaborateurs, Commercial, Finances, Documents, Pilotage et analyse.")
+    d.img("136_tableau_de_bord_erp", "Tableau de bord : navigation par espaces et bloc Économie.")
+    d.sec("Mission et phases d'une opération")
+    d.steps("Ouvrez l'opération, onglet <b>Mission et phases</b> : les phases suivent l'ordre de l'arborescence ARCHIPEL 41 (DIAG, ESQ, APS, APD, PC, PRO, DCE, ACT, VISA, DET, AOR…).",
+            "Activez ou désactivez une phase, changez l'ordre (flèches), ajoutez une phase du catalogue ou une phase propre à l'opération.",
+            "Dépliez une phase : responsable, collaborateurs et heures prévues, dates, budget d'honoraires, prestations, livrables reliés aux documents.",
+            "<b>Valider la phase</b> (personnes habilitées) : décision tracée ; un livrable non remis est signalé avant confirmation ; « Rouvrir » demande un motif.")
+    d.img("120_phase_detail", "Détail d'une phase : responsable, collaborateurs, heures prévues, budget, livrables.")
+    d.note("Une personne affectée à une phase rejoint l'équipe du projet et reçoit une notification. Le catalogue des phases se modifie dans "
+           "Paramètres › Missions et phases (administrateur) ; il ne change jamais une opération existante.")
+    d.sec("Intervenants")
+    d.p("Onglet <b>Intervenants</b> : mandataire (un seul), cotraitants, BET, contrôleur technique, SPS, OPC… choisis dans l'annuaire (ou hors annuaire), "
+        "avec leur interlocuteur, leur mission et leur part d'honoraires. Le maître d'ouvrage de la fiche projet apparaît sans être recopié.")
+    d.img("122_intervenants", "Intervenants de l'opération.")
+    d.sec("Honoraires et facturation")
+    d.steps("Onglet <b>Honoraires</b> › <b>Contrat</b> : intitulé, mode (forfait, pourcentage, régie), ventilation par phase et par intervenant ; ou <b>Lire un contrat</b> pour une proposition tirée du document (extraits cités).",
+            "<b>Enregistrer la signature</b> : le montant initial est figé ; les budgets de phase encore vides reçoivent la part de l'agence.",
+            "<b>Avenant</b> : variations positives ou négatives par phase ; une fois signé, il s'ajoute au montant actuel — l'initial ne change jamais.",
+            "<b>Proposer depuis les phases</b> crée l'échéancier ; <b>Facturer</b> une échéance prépare une facture (brouillon, aperçu PDF).",
+            "<b>Émettre</b> (personnes habilitées) attribue le numéro définitif, fige les mentions, range le PDF dans les documents de l'opération ; puis <b>Encaissement</b> ou <b>Avoir</b>.")
+    d.img("125_contrat_honoraires", "Contrat d'honoraires ventilé par phase et par intervenant.")
+    d.img("126_honoraires_operation", "Honoraires d'une opération : actuel, facturé, encaissé, reste à facturer, factures.")
+    d.note("Avant la première facture réelle, complétez Paramètres › Agence (SIRET, adresse) et Paramètres › Facturation (forme juridique, TVA intracommunautaire, "
+           "IBAN, mentions). Une facture émise ne se modifie ni ne se supprime : on l'annule par un avoir. Les factures s'émettent sur le serveur de l'agence.", "Important")
+    d.sec("Temps passés")
+    d.steps("<b>Production › Temps passés › Ma semaine</b> : une ligne par opération et phase (ou activité interne), une case par jour.",
+            "<b>Soumettre à validation</b> : le responsable de chaque phase est prévenu ; il valide ou refuse (motif) dans l'onglet <b>À valider</b>.",
+            "Depuis une tâche : <b>Saisir du temps sur cette tâche</b> reprend l'opération et la phase.")
+    d.raw('<div class="grid2">')
+    d.img("127_feuille_de_temps", "Feuille de temps de la semaine.")
+    d.img("128_temps_a_valider", "Temps à valider par le responsable de phase.")
+    d.raw("</div>")
+    d.img("129_temps_operation", "Temps prévus et passés d'une opération, par phase.")
+    d.sec("Charge et absences")
+    d.p("<b>Collaborateurs › Charge et absences</b> : pour chaque personne, capacité (horaire hebdomadaire moins les absences validées), heures prévues sur les phases "
+        "et heures saisies ; une surcharge est signalée. Les congés se demandent dans Temps passés › Absences et se valident par la direction.")
+    d.img("132_charge", "Charge des collaborateurs sur quatre semaines.")
+    d.sec("Économie et pilotage")
+    d.p("Onglet <b>Économie</b> d'une opération (équipe de l'opération et personnes habilitées) : honoraires de l'agence, facturé, encaissé, temps, coût interne "
+        "(heures × coût horaire en vigueur), coûts externes, marge prévisionnelle, alertes avec leur source, et une <b>synthèse proposée</b> à relire. "
+        "<b>Pilotage et analyse</b> rassemble toutes les opérations et les alertes : dépassement de temps, opération déficitaire, retard de facturation, "
+        "facture impayée, honoraires insuffisants, échéance contractuelle, surcharge d'équipe.")
+    d.img("130_economie_operation", "Tableau économique d'une opération.")
+    d.img("131_pilotage_economique", "Pilotage et analyse de l'agence.")
+    d.note("Les coûts horaires individuels (Paramètres › Coûts horaires) ne sont visibles que des personnes autorisées ; les autres voient des coûts agrégés.")
+    d.sec("Commercial")
+    d.steps("<b>Commercial › Opportunité</b> : client ou nouveau prospect, origine, honoraires estimés, probabilité.",
+            "<b>Proposition d'honoraires</b> par phase ; marquez-la <b>Transmise</b> (l'application n'envoie rien), puis <b>Acceptée</b> ou <b>Refusée</b>.",
+            "Affaire gagnée : <b>Créer l'opération</b> reprend le client, les phases de la proposition et un contrat d'honoraires en brouillon.")
+    d.img("133_commercial_proposition", "Opportunité et propositions versionnées.")
+    d.img("134_operation_issue_du_commercial", "Opération créée depuis l'affaire gagnée : contrat brouillon repris de la proposition.")
+
     d.part("Questions fréquentes")
     d.table(["Question", "Réponse"], [
         ["Une prestation n'apparaît pas dans un devis : est-elle exclue ?", "Non. Elle est « non renseignée » : demandez à l'entreprise de préciser. Seule une mention expresse rend un poste « non inclus »."],

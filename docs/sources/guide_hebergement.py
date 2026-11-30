@@ -1,7 +1,7 @@
 """GUIDE D'HÉBERGEMENT ET DE TEST D'ARCHIPEL41 – pas à pas, à partir des fichiers livrés."""
 from layout import Doc
 
-V = "1.4.0"
+V = "1.5.0"
 
 
 VERIFIED = ("Avant livraison, le script d'installation a été exécuté : il produit un fichier .env complet (mot de passe de base de 32 caractères "
@@ -209,6 +209,9 @@ def build(server_verified: str = VERIFIED) -> Doc:
            "des données existantes (copie préalable automatique). Les liens externes (bordereaux, espaces entreprises) ont la forme "
            "<code>https://votre-domaine/#/partage/…</code> : ils ne fonctionnent que si le serveur est joignable depuis Internet (version hébergée). "
            "Aucun courriel n'est envoyé par l'application : l'agence transmet ces liens elle-même.", "Mise à jour vers la 1.4")
+    d.note("Passage à la version 1.5 : les migrations 0007 et 0008 ajoutent les phases de mission, intervenants, honoraires, factures d'honoraires, "
+           "temps passés, absences et opportunités (copie préalable automatique ; données existantes conservées). Les factures d'honoraires sont émises "
+           "sur le serveur de l'agence (numérotation continue) ; un poste Windows synchronisé prépare les brouillons.", "Mise à jour vers la 1.5")
 
     # ------------------------------------------------------------------ D
     d.part("En cas de problème")

@@ -5,6 +5,24 @@ import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, timeFr } from "../lib/format";
 import { CoordinationPanel } from "./Coordination";
+import { eur as eurFmt } from "../lib/format";
+
+/** Économie de l'agence (opérations visibles à ce titre : équipe ou module « Coûts et rentabilité »). */
+function AgencyEconomy() {
+  const { data } = useApi<any>("/api/economie/overview");
+  if (!data || !data.rows.length) return null;
+  const t = data.totals;
+  const urgent = data.alerts.filter((a: any) => a.level === "urgent").length;
+  return (
+    <Card title="Économie" actions={<Link to="/pilotage-economique" className="text-xs text-sage">Pilotage et analyse</Link>}>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <Stat label="Honoraires (part agence)" value={eurFmt(t.honoraires_agence_ht, 0)} /><Stat label="Facturé HT" value={eurFmt(t.facture_ht, 0)} tone="info" />
+        <Stat label="Créances TTC" value={eurFmt(t.creances_ttc, 0)} tone="danger" /><Stat label="Marge prévisionnelle" value={eurFmt(t.marge_prev, 0)} tone={t.marge_prev < 0 ? "danger" : "ok"} />
+        <Stat label="Alertes" value={data.alerts.length} hint={urgent ? `${urgent} urgente(s)` : undefined} tone={urgent ? "danger" : "warn"} />
+      </div>
+    </Card>
+  );
+}
 import { Card, Empty, ErrorBox, Markdown, PageHeader, Progress, Select, Spinner, Stat } from "../components/ui";
 
 const ACTIONS: Record<string, string> = { create: "a créé", update: "a modifié", delete: "a supprimé", validate: "a validé", new_version: "a ajouté une version de" };
@@ -96,6 +114,7 @@ export default function Dashboard() {
             <Stat label="Tâches prioritaires" value={data.kpis.taches_prioritaires} icon={<ListTodo size={18} />} tone="warn" />
             <Stat label="Alertes" value={data.kpis.alertes} icon={<AlertTriangle size={18} />} tone="danger" />
           </div>
+          <AgencyEconomy />
           <Card title="Coordination : à faire, à valider, en attente" actions={<span className="flex gap-3 text-xs"><Link to="/taches" className="text-sage">Tâches</Link><Link to="/transmissions" className="text-sage">Transmissions</Link><Link to="/pilotage" className="text-sage">Pilotage</Link></span>}>
             <CoordinationPanel projectId={pid || null} />
           </Card>

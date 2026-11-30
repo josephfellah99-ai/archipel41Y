@@ -1,5 +1,7 @@
 import { CoordinationPanel } from "./Coordination";
 import { MissionPhases, PartiesPanel } from "./Mission";
+import { EconomicsPanel, FeesPanel, ProductionPanel } from "./Erp";
+import { canModule } from "../lib/app";
 import { FolderKanban, Plus, Trash2, Save, AlertTriangle, Lock, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -310,7 +312,9 @@ export function ProjectDetail() {
         <div className="card p-4"><div className="text-xs text-muted">Échéance</div><div className="text-sm font-medium mt-1">{dateFr(p.start_date)} → {dateFr(p.end_date)}</div></div>
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[
-        { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "mission", label: "Mission et phases" }, { id: "intervenants", label: "Intervenants" }, { id: "lots", label: `Lots (${data.lots.length})` },
+        { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "mission", label: "Mission et phases" }, { id: "intervenants", label: "Intervenants" },
+        ...(canModule(perms, "honoraires") ? [{ id: "honoraires", label: "Honoraires" }] : []), ...(canModule(perms, "temps") ? [{ id: "temps", label: "Temps" }] : []),
+        { id: "economie", label: "Économie" }, { id: "lots", label: `Lots (${data.lots.length})` },
         { id: "terrain", label: "Terrain" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "incidents", label: `Incidents (${data.incidents.length})` },
         { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "coordination", label: "Coordination" }, { id: "echanges", label: "Échanges" }]} />
       {tab === "synthese" && form && (
@@ -326,6 +330,9 @@ export function ProjectDetail() {
         <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
       {tab === "mission" && <MissionPhases projectId={p.id} />}
       {tab === "intervenants" && <PartiesPanel projectId={p.id} />}
+      {tab === "honoraires" && <FeesPanel projectId={p.id} />}
+      {tab === "temps" && <ProductionPanel projectId={p.id} />}
+      {tab === "economie" && <EconomicsPanel projectId={p.id} />}
       {tab === "lots" && <Lots projectId={p.id} companies={companies.data || []} />}
       {tab === "terrain" && <Terrain project={p} onSave={save} canEdit={perms.write} />}
       {tab === "equipe" && <Team project={p} users={users.data || []} onSave={save} canEdit={perms.write} />}

@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
-from .routers import agenda, assistant, auth, calendar, collab, coordination, documents, entities, geo, guest, history, insights, mission, planning, quotes, reports, system, urbanisme  # noqa: E402
+from .routers import agenda, assistant, auth, calendar, collab, commercial, coordination, documents, economics, entities, fees, geo, guest, history, insights, mission, planning, quotes, reports, system, timesheets, urbanisme  # noqa: E402
 
 log = logging.getLogger("archipel41")
 
@@ -135,7 +135,8 @@ def create_app(migrate: bool = True) -> FastAPI:
         run_migrations()
     app = FastAPI(title="Archipel41 API", version=APP_VERSION,
                   description="API REST d'Archipel41 – gestion intelligente d'une agence d'architecture.",
-                  docs_url="/api/docs", redoc_url="/api/redoc", openapi_url="/api/openapi.json")
+                  docs_url="/api/docs" if s.api_docs else None, redoc_url="/api/redoc" if s.api_docs else None,
+                  openapi_url="/api/openapi.json" if s.api_docs else None)
     app.add_middleware(SecurityHeaders)
     if s.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in s.cors_origins.split(",")],
@@ -195,7 +196,7 @@ def create_app(migrate: bool = True) -> FastAPI:
 
     # Les routes spécifiques précèdent les routes CRUD génériques (/{id})
     for r in (auth.router, guest.router, collab.router, history.router, calendar.router, geo.router, documents.router, quotes.router, agenda.router, planning.router, urbanisme.router,
-              assistant.router, insights.router, reports.router, system.router, coordination.router, coordination.public, mission.router, entities.extra, *entities.routers):
+              assistant.router, insights.router, reports.router, system.router, coordination.router, coordination.public, mission.router, fees.router, timesheets.router, economics.router, commercial.router, entities.extra, *entities.routers):
         app.include_router(r)
 
     dist = Path(s.frontend_dist)

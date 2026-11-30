@@ -86,6 +86,13 @@ def snapshot(c, h, pid):
                              for t in ok(c.get("/api/transmittals", params={"project_id": pid}, headers=h))),
         "reserves": sorted((o["ref"], o["kind"], o["status"], len(ok(c.get(f"/api/observations/{o['id']}", headers=h))["events"]))
                            for o in ok(c.get("/api/observations", params={"project_id": pid}, headers=h))),
+        # 1.5 : ERP (phases, intervenants, honoraires, factures, temps, commercial)
+        "phases": [(x["code"], x["enabled"], x["budget_ht"], x["spent_hours"]) for x in ok(c.get(f"/api/projects/{pid}/phases", headers=h))["phases"]],
+        "intervenants": sorted((x["role"], x["name"]) for x in ok(c.get(f"/api/projects/{pid}/parties", headers=h))["parties"]),
+        "honoraires": {k: v for k, v in ok(c.get(f"/api/projects/{pid}/fees", headers=h))["summary"].items() if isinstance(v, (int, float))},
+        "factures": sorted((i["number"], i["status"], i["amount_ttc"]) for i in ok(c.get(f"/api/projects/{pid}/fees", headers=h))["invoices"]),
+        "temps": sorted((e["work_date"], e["minutes"], e["status"]) for e in ok(c.get("/api/time-entries", params={"project_id": pid}, headers=h))),
+        "opportunites": sorted((o["title"], o["stage"]) for o in ok(c.get("/api/opportunities", headers=h))["rows"]),
     }
 
 
@@ -124,6 +131,19 @@ def main():
                                              "items": [{"document_id": d["id"], "purpose": "information"}], "recipients": [{"name": "BET Structure"}]}, headers=h), 201)
         o = ok(A.post("/api/observations", json={"project_id": p["id"], "title": "Fissure enduit", "observed_at": "2026-11-20"}, headers=h), 201)
         ok(A.put(f"/api/observations/{o['id']}", json={"kind": "reserve", "reason": "Défaut d'exécution", "version": o["version"]}, headers=h))
+        # ERP 1.5 : contrat signé, avenant, facture émise et payée, temps saisis, opportunité
+        ok(A.put("/api/agency", json={"siret": "12345678900011", "address": "1 rue de l'Exemple"}, headers=h))
+        bet = ok(A.post("/api/companies", json={"name": "BET Test", "category": "bet"}, headers=h), 201)
+        ok(A.post(f"/api/projects/{p['id']}/parties", json={"org_kind": "company", "org_id": bet["id"], "role": "bet_structure", "share_percent": 15}, headers=h), 201)
+        k = ok(A.post("/api/fee-contracts", json={"project_id": p["id"], "title": "Contrat MOE", "lines": [{"phase_code": "ESQ", "amount_ht": 5000}, {"phase_code": "PRO", "amount_ht": 15000}]}, headers=h), 201)
+        ok(A.post(f"/api/fee-contracts/{k['id']}/sign", json={}, headers=h))
+        av = ok(A.post(f"/api/fee-contracts/{k['id']}/amendments", json={"title": "Avenant 1", "lines": [{"phase_code": "PRO", "amount_ht": 2000}]}, headers=h), 201)
+        ok(A.post(f"/api/fee-amendments/{av['id']}/sign", json={}, headers=h))
+        inv = ok(A.post("/api/fee-invoices", json={"project_id": p["id"], "contract_id": k["id"], "lines": [{"phase_code": "ESQ", "amount_ht": 5000}]}, headers=h), 201)
+        inv = ok(A.post(f"/api/fee-invoices/{inv['id']}/issue", json={"force": True}, headers=h))
+        ok(A.post(f"/api/fee-invoices/{inv['id']}/payments", json={"amount_ttc": 6000}, headers=h), 201)
+        ok(A.post("/api/time-entries", json={"project_id": p["id"], "phase_code": "PRO", "hours": "3,5"}, headers=h), 201)
+        ok(A.post("/api/opportunities", json={"title": "Affaire test", "estimated_fees_ht": 10000}, headers=h), 201)
         before = snapshot(A, h, p["id"])
         hist_before = ok(A.get("/api/history/activity", params={"limit": 200}, headers=h))["total"]
         b = ok(A.post("/api/backups", headers=h))

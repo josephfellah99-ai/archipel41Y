@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, FolderKanban, CalendarDays, GanttChartSquare, Map, Sparkles, Files, Users, Wallet, FileText,
   Settings, Search, Moon, Sun, LogOut, Menu, X, Wifi, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, HardHat, Scale, History,
-  Contact, CheckCheck, HelpCircle, BookOpen, ListChecks, Send, ShieldAlert, Users2, Gauge,
+  Contact, CheckCheck, HelpCircle, BookOpen, ListChecks, Send, ShieldAlert, Users2, Gauge, Timer, Handshake, Landmark, LineChart,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -17,18 +17,23 @@ type NavItem = { to: string; label: string; icon: any; n?: string; module?: stri
  *  (le serveur applique de toute façon les mêmes contrôles). */
 export const NAV: NavItem[] = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard, n: "01" },
-  { to: "/projets", label: "Projets", icon: FolderKanban, n: "02", module: "projets", sub: [{ to: "/annuaire", label: "Clients et entreprises", icon: Contact, module: "annuaire" }] },
-  { to: "/chantiers", label: "Chantiers", icon: HardHat, n: "03", module: "projets", sub: [{ to: "/reserves", label: "Observations et réserves", icon: ShieldAlert, module: "projets" },
-    { to: "/reunions", label: "Réunions et comptes rendus", icon: Users2, module: "projets" }, { to: "/planning", label: "Planning et météo", icon: GanttChartSquare, module: "planning" }] },
-  { to: "/taches", label: "Tâches", icon: ListChecks, n: "04", module: "planning", sub: [{ to: "/pilotage", label: "Pilotage de l'agence", icon: Gauge, module: "planning" }] },
-  { to: "/devis", label: "Comparateur", icon: Scale, n: "05", module: "devis" },
-  { to: "/documents", label: "Documents", icon: Files, n: "06", module: "documents", sub: [{ to: "/transmissions", label: "Transmissions", icon: Send, module: "documents" }, { to: "/rapports", label: "Rapports", icon: FileText, module: "rapports" }] },
-  { to: "/terrain", label: "Terrain et cartographie", icon: Map, n: "07", module: "terrain" },
-  { to: "/agenda", label: "Agenda", icon: CalendarDays, n: "08", module: "agenda" },
-  { to: "/equipe", label: "Équipe", icon: Users, n: "09", module: "equipe" },
-  { to: "/finances", label: "Finances", icon: Wallet, n: "10", module: "finances" },
-  { to: "/assistant", label: "Assistant IA", icon: Sparkles, n: "11", module: "assistant" },
-  { to: "/historique", label: "Historique et activité", icon: History, n: "12" },
+  { to: "/projets", label: "Opérations", icon: FolderKanban, n: "02", module: "projets", sub: [
+    { to: "/chantiers", label: "Chantiers", icon: HardHat, module: "projets" }, { to: "/reserves", label: "Observations et réserves", icon: ShieldAlert, module: "projets" },
+    { to: "/reunions", label: "Réunions et comptes rendus", icon: Users2, module: "projets" }, { to: "/terrain", label: "Terrain et cartographie", icon: Map, module: "terrain" },
+    { to: "/annuaire", label: "Clients et partenaires", icon: Contact, module: "annuaire" }] },
+  { to: "/taches", label: "Production", icon: ListChecks, n: "03", module: "planning", sub: [
+    { to: "/temps", label: "Temps passés", icon: Timer, module: "temps" }, { to: "/planning", label: "Planning et météo", icon: GanttChartSquare, module: "planning" },
+    { to: "/agenda", label: "Agenda", icon: CalendarDays, module: "agenda" }] },
+  { to: "/equipe", label: "Collaborateurs", icon: Users, n: "04", module: "equipe", sub: [
+    { to: "/charge", label: "Charge et absences", icon: Gauge, module: "temps" }] },
+  { to: "/commercial", label: "Commercial", icon: Handshake, n: "05", module: "commercial" },
+  { to: "/honoraires", label: "Finances", icon: Wallet, n: "06", module: "honoraires", sub: [
+    { to: "/finances", label: "Finances des travaux", icon: Landmark, module: "finances" }, { to: "/devis", label: "Comparateur de devis", icon: Scale, module: "devis" }] },
+  { to: "/documents", label: "Documents", icon: Files, n: "07", module: "documents", sub: [
+    { to: "/transmissions", label: "Transmissions", icon: Send, module: "documents" }, { to: "/rapports", label: "Rapports", icon: FileText, module: "rapports" }] },
+  { to: "/pilotage-economique", label: "Pilotage et analyse", icon: LineChart, n: "08", sub: [
+    { to: "/pilotage", label: "Pilotage de la coordination", icon: Gauge, module: "planning" }, { to: "/assistant", label: "Assistant IA", icon: Sparkles, module: "assistant" },
+    { to: "/historique", label: "Historique et activité", icon: History }] },
 ];
 const visible = (n: NavItem, p: Perms) => (!n.module || canModule(p, n.module)) && (!n.admin || p.admin);
 
@@ -242,7 +247,13 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </div>
       <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-2 space-y-0.5">
-        {NAV.filter((n) => visible(n, perms)).map((n) => (
+        {NAV.map((n) => {
+          // un espace s'affiche si l'on a accès à son entrée ou à l'une de ses sous-entrées
+          const subs = (n.sub || []).filter((x) => visible(x, perms));
+          if (visible(n, perms)) return { ...n, sub: subs };
+          // sans accès à l'espace lui-même : la sous-entrée accessible apparaît sous son propre nom (jamais un intitulé trompeur)
+          return subs.length ? { ...subs[0], n: n.n, sub: subs.slice(1) } : null;
+        }).filter(Boolean).map((n: any) => (
           <div key={n.to}>
             <NavLink to={n.to} end={n.to === "/"} onClick={() => setMobile(false)}
               className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
@@ -250,7 +261,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="flex-1 truncate">{n.label}</span>
               <span className="text-[10px] opacity-50 tabular-nums">{n.n}</span>
             </NavLink>
-            {n.sub?.filter((x) => visible(x, perms)).map((x) => (
+            {n.sub?.map((x: NavItem) => (
               <NavLink key={x.to} to={x.to} onClick={() => setMobile(false)}
                 className={({ isActive }) => `flex items-center gap-2.5 rounded-lg pl-9 pr-3 py-1.5 text-[13px] transition ${isActive ? "text-forest font-medium bg-forest/10" : "text-muted hover:text-ink hover:bg-sunken"}`}>
                 <x.icon size={14} strokeWidth={1.8} /><span className="truncate">{x.label}</span>
@@ -261,7 +272,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="p-3 border-t border-line space-y-0.5">
         <NavLink to="/parametres" onClick={() => setMobile(false)}
           className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
-          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] opacity-50 tabular-nums">13</span>
+          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] opacity-50 tabular-nums">09</span>
         </NavLink>
         <div className="flex items-center gap-2.5 px-3 py-2">
           <div className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#718578" }}>

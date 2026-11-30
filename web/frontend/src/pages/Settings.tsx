@@ -2,6 +2,8 @@ import { Settings as Cog, Plus, Save, Plug, Download, Upload, RefreshCw, ShieldC
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MissionCatalogTab } from "./Mission";
+import { BillingSettingsTab, CostRatesTab } from "./Erp";
+import { canModule } from "../lib/app";
 import { api, conflictItems, download, dropConflict, flushOutbox, outboxItems } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
@@ -469,7 +471,8 @@ export default function SettingsPage() {
   const [tab, setTab] = useState(params.get("onglet") || (perms.admin ? "agence" : "compte"));
   const tabs = [
     ...(perms.admin ? [{ id: "agence", label: "Agence" }] : []), { id: "utilisateurs", label: "Utilisateurs et permissions" },
-    ...(perms.admin ? [{ id: "ia", label: "Intelligence artificielle" }, { id: "meteo", label: "Météo" }, { id: "urbanisme", label: "Urbanisme" }, { id: "coordination", label: "Coordination" }, { id: "missions", label: "Missions et phases" }] : []),
+    ...(perms.admin ? [{ id: "ia", label: "Intelligence artificielle" }, { id: "meteo", label: "Météo" }, { id: "urbanisme", label: "Urbanisme" }, { id: "coordination", label: "Coordination" }, { id: "missions", label: "Missions et phases" }, { id: "facturation", label: "Facturation" }] : []),
+    ...(canModule(perms, "couts") ? [{ id: "couts", label: "Coûts horaires" }] : []),
     { id: "agendas", label: "Agendas externes" }, { id: "sync", label: "Synchronisation" }, ...(perms.admin ? [{ id: "sauvegardes", label: "Sauvegardes" }, { id: "journal", label: "Journal" }] : []),
     { id: "compte", label: "Mon compte" }, { id: "systeme", label: "Système" },
   ];
@@ -479,7 +482,7 @@ export default function SettingsPage() {
       <Tabs value={tab} onChange={setTab} tabs={tabs} />
       {tab === "agence" && <AgencyTab />}{tab === "utilisateurs" && <UsersTab />}{tab === "ia" && <AITab />}
       {tab === "meteo" && <ServiceTab k="weather" />}{tab === "urbanisme" && <ServiceTab k="urbanisme" />}{tab === "sync" && <SyncTab />}{tab === "agendas" && <CalendarTab />}
-      {tab === "sauvegardes" && <BackupTab />}{tab === "journal" && <AuditTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}{tab === "coordination" && <CoordinationTab />}{tab === "missions" && <MissionCatalogTab />}
+      {tab === "sauvegardes" && <BackupTab />}{tab === "journal" && <AuditTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}{tab === "coordination" && <CoordinationTab />}{tab === "missions" && <MissionCatalogTab />}{tab === "facturation" && <BillingSettingsTab />}{tab === "couts" && <CostRatesTab />}
     </div>
   );
 }

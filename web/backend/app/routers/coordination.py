@@ -101,7 +101,7 @@ def action_out(db: Session, a: Action, names: dict | None = None, companies: dic
 
 ACTION_FIELDS = {"title", "description", "expected_result", "result", "lot_id", "company_id", "recipient", "responsible_id", "assignees",
                  "validator_id", "start_date", "due_date", "priority", "parent_id", "depends_on", "document_ids", "project_id",
-                 "source_kind", "source_id", "source_label"}
+                 "source_kind", "source_id", "source_label", "phase_code"}
 
 
 def _clean_action(db: Session, user: User, data: dict) -> dict:

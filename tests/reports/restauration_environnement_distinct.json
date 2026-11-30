@@ -8,15 +8,15 @@
       "notifications": 0,
       "geo_layers": 0,
       "clients": 0,
-      "companies": 0,
+      "companies": 1,
       "projects": 1,
       "lots": 1,
       "incidents": 0,
       "tasks": 0,
       "proposals": 0,
       "events": 0,
-      "documents": 4,
-      "document_versions": 5,
+      "documents": 5,
+      "document_versions": 6,
       "document_annotations": 0,
       "quotes": 2,
       "quote_lines": 27,
@@ -37,30 +37,44 @@
       "observation_events": 2,
       "observation_photos": 0,
       "meeting_points": 0,
+      "project_parties": 1,
+      "mission_phases": 14,
+      "fee_contracts": 1,
+      "fee_contract_lines": 2,
+      "fee_amendments": 1,
+      "fee_billing_items": 0,
+      "fee_invoices": 1,
+      "fee_payments": 1,
+      "cost_rates": 0,
+      "external_costs": 0,
+      "time_entries": 1,
+      "absences": 0,
+      "opportunities": 1,
+      "fee_proposals": 0,
       "settings": 0,
-      "change_log": 58,
-      "audit_logs": 59,
+      "change_log": 76,
+      "audit_logs": 80,
       "sync_conflicts": 0
     },
-    "files": 5,
+    "files": 6,
     "source": {
-      "created_at": "2026-11-30T08:43:23.416913+00:00",
+      "created_at": "2026-11-30T12:15:40.162891+00:00",
       "agency_name": "Agence A",
       "app_version": "1.4.0"
     },
     "journal": {
-      "entrees_verifiees": 59,
+      "entrees_verifiees": 80,
       "chaine_sauvegarde_intacte": true,
       "anomalies": 0,
-      "rescelle": 59
+      "rescelle": 80
     },
     "notice": "Double authentification désactivée pour 1 compte(s) (sauvegarde issue d'un autre serveur) : à reconfigurer dans Paramètres › Mon compte."
   },
   "identique": true,
   "ecarts": {},
   "elements_compares": {
-    "documents": 3,
-    "fichiers_sha256": 4,
+    "documents": 4,
+    "fichiers_sha256": 5,
     "corbeille": 1,
     "devis": 2,
     "comparaison": 3,
@@ -68,14 +82,20 @@
     "alertes": 0,
     "taches": 1,
     "bordereaux": 1,
-    "reserves": 1
+    "reserves": 1,
+    "phases": 14,
+    "intervenants": 1,
+    "honoraires": 11,
+    "factures": 1,
+    "temps": 1,
+    "opportunites": 1
   },
   "historique": {
-    "avant": 59,
-    "apres_restauration": 61
+    "avant": 80,
+    "apres_restauration": 82
   },
   "integrite_journal": {
-    "entries": 61,
+    "entries": 82,
     "intact": true,
     "anomalies": []
   }

@@ -147,22 +147,18 @@ async function main() {
   r = await api(page, "GET", `/api/projects/${pid}`);
   check("Terrain : coordonnées « 47,2184 / -1,5536 » enregistrées", r.data.latitude === 47.2184 && r.data.longitude === -1.5536, `${r.data.latitude}, ${r.data.longitude}`);
 
-  // phases : avancement d'une phase
-  await page.click("button[role=tab]:has-text('Phases')");
-  const ph = page.locator("input[aria-label='Avancement ESQ']");
-  await ph.fill("");
-  await ph.fill("80");
-  await page.locator("button:has-text('Enregistrer')").first().click();
-  await page.waitForSelector("text=Projet enregistré.");
-  r = await api(page, "GET", `/api/projects/${pid}`);
-  check("Phases : avancement ESQ 80 % enregistré", r.data.phases.find((p) => p.code === "ESQ").progress === 80);
-  // dates de phase (provoquaient une erreur interne avant correction)
-  await page.locator("tr:has-text('ESQ') input[type=date]").first().fill("2026-12-01");
-  await page.locator("tr:has-text('ESQ') input[type=date]").nth(1).fill("2027-01-15");
-  await page.locator("button:has-text('Enregistrer')").first().click();
-  await page.waitForSelector("text=Projet enregistré.");
+  // phases (1.5 : onglet « Mission et phases ») : avancement et dates, liste historique tenue à jour
+  await page.click("button[role=tab]:has-text('Mission et phases')");
+  await page.locator("button[aria-label='Détail ESQ']").click();
+  const ed = page.locator("td[colspan='9']");
+  await ed.locator("label:has-text('Avancement') input").fill("80");
+  await ed.locator("label:has-text('Début') input").fill("2026-12-01");
+  await ed.locator("label:has-text('Fin (échéance)') input").fill("2027-01-15");
+  await ed.locator("button:has-text('Enregistrer la phase')").click();
+  await page.waitForSelector("text=Phase ESQ enregistrée.");
   r = await api(page, "GET", `/api/projects/${pid}`);
   const esq = r.data.phases.find((p) => p.code === "ESQ");
+  check("Phases : avancement ESQ 80 % enregistré", esq.progress === 80);
   check("Phases : dates de début et de fin enregistrées", esq.start === "2026-12-01" && esq.end === "2027-01-15", `${esq.start} → ${esq.end}`);
 
   // lot : budget « 36 000 » et marché « 34 783,50 »
