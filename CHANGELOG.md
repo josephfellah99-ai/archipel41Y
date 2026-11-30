@@ -19,6 +19,8 @@ Rapport complet : docs/RAPPORT_AUDIT_ARCHIPEL41_1.6.pdf (anomalies, causes, corr
   compteurs exacts (« En retard » affichait au plus 100) ; 4 index (migration 0009, réversible).
 - Accessibilité (WCAG 2.1 AA) : noms accessibles des boutons à icône et des filtres, tableaux défilants accessibles au
   clavier, contraste des textes (jetons sauge, alerte, gris légèrement assombris).
+- Construction : l'installateur reconstruit l'interpréteur Python embarqué dès que les dépendances changent (le cache
+  pouvait sinon embarquer d'anciennes versions) ; contenu de l'installateur vérifié avant livraison.
 - Tests : 4 nouvelles familles (sécurité, calculs, fichiers, traçabilité), suite ergonomie (31 routes × 3 largeurs, axe-core),
   mesures de charge reproductibles (tests/perf), restauration réelle vérifiée dans un environnement distinct.
 
