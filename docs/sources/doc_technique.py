@@ -122,7 +122,12 @@ def build() -> Doc:
 
     d.part("Sécurité")
     d.table(["Exigence", "Mise en œuvre"], [
-        ["Authentification", "Mots de passe PBKDF2-SHA256 (390 000 itérations, sel aléatoire), politique (10 caractères, 3 types), blocage 5 min après 5 échecs, JWT signé lié à l'agence"],
+        ["Authentification", "Mots de passe PBKDF2-SHA256 (390 000 itérations, sel aléatoire), politique (10 caractères, 3 types), blocage 5 min après 5 échecs, JWT signé lié à l'agence et à une session"],
+        ["Sessions", "Table user_sessions (aucun jeton stocké) : révocation à la déconnexion, au changement de mot de passe (autres sessions), à la désactivation, par l'administrateur ; "
+         "fermeture après 240 min d'inactivité (ARCHIPEL_SESSION_IDLE_MINUTES) ; postes synchronisés : sessions d'appareil (30 jours, 14 jours d'inactivité)"],
+        ["Double authentification", "TOTP RFC 6238 (services/totp.py, sans dépendance), secret chiffré (Fernet), anti-rejeu, jamais exporté (ni API, ni synchronisation) ; serveur central uniquement ; "
+         "réinitialisation par un administrateur ou par reset_admin_password.py --desactiver-double-authentification"],
+        ["Liens directs", "Le jeton de session n'est jamais accepté dans une adresse ; images et aperçus par jeton « média » de 15 min, lecture seule (GET), lié à la session"],
         ["Rôles et autorisations", "administrateur / gestionnaire / collaborateur / lecteur ; autorisations fines par module (aucun, lecture, modification, gestion) et par projet, vérifiées côté serveur à chaque requête (règles URL → module) ; invités par code (jeton distinct, accepté uniquement par /api/guest/*, codes HMAC-SHA256)"],
         ["Isolation", "Filtrage systématique par agence ; projets confidentiels limités à l'équipe"],
         ["Documents", "Liste blanche d'extensions, contrôle de signature PDF, refus des exécutables, noms d'origine conservés (accents compris) hors caractères interdits par Windows, stockage par empreinte hors racine web, téléchargement avec CSP sandbox ; aperçus Word et DXF construits à partir de texte échappé ; annotations stockées à part (original jamais modifié) ; ouverture dans le logiciel métier : copie temporaire, formats exécutables refusés"],
@@ -131,7 +136,10 @@ def build() -> Doc:
         ["IA", "Envoi externe désactivable ; contenus confidentiels exclus sauf autorisation explicite ; modèles locaux non considérés comme externes"],
         ["En-têtes", "nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, CSP, HSTS en HTTPS, Cache-Control no-store sur l'API"],
         ["Traçabilité", "Journal d'audit chaîné (SHA-256) et protégé par déclencheurs, contrôle d'intégrité, historique champ par champ, connexions avec appareil, erreurs référencées E-XXXXXX ; secrets masqués dans les journaux"],
-        ["Sauvegardes", "Archives avec manifeste et SHA-256, sauvegarde de sécurité avant restauration"],
+        ["Sauvegardes", "Archives avec manifeste et SHA-256, sauvegarde de sécurité avant restauration ; sauvegarde automatique de la base avant toute migration "
+         "(SQLite : copie cohérente ; PostgreSQL : pg_dump, mot de passe par variable d'environnement) ; journal de la sauvegarde vérifié puis re-scellé à la restauration"],
+        ["Documents (cycle de vie)", "Suppression logique (corbeille, restauration) ; suppression définitive : administrateur, motif, confirmation, contenu effacé sauf s'il sert un autre document, "
+         "fiche et historique conservés, pièces contractuelles et financières protégées ; téléchargements et exports journalisés"],
     ], [20, 80])
 
     d.part("Évolutions de la version 1.2")
@@ -148,6 +156,42 @@ def build() -> Doc:
     ], [6, 26, 68])
     d.p("Migration <b>0004</b> (non publiée avant la 1.2) : colonnes d'agenda externe, <code>documents.folder</code>, table <code>document_annotations</code>. "
         "Vérifiée : montée, comparaison automatique modèle / base sans écart, descente vers 0003 puis remontée.")
+
+    d.part("Évolutions de la version 1.3 — audit global")
+    d.p("Audit complet de l'application (architecture, données, API, sécurité, documents, devis, finances, historique, sauvegardes). "
+        "Chaque défaut a été reproduit par un test avant correction ; la correction est vérifiée par ce même test.")
+    d.table(["Domaine", "Défaut reproduit", "Correction", "Vérification"], [
+        ["Sécurité", "Session encore valide après déconnexion ; ancien jeton valide après changement de mot de passe ; aucune expiration d'inactivité ; aucune révocation",
+         "Table user_sessions, contrôle à chaque requête (security._check_session), révocations, inactivité", "test_audit_securite.py (8 tests)"],
+        ["Sécurité", "Jeton de session de 12 h placé dans l'adresse des images", "Jetons « média » courts en lecture seule (POST /api/auth/media-token)", "test_audit_securite.py, audit.cjs"],
+        ["Sécurité", "Fichier synchronisé d'un projet confidentiel servi hors équipe", "Contrôle d'accès au projet dans /api/sync/files", "test_audit_securite.py"],
+        ["Métier", "Une facture importée au comparateur devenait un devis comparable", "ai/document_analysis/doc_kind.py (12 natures, indices restitués, validation humaine si ambigu) ; "
+         "import : orientation vers les finances ; comparaison limitée aux offres confirmées", "test_audit_pieces.py, audit.cjs"],
+        ["Traçabilité", "Une comparaison ne conservait pas les versions des devis utilisés ; aucune validation", "result.sources (versions devis et documents), statut, validation tracée, analyse périmée signalée",
+         "test_audit_pieces.py"],
+        ["Finances", "Aucun rattachement facture ↔ marché ; doublons et dépassements non signalés ; ni avoir ni avenant ; TTC saisi recalculé en silence",
+         "finance_entries.parent_id, nouvelles natures, services/finance_control.py (contrats, 9 alertes), TTC de la pièce conservé", "test_audit_finances.py (3 tests)"],
+        ["Documents", "Pas de corbeille ni de restauration ; téléchargements non tracés", "Routes /trash, /{id}/restore, /{id}/purge ; audit download / export", "test_audit_documents.py (3 tests)"],
+        ["Sauvegardes", "Journal restauré sorti du scellement ; double authentification illisible après restauration sur un autre serveur",
+         "Vérification de la chaîne de la sauvegarde, re-scellement à l'insertion ; désactivation signalée de la double authentification", "tests/integration/restore_distinct_env.py"],
+        ["Interface", "Erreur Leaflet « _leaflet_pos » en quittant la carte juste après son ouverture (poste chargé)", "Recalage différé annulé au démontage (Terrain.tsx)",
+         "audit.cjs ×3 en parallèle"],
+    ], [12, 34, 34, 20])
+    d.p("Ajouts : comparaison (prix annoncé / recalculé, statut « compris dans un autre poste », recommandations argumentées — ai/document_analysis/advice.py), "
+        "devis rectificatifs (quotes.supersedes_id), historique filtrable par criticité, recherche transversale étendue (pièces financières, comparaisons, montants), "
+        "vue d'ensemble d'une opération (GET /api/projects/{id}/operation-summary), aide contextuelle mise à jour.")
+    d.p("Migration <b>0005</b> (ajouts uniquement) : table <code>user_sessions</code> ; colonnes <code>users.totp_*</code>, <code>documents.doc_kind</code>, "
+        "<code>doc_kind_status</code>, <code>classification</code>, <code>purged_at</code>, <code>purge_reason</code> ; <code>quotes.doc_kind</code>, <code>classification</code>, "
+        "<code>supersedes_id</code> ; <code>comparisons.status</code>, <code>validated_by</code>, <code>validated_at</code> ; <code>finance_entries.parent_id</code>, <code>document_id</code>. "
+        "Vérifiée sur une base 1.2.0 contenant des données, sous SQLite et PostgreSQL : sauvegarde automatique préalable, montée, aucun écart modèle / base (hors index PostGIS "
+        "et plein texte de la migration 0002, propres à PostgreSQL), données conservées, descente vers 0004 puis remontée.")
+    rst = ROOT / "tests" / "reports" / "restauration_environnement_distinct.json"
+    if rst.exists():
+        rj = json.loads(rst.read_text(encoding="utf-8"))
+        d.p(f"Restauration dans un environnement distinct (serveur A SQLite → serveur B PostgreSQL, autre clé secrète) : "
+            f"{'données identiques' if rj['identique'] else 'ÉCARTS : ' + ', '.join(rj['ecarts'])} — documents et empreintes des fichiers, corbeille, devis, comparaison validée "
+            f"et versions, marchés, alertes ; journal : {rj['restauration']['journal']['entrees_verifiees']} entrée(s) vérifiée(s), intégrité "
+            f"{'confirmée' if rj['integrite_journal']['intact'] else 'en défaut'} après restauration.")
 
     d.part("Tests et résultats")
     rows = []

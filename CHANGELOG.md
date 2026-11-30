@@ -1,5 +1,27 @@
 # Journal des versions
 
+## 1.3.0 – 30/11/2026
+Audit global : sécurité, traçabilité, nature des pièces, circuit financier, comparaison des offres.
+- Sessions révocables : déconnexion effective, fermeture après inactivité (4 h), fermeture des autres sessions au changement de
+  mot de passe, fermeture par l'administrateur, à la désactivation ; postes synchronisés en sessions d'appareil (30 jours).
+- Double authentification (code à 6 chiffres) sur le serveur, recommandée pour les administrateurs ; réinitialisation tracée.
+- Liens directs (images, aperçus) par jeton court en lecture seule : le jeton de session n'apparaît plus dans les adresses.
+- Nature des pièces : devis, devis rectificatif, facture, avoir, situation, décompte, bon de commande, marché, avenant, ordre de
+  service — identifiée avec ses indices, confirmée par un utilisateur ; une facture n'entre jamais dans une comparaison d'offres.
+- Devis rectificatifs : l'offre remplacée n'est plus comparée par défaut ; comparaisons limitées aux offres confirmées.
+- Comparaison : prix annoncé et prix recalculé côte à côte, « compris dans un autre poste », points à éclaircir argumentés
+  (constat, source, incidence, action, confiance), versions des devis analysés, validation de l'analyse tracée, analyse périmée signalée.
+- Circuit financier : marchés, bons de commande, avenants, situations, factures, avoirs, décomptes, paiements rattachés ;
+  montants initial / actualisé / demandé / réglé / reste à payer ; alertes (doublon, dépassement, sans marché, mauvais lot ou
+  entreprise, avoir non rapproché, situation incohérente, TTC incohérent) qui signalent sans bloquer ; TTC de la pièce conservé.
+- Documents : corbeille et restauration ; suppression définitive réservée aux administrateurs, motivée, confirmée, tracée (contenu
+  effacé, fiche et historique conservés ; pièces contractuelles protégées) ; téléchargements et exports journalisés.
+- Historique filtrable par criticité ; recherche transversale étendue (pièces financières, comparaisons, montants) ; vue
+  d'ensemble de l'opération (lots, offres, marchés, facturé, réglé, alertes, actions en attente).
+- Sauvegarde automatique de la base avant toute migration ; restauration vérifiée dans un environnement distinct (journal
+  vérifié puis re-scellé).
+- Correctifs : fichiers synchronisés d'un projet confidentiel servis hors équipe ; restauration d'un journal re-scellée.
+
 ## 1.2.0 – 27/11/2026
 Environnement collaboratif, terrain, bibliothèque documentaire de l'agence, aide et guides.
 - Formulaires fiables : nombres à la française validés par le serveur, modifications protégées des rechargements, double envoi impossible.

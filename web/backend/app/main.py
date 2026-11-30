@@ -70,7 +70,62 @@ def run_migrations() -> None:
     cfg = Config(str(ROOT_DIR / "database" / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT_DIR / "database" / "migrations"))
     cfg.set_main_option("sqlalchemy.url", get_settings().resolved_database_url().replace("%", "%%"))
+    backup_before_migration(cfg)
     command.upgrade(cfg, "head")
+
+
+def backup_before_migration(cfg) -> str | None:
+    """Sauvegarde de la base avant toute migration de schéma (base existante seulement).
+    SQLite : copie cohérente du fichier ; PostgreSQL : pg_dump si l'outil est disponible (image Docker du serveur).
+    Retourne le chemin de la sauvegarde, ou None si aucune migration n'est en attente."""
+    import shutil
+    import sqlite3
+    import subprocess
+    from datetime import datetime
+
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine
+
+    s = get_settings()
+    url = s.resolved_database_url()
+    head = ScriptDirectory.from_config(cfg).get_current_head()
+    eng = create_engine(url)
+    try:
+        with eng.connect() as conn:
+            current = MigrationContext.configure(conn).get_current_revision()
+    finally:
+        eng.dispose()
+    if current is None or current == head:
+        return None  # base neuve ou déjà à jour
+    target = s.backups_dir / "_avant_migration"
+    target.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    if s.is_sqlite:
+        src = url.split("sqlite:///", 1)[1]
+        out = target / f"base_{current}_vers_{head}_{stamp}.db"
+        with sqlite3.connect(src) as a, sqlite3.connect(out) as b:
+            a.backup(b)
+        log.info("Sauvegarde avant migration %s → %s : %s", current, head, out)
+        return str(out)
+    if shutil.which("pg_dump"):
+        out = target / f"base_{current}_vers_{head}_{stamp}.dump"
+        import os
+
+        from sqlalchemy.engine import make_url
+
+        u = make_url(url)
+        env = {**os.environ, "PGPASSWORD": u.password or ""}  # jamais en ligne de commande ni dans un journal
+        args = ["pg_dump", "-Fc", "-f", str(out), "-h", u.host or "localhost", "-p", str(u.port or 5432),
+                "-U", u.username or "", u.database or ""]
+        r = subprocess.run(args, capture_output=True, timeout=3600, env=env)
+        if r.returncode == 0:
+            log.info("Sauvegarde avant migration %s → %s : %s", current, head, out)
+            return str(out)
+        log.error("Sauvegarde avant migration impossible (pg_dump, code %s) : migration interrompue.", r.returncode)
+        raise RuntimeError("Sauvegarde avant migration impossible : la base n'a pas été modifiée.")
+    log.warning("pg_dump introuvable : sauvegardez la base PostgreSQL avant la mise à jour (guide d'hébergement).")
+    return None
 
 
 def create_app(migrate: bool = True) -> FastAPI:

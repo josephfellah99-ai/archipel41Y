@@ -16,6 +16,8 @@ from .models import AuditLog, ChangeLog, Project, SYNC_MODELS, User
 from .security import accessible_project_ids, check_project_access, get_current_user, require
 
 INTERNAL_FIELDS = {"dirty", "base_version", "password_hash"}
+# Jamais exportés, ni par l'API, ni par la synchronisation (secret de double authentification, propre au serveur)
+SECRET_FIELDS = {"totp_secret", "totp_enabled"}
 ENTITY_BY_MODEL = {m: name for name, m in SYNC_MODELS.items()}
 
 
@@ -37,7 +39,7 @@ def to_dict(obj, include_internal: bool = False) -> dict:
     out = {}
     for col in inspect(obj).mapper.column_attrs:
         k = col.key
-        if not include_internal and k in INTERNAL_FIELDS:
+        if k in SECRET_FIELDS or (not include_internal and k in INTERNAL_FIELDS):
             continue
         out[k] = jsonable(getattr(obj, k))
     return out
@@ -171,7 +173,7 @@ def update_obj(db: Session, obj, data: dict, user: User, expected_version: int |
     for k, v in data.items():
         if k in jcols:
             v = jsonable(v)
-        if k in cols and k not in INTERNAL_FIELDS | {"id", "agency_id", "version", "created_at"}:
+        if k in cols and k not in INTERNAL_FIELDS | SECRET_FIELDS | {"id", "agency_id", "version", "created_at"}:
             old = getattr(obj, k)
             if jsonable(old) != jsonable(v):
                 changes[k] = {"avant": jsonable(old), "apres": jsonable(v)}

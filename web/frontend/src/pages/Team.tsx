@@ -128,6 +128,11 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           <Field label={f.id ? "Nouveau mot de passe (facultatif)" : "Mot de passe initial"} required={!f.id} hint="10 caractères minimum, 3 types de caractères. À changer par la personne à sa première connexion.">
             <input className="input" type="password" autoComplete="new-password" value={f.password || ""} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           {f.id && f.id !== user?.id && <label className="text-sm flex items-center gap-2 self-end pb-2"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Compte actif (décochez pour désactiver sans supprimer)</label>}
+          {f.id && <div className="sm:col-span-2 border-t border-line pt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted mr-auto">Sécurité du compte : la désactivation et le changement de mot de passe ferment aussi ses sessions.</span>
+            <button type="button" className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", `/api/users/${f.id}/sessions/revoke`); toast(`${r.revoked} session(s) fermée(s).`); } catch (e) { toastError(e); } }}>Fermer toutes ses sessions</button>
+            <button type="button" className="btn-secondary" title="Téléphone perdu : désactive la double authentification de ce compte" onClick={async () => { if (!window.confirm("Désactiver la double authentification de ce compte ? La personne devra la reconfigurer.")) return; try { await api.call("POST", `/api/users/${f.id}/totp/reset`); toast("Double authentification réinitialisée."); } catch (e) { toastError(e); } }}>Réinitialiser la double authentification</button>
+          </div>}
         </div>
       ) : <PermissionsEditor value={f.permissions} role={f.role} onChange={(p) => setF({ ...f, permissions: p })} />}
     </Modal>

@@ -143,6 +143,7 @@ function SyncTab() {
             <Field label="Intervalle (minutes)"><NumberInput integer min={1} value={f.interval_minutes} onChange={(v) => setF({ ...f, interval_minutes: v })} /></Field>
             <Field label="E-mail (compte serveur)"><input className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
             <Field label="Mot de passe (compte serveur)"><input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+            <Field label="Code de double authentification" hint="Seulement si ce compte est protégé par la double authentification."><input className="input" inputMode="numeric" value={f.totp || ""} onChange={(e) => setF({ ...f, totp: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} /></Field>
             <div className="sm:col-span-2"><AsyncButton onClick={async () => { try { const r = await api.call("POST", "/api/sync/configure", { ...f, interval_minutes: toNum(f.interval_minutes, "Intervalle") ?? 15 }); toast(r.message); st.reload(); } catch (e) { toastError(e); } }}>Raccorder ce poste</AsyncButton></div>
           </div>}
         </Card>
@@ -217,7 +218,10 @@ function AuditTab() {
 }
 
 function AccountTab() {
-  const { user, theme, toggleTheme, toast, toastError } = useApp();
+  const { user, theme, toggleTheme, toast, toastError, mode } = useApp();
+  const sessions = useApi<any[]>("/api/auth/sessions");
+  const me = useApi<any>("/api/auth/me");
+  const sessionIdle = me.data?.session_idle_minutes ?? 240;
   const [pw, setPw] = useState({ current_password: "", new_password: "", confirm: "" });
   return (
     <div className="grid lg:grid-cols-2 gap-6">
@@ -228,10 +232,62 @@ function AccountTab() {
           <Field label="Mot de passe actuel"><input className="input" type="password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
           <Field label="Nouveau mot de passe"><input className="input" type="password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
           <Field label="Confirmation"><input className="input" type="password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
-          <button className="btn-primary" onClick={async () => { if (pw.new_password !== pw.confirm) return toast("Les mots de passe ne correspondent pas.", "error"); try { await api.call("POST", "/api/auth/change-password", pw); toast("Mot de passe modifié."); setPw({ current_password: "", new_password: "", confirm: "" }); } catch (e) { toastError(e); } }}>Modifier</button>
+          <button className="btn-primary" onClick={async () => { if (pw.new_password !== pw.confirm) return toast("Les mots de passe ne correspondent pas.", "error"); try { await api.call("POST", "/api/auth/change-password", pw); toast("Mot de passe modifié : vos autres sessions ont été fermées."); setPw({ current_password: "", new_password: "", confirm: "" }); sessions.reload(); } catch (e) { toastError(e); } }}>Modifier</button>
         </div>
       </Card>
+      {mode === "server" && <TwoFactorCard />}
+      <Card title="Mes sessions" pad={false} className="lg:col-span-2">
+        {!sessions.data ? <Spinner /> : (
+          <div className="overflow-x-auto"><table className="table text-xs">
+            <thead><tr><th>Ouverte le</th><th>Dernière activité</th><th>Appareil</th><th>Adresse</th><th>État</th></tr></thead>
+            <tbody>{sessions.data.map((x: any) => <tr key={x.id}>
+              <td>{dateTimeFr(x.created_at)}</td><td>{dateTimeFr(x.last_seen_at)}</td><td className="max-w-[320px] truncate" title={x.user_agent || ""}>{x.user_agent || "—"}</td><td>{x.ip || "—"}</td>
+              <td>{x.current ? <span className="chip bg-ok/15 text-ok">Session en cours</span> : x.revoked_at ? <span className="chip bg-sunken text-muted">Fermée ({SESSION_REASON[x.revoked_reason] || x.revoked_reason})</span> : <span className="chip bg-info/15 text-info">Ouverte</span>}</td>
+            </tr>)}</tbody></table></div>)}
+        <div className="p-3 text-[11px] text-muted">Une session se ferme à la déconnexion, après {sessionIdle} minutes sans activité, au changement de mot de passe, ou sur décision d'un administrateur. Une session inconnue ? Changez votre mot de passe.</div>
+      </Card>
     </div>
+  );
+}
+
+const SESSION_REASON: Record<string, string> = { deconnexion: "déconnexion", inactivite: "inactivité", mot_de_passe_modifie: "mot de passe modifié", revoquee_par_admin: "par un administrateur",
+  compte_desactive: "compte désactivé", compte_supprime: "compte supprimé", mot_de_passe_reinitialise: "mot de passe réinitialisé", totp_reinitialise: "double authentification réinitialisée" };
+
+/** Double authentification (code à 6 chiffres d'une application d'authentification) — recommandée pour les administrateurs. */
+function TwoFactorCard() {
+  const { user, perms, toast, toastError, refreshMe } = useApp();
+  const [setup, setSetup] = useState<any>(null);
+  const [code, setCode] = useState("");
+  const [off, setOff] = useState({ password: "", code: "" });
+  const enabled = (user as any)?.totp_enabled;
+  return (
+    <Card title="Double authentification">
+      {enabled ? (
+        <div className="space-y-3 text-sm">
+          <div className="chip bg-ok/15 text-ok">Activée</div>
+          <p className="text-muted">Un code à 6 chiffres vous est demandé à chaque connexion sur le serveur.</p>
+          <div className="grid sm:grid-cols-2 gap-2">
+            <Field label="Mot de passe"><input className="input" type="password" value={off.password} onChange={(e) => setOff({ ...off, password: e.target.value })} /></Field>
+            <Field label="Code actuel"><input className="input" inputMode="numeric" value={off.code} onChange={(e) => setOff({ ...off, code: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} /></Field>
+          </div>
+          <button className="btn-secondary text-danger" onClick={async () => { try { await api.call("POST", "/api/auth/totp/disable", off); toast("Double authentification désactivée."); setOff({ password: "", code: "" }); refreshMe(); } catch (e) { toastError(e); } }}>Désactiver</button>
+        </div>
+      ) : setup ? (
+        <div className="space-y-3 text-sm">
+          <p>1. Dans votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP…), ajoutez un compte avec cette clé :</p>
+          <div className="font-mono text-base tracking-wider bg-sunken rounded-md px-3 py-2 break-all select-all">{setup.secret.match(/.{1,4}/g).join(" ")}</div>
+          <p className="text-xs text-muted break-all">Ou le lien de configuration : {setup.uri}</p>
+          <p>2. Saisissez le code affiché par l'application pour confirmer :</p>
+          <div className="flex gap-2"><input className="input w-40 text-center font-mono tracking-[0.3em]" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} aria-label="Code de confirmation" />
+            <button className="btn-primary" disabled={code.length !== 6} onClick={async () => { try { await api.call("POST", "/api/auth/totp/enable", { code }); toast("Double authentification activée."); setSetup(null); setCode(""); refreshMe(); } catch (e) { toastError(e); } }}>Activer</button></div>
+        </div>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <p className="text-muted">Protège votre compte par un code à 6 chiffres en plus du mot de passe.{perms.admin ? " Fortement recommandée pour les administrateurs." : ""}</p>
+          <button className="btn-primary" onClick={async () => { try { setSetup(await api.call("POST", "/api/auth/totp/setup")); } catch (e) { toastError(e); } }}>Configurer</button>
+        </div>
+      )}
+    </Card>
   );
 }
 

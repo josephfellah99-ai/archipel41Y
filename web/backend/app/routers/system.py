@@ -184,7 +184,12 @@ async def restore(request: Request, file: UploadFile = File(...), confirm: str =
         if v and storage.exists(v.storage_key):
             ex = docsvc.run_extraction(storage.path_for(v.storage_key), v.filename)
             docsvc.index_document(db, d, v, ex)
-    db.add(AuditLog(agency_id=user.agency_id, action="restore", summary=f"Restauration depuis {file.filename}"))
+    from ..crud import audit
+
+    j = res.get("journal") or {}
+    audit(db, user, "restore", "agencies", user.agency_id, f"Restauration depuis {file.filename} – journal de la sauvegarde : "
+          f"{j.get('entrees_verifiees', 0)} entrée(s), chaîne {'intacte' if j.get('chaine_sauvegarde_intacte', True) else 'ALTÉRÉE'}",
+          request, module="parametres")
     db.commit()
     return res
 
@@ -209,6 +214,13 @@ def sync_file_get(version_id: str, user: User = Depends(require("read")), db: Se
     v = db.get(DocumentVersion, version_id)
     if not v or v.agency_id != user.agency_id:
         raise HTTPException(404, "Fichier introuvable.")
+    d = db.get(Document, v.document_id)
+    if d and d.project_id:
+        from ..security import accessible_project_ids
+
+        allowed = accessible_project_ids(db, user)
+        if allowed is not None and d.project_id not in allowed:
+            raise HTTPException(404, "Fichier introuvable.")
     key = f"{user.agency_id}/{v.sha256[:2]}/{v.sha256}"
     if not storage.exists(key):
         raise HTTPException(404, "Fichier non encore reçu par le serveur.")
@@ -249,7 +261,8 @@ def sync_configure(payload: dict, request: Request, user: User = Depends(require
     if not url.startswith(("https://", "http://")):
         raise HTTPException(422, "Adresse du serveur invalide (https://…).")
     try:
-        res = sync_svc.SyncClient(db, user.agency_id).link(url, payload.get("email", ""), payload.get("password", ""))
+        res = sync_svc.SyncClient(db, user.agency_id).link(url, payload.get("email", ""), payload.get("password", ""),
+                                                                payload.get("totp") or None)
     except ValueError as exc:
         raise HTTPException(401, str(exc))
     except httpx.HTTPError as exc:

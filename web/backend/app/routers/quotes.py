@@ -6,10 +6,11 @@ import re
 import zipfile
 from datetime import date
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from ai.document_analysis import doc_kind as kinds
 from ai.document_analysis.calc import compute_quote
 from ai.document_analysis.comparator import STATUS_LABELS, compare, rule_based_conclusion, similarity
 from ai.document_analysis.extract import expand_zip
@@ -97,7 +98,7 @@ def llm_extract(db: Session, user: User, text: str, confidential: bool) -> Parse
         setattr(q, k, data.get(k))
     for k in ("exclusions", "reserves", "conditions", "variants"):
         setattr(q, k, [str(x)[:400] for x in data.get(k) or []])
-    allowed_status = {"inclus", "exclu", "optionnel", "variante", "a_verifier"}
+    allowed_status = {"inclus", "compris_ailleurs", "exclu", "optionnel", "variante", "a_verifier"}
     for ln in data.get("lines") or []:
         if not ln.get("designation"):
             continue
@@ -164,10 +165,46 @@ def list_quotes(project_id: str | None = None, lot_id: str | None = None, status
     return [quote_out(db, x, with_lines=False) for x in q.order_by(Quote.created_at.desc()).all()]
 
 
+def classification_pending(q: Quote) -> bool:
+    """Une pièce n'entre dans une comparaison que si elle est une offre et que sa nature n'est pas en attente de validation."""
+    if q.doc_kind not in kinds.OFFER_KINDS:
+        return True
+    c = q.classification or {}
+    return bool(c.get("pending")) and not c.get("validated_by")
+
+
+def finance_proposal(parsed: ParsedQuote, kind: str, lot_id: str | None, company: Company | None) -> dict:
+    """Écriture financière PRÉ-REMPLIE proposée à l'utilisateur (rien n'est enregistré sans sa validation)."""
+    fin_kind = {"facture": "facture", "avoir": "avoir", "situation": "situation", "decompte": "decompte",
+                "marche": "marche", "avenant": "avenant", "bon_commande": "bon_commande"}.get(kind)
+    ht = _num(parsed.declared_ht)
+    rate = round(100 * _num(parsed.declared_tva) / ht, 2) if ht and _num(parsed.declared_tva) is not None else parsed.default_vat
+    return {"kind": fin_kind, "label": f"{kinds.KINDS.get(kind, kind)} {parsed.reference or ''}".strip(), "reference": parsed.reference,
+            "entry_date": parsed.quote_date, "amount_ht": ht, "vat_rate": rate, "amount_ttc": _num(parsed.declared_ttc),
+            "lot_id": lot_id, "company_id": company.id if company else None, "company_name": parsed.company_name}
+
+
+def _previous_offers(db: Session, user: User, q: Quote) -> list[Quote]:
+    """Offres antérieures de la même entreprise pour le même projet et le même lot (candidates à être remplacées)."""
+    if not (q.company_id or q.company_name_raw):
+        return []
+    qq = scoped_query(db, Quote, user).filter(Quote.project_id == q.project_id, Quote.id != q.id,
+                                               Quote.doc_kind.in_(list(kinds.OFFER_KINDS)))
+    qq = qq.filter(Quote.lot_id == q.lot_id) if q.lot_id else qq.filter(Quote.lot_id.is_(None))
+    qq = qq.filter(Quote.company_id == q.company_id) if q.company_id else qq.filter(Quote.company_name_raw == q.company_name_raw)
+    superseded = {x.supersedes_id for x in scoped_query(db, Quote, user).filter(Quote.supersedes_id.isnot(None))}
+    return [x for x in qq.order_by(Quote.created_at).all() if x.id not in superseded]
+
+
 @router.post("/quotes/import", status_code=201)
 async def import_quotes(request: Request, files: list[UploadFile] = File(...), project_id: str = Form(...),
                         lot_id: str | None = Form(None), method: str = Form("regles"),
                         user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """Import de pièces au comparateur. Chaque pièce est d'abord IDENTIFIÉE (devis, facture, avoir, situation…) :
+    - offre (devis, devis rectificatif) : devis créé, à vérifier ;
+    - pièce financière ou contractuelle reconnue : AUCUN devis n'est créé, la pièce est orientée vers le suivi financier
+      avec une écriture pré-remplie à valider ;
+    - nature incertaine : devis créé « à classer », exclu des comparaisons jusqu'à la décision d'un utilisateur."""
     check_project_access(db, user, project_id)
     project = db.get(Project, project_id)
     results = []
@@ -183,9 +220,29 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
             finally:
                 tmp.unlink(missing_ok=True)
         for name, content in items:
-            doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id, category="devis",
+            doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id, category=None,
                                           confidential=project.confidential, linked={"lot_id": lot_id})
-            q = create_obj(db, Quote, {"project_id": project_id, "lot_id": lot_id or None, "document_id": doc.id}, user, request)
+            cls = doc.classification or {}
+            kind = doc.doc_kind or "a_classer"
+            pending = bool(doc.doc_kind_status == "a_valider" or kind == "a_classer")
+            offer_possible = kind in kinds.OFFER_KINDS or any(a.get("kind") in kinds.OFFER_KINDS for a in cls.get("alternatives", []))
+            if not pending and kind not in kinds.OFFER_KINDS:
+                # Pièce financière ou contractuelle : jamais dans le tableau de comparaison des offres
+                parsed = parse_quote(ex)
+                company = match_company(db, user.agency_id, parsed.company_name, parsed.siret)
+                doc.linked = {**(doc.linked or {}), **({"company_id": company.id} if company else {})}
+                audit(db, user, "classify", "documents", doc.id, f"{doc.name} : {kinds.KINDS.get(kind, kind)} – orienté vers le suivi financier",
+                      request, project_id=project_id)
+                results.append({"redirected": "finances", "document": {"id": doc.id, "name": doc.name, "doc_kind": kind,
+                                                                          "doc_kind_label": kinds.KINDS.get(kind, kind)},
+                                "classification": cls, "finance_proposal": {**finance_proposal(parsed, kind, lot_id, company), "document_id": doc.id},
+                                "message": f"« {doc.name} » est identifié comme {kinds.KINDS.get(kind, kind).lower()} : il n'entre pas "
+                                           "dans la comparaison des offres. Vérifiez puis enregistrez-le dans le suivi financier.",
+                                "extraction": ex.to_dict()})
+                continue
+            q = create_obj(db, Quote, {"project_id": project_id, "lot_id": lot_id or None, "document_id": doc.id,
+                                       "doc_kind": kind if kind in kinds.OFFER_KINDS and offer_possible else "a_classer",
+                                       "classification": {**cls, "pending": pending}}, user, request)
             parsed = None
             if method == "ia":
                 parsed = llm_extract(db, user, ex.text, project.confidential or doc.confidential)
@@ -193,9 +250,74 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
                 parsed = parse_quote(ex)
             apply_parsed(db, user, q, parsed)
             doc.linked = {**(doc.linked or {}), "quote_id": q.id}
-            results.append({"quote": quote_out(db, q), "extraction": ex.to_dict()})
+            notice = None
+            previous = _previous_offers(db, user, q)
+            if previous:
+                if q.doc_kind == "devis_rectificatif" and len(previous) == 1 and not pending:
+                    q.supersedes_id = previous[0].id
+                    notice = (f"Devis rectificatif : il remplace l'offre {previous[0].reference or previous[0].id[:6]} de la même entreprise, "
+                              "qui reste consultable mais n'est plus comparée par défaut. Vous pouvez défaire ce lien.")
+                    record_change(db, q, "update", user, {"supersedes_id": previous[0].id})
+                else:
+                    q.classification = {**(q.classification or {}), "previous_candidates": [
+                        {"id": x.id, "reference": x.reference, "date": x.quote_date.isoformat() if x.quote_date else None} for x in previous]}
+                    notice = ("Une offre antérieure de la même entreprise existe pour ce lot : indiquez si ce devis la remplace "
+                              "(devis rectificatif) ou s'il s'agit d'une offre distincte (variante).")
+            results.append({"quote": quote_out(db, q), "classification": q.classification, "notice": notice,
+                            "pending_classification": pending, "extraction": ex.to_dict()})
     db.commit()
     return results
+
+
+@router.post("/quotes/{quote_id}/classify")
+def classify_quote(quote_id: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                   db: Session = Depends(get_db)):
+    """Décision humaine sur la nature d'une pièce importée au comparateur.
+    - offre (devis, devis rectificatif, devis signé) : la pièce peut entrer dans une comparaison ;
+    - autre nature (facture, avoir, situation…) : le devis est retiré du comparateur (tracé), le document est conservé
+      et une écriture financière pré-remplie est proposée."""
+    q = get_owned(db, Quote, quote_id, user)
+    kind = payload.get("doc_kind")
+    if kind not in kinds.KINDS or kind == "a_classer":
+        raise HTTPException(422, "Nature de pièce inconnue.")
+    reason = (payload.get("reason") or "").strip() or None
+    doc = db.get(Document, q.document_id) if q.document_id else None
+    before = q.doc_kind
+    if doc:
+        doc.doc_kind, doc.doc_kind_status = kind, "valide"
+        doc.classification = {**(doc.classification or {}), "validated_by": user.id, "validated_at": utcnow().isoformat()}
+        doc.version += 1
+        record_change(db, doc, "update", user, {"doc_kind": {"avant": before, "apres": kind}})
+    audit(db, user, "classify", "quotes", q.id, f"Nature : {kinds.KINDS.get(before, before)} → {kinds.KINDS[kind]}"
+          + (f" – motif : {reason}" if reason else ""), request, project_id=q.project_id)
+    if kind in kinds.OFFER_KINDS:
+        q.doc_kind = kind
+        q.classification = {**(q.classification or {}), "pending": False, "validated_by": user.id,
+                            "validated_at": utcnow().isoformat(), "reason": reason}
+        q.version += 1
+        record_change(db, q, "update", user, {"doc_kind": {"avant": before, "apres": kind}})
+        db.commit()
+        return {"quote": quote_out(db, q)}
+    if q.status in ("valide", "retenu"):
+        raise HTTPException(409, "Ce devis a déjà été validé : annulez d'abord sa validation avant de le reclasser.")
+    parsed = ParsedQuote(company_name=q.company_name_raw, reference=q.reference,
+                         quote_date=q.quote_date.isoformat() if q.quote_date else None, declared_ht=_num(q.declared_ht),
+                         declared_tva=_num(q.declared_tva), declared_ttc=_num(q.declared_ttc))
+    company = db.get(Company, q.company_id) if q.company_id else None
+    proposal = {**finance_proposal(parsed, kind, q.lot_id, company), "document_id": q.document_id}
+    for ln in lines_of(db, q.id):
+        delete_obj(db, ln, user)
+    delete_obj(db, q, user, request)  # suppression logique : la fiche et son historique restent consultables
+    db.commit()
+    return {"redirected": "finances", "finance_proposal": proposal,
+            "document": {"id": doc.id, "name": doc.name, "doc_kind": kind} if doc else None,
+            "message": f"Pièce reclassée en {kinds.KINDS[kind].lower()} : elle est retirée du comparateur, le document est conservé."}
+
+
+@router.get("/quotes/meta/kinds")
+def quote_kinds(user: User = Depends(require("read"))):
+    return {"kinds": kinds.KINDS, "offer": sorted(kinds.OFFER_KINDS), "financial": sorted(kinds.FINANCIAL_KINDS),
+            "contract": sorted(kinds.CONTRACT_KINDS)}
 
 
 @router.get("/quotes/{quote_id}")
@@ -216,6 +338,14 @@ def update_quote(quote_id: str, payload: dict, request: Request, user: User = De
                  db: Session = Depends(get_db)):
     q = get_owned(db, Quote, quote_id, user)
     version = payload.pop("version", None)
+    if "doc_kind" in payload and payload["doc_kind"] != q.doc_kind:
+        raise HTTPException(422, "La nature d'une pièce se modifie par « Confirmer la nature » (décision tracée).")
+    if payload.get("supersedes_id"):
+        prev = get_owned(db, Quote, payload["supersedes_id"], user)
+        if prev.id == q.id or prev.project_id != q.project_id:
+            raise HTTPException(422, "Le devis remplacé doit appartenir au même projet.")
+    if payload.get("status") in ("valide", "retenu") and classification_pending(q):
+        raise HTTPException(409, "La nature de cette pièce doit d'abord être confirmée avant sa validation.")
     if payload.get("status") in ("valide", "retenu", "rejete") and user.role not in ("admin", "manager"):
         raise HTTPException(403, "La validation d'un devis est réservée aux chefs de projet et administrateurs.")
     current = {k: v for k, v in to_dict(q).items() if k in QuoteIn.model_fields}
@@ -243,7 +373,7 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
     q = get_owned(db, Quote, quote_id, user)
     existing = {l.id: l for l in lines_of(db, q.id)}
     keep = set()
-    allowed = {"inclus", "exclu", "optionnel", "variante", "a_verifier"}
+    allowed = {"inclus", "compris_ailleurs", "exclu", "optionnel", "variante", "a_verifier"}
     fields = ("position", "section", "code", "designation", "quantity", "unit", "unit_price", "total_ht", "vat_rate",
               "status", "dpgf_item_id")
     for i, row in enumerate(payload.get("lines") or []):
@@ -303,6 +433,8 @@ def reextract(quote_id: str, method: str = "regles", user: User = Depends(requir
 @router.post("/quotes/{quote_id}/validate")
 def validate_quote(quote_id: str, request: Request, user: User = Depends(require("validate")), db: Session = Depends(get_db)):
     q = get_owned(db, Quote, quote_id, user)
+    if classification_pending(q):
+        raise HTTPException(409, "La nature de cette pièce doit d'abord être confirmée (devis, facture, avoir…) avant sa validation.")
     recompute(db, q)
     q.status = "valide"
     q.validated_by, q.validated_at = user.id, utcnow()
@@ -380,7 +512,9 @@ def _quote_payload(db: Session, q: Quote) -> dict:
     out = quote_out(db, q)
     return {"id": q.id, "company": out["company_name"] or f"Devis {q.reference or q.id[:6]}", "computed": q.computed or {},
             "anomalies": q.anomalies or [], "exclusions": q.exclusions or [], "reserves": q.reserves or [],
-            "delay_days": q.delay_days, "delay_text": q.delay_text, "validity_days": q.validity_days, "lines": out["lines"]}
+            "delay_days": q.delay_days, "delay_text": q.delay_text, "validity_days": q.validity_days, "lines": out["lines"],
+            "declared_ht": _num(q.declared_ht), "declared_ttc": _num(q.declared_ttc),
+            "quote_date": q.quote_date.isoformat() if q.quote_date else None}
 
 
 @router.post("/comparisons", status_code=201)
@@ -389,13 +523,34 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     check_project_access(db, user, project_id)
     lot_id = payload.get("lot_id") or None
     ids = payload.get("quote_ids") or []
+    superseded = {x.supersedes_id for x in scoped_query(db, Quote, user).filter(Quote.project_id == project_id,
+                                                                                  Quote.supersedes_id.isnot(None))}
     if not ids:
+        # Sélection automatique : offres du lot, hors offres rejetées, remplacées par un rectificatif ou de nature non confirmée
         q = scoped_query(db, Quote, user).filter(Quote.project_id == project_id, Quote.status != "rejete")
         q = q.filter(Quote.lot_id == lot_id) if lot_id else q
-        ids = [x.id for x in q.all()]
+        ids = [x.id for x in q.all() if x.id not in superseded and not classification_pending(x)]
     if len(ids) < 2:
         raise HTTPException(422, "Sélectionnez au moins deux devis à comparer.")
     quotes = [get_owned(db, Quote, i, user) for i in ids]
+    refused = [q for q in quotes if classification_pending(q)]
+    if refused:
+        names = ", ".join(f"{q.company_name_raw or q.reference or q.id[:6]} ({kinds.KINDS.get(q.doc_kind, q.doc_kind)})" for q in refused)
+        raise HTTPException(422, f"Ces pièces ne peuvent pas être comparées tant que leur nature n'est pas confirmée comme offre : {names}.")
+    warnings = []
+    for q in quotes:
+        if q.id in superseded:
+            warnings.append(f"L'offre {q.company_name_raw or q.reference or q.id[:6]} a été remplacée par un devis rectificatif : "
+                            "elle est comparée à votre demande, mais n'est plus l'offre en vigueur.")
+        if q.status == "a_verifier":
+            warnings.append(f"L'offre {q.company_name_raw or q.reference or q.id[:6]} n'a pas encore été vérifiée : "
+                            "la comparaison reste provisoire.")
+    lots_of = {q.lot_id for q in quotes}
+    record_lot = lot_id
+    if len(lots_of) > 1:
+        warnings.append("Les offres comparées relèvent de lots différents : la comparaison n'est pas strictement équivalente.")
+    elif not lot_id and lots_of != {None}:
+        record_lot = next(iter(lots_of))  # toutes les offres relèvent du même lot : la comparaison lui est rattachée
     for q in quotes:
         recompute(db, q)
     ref_q = db.query(DpgfItem).filter(DpgfItem.project_id == project_id, DpgfItem.deleted.is_(False))
@@ -405,7 +560,7 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     cq = cq.filter(CctpRequirement.lot_id == lot_id) if lot_id else cq
     cctp = [to_dict(x) for x in cq.all()] if payload.get("use_cctp", True) else []
     result = compare([_quote_payload(db, q) for q in quotes], reference, cctp)
-    lot = db.get(Lot, lot_id) if lot_id else None
+    lot = db.get(Lot, record_lot) if record_lot else None
     lot_label = f"Lot {lot.code} {lot.name}" if lot else None
     conclusion = rule_based_conclusion(result, lot_label)
     source = "moteur_regles"
@@ -422,7 +577,18 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
             conclusion = text + "\n\n---\n\n" + conclusion
             source = "ia+moteur_regles"
     title = payload.get("title") or f"Comparatif {lot_label or 'des offres'} – {date.today():%d/%m/%Y}"
-    cmp = create_obj(db, Comparison, {"project_id": project_id, "lot_id": lot_id, "title": title, "quote_ids": ids,
+    # Traçabilité : versions exactes des devis et des documents sources ayant servi à l'analyse
+    sources = []
+    for q in quotes:
+        doc = db.get(Document, q.document_id) if q.document_id else None
+        sources.append({"quote_id": q.id, "quote_version": q.version, "company": _quote_payload(db, q)["company"],
+                        "reference": q.reference, "doc_kind": q.doc_kind, "status": q.status,
+                        "declared_ht": _num(q.declared_ht), "computed_ht": (q.computed or {}).get("total_ht"),
+                        "document_id": q.document_id, "document_name": doc.name if doc else None,
+                        "document_version": doc.current_version if doc else None,
+                        "validated_by": q.validated_by, "validated_at": q.validated_at.isoformat() if q.validated_at else None})
+    result = {**result, "sources": sources, "warnings": warnings, "generated_at": utcnow().isoformat(), "generated_by": user.id}
+    cmp = create_obj(db, Comparison, {"project_id": project_id, "lot_id": record_lot, "title": title, "quote_ids": ids,
                                       "result": result, "conclusion": conclusion, "conclusion_source": source}, user, request)
     db.commit()
     return to_dict(cmp)
@@ -437,40 +603,111 @@ def list_comparisons(project_id: str | None = None, user: User = Depends(require
             for c in q.order_by(Comparison.created_at.desc()).all()]
 
 
+def comparison_staleness(db: Session, cmp: Comparison) -> list[str]:
+    """Devis modifiés, reclassés ou supprimés depuis l'analyse : la comparaison ne reflète plus les pièces actuelles."""
+    out = []
+    for src in (cmp.result or {}).get("sources", []):
+        q = db.get(Quote, src["quote_id"])
+        if not q or q.deleted:
+            out.append(f"{src.get('company')} : devis supprimé ou reclassé depuis l'analyse.")
+        elif q.version != src.get("quote_version"):
+            out.append(f"{src.get('company')} : devis modifié depuis l'analyse (version {src.get('quote_version')} → {q.version}).")
+    return out
+
+
 @router.get("/comparisons/{cmp_id}")
 def get_comparison(cmp_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
-    return to_dict(get_owned(db, Comparison, cmp_id, user))
+    cmp = get_owned(db, Comparison, cmp_id, user)
+    names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
+    return to_dict(cmp) | {"stale": comparison_staleness(db, cmp), "validated_by_name": names.get(cmp.validated_by),
+                           "created_by_name": names.get((cmp.result or {}).get("generated_by"))}
+
+
+@router.post("/comparisons/{cmp_id}/validate")
+def validate_comparison(cmp_id: str, request: Request, payload: dict = Body(default={}), user: User = Depends(require("validate")),
+                        db: Session = Depends(get_db)):
+    """Validation de l'analyse par un responsable : fige l'analyse (qui, quand, sur quelles versions). Ce n'est PAS
+    l'attribution du marché : le choix de l'entreprise reste une décision distincte de l'équipe."""
+    cmp = get_owned(db, Comparison, cmp_id, user)
+    stale = comparison_staleness(db, cmp)
+    if stale:
+        raise HTTPException(409, "Des devis ont changé depuis l'analyse : relancez la comparaison avant de la valider. " + " ".join(stale))
+    if cmp.status == "valide":
+        raise HTTPException(409, "Cette comparaison est déjà validée.")
+    cmp.status, cmp.validated_by, cmp.validated_at = "valide", user.id, utcnow()
+    comment = ((payload or {}).get("comment") or "").strip()
+    if comment:
+        cmp.result = {**(cmp.result or {}), "validation_comment": comment}
+    cmp.version += 1
+    record_change(db, cmp, "update", user, {"status": "valide"})
+    audit(db, user, "validate", "comparisons", cmp.id, cmp.title + (f" – {comment}" if comment else ""), request, project_id=cmp.project_id)
+    db.commit()
+    return to_dict(cmp)
 
 
 @router.delete("/comparisons/{cmp_id}")
 def delete_comparison(cmp_id: str, request: Request, user: User = Depends(require("delete")), db: Session = Depends(get_db)):
-    delete_obj(db, get_owned(db, Comparison, cmp_id, user), user, request)
+    cmp = get_owned(db, Comparison, cmp_id, user)
+    if cmp.status == "valide" and user.role != "admin":
+        raise HTTPException(403, "Une comparaison validée ne peut être supprimée que par un administrateur.")
+    delete_obj(db, cmp, user, request)
     db.commit()
     return {"ok": True}
 
 
 STATUS_COLORS = {"inclus": "#DCE8DF", "non_inclus": "#F4D9D2", "non_renseigne": "#F3E9C9", "optionnel": "#DDE5F0",
+                 "compris_ailleurs": "#E8EFE4",
                  "variante": "#E6DDF0", "non_comparable": "#E4E4E4", "a_verifier": "#F6E2C6"}
+
+
+def _source_text(src: dict) -> str:
+    parts = [str(src[k]) for k in ("entreprise", "poste") if src.get(k)]
+    if src.get("page"):
+        parts.append(f"page {src['page']}")
+    return " · ".join(parts)
 
 
 def comparison_blocks(db: Session, cmp: Comparison) -> tuple[list[dict], dict]:
     r = cmp.result
     summaries = r["summaries"]
     qids = [s["quote_id"] for s in summaries]
-    blocks: list[dict] = [{"type": "h2", "text": "Synthèse des offres"}]
+    names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == cmp.agency_id)}
+    gen = r.get("generated_at") or cmp.created_at.isoformat()
+    status_txt = (f"VALIDÉE par {names.get(cmp.validated_by, '—')} le {cmp.validated_at:%d/%m/%Y à %H:%M}" if cmp.status == "valide"
+                  else "PROVISOIRE (non validée)")
+    blocks: list[dict] = [{"type": "note", "text": f"Analyse générée le {gen[:10][8:10]}/{gen[5:7]}/{gen[:4]} par "
+                                                   f"{names.get(r.get('generated_by'), '—')} · Statut : {status_txt}. "
+                                                   + (r.get("disclaimer") or "")}]
+    stale = comparison_staleness(db, cmp)
+    for w in (r.get("warnings") or []) + [f"Pièce modifiée depuis l'analyse — {x}" for x in stale]:
+        blocks.append({"type": "note", "text": "Attention : " + w})
+    if r.get("sources"):
+        blocks.append({"type": "h2", "text": "Documents analysés (versions)"})
+        rows = [[x.get("company") or "", x.get("reference") or "", x.get("document_name") or "", f"v{x.get('document_version') or '—'}",
+                 f"{x.get('quote_version')}", {"devis": "Devis", "devis_rectificatif": "Devis rectificatif", "devis_signe": "Devis signé"}.get(
+                     x.get("doc_kind"), x.get("doc_kind") or ""), {"a_verifier": "À vérifier", "valide": "Vérifié", "retenu": "Retenu",
+                                                                   "rejete": "Rejeté"}.get(x.get("status"), x.get("status") or "")]
+                for x in r["sources"]]
+        blocks.append({"type": "table", "sheet": "Sources", "columns": ["Entreprise", "Référence", "Document", "Version du document",
+                                                                       "Version du devis", "Nature", "Statut"], "rows": rows, "raw_rows": rows})
+    blocks.append({"type": "h2", "text": "Synthèse des offres"})
     blocks.append({"type": "table", "sheet": "Synthèse",
-                   "columns": ["Entreprise", "Total HT", "Total TTC", "Périmètre comparable HT", "Inclus", "Non renseignés",
-                               "Exclus", "Options", "Variantes", "À vérifier", "Délai (j)", "Anomalies", "Score", "Rang"],
+                   "columns": ["Entreprise", "Total HT annoncé", "Total HT recalculé", "Total TTC recalculé", "Périmètre comparable HT",
+                               "Inclus", "Non renseignés", "Exclus", "Options", "Variantes", "À vérifier", "Délai (j)", "Anomalies",
+                               "Score", "Rang"],
                    "rows": [], "raw_rows": []})
     rank = {x["quote_id"]: x for x in r["ranking"]}
     for s in summaries:
         c = s["counts"]
-        row = [s["company"], s["total_ht"], s["total_ttc"], s["adjusted_ht"], c["inclus"], c["non_renseigne"], c["non_inclus"],
-               c["optionnel"], c["variante"], c["a_verifier"] + c["non_comparable"], s["delay_days"], s["anomalies"],
+        row = [s["company"], s.get("declared_ht"), s["total_ht"], s["total_ttc"], s["adjusted_ht"], c["inclus"], c["non_renseigne"],
+               c["non_inclus"], c["optionnel"], c["variante"], c["a_verifier"] + c["non_comparable"], s["delay_days"], s["anomalies"],
                rank[s["quote_id"]]["score"], rank[s["quote_id"]]["rank"]]
         blocks[-1]["raw_rows"].append(row)
-        blocks[-1]["rows"].append([row[0], exports.eur(row[1]), exports.eur(row[2]), exports.eur(row[3])] + [("" if v is None else str(v)) for v in row[4:]])
-    blocks[-1]["number_formats"] = [None, "#,##0.00 €", "#,##0.00 €", "#,##0.00 €"]
+        blocks[-1]["rows"].append([row[0]] + [exports.eur(v) for v in row[1:5]] + [("" if v is None else str(v)) for v in row[5:]])
+    blocks[-1]["number_formats"] = [None, "#,##0.00 €", "#,##0.00 €", "#,##0.00 €", "#,##0.00 €"]
+    blocks.append({"type": "note", "text": "Le total ANNONCÉ est celui du devis ; le total RECALCULÉ est obtenu par l'application à partir "
+                                           "des lignes. Une différence est signalée, jamais corrigée : la valeur de l'entreprise est conservée. "
+                                           "Le score est un indicateur d'aide à la lecture, non une décision d'attribution."})
     cols = ["Code", "Désignation", "Unité", "Qté réf."]
     for s in summaries:
         cols += [f"{s['company'][:22]} – statut", f"{s['company'][:22]} – montant HT", f"{s['company'][:22]} – écart"]
@@ -501,8 +738,9 @@ def comparison_blocks(db: Session, cmp: Comparison) -> tuple[list[dict], dict]:
         table["rows"].append(disp)
     blocks += [{"type": "h2", "text": "Tableau comparatif détaillé"},
                {"type": "note", "text": "Légende : Inclus · Non inclus (exclu expressément par l'entreprise) · Non renseigné "
-                                        "(absent de l'offre, sans mention d'exclusion) · Optionnel · Variante · Non comparable · "
-                                        "À vérifier. Écart en % par rapport à la médiane des offres incluses."}, table]
+                                        "(absent de l'offre, sans mention d'exclusion — jamais compté comme un prix nul) · Compris dans "
+                                        "un autre poste · Optionnel · Variante · Non comparable · À vérifier. Écart en % par rapport à la "
+                                        "médiane des offres incluses."}, table]
     if r.get("cctp"):
         blocks.append({"type": "h2", "text": "Contrôle des exigences du CCTP"})
         blocks.append({"type": "table", "sheet": "CCTP", "columns": ["Article", "Intitulé"] + [s["company"][:25] for s in summaries],
@@ -534,7 +772,20 @@ def comparison_blocks(db: Session, cmp: Comparison) -> tuple[list[dict], dict]:
             blocks.append({"type": "table", "sheet": "Remarques techniques",
                            "columns": ["Gravité", "Thème", "Entreprise", "Poste", "Constat", "Action recommandée"],
                            "rows": rem, "raw_rows": rem})
-    blocks += [{"type": "h2", "text": "Conclusion"}, {"type": "markdown", "text": cmp.conclusion or ""}]
+    recs = r.get("recommendations") or []
+    if recs:
+        blocks.append({"type": "h2", "text": "Points à éclaircir et recommandations"})
+        conf = {"élevée": "Élevée", "moyenne": "Moyenne", "faible": "Faible"}
+        rows = [[x["id"], {"haute": "Haute", "moyenne": "Moyenne", "info": "Info"}.get(x["gravite"], x["gravite"]), x["constat"],
+                 _source_text(x.get("source") or {}),
+                 x["risque"], x["action"], conf.get(x["confiance"], x["confiance"]) + (" · interprétation" if x.get("nature") == "interprétation" else "")]
+                for x in recs]
+        blocks.append({"type": "table", "sheet": "Recommandations", "columns": ["N°", "Gravité", "Constat", "Source", "Incidence possible",
+                                                                              "Action recommandée", "Confiance"], "rows": rows, "raw_rows": rows})
+    blocks += [{"type": "h2", "text": "Conclusion provisoire" if cmp.status != "valide" else "Conclusion"},
+               {"type": "markdown", "text": cmp.conclusion or ""}]
+    if r.get("validation_comment"):
+        blocks.append({"type": "note", "text": f"Commentaire de validation : {r['validation_comment']}"})
     agency = db.get(Agency, cmp.agency_id)
     project = db.get(Project, cmp.project_id)
     meta = {"agency": agency.name if agency else "", "landscape": True, "demo": bool(agency and agency.is_demo),
@@ -551,3 +802,29 @@ def export_comparison(cmp_id: str, fmt: str = "xlsx", user: User = Depends(requi
     from .documents import _disposition
 
     return Response(data, media_type=mime, headers={"Content-Disposition": _disposition("attachment", name)})
+
+
+# ------------------------------------------------------------------ retour utilisateur sur l'analyse
+FEEDBACK_KINDS = {"extraction": "Erreur d'extraction", "classement": "Nature de pièce erronée", "analyse": "Analyse ou recommandation incorrecte"}
+
+
+@router.post("/quotes/feedback", status_code=201)
+def analysis_feedback(payload: dict, request: Request, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Signalement d'une mauvaise extraction, d'une nature erronée ou d'une analyse incorrecte (devis ou comparaison).
+    Tracé dans l'historique (opération « Signalement ») et notifié aux administrateurs ; rien n'est modifié automatiquement."""
+    from ..services.collab import notify
+
+    entity = payload.get("entity")
+    kind = payload.get("kind")
+    message = (payload.get("message") or "").strip()
+    if entity not in ("quotes", "comparisons") or kind not in FEEDBACK_KINDS or not 5 <= len(message) <= 2000:
+        raise HTTPException(422, "Signalement incomplet : précisez la nature du problème et décrivez-le (5 caractères au moins).")
+    obj = get_owned(db, Quote if entity == "quotes" else Comparison, str(payload.get("entity_id")), user)
+    audit(db, user, "signalement", entity, obj.id, f"{FEEDBACK_KINDS[kind]} : {message}", request, project_id=obj.project_id, module="devis")
+    admins = [u.id for u in db.query(User).filter(User.agency_id == user.agency_id, User.role.in_(["admin", "manager"]),
+                                                   User.active.is_(True), User.deleted.is_(False))]
+    link = f"/devis/{obj.id}" if entity == "quotes" else f"/comparatifs/{obj.id}"
+    notify(db, user.agency_id, admins, kind="signalement", title=f"{FEEDBACK_KINDS[kind]} signalée par {user.full_name}", body=message,
+           link=link, project_id=obj.project_id, actor_id=user.id, module="devis")
+    db.commit()
+    return {"ok": True, "message": "Signalement enregistré et transmis aux responsables. Merci."}

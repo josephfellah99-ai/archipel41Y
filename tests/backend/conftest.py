@@ -77,7 +77,7 @@ def new_agency(role_users=("admin",), name=None):
                  password_hash=pw)
         db.add(u)
         db.flush()
-        out[role] = {"Authorization": f"Bearer {create_access_token(u)}"}
+        out[role] = {"Authorization": f"Bearer {create_access_token(u, db)}"}
         out[role + "_id"] = u.id
         out[role + "_email"] = u.email
     db.commit()

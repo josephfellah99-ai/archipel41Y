@@ -1,10 +1,18 @@
 """GUIDE D'HÉBERGEMENT ET DE TEST D'ARCHIPEL41 – pas à pas, à partir des fichiers livrés."""
 from layout import Doc
 
-V = "1.2.0"
+V = "1.3.0"
 
 
-def build(server_verified: str = "") -> Doc:
+VERIFIED = ("Avant livraison, le script d'installation a été exécuté : il produit un fichier .env complet (mot de passe de base de 32 caractères "
+            "et clé de session de 64 caractères, aléatoires) et le fichier docker-compose.yml est validé par Docker. L'application a été démarrée "
+            "en mode serveur sur une base PostgreSQL 16 vierge (PostGIS, pgvector) : création de l'agence, connexion, projet, OCR, interface web, "
+            "sauvegarde ont fonctionné ; les tests automatisés passent sur PostgreSQL, ainsi que la synchronisation poste ↔ serveur et une "
+            "restauration complète vers un autre serveur. La construction des images Docker et l'obtention du certificat HTTPS n'ont pas pu être "
+            "exécutées dans l'environnement de préparation (accès aux dépôts Debian et à Let's Encrypt fermé) : elles le seront sur votre serveur.")
+
+
+def build(server_verified: str = VERIFIED) -> Doc:
     d = Doc("Héberger et tester Archipel41, pas à pas",
             "Du téléchargement des fichiers au serveur de l'agence en HTTPS : chaque étape, chaque commande, chaque vérification.",
             "Guide d'hébergement et de test")
@@ -193,6 +201,10 @@ def build(server_verified: str = "") -> Doc:
           "cd /opt/archipel41 && docker compose up -d --build")
     d.warn("Ne lancez jamais <code>docker compose down -v</code> : l'option <code>-v</code> supprime les volumes, donc la base et les fichiers.",
            "Attention")
+    d.note("Au démarrage, une version qui modifie la structure de la base en fait d'abord une copie (dossier <code>backups/_avant_migration</code> "
+           "dans le volume de données). Passage à la version 1.3 : chaque utilisateur se reconnecte une fois, et chaque poste Windows synchronisé "
+           "est raccordé à nouveau une fois (Paramètres › Synchronisation › Raccorder ce poste) ; mettez aussi à jour l'application sur les postes.",
+           "Mise à jour vers la 1.3")
 
     # ------------------------------------------------------------------ D
     d.part("En cas de problème")

@@ -61,11 +61,32 @@ export function setToken(t: string | null) {
 }
 
 export const apiBase = (window as any).ARCHIPEL_API_BASE || "";
+/** Jeton « média » court (15 min, lecture seule, lié à la session) pour les liens directs (<img>, aperçus).
+ *  Le jeton de session n'apparaît jamais dans une adresse. */
+let mediaToken: string | null = null;
+let mediaTimer: ReturnType<typeof setInterval> | null = null;
+export async function refreshMediaToken(): Promise<void> {
+  if (!getToken()) { mediaToken = null; return; }
+  try {
+    const r = await raw("POST", "/api/auth/media-token");
+    mediaToken = r?.token || null;
+  } catch {
+    mediaToken = null;
+  }
+}
+export function startMediaTokens(): void {
+  if (mediaTimer) clearInterval(mediaTimer);
+  mediaTimer = setInterval(() => { refreshMediaToken(); }, 10 * 60 * 1000);
+}
+export function stopMediaTokens(): void {
+  if (mediaTimer) clearInterval(mediaTimer);
+  mediaTimer = null;
+  mediaToken = null;
+}
 export function apiUrl(path: string, withToken = false) {
   const u = apiBase + path;
-  if (!withToken) return u;
-  const t = getToken();
-  return u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(t || "");
+  if (!withToken || !mediaToken) return u;
+  return u + (u.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(mediaToken);
 }
 
 function uuid() {

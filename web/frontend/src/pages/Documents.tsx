@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { api, blobUrl, download, openNative } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { Comments } from "../components/Comments";
-import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES } from "../lib/format";
+import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs, useDebounced, AsyncButton } from "../components/ui";
 import { AnnotLayer, AnnotList, StructuredView, useAnnotations, type Annotation } from "../components/DocViewers";
 
@@ -163,6 +163,7 @@ function ClassementTab({ doc, full, onSaved }: { doc: any; full: any; onSaved: (
         <div className="flex gap-2 mt-2"><AsyncButton className="btn-primary py-1" onClick={async () => { setMeta({ ...meta, folder: sug.folder }); await save({ folder: sug.folder }); }}>Classer ici</AsyncButton>
           <AsyncButton className="btn-secondary py-1" onClick={async () => { try { await api.call("PUT", `/api/documents/${doc.id}`, { linked: { ...(full?.linked || {}), suggestion_refusee: sug.folder }, version: full?.version }); onSaved(); advice.reload(); } catch (e) { toastError(e); } }}>Ignorer</AsyncButton></div>
       </div>}
+      <KindBlock doc={full || doc} onSaved={onSaved} />
       {perms.write && nm && !nm.conforme && <Notice tone="warn">
         <div><b>Nom hors convention de l'agence :</b> {nm.issues.join(" ")}</div>
         <div className="mt-1">Proposition : <code className="text-xs">{nm.proposition}</code> <button className="underline ml-1" onClick={() => setMeta({ ...meta, name: nm.proposition })}>Utiliser ce nom</button></div>
@@ -209,6 +210,70 @@ function SimilarTab({ doc, onOpen }: { doc: any; onOpen: (d: any) => void }) {
   );
 }
 
+/** Nature de la pièce (devis, facture, avoir…) : proposée par l'analyse avec ses indices, confirmée par un utilisateur. */
+function KindBlock({ doc, onSaved }: { doc: any; onSaved: () => void }) {
+  const { perms, toast, toastError } = useApp();
+  const [kind, setKind] = useState(doc.doc_kind || "");
+  useEffect(() => { setKind(doc.doc_kind || ""); }, [doc.doc_kind]);
+  const c = doc.classification || {};
+  const st = doc.doc_kind_status;
+  if (!doc.doc_kind && !(c.reasons || []).length && !perms.write) return null;
+  return (
+    <div className={`rounded-lg border p-3 text-sm ${st === "a_valider" ? "border-warn/40 bg-warn/5" : "border-line"}`}>
+      <div className="font-medium">Nature de la pièce : {doc.doc_kind ? DOC_KINDS[doc.doc_kind] || doc.doc_kind : "non déterminée"}
+        {st === "valide" ? <span className="chip bg-ok/15 text-ok ml-2">confirmée</span> : st === "a_valider" ? <span className="chip bg-warn/15 text-warn ml-2">à confirmer</span> : doc.doc_kind ? <span className="chip bg-sunken ml-2">proposée par l'analyse</span> : null}</div>
+      {(c.reasons || []).length > 0 && st !== "valide" && <ul className="text-xs text-muted list-disc pl-4 mt-1">{c.reasons.slice(0, 4).map((r: any, i: number) => (
+        <li key={i}>{DOC_KINDS[r.kind] || r.kind} : {r.motif} ({r.zone}{r.page ? `, p. ${r.page}` : ""})</li>))}</ul>}
+      {(c.notes || []).length > 0 && st !== "valide" && <div className="text-xs text-warn mt-1">{c.notes.join(" ")}</div>}
+      {perms.write && <div className="flex flex-wrap gap-2 mt-2 items-center">
+        <Select className="w-56 py-1" value={kind} onChange={setKind} placeholder="— Choisir —" options={Object.entries(DOC_KINDS).filter(([k]) => k !== "a_classer").map(([value, label]) => ({ value, label }))} aria-label="Nature de la pièce" />
+        <button className="btn-secondary py-1" disabled={!kind || (kind === doc.doc_kind && st === "valide")} onClick={async () => {
+          try { await api.call("PUT", `/api/documents/${doc.id}`, { doc_kind: kind, version: doc.version }); toast("Nature confirmée."); onSaved(); } catch (e) { toastError(e); }
+        }}>Confirmer la nature</button>
+      </div>}
+    </div>
+  );
+}
+
+const PURGE_CONFIRM = "SUPPRIMER DÉFINITIVEMENT";
+
+/** Corbeille : documents supprimés et restaurables ; suppression définitive réservée aux administrateurs, motivée et tracée. */
+function Trash({ projectId }: { projectId?: string | null }) {
+  const { perms, toast, toastError } = useApp();
+  const { data, loading, reload } = useApi<any[]>(`/api/documents/trash${projectId ? `?project_id=${projectId}` : ""}`);
+  const [purge, setPurge] = useState<any>(null);
+  const [form, setForm] = useState({ reason: "", confirm: "", retention_checked: false });
+  const protectedKind = (d: any) => ["facture", "avoir", "situation", "decompte", "marche", "avenant", "bon_commande", "ordre_service", "devis_signe"].includes(d.doc_kind) || ["facture", "contrat"].includes(d.category);
+  return (
+    <Card pad={false} title={`Corbeille (${data?.length ?? 0})`}>
+      <div className="px-5 pb-2 text-xs text-muted">Un document supprimé reste restaurable, avec toutes ses versions et son historique. La suppression définitive efface le contenu des fichiers ; la fiche et son historique restent dans le journal.</div>
+      {loading && !data ? <Spinner /> : !data?.length ? <Empty title="La corbeille est vide" /> : (
+        <div className="overflow-x-auto"><table className="table">
+          <thead><tr><th>Nom</th><th>Nature</th><th>Supprimé par</th><th>Le</th><th /></tr></thead>
+          <tbody>{data.map((d) => <tr key={d.id}>
+            <td><span className="chip bg-sunken text-muted uppercase mr-2">{d.extension}</span>{d.name}</td>
+            <td>{d.doc_kind ? DOC_KINDS[d.doc_kind] || d.doc_kind : DOC_CATEGORIES[d.category] || d.category}</td>
+            <td>{d.deleted_by}</td><td className="text-muted">{dateTimeFr(d.deleted_at)}</td>
+            <td className="whitespace-nowrap text-right">
+              {perms.write && <AsyncButton className="btn-secondary py-1" onClick={async () => { try { await api.call("POST", `/api/documents/${d.id}/restore`); toast("Document restauré."); reload(); } catch (e) { toastError(e); } }}><RefreshCw size={14} /> Restaurer</AsyncButton>}
+              {perms.admin && <button className="btn-ghost py-1 text-danger ml-1" onClick={() => { setForm({ reason: "", confirm: "", retention_checked: false }); setPurge(d); }}>Supprimer définitivement</button>}
+            </td></tr>)}</tbody></table></div>)}
+      {purge && <Modal open onClose={() => setPurge(null)} title="Suppression définitive" footer={<>
+        <button className="btn-secondary" onClick={() => setPurge(null)}>Annuler</button>
+        <AsyncButton className="btn-danger" disabled={form.confirm.trim().toUpperCase() !== PURGE_CONFIRM || form.reason.trim().length < 10 || (protectedKind(purge) && !form.retention_checked)}
+          onClick={async () => { try { await api.call("POST", `/api/documents/${purge.id}/purge`, form); toast("Contenu effacé ; la fiche et son historique sont conservés."); setPurge(null); reload(); } catch (e) { toastError(e); } }}>Supprimer définitivement</AsyncButton></>}>
+        <div className="space-y-3 text-sm">
+          <Notice tone="danger">Le contenu de « {purge.name} » (toutes ses versions) sera effacé et <b>ne pourra plus être restauré</b>. Les sauvegardes déjà réalisées ne sont pas modifiées.</Notice>
+          {protectedKind(purge) && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={form.retention_checked} onChange={(e) => setForm({ ...form, retention_checked: e.target.checked })} />
+            <span>Pièce contractuelle ou financière : je confirme que la durée de conservation applicable, définie par l'agence, est échue.</span></label>}
+          <Field label="Motif (obligatoire, tracé dans l'historique)"><textarea className="input" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></Field>
+          <Field label={`Tapez « ${PURGE_CONFIRM} » pour confirmer`}><input className="input" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} /></Field>
+        </div>
+      </Modal>}
+    </Card>
+  );
+}
+
 function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () => void; onChanged: () => void; onOpen: (d: any) => void }) {
   const { perms, toast, toastError } = useApp();
   const full = useApi<any>(`/api/documents/${doc.id}`);
@@ -223,12 +288,16 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
   const d = full.data || doc;
   return (
     <Modal open onClose={onClose} title={d.name} wide footer={<>
-      {perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { await api.del(`/api/documents/${doc.id}`); onChanged(); onClose(); }}><Trash2 size={15} /> Supprimer</button>}
+      {perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => {
+        if (!window.confirm("Placer ce document dans la corbeille ? Il restera restaurable avec toutes ses versions.")) return;
+        try { await api.del(`/api/documents/${doc.id}`); toast("Document placé dans la corbeille."); onChanged(); onClose(); } catch (e) { toastError(e); }
+      }}><Trash2 size={15} /> Supprimer</button>}
       <button className="btn-secondary" onClick={() => download(`/api/documents/${doc.id}/download${ver ? `?version=${ver}` : ""}`).catch(toastError)}><Download size={15} /> Télécharger</button>
       {perms.write && <><input ref={fileRef} type="file" hidden onChange={(e) => e.target.files?.[0] && newVersion(e.target.files[0])} />
         <button className="btn-primary" onClick={() => fileRef.current?.click()}><Upload size={15} /> Nouvelle version</button></>}</>}>
       <div className="flex flex-wrap gap-1.5 mb-2 text-xs">
         <span className={`chip ${STATUS_CHIP[d.status] || "bg-sunken"}`}>{DOC_STATUS[d.status] || d.status}</span>
+        {d.doc_kind && <span className={`chip ${d.doc_kind_status === "a_valider" ? "bg-warn/15 text-warn" : "bg-info/15 text-info"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " ?" : ""}</span>}
         {d.folder ? <span className="chip bg-sunken"><Folder size={11} className="inline mr-1" />{d.folder}</span> : d.project_id && <span className="chip bg-warn/15 text-warn">Non classé</span>}
         {ver && <span className="chip bg-sage/10 text-sage">Version {ver} affichée</span>}
       </div>
@@ -299,6 +368,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
   const [params] = useSearchParams();
   const [cat, setCat] = useState("");
   const [status, setStatus] = useState("");
+  const [kind, setKind] = useState("");
   const [q, setQ] = useState("");
   const dq = useDebounced(q);
   const [conf, setConf] = useState(false);
@@ -307,7 +377,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const qs = new URLSearchParams({ ...(projectId ? { project_id: projectId } : {}), ...(cat ? { category: cat } : {}), ...(dq ? { q: dq } : {}),
-    ...(folder && projectId ? { folder } : {}), ...(status ? { status } : {}) });
+    ...(folder && projectId ? { folder } : {}), ...(status ? { status } : {}), ...(kind === "__pending__" ? { kind_pending: "true" } : kind ? { doc_kind: kind } : {}) });
   const { data, loading, error, reload } = useApi<any[]>(`/api/documents?${qs}`);
   useEffect(() => { const d = params.get("doc"); if (d && data) { const x = data.find((y) => y.id === d); if (x) setOpen(x); } }, [params, data]);
   const upload = async (files: File[]) => {
@@ -341,6 +411,8 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
         <div className="relative"><Search size={14} className="absolute left-3 top-2.5 text-muted" /><input className="input pl-8 w-72" placeholder="Nom, description ou contenu…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <Select className="w-48" value={cat} onChange={setCat} placeholder="Toutes catégories" options={Object.entries(DOC_CATEGORIES).map(([v, l]) => ({ value: v, label: l }))} />
         <Select className="w-48" value={status} onChange={setStatus} placeholder="Tous statuts" options={Object.entries(DOC_STATUS).map(([v, l]) => ({ value: v, label: l }))} aria-label="Statut" />
+        <Select className="w-52" value={kind} onChange={setKind} placeholder="Toutes natures" aria-label="Nature de la pièce"
+          options={[{ value: "__pending__", label: "Nature à confirmer" }, ...Object.entries(DOC_KINDS).filter(([k]) => k !== "a_classer").map(([value, label]) => ({ value, label }))]} />
       </div>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); perms.write && upload(Array.from(e.dataTransfer.files)); }}>
         <ErrorBox error={error} />
@@ -354,7 +426,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
                   {(d.tags || []).length > 0 && <div className="flex gap-1 mt-1">{d.tags.map((t: string) => <span key={t} className="chip bg-sage/10 text-sage">{t}</span>)}</div>}</td>
                 {projectId && <td className="text-xs text-muted max-w-[220px] truncate" title={d.folder || ""}>{d.folder ? d.folder.split("/").pop() : <span className="text-warn">non classé</span>}</td>}
                 <td><span className={`chip ${STATUS_CHIP[d.status] || "bg-sunken"}`}>{DOC_STATUS[d.status] || d.status}</span></td>
-                <td>{DOC_CATEGORIES[d.category] || d.category}</td><td>v{d.current_version}</td><td className="text-muted">{bytes(d.size)}</td><td className="text-muted">{dateFr(d.updated_at)}</td>
+                <td>{DOC_CATEGORIES[d.category] || d.category}{d.doc_kind && <div className={`text-[11px] ${d.doc_kind_status === "a_valider" ? "text-warn" : "text-muted"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " · à confirmer" : ""}</div>}</td><td>v{d.current_version}</td><td className="text-muted">{bytes(d.size)}</td><td className="text-muted">{dateFr(d.updated_at)}</td>
                 <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => setOpen(d)} title="Ouvrir"><Eye size={15} /></button>
                   <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${d.id}/download`).catch(toastError)} title="Télécharger"><Download size={15} /></button></td>
               </tr>))}</tbody>
@@ -395,17 +467,19 @@ export default function Documents() {
   useEffect(() => { setScope(projectId ? "projet" : "tous"); setFolder(""); }, [projectId]);
   const p = projects.find((x) => x.id === projectId);
   const inProject = scope === "projet" && !!projectId;
+  const [view, setView] = useState("bibliotheque");
   return (
     <div>
       <PageHeader title="Documents" icon={<Files size={22} />} subtitle="Bibliothèque documentaire : arborescence de l'agence, classement, versions, visionneuses, annotations, recherche et exports."
         actions={projectId && <Select className="w-64" value={scope} onChange={(v) => setScope(v as any)} options={[{ value: "projet", label: `Projet ${p?.code || ""}` }, { value: "tous", label: "Toute l'agence" }]} />} />
-      <div className="space-y-6">
+      <Tabs value={view} onChange={setView} tabs={[{ id: "bibliotheque", label: "Bibliothèque" }, { id: "corbeille", label: "Corbeille" }]} />
+      {view === "corbeille" ? <Trash projectId={inProject ? projectId : null} /> : <div className="space-y-6">
         {inProject ? <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">
           <FolderTree projectId={projectId!} value={folder} onChange={setFolder} />
           <DocumentsTable projectId={projectId} folder={folder} /></div>
           : <DocumentsTable projectId={null} />}
         <SemanticSearch />
-      </div>
+      </div>}
     </div>
   );
 }

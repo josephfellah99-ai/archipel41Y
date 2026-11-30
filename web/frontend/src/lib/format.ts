@@ -65,20 +65,31 @@ export const EVENT_KINDS: Record<string, string> = { rdv_client: "Rendez-vous cl
 export const EVENT_COLORS: Record<string, string> = { rdv_client: "#253A33", reunion_chantier: "#8C5A2B", visite_chantier: "#A07D52", reunion_entreprise: "#46678C",
   echeance_admin: "#9C3B29", livrable: "#5E4B8B", echeance_tache: "#B07A26", interne: "#718578", autre: "#8A8F8C" };
 export const QUOTE_STATUS: Record<string, string> = { a_verifier: "À vérifier", valide: "Validé", retenu: "Retenu", rejete: "Rejeté" };
-export const LINE_STATUS: Record<string, string> = { inclus: "Inclus", exclu: "Exclu", optionnel: "Optionnel", variante: "Variante", a_verifier: "À vérifier" };
+export const LINE_STATUS: Record<string, string> = { inclus: "Inclus", compris_ailleurs: "Compris dans un autre poste", exclu: "Exclu", optionnel: "Optionnel", variante: "Variante", a_verifier: "À vérifier" };
 export const CMP_STATUS: Record<string, { label: string; cls: string }> = {
   inclus: { label: "Inclus", cls: "bg-ok/15 text-ok" },
   non_inclus: { label: "Non inclus", cls: "bg-danger/15 text-danger" },
   non_renseigne: { label: "Non renseigné", cls: "bg-warn/15 text-warn" },
+  compris_ailleurs: { label: "Compris dans un autre poste", cls: "bg-ok/10 text-ok" },
   optionnel: { label: "Optionnel", cls: "bg-info/15 text-info" },
   variante: { label: "Variante", cls: "bg-[#7C5FA8]/15 text-[#7C5FA8] dark:text-[#B9A3DD]" },
   non_comparable: { label: "Non comparable", cls: "bg-muted/15 text-muted" },
   a_verifier: { label: "À vérifier", cls: "bg-warn/20 text-warn" },
 };
 export const FINANCE_KINDS: Record<string, string> = {
-  marche: "Marché", travaux_supp: "Travaux supplémentaires", facture: "Facture", acompte: "Acompte", situation: "Situation de travaux",
-  paiement: "Paiement", depense: "Dépense", honoraires: "Honoraires",
+  marche: "Marché", bon_commande: "Bon de commande", avenant: "Avenant", travaux_supp: "Travaux supplémentaires",
+  situation: "Situation de travaux", facture: "Facture", acompte: "Acompte", avoir: "Avoir", decompte: "Décompte",
+  retenue: "Retenue / régularisation", paiement: "Paiement", depense: "Dépense", honoraires: "Honoraires",
 };
+/** Pièces qui se rattachent à un marché ou à un bon de commande. */
+export const FIN_ATTACHABLE = ["avenant", "travaux_supp", "situation", "facture", "acompte", "avoir", "decompte", "retenue", "paiement"];
+/** Nature d'une pièce : devis, facture, avoir… (proposée par l'analyse, confirmée par un utilisateur). */
+export const DOC_KINDS: Record<string, string> = {
+  devis: "Devis", devis_rectificatif: "Devis rectificatif", devis_signe: "Devis signé / accepté", facture: "Facture", avoir: "Avoir",
+  situation: "Situation de travaux", decompte: "Décompte", bon_commande: "Bon de commande", marche: "Marché de travaux",
+  avenant: "Avenant", ordre_service: "Ordre de service", a_classer: "À classer",
+};
+export const OFFER_KINDS = ["devis", "devis_rectificatif", "devis_signe"];
 export const FIN_STATUS: Record<string, string> = { prevu: "Prévu", emis: "Émis", valide: "Validé", paye: "Payé", annule: "Annulé" };
 export const ROLE_LABELS: Record<string, string> = { admin: "Administrateur", manager: "Gestionnaire", member: "Collaborateur", viewer: "Lecteur" };
 export const ACTIVITY_LABELS: Record<string, string> = {

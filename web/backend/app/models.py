@@ -71,6 +71,26 @@ class User(SyncMixin, Base):
     # Autorisations fines : {"modules": {module: none|read|write|full}, "projects": {project_id: none|read|write},
     #                        "assigned_only": bool}  — appliquées côté serveur (security.effective_level)
     permissions: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # Double authentification (TOTP, RFC 6238) : secret chiffré, jamais renvoyé ni journalisé
+    totp_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class UserSession(Base):
+    """Session de connexion d'un utilisateur : révocable (déconnexion, changement de mot de passe, désactivation,
+    révocation par l'administrateur) et expirée après une période d'inactivité. Aucun jeton n'est stocké."""
+
+    __tablename__ = "user_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    agency_id: Mapped[str] = mapped_column(String(36), index=True)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 # --------------------------------------------------------------------------- Clients & entreprises
@@ -236,6 +256,13 @@ class Document(SyncMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="travail")  # travail|valide|archive
     related_ids: Mapped[list] = mapped_column(JSONType, default=list)  # liens entre documents
     folder: Mapped[str | None] = mapped_column(String(300), nullable=True)  # dossier de l'arborescence du projet
+    # Nature documentaire (devis, facture, avoir, situation, marché, avenant…) : proposée par l'analyse, confirmée par un humain
+    doc_kind: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    doc_kind_status: Mapped[str | None] = mapped_column(String(20), nullable=True)  # propose|a_valider|valide
+    classification: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # Suppression définitive (procédure autorisée) : le contenu est effacé, la fiche et son historique restent
+    purged_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    purge_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class DocumentVersion(SyncMixin, Base):
@@ -313,6 +340,10 @@ class Quote(SyncMixin, Base):
     validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Nature de la pièce (devis | devis_rectificatif | devis_signe | a_classer) et chaîne des versions
+    doc_kind: Mapped[str] = mapped_column(String(30), default="devis")
+    classification: Mapped[dict] = mapped_column(JSONType, default=dict)
+    supersedes_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
 
 class QuoteLine(SyncMixin, Base):
@@ -371,6 +402,10 @@ class Comparison(SyncMixin, Base):
     result: Mapped[dict] = mapped_column(JSONType, default=dict)
     conclusion: Mapped[str | None] = mapped_column(Text, nullable=True)
     conclusion_source: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # brouillon | valide : la validation fige l'analyse ; les versions des devis utilisés sont conservées dans result.sources
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 # --------------------------------------------------------------------------- Finances
@@ -390,7 +425,8 @@ class FinanceEntry(SyncMixin, Base):
     lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     quote_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    kind: Mapped[str] = mapped_column(String(30))  # marche|travaux_supp|facture|acompte|situation|paiement|depense|honoraires
+    # marche|bon_commande|avenant|travaux_supp|situation|facture|acompte|avoir|decompte|retenue|paiement|depense|honoraires
+    kind: Mapped[str] = mapped_column(String(30))
     label: Mapped[str] = mapped_column(String(200))
     reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     entry_date: Mapped[date] = mapped_column(Date)
@@ -402,6 +438,9 @@ class FinanceEntry(SyncMixin, Base):
     situation_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     progress_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Rattachement : marché ou bon de commande dont relève la pièce (avenant, situation, facture, avoir, paiement…)
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 # --------------------------------------------------------------------------- Urbanisme

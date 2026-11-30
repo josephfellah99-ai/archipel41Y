@@ -289,7 +289,7 @@ async function main() {
   const fm = page.locator("[role=dialog]");
   await fm.locator("select").first().selectOption("marche");
   await fm.locator("input").first().fill("Marché lot 02 – Bâti Ouest");
-  await fm.locator("input[inputmode=decimal]").fill("34783");
+  await fm.locator("label:has-text('Montant HT') input").fill("34783");
   await shot(page, "33_ecriture_financiere");
   await fm.locator("button:has-text('Enregistrer')").click();
   await page.waitForTimeout(1000);

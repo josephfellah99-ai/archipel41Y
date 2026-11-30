@@ -45,7 +45,7 @@ function Changes({ changes }: { changes: any }) {
 function Activity() {
   const { projects, toastError } = useApp();
   const users = useApi<any[]>("/api/users");
-  const [f, setF] = useState({ user_id: "", project_id: "", module: "", action: "", date_from: "", date_to: "", q: "" });
+  const [f, setF] = useState({ user_id: "", project_id: "", module: "", action: "", level: "", date_from: "", date_to: "", q: "" });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const query = qs({ ...f, page, limit: 50 });
@@ -54,11 +54,12 @@ function Activity() {
   const exp = async (fmt: string) => { try { await download(`/api/history/activity/export?${qs({ ...f, fmt })}`); } catch (e) { toastError(e); } };
   return (
     <Card pad={false} title="Journal d'activité" actions={<><button className="btn-secondary py-1" onClick={() => exp("csv")}><Download size={14} /> CSV</button><button className="btn-secondary py-1" onClick={() => exp("pdf")}><Download size={14} /> PDF</button></>}>
-      <div className="px-5 pb-3 grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+      <div className="px-5 pb-3 grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-2">
         <Select value={f.user_id} onChange={(v) => set("user_id", v)} placeholder="Tous les utilisateurs" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Utilisateur" />
         <Select value={f.project_id} onChange={(v) => set("project_id", v)} placeholder="Tous les projets" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Projet" />
         <Select value={f.module} onChange={(v) => set("module", v)} placeholder="Tous les modules" options={Object.entries(data?.filters?.modules || {}).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Module" />
         <Select value={f.action} onChange={(v) => set("action", v)} placeholder="Toutes les opérations" options={Object.entries(data?.filters?.actions || {}).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Opération" />
+        <Select value={f.level} onChange={(v) => set("level", v)} placeholder="Toute criticité" options={Object.entries(data?.filters?.levels || { sensible: "Actions sensibles", echec: "Échecs" }).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Criticité" />
         <input className="input" type="date" value={f.date_from} onChange={(e) => set("date_from", e.target.value)} aria-label="Du" title="Du" />
         <input className="input" type="date" value={f.date_to} onChange={(e) => set("date_to", e.target.value)} aria-label="Au" title="Au" />
         <div className="relative"><Search size={14} className="absolute left-3 top-3 text-muted" /><input className="input pl-8" placeholder="Rechercher…" value={f.q} onChange={(e) => set("q", e.target.value)} aria-label="Recherche" /></div>

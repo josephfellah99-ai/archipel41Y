@@ -232,7 +232,8 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await shot(page, "87_arborescence_64_OS");
   await page.locator("button:has-text('Non classés')").click();
   await page.waitForTimeout(800);
-  check("Filtre « Non classés »", (await page.locator("tbody tr").count()) === 6);
+  const nc = await page.locator("tbody tr").count();
+  check("Filtre « Non classés »", nc === 6, `${nc} ligne(s)`);
   await openDoc(page, "Tableau des lots.xlsx");
   await tab(page, "Classement");
   await dialog(page).locator("label:has-text('… ou dossier propre au projet') input").fill("5-Réalisation/06_EXE entreprises/71_Lots/Lot 03 - Charpente");

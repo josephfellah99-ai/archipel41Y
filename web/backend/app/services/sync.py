@@ -148,14 +148,22 @@ class SyncClient:
         settings_store.put(self.db, self.agency_id, "sync", patch)
 
     # ------------------------------------------------------------- raccordement
-    def link(self, server_url: str, email: str, password: str) -> dict:
-        r = self.http.post(server_url.rstrip("/") + "/api/auth/login", json={"email": email, "password": password})
+    def link(self, server_url: str, email: str, password: str, totp: str | None = None) -> dict:
+        import platform
+
+        device_id = self.cfg.get("device_id") or str(uuid.uuid4())
+        body = {"email": email, "password": password, "device": f"{platform.node() or 'Poste'} ({device_id[:8]})"}
+        if totp:
+            body["totp"] = totp
+        r = self.http.post(server_url.rstrip("/") + "/api/auth/login", json=body)
         if r.status_code == 401:
+            detail = (r.json() or {}).get("detail") if r.headers.get("content-type", "").startswith("application/json") else None
+            if isinstance(detail, dict) and detail.get("code") == "totp_requis":
+                raise ValueError("Ce compte est protégé par la double authentification : saisissez le code à 6 chiffres.")
             raise ValueError("Identifiants refusés par le serveur.")
         r.raise_for_status()
         body = r.json()
         remote_agency = body["agency"]["id"]
-        device_id = self.cfg.get("device_id") or str(uuid.uuid4())
         new_agency = self.agency_id
         relinked = remote_agency != self.agency_id
         if relinked:

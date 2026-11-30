@@ -1,7 +1,7 @@
 """Modules 02 (projets, lots, incidents), 05 (tâches), 09 (clients, entreprises), 10 (finances)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.calc import ttc_from_ht
@@ -27,7 +27,20 @@ def _project_defaults(db: Session, p: Project, user: User) -> None:
 
 
 def _finance_ttc(db: Session, e: FinanceEntry, user: User) -> None:
-    e.amount_ttc = ttc_from_ht(e.amount_ht, e.vat_rate)
+    if e.amount_ttc is None:
+        e.amount_ttc = ttc_from_ht(e.amount_ht, e.vat_rate)
+    if e.parent_id:
+        parent = db.get(FinanceEntry, e.parent_id)
+        if not parent or parent.deleted or parent.agency_id != e.agency_id or parent.project_id != e.project_id:
+            raise HTTPException(422, "La pièce de rattachement doit être un marché ou un bon de commande du même projet.")
+        if parent.kind not in ("marche", "bon_commande") or parent.id == e.id:
+            raise HTTPException(422, "Une pièce se rattache à un marché ou à un bon de commande.")
+    if e.kind in ("marche", "bon_commande") and e.parent_id:
+        raise HTTPException(422, "Un marché ne se rattache pas à un autre marché : enregistrez la modification comme avenant.")
+    if e.document_id:
+        d = db.get(Document, e.document_id)
+        if not d or d.agency_id != e.agency_id:
+            raise HTTPException(422, "Pièce justificative introuvable.")
 
 
 routers = [
@@ -97,3 +110,77 @@ def company_related(company_id: str, user: User = Depends(require("read")), db: 
             "lots": [to_dict(l) | {"project": projects[l.project_id].name if l.project_id in projects else None} for l in lots],
             "markets": [to_dict(e) for e in entries], "projects": [to_dict(p) for p in projects.values()],
             "documents": [to_dict(d) for d in docs[:100]]}
+
+
+@extra.get("/projects/{project_id}/operation-summary")
+def operation_summary(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Vue synthétique d'une opération : par lot, offres reçues, comparaison, marché, avenants, facturé, réglé ;
+    documents récents, alertes et actions en attente. Chaque bloc respecte les autorisations du module concerné."""
+    from ..models import Quote
+    from ..security import module_level
+    from ..services.finance_control import control
+
+    p = get_owned(db, Project, project_id, user)
+    see_quotes = module_level(user, "devis") != "none"
+    see_fin = module_level(user, "finances") != "none"
+    see_docs = module_level(user, "documents") != "none"
+    lots = scoped_query(db, Lot, user).filter(Lot.project_id == p.id).order_by(Lot.code).all()
+    companies = {c.id: c for c in db.query(Company).filter(Company.agency_id == user.agency_id)}
+    quotes = scoped_query(db, Quote, user).filter(Quote.project_id == p.id).all() if see_quotes else []
+    cmps = scoped_query(db, Comparison, user).filter(Comparison.project_id == p.id).all() if see_quotes else []
+    ctl = None
+    if see_fin:
+        entries = scoped_query(db, FinanceEntry, user).filter(FinanceEntry.project_id == p.id).all()
+        qids = {e.quote_id for e in entries if e.quote_id}
+        ctl = control(entries, {l.id: l for l in lots}, companies, {q.id: q for q in quotes if q.id in qids})
+    superseded = {q.supersedes_id for q in quotes if q.supersedes_id}
+    rows = []
+    for lot in lots + [None]:
+        lid = lot.id if lot else None
+        lq = [q for q in quotes if q.lot_id == lid]
+        lc = [c for c in (ctl["contracts"] if ctl else []) if c["lot_id"] == lid]
+        if lot is None and not lq and not lc:
+            continue
+        lcmp = sorted([c for c in cmps if c.lot_id == lid], key=lambda c: c.created_at, reverse=True)
+        rows.append({
+            "lot_id": lid, "lot": f"Lot {lot.code} – {lot.name}" if lot else "Sans lot",
+            "company": companies[lot.company_id].name if lot and lot.company_id in companies else None,
+            "offers": len([q for q in lq if q.id not in superseded and q.doc_kind != "a_classer"]),
+            "offers_to_check": len([q for q in lq if q.status == "a_verifier"]),
+            "comparison": ({"id": lcmp[0].id, "status": lcmp[0].status, "title": lcmp[0].title} if lcmp else None),
+            "contract_initial_ht": round(sum(c["initial_ht"] for c in lc), 2) if lc else None,
+            "avenants_ht": round(sum(c["avenants_ht"] for c in lc), 2) if lc else None,
+            "net_demande_ht": round(sum(c["net_demande_ht"] for c in lc), 2) if lc else None,
+            "regle_ttc": round(sum(c["regle_ttc"] for c in lc), 2) if lc else None,
+            "reste_a_payer_ttc": round(sum(c["reste_a_payer_ttc"] for c in lc), 2) if lc else None,
+        })
+    actions = []
+    if see_quotes:
+        n = len([q for q in quotes if q.doc_kind == "a_classer" or ((q.classification or {}).get("pending") and not (q.classification or {}).get("validated_by"))])
+        if n:
+            actions.append({"kind": "nature_devis", "count": n, "label": f"{n} pièce(s) du comparateur dont la nature est à confirmer", "link": "/devis"})
+        n = len([q for q in quotes if q.status == "a_verifier" and q.doc_kind != "a_classer"])
+        if n:
+            actions.append({"kind": "devis_a_verifier", "count": n, "label": f"{n} devis à vérifier", "link": "/devis"})
+        n = len([c for c in cmps if c.status != "valide"])
+        if n:
+            actions.append({"kind": "comparaisons", "count": n, "label": f"{n} comparaison(s) provisoire(s) à valider", "link": "/devis"})
+    if see_docs:
+        n = scoped_query(db, Document, user).filter(Document.project_id == p.id, Document.doc_kind_status == "a_valider").count()
+        if n:
+            actions.append({"kind": "nature_documents", "count": n, "label": f"{n} document(s) dont la nature est à confirmer", "link": "/documents"})
+        n = scoped_query(db, Document, user).filter(Document.project_id == p.id, Document.folder.is_(None)).count()
+        if n:
+            actions.append({"kind": "non_classes", "count": n, "label": f"{n} document(s) non classé(s) dans l'arborescence", "link": "/documents"})
+    if ctl:
+        hi = [a for a in ctl["alerts"] if a["level"] == "haute"]
+        if hi:
+            actions.append({"kind": "alertes_financieres", "count": len(hi), "label": f"{len(hi)} alerte(s) financière(s) importante(s)", "link": "/finances"})
+        if ctl["unattached"]:
+            actions.append({"kind": "non_rattachees", "count": len(ctl["unattached"]),
+                            "label": f"{len(ctl['unattached'])} pièce(s) financière(s) non rattachée(s) à un marché", "link": "/finances"})
+    recent = ([{"id": d.id, "name": d.name, "doc_kind": d.doc_kind, "updated_at": d.updated_at.isoformat()}
+               for d in scoped_query(db, Document, user).filter(Document.project_id == p.id).order_by(Document.updated_at.desc()).limit(8)]
+              if see_docs else [])
+    return {"lots": rows, "actions": actions, "recent_documents": recent,
+            "alerts": (ctl["alerts"][:8] if ctl else []), "visible": {"devis": see_quotes, "finances": see_fin, "documents": see_docs}}

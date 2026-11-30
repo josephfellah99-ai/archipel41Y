@@ -94,6 +94,27 @@ def read_manifest(data: bytes) -> dict:
     return m
 
 
+def _as_datetime(obj) -> None:
+    """Les dates lues dans l'archive sont des chaînes ISO : converties avant le calcul des empreintes."""
+    if isinstance(getattr(obj, "at", None), str):
+        obj.at = datetime.fromisoformat(obj.at)
+
+
+def _verify_backup_chain(model, rows: list[dict], src_agency: str) -> dict:
+    """Vérifie le chaînage du journal tel qu'il figure dans la sauvegarde (empreintes calculées avec l'agence d'origine)."""
+    from .journal import _entry_digest
+
+    own = sorted([r for r in rows if r.get("agency_id") == src_agency and r.get("hash")], key=lambda r: (r.get("at") or "", r.get("id")))
+    hashes = {r["hash"] for r in own}
+    bad = 0
+    for i, r in enumerate(own):
+        e = model(**_coerce(model, dict(r)))
+        _as_datetime(e)
+        if r["hash"] != _entry_digest(e, r.get("prev_hash")) or (i > 0 and r.get("prev_hash") and r["prev_hash"] not in hashes):
+            bad += 1
+    return {"entrees_verifiees": len(own), "chaine_sauvegarde_intacte": bad == 0, "anomalies": bad}
+
+
 def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     """Remplace toutes les données de l'agence courante par celles de l'archive."""
     m = read_manifest(data)
@@ -110,17 +131,32 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
         db.query(models[name]).filter(models[name].agency_id == agency_id).delete(synchronize_session=False)
     db.flush()
     restored = {}
+    chain: dict = {}
+    prev_hash = None
     names = set(zf.namelist())
     for name, model in models.items():
         # une archive d'une version antérieure ne contient pas les tables apparues depuis : restaurées vides
         rows = json.loads(zf.read(f"data/{name}.json")) if f"data/{name}.json" in names else []
+        if name == "audit_logs":
+            chain = _verify_backup_chain(model, rows, src_agency)
+            rows = sorted(rows, key=lambda r: (r.get("at") or "", r.get("id") or ""))
+            prev_hash = None
         for row in rows:
-            if name == "audit_logs" and row.get("agency_id") != agency_id:
+            if name == "audit_logs" and row.get("agency_id") != src_agency:
                 row["hash"] = row["prev_hash"] = None  # entrées d'une autre agence : conservées, hors chaînage
             row["agency_id"] = agency_id  # restauration dans l'agence courante
             if name == "change_log":
                 row.pop("seq", None)
-            db.add(model(**_coerce(model, row)))
+            obj = model(**_coerce(model, row))
+            if name == "audit_logs" and row.get("hash"):
+                # re-scellement sous l'identifiant de l'agence courante, à l'insertion (le journal est protégé en écriture)
+                from .journal import _entry_digest
+
+                _as_datetime(obj)
+                obj.prev_hash = prev_hash
+                obj.hash = _entry_digest(obj, prev_hash)
+                prev_hash = obj.hash
+            db.add(obj)
         restored[name] = len(rows)
         db.flush()
     a = json.loads(zf.read("data/agency.json"))
@@ -142,5 +178,24 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     if src_agency != agency_id:
         for v in db.query(DocumentVersion).filter(DocumentVersion.agency_id == agency_id):
             v.storage_key = v.storage_key.replace(src_agency + "/", agency_id + "/", 1)
+    # Journal d'activité : la chaîne de la sauvegarde a été vérifiée AVANT restauration (avec l'identifiant d'agence
+    # d'origine) ; elle est ensuite re-scellée sous l'identifiant de l'agence courante, contenu inchangé.
+    db.info[("audit_last", agency_id)] = prev_hash
+    resealed = chain.get("entrees_verifiees", 0)
+    # Double authentification : un secret chiffré par un autre serveur (autre clé) est illisible ici. Plutôt que de
+    # bloquer définitivement le compte, la double authentification est désactivée et signalée (à reconfigurer).
+    from ..models import User
+    from . import crypto
+
+    totp_off = []
+    for u in db.query(User).filter(User.agency_id == agency_id, User.totp_secret.isnot(None)):
+        if not crypto.decrypt(u.totp_secret):
+            u.totp_secret, u.totp_enabled = None, False
+            totp_off.append(u.email)
     db.flush()
-    return {"restored": restored, "files": nfiles, "source": {k: m[k] for k in ("created_at", "agency_name", "app_version")}}
+    out = {"restored": restored, "files": nfiles, "source": {k: m[k] for k in ("created_at", "agency_name", "app_version")},
+           "journal": {**chain, "rescelle": resealed}}
+    if totp_off:
+        out["notice"] = (f"Double authentification désactivée pour {len(totp_off)} compte(s) (sauvegarde issue d'un autre serveur) : "
+                         "à reconfigurer dans Paramètres › Mon compte.")
+    return out

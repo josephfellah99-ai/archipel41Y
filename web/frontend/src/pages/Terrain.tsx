@@ -64,8 +64,10 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
     L.control.scale({ imperial: false }).addTo(m);
     m.on("moveend", () => { try { const b = m.getBounds(); sessionStorage.setItem("a41.mapbounds", JSON.stringify([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])); } catch { /* */ } });
     map.current = m;
-    setTimeout(() => m.invalidateSize(), 50);
-    return () => { m.remove(); map.current = null; };
+    // recalage différé de la taille : annulé si l'écran est quitté avant (sinon il s'exécute sur une carte détruite :
+    // « Cannot read properties of undefined (reading '_leaflet_pos') »)
+    const sizeTimer = setTimeout(() => m.invalidateSize(), 50);
+    return () => { clearTimeout(sizeTimer); m.stop(); m.remove(); map.current = null; };
   }, [project.id]);
 
   // fond de carte

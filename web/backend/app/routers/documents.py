@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 
 from ai.document_analysis.extract import expand_zip
 
-from ..crud import create_obj, delete_obj, get_owned, scoped_query, to_dict, update_obj
-from ..db import get_db
+from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
+from ..db import get_db, utcnow
 from ..models import ChangeLog, Document, DocumentAnnotation, DocumentChunk, DocumentVersion, Project, User
 from ..schemas import DOC_CATEGORIES, DocumentPatch
 from ..security import module_level, require
@@ -39,8 +39,18 @@ def categories(user: User = Depends(require("read"))):
 @router.get("")
 def list_documents(project_id: str | None = None, category: str | None = None, q: str | None = None,
                    tag: str | None = None, folder: str | None = None, status: str | None = None, limit: int = 500,
+                   doc_kind: str | None = None, kind_pending: bool = False, company_id: str | None = None,
+                   lot_id: str | None = None, date_from: str | None = None, date_to: str | None = None,
                    user: User = Depends(require("read")), db: Session = Depends(get_db)):
     query = scoped_query(db, Document, user)
+    if doc_kind:
+        query = query.filter(Document.doc_kind == doc_kind)
+    if kind_pending:
+        query = query.filter(Document.doc_kind_status == "a_valider")
+    if date_from:
+        query = query.filter(Document.created_at >= date_from)
+    if date_to:
+        query = query.filter(Document.created_at <= date_to + "T23:59:59")
     if folder == "__none__":
         query = query.filter(or_(Document.folder.is_(None), Document.folder == ""))
     elif folder:
@@ -61,7 +71,111 @@ def list_documents(project_id: str | None = None, category: str | None = None, q
     rows = query.order_by(Document.updated_at.desc()).limit(min(limit, 2000)).all()
     if tag:
         rows = [r for r in rows if tag in (r.tags or [])]
+    if company_id:
+        rows = [r for r in rows if (r.linked or {}).get("company_id") == company_id or _quote_company(db, r) == company_id]
+    if lot_id:
+        rows = [r for r in rows if (r.linked or {}).get("lot_id") == lot_id]
     return [doc_out(db, d) for d in rows]
+
+
+def _quote_company(db: Session, d: Document) -> str | None:
+    qid = (d.linked or {}).get("quote_id")
+    if not qid:
+        return None
+    from ..models import Quote
+
+    q = db.get(Quote, qid)
+    return q.company_id if q else None
+
+
+# ------------------------------------------------------------------ corbeille, restauration, suppression définitive
+@router.get("/trash")
+def trash(project_id: str | None = None, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Documents supprimés (logiquement) et restaurables, avec l'auteur et la date de la suppression."""
+    from ..security import accessible_project_ids
+
+    q = db.query(Document).filter(Document.agency_id == user.agency_id, Document.deleted.is_(True), Document.purged_at.is_(None))
+    if project_id:
+        q = q.filter(Document.project_id == project_id)
+    allowed = accessible_project_ids(db, user)
+    names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
+    return [doc_out(db, d) | {"deleted_by": names.get(d.updated_by, "—"), "deleted_at": d.updated_at.isoformat()}
+            for d in q.order_by(Document.updated_at.desc()).limit(1000)
+            if allowed is None or d.project_id is None or d.project_id in allowed]
+
+
+@router.post("/{doc_id}/restore")
+def restore(doc_id: str, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    d = get_owned(db, Document, doc_id, user, allow_deleted=True)
+    if not d.deleted:
+        raise HTTPException(409, "Ce document n'est pas dans la corbeille.")
+    if d.purged_at:
+        raise HTTPException(410, "Ce document a été supprimé définitivement : son contenu ne peut plus être restauré.")
+    d.deleted = False
+    d.version += 1
+    d.updated_by, d.updated_at = user.id, utcnow()
+    record_change(db, d, "update", user, {"deleted": {"avant": True, "apres": False}})
+    audit(db, user, "restore", "documents", d.id, f"Restauration de « {d.name} »", request, project_id=d.project_id)
+    try:  # réindexation pour la recherche (le texte extrait est conservé avec la version)
+        v = docsvc.current_version(db, d)
+        if v.text:
+            from ai.document_analysis.extract import ExtractResult, Page
+
+            ex = ExtractResult(filename=v.filename, pages=[Page(number=1, text=v.text)])
+            docsvc.index_document(db, d, v, ex, ai_service.get_embedder(db, user.agency_id))
+    except HTTPException:
+        pass
+    db.commit()
+    return doc_out(db, d)
+
+
+PURGE_CONFIRM = "SUPPRIMER DÉFINITIVEMENT"
+PROTECTED_KINDS = {"facture", "avoir", "situation", "decompte", "marche", "avenant", "bon_commande", "ordre_service",
+                   "devis_signe"}
+
+
+@router.post("/{doc_id}/purge")
+def purge(doc_id: str, payload: dict, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Suppression définitive (administrateur) d'un document déjà placé dans la corbeille : le CONTENU des fichiers est
+    effacé ; la fiche, ses métadonnées et son historique restent dans le journal. Motif obligatoire.
+    Les pièces contractuelles et financières exigent une confirmation explicite de la politique de conservation de l'agence."""
+    d = get_owned(db, Document, doc_id, user, allow_deleted=True)
+    if not d.deleted:
+        raise HTTPException(409, "Placez d'abord le document dans la corbeille.")
+    if d.purged_at:
+        raise HTTPException(409, "Document déjà supprimé définitivement.")
+    if (payload.get("confirm") or "").strip().upper() != PURGE_CONFIRM:
+        raise HTTPException(422, f"Tapez « {PURGE_CONFIRM} » pour confirmer.")
+    reason = (payload.get("reason") or "").strip()
+    if len(reason) < 10:
+        raise HTTPException(422, "Indiquez le motif de la suppression définitive (10 caractères au moins).")
+    protected = d.doc_kind in PROTECTED_KINDS or d.category in ("facture", "contrat")
+    if protected and not payload.get("retention_checked"):
+        raise HTTPException(409, "Pièce contractuelle ou financière : confirmez que la durée de conservation applicable "
+                                 "(définie par l'agence) est échue avant de la supprimer définitivement.")
+    versions = db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id).all()
+    keys = {v.storage_key for v in versions}
+    others = {k for (k,) in db.query(DocumentVersion.storage_key).filter(
+        DocumentVersion.agency_id == d.agency_id, DocumentVersion.document_id != d.id, DocumentVersion.storage_key.in_(keys))}
+    erased = 0
+    for k in keys - others:  # un contenu partagé par un autre document n'est jamais effacé
+        try:
+            p = storage.path_for(k)
+            if p.exists():
+                p.unlink()
+                erased += 1
+        except ValueError:
+            pass
+    for v in versions:
+        v.text = None
+    db.query(DocumentChunk).filter(DocumentChunk.document_id == d.id).delete()
+    d.purged_at, d.purge_reason = utcnow(), reason
+    d.version += 1
+    record_change(db, d, "update", user, {"purge": {"motif": reason, "fichiers_effaces": erased}})
+    audit(db, user, "purge_document", "documents", d.id, f"Suppression définitive de « {d.name} » – motif : {reason}", request,
+          project_id=d.project_id)
+    db.commit()
+    return {"ok": True, "files_erased": erased, "message": "Contenu effacé ; la fiche et son historique sont conservés."}
 
 
 @router.post("/upload", status_code=201)
@@ -200,6 +314,20 @@ def patch_document(doc_id: str, payload: dict, request: Request, user: User = De
             raise HTTPException(403, "La validation et l'archivage des documents sont réservés aux gestionnaires et administrateurs.")
     if "folder" in data:
         data["folder"] = (data["folder"] or "").strip().strip("/") or None
+    if "project_id" in data and data["project_id"] != d.project_id:
+        # jamais de mélange entre opérations : une pièce rattachée à un devis reste dans son projet
+        if (d.linked or {}).get("quote_id"):
+            raise HTTPException(409, "Ce document est la source d'un devis : il ne peut pas être déplacé vers une autre opération.")
+        if data["project_id"]:
+            from ..security import check_project_access
+
+            check_project_access(db, user, data["project_id"], write=True)
+    if "doc_kind" in data:
+        if data["doc_kind"] != d.doc_kind:
+            audit(db, user, "classify", "documents", d.id, f"Nature de « {d.name} » : {d.doc_kind or 'non déterminée'} → {data['doc_kind']}",
+                  request, project_id=d.project_id)
+        data["doc_kind_status"] = "valide"
+        d.classification = {**(d.classification or {}), "validated_by": user.id, "validated_at": utcnow().isoformat()}
     if data.get("related_ids"):
         ok = {x.id for x in db.query(Document).filter(Document.id.in_(data["related_ids"]), Document.agency_id == user.agency_id,
                                                       Document.deleted.is_(False))}
@@ -242,6 +370,8 @@ def _version(db: Session, d: Document, number: int | None) -> DocumentVersion:
     v = q.filter(DocumentVersion.number == (number or d.current_version)).first()
     if not v:
         raise HTTPException(404, "Version introuvable.")
+    if d.purged_at:
+        raise HTTPException(410, "Document supprimé définitivement : son contenu n'est plus disponible.")
     if not storage.exists(v.storage_key):
         raise HTTPException(409, "Fichier non encore synchronisé sur cet appareil.")
     return v
@@ -253,10 +383,14 @@ def _disposition(kind: str, filename: str) -> str:
 
 
 @router.get("/{doc_id}/download")
-def download(doc_id: str, version: int | None = None, inline: bool = False, user: User = Depends(require("read")),
+def download(doc_id: str, request: Request, version: int | None = None, inline: bool = False, user: User = Depends(require("read")),
              db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
     v = _version(db, d, version)
+    if not inline:  # téléchargement tracé (les aperçus à l'écran ne le sont pas)
+        audit(db, user, "download", "documents", d.id, f"Téléchargement de « {v.filename} » (version {v.number})", request,
+              project_id=d.project_id)
+        db.commit()
     return FileResponse(storage.path_for(v.storage_key), media_type=d.mime or "application/octet-stream",
                         headers={"Content-Disposition": _disposition("inline" if inline else "attachment", v.filename),
                                  "X-Content-Type-Options": "nosniff",
@@ -319,7 +453,7 @@ def history(doc_id: str, user: User = Depends(require("read")), db: Session = De
 
 
 @router.post("/export")
-def export_zip(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def export_zip(payload: dict, request: Request, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     """Export groupé (ZIP) d'une sélection de documents."""
     ids = payload.get("ids") or []
     if not ids or len(ids) > 500:
@@ -335,6 +469,9 @@ def export_zip(payload: dict, user: User = Depends(require("read")), db: Session
                 name = f"{Path(name).stem}_{d.id[:4]}{Path(name).suffix}"
             used.add(name)
             zf.write(storage.path_for(v.storage_key), name)
+    audit(db, user, "export", "documents", None, f"Export groupé de {len(ids)} document(s)", request,
+          changes={"documents": ids[:500]})
+    db.commit()
     return Response(buf.getvalue(), media_type="application/zip",
                     headers={"Content-Disposition": 'attachment; filename="documents_archipel41.zip"'})
 

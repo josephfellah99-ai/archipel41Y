@@ -1,0 +1,146 @@
+"""Restauration réelle dans un environnement DISTINCT : serveur A (SQLite) → sauvegarde → serveur B (PostgreSQL,
+autre dossier de données, autre clé secrète) → restauration → comparaison point par point.
+
+    ARCHIPEL_TEST_DATABASE_URL=postgresql+psycopg://… .venv/bin/python tests/integration/restore_distinct_env.py
+Résultat écrit dans tests/reports/restauration_environnement_distinct.json
+"""
+import hashlib
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[2]
+DEMO = ROOT / "database" / "seeds" / "demo_files"
+PY = sys.executable
+PW = "Restau#Test2026!"
+
+
+def free_port():
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+
+
+def start(data_dir: Path, db_url: str | None):
+    port = free_port()
+    env = {**os.environ, "ARCHIPEL_MODE": "server", "ARCHIPEL_ENV": "test", "ARCHIPEL_DATA_DIR": str(data_dir), "ARCHIPEL_PORT": str(port),
+           "ARCHIPEL_HOST": "127.0.0.1", "ARCHIPEL_SECRET_KEY": secrets.token_urlsafe(48), "PYTHONPATH": f"{ROOT}:{ROOT / 'web/backend'}"}
+    env.pop("ARCHIPEL_DATABASE_URL", None)
+    if db_url:
+        env["ARCHIPEL_DATABASE_URL"] = db_url
+    p = subprocess.Popen([PY, "-m", "app"], cwd=ROOT / "web/backend", env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}"
+    for _ in range(120):
+        try:
+            if httpx.get(base + "/api/health", timeout=1).status_code == 200:
+                return p, httpx.Client(base_url=base, timeout=120)
+        except httpx.HTTPError:
+            time.sleep(0.5)
+    p.kill(); raise RuntimeError("serveur non démarré")
+
+
+def ok(r, code=200):
+    assert r.status_code == code, (r.request.url, r.status_code, r.text[:300]); return r.json() if r.content and "json" in r.headers.get("content-type", "") else r
+
+
+def reset_pg(url):
+    from sqlalchemy import create_engine, text
+    eng = create_engine(url)
+    with eng.begin() as c:
+        for t in [r[0] for r in c.execute(text("select tablename from pg_tables where schemaname='public' and tablename <> 'spatial_ref_sys'"))]:
+            c.execute(text(f'DROP TABLE IF EXISTS "{t}" CASCADE'))
+    eng.dispose()
+
+
+def snapshot(c, h, pid):
+    docs = ok(c.get("/api/documents", params={"project_id": pid}, headers=h))
+    files = {}
+    for d in docs:
+        full = ok(c.get(f"/api/documents/{d['id']}", headers=h))
+        for v in full["versions"]:
+            b = c.get(f"/api/documents/{d['id']}/download", params={"version": v["number"], "inline": "true"}, headers=h).content
+            files[f"{d['name']} v{v['number']}"] = hashlib.sha256(b).hexdigest()
+    cmps = ok(c.get("/api/comparisons", params={"project_id": pid}, headers=h))
+    cmp = ok(c.get(f"/api/comparisons/{cmps[0]['id']}", headers=h))
+    ctl = ok(c.get("/api/finances/control", params={"project_id": pid}, headers=h))
+    quotes = ok(c.get("/api/quotes", params={"project_id": pid}, headers=h))
+    return {
+        "documents": sorted((d["name"], d["current_version"], d.get("doc_kind")) for d in docs),
+        "fichiers_sha256": files,
+        "corbeille": sorted(d["name"] for d in ok(c.get("/api/documents/trash", params={"project_id": pid}, headers=h))),
+        "devis": sorted((q["company_name"] or "", q["doc_kind"], q["status"], q["version"]) for q in quotes),
+        "comparaison": {"statut": cmp["status"], "sources": [(s["company"], s["quote_version"], s["document_version"]) for s in cmp["result"]["sources"]],
+                        "recommandations": len(cmp["result"]["recommendations"])},
+        "marches": [(x["label"], x["initial_ht"], x["avenants_ht"], x["net_demande_ht"], x["reste_a_payer_ttc"]) for x in ctl["contracts"]],
+        "alertes": sorted(a["code"] for a in ctl["alerts"]),
+    }
+
+
+def main():
+    pg = os.environ.get("ARCHIPEL_TEST_DATABASE_URL")
+    if not pg:
+        sys.exit("ARCHIPEL_TEST_DATABASE_URL (PostgreSQL) requis pour l'environnement B.")
+    reset_pg(pg)
+    da, db_ = Path(tempfile.mkdtemp(prefix="a41_envA_")), Path(tempfile.mkdtemp(prefix="a41_envB_"))
+    pa, A = start(da, None)
+    try:
+        r = ok(A.post("/api/setup", json={"agency_name": "Agence A", "admin_email": "admin@agence-a.fr", "admin_name": "Admin A", "admin_password": PW}), 201)
+        h = {"Authorization": f"Bearer {r['token']}"}
+        # double authentification activée sur A (son secret est chiffré avec la clé de A)
+        from importlib import import_module
+        sys.path[:0] = [str(ROOT / "web/backend")]
+        totp = import_module("app.services.totp")
+        sec = ok(A.post("/api/auth/totp/setup", headers=h))["secret"]
+        ok(A.post("/api/auth/totp/enable", json={"code": totp.now_code(sec)}, headers=h))
+        p = ok(A.post("/api/projects", json={"code": "RST", "name": "Projet restauré"}, headers=h), 201)
+        lot = ok(A.post("/api/lots", json={"project_id": p["id"], "code": "02", "name": "Gros oeuvre"}, headers=h), 201)
+        files = [("files", (n, (DEMO / n).read_bytes())) for n in ("Devis_BatiOuest_Lot02_GrosOeuvre.pdf", "Devis_Durand_Lot02_GrosOeuvre.pdf")]
+        ok(A.post("/api/quotes/import", files=files, data={"project_id": p["id"], "lot_id": lot["id"]}, headers=h), 201)
+        cmp = ok(A.post("/api/comparisons", json={"project_id": p["id"], "lot_id": lot["id"]}, headers=h), 201)
+        ok(A.post(f"/api/comparisons/{cmp['id']}/validate", json={"comment": "relu"}, headers=h))
+        m = ok(A.post("/api/finance-entries", json={"project_id": p["id"], "lot_id": lot["id"], "kind": "marche", "label": "Marché GO", "entry_date": "2026-02-01", "amount_ht": 30000}, headers=h), 201)
+        for k, lab, amt in (("avenant", "Avenant 1", 1500), ("facture", "Facture 1", 12000), ("avoir", "Avoir 1", -500)):
+            ok(A.post("/api/finance-entries", json={"project_id": p["id"], "lot_id": lot["id"], "kind": k, "label": lab, "entry_date": "2026-03-01", "amount_ht": amt, "parent_id": m["id"]}, headers=h), 201)
+        d = ok(A.post("/api/documents/upload", files={"files": ("CR-12.txt", b"compte rendu version 1")}, data={"project_id": p["id"]}, headers=h), 201)["documents"][0]
+        ok(A.post(f"/api/documents/{d['id']}/versions", files={"file": ("CR-12.txt", b"compte rendu version 2")}, headers=h), 201)
+        t = ok(A.post("/api/documents/upload", files={"files": ("brouillon.txt", b"a jeter")}, data={"project_id": p["id"]}, headers=h), 201)["documents"][0]
+        ok(A.delete(f"/api/documents/{t['id']}", headers=h))
+        before = snapshot(A, h, p["id"])
+        hist_before = ok(A.get("/api/history/activity", params={"limit": 200}, headers=h))["total"]
+        b = ok(A.post("/api/backups", headers=h))
+        zipdata = A.get(f"/api/backups/{b['name']}", headers=h).content
+    finally:
+        pa.terminate()
+    pb, B = start(db_, pg)
+    try:
+        r = ok(B.post("/api/setup", json={"agency_name": "Agence B", "admin_email": "admin@agence-b.fr", "admin_name": "Admin B", "admin_password": PW}), 201)
+        hb = {"Authorization": f"Bearer {r['token']}"}
+        res = ok(B.post("/api/restore", params={"confirm": "RESTAURER"}, files={"file": ("sauvegarde.zip", zipdata)}, headers=hb))
+        r = B.post("/api/auth/login", json={"email": "admin@agence-a.fr", "password": PW})
+        h2 = {"Authorization": f"Bearer {ok(r)['token']}"}
+        pid = next(x["id"] for x in ok(B.get("/api/projects", headers=h2)) if x["code"] == "RST")
+        after = snapshot(B, h2, pid)
+        hist_after = ok(B.get("/api/history/activity", params={"limit": 200}, headers=h2))["total"]
+        integ = ok(B.get("/api/history/integrity", headers=h2))
+    finally:
+        pb.terminate()
+    diffs = {k: (before[k], after[k]) for k in before if before[k] != after[k]}
+    report = {"environnement_A": "SQLite, dossier et clé secrète propres", "environnement_B": "PostgreSQL, autre dossier, autre clé secrète",
+              "restauration": res, "identique": not diffs, "ecarts": diffs, "elements_compares": {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in before.items()},
+              "historique": {"avant": hist_before, "apres_restauration": hist_after}, "integrite_journal": integ}
+    out = ROOT / "tests" / "reports" / "restauration_environnement_distinct.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    print(json.dumps({k: report[k] for k in ("identique", "ecarts", "elements_compares", "historique")}, ensure_ascii=False, indent=1, default=str))
+    print("notice:", res.get("notice")); print("intégrité:", integ)
+    sys.exit(0 if not diffs else 1)
+
+
+if __name__ == "__main__":
+    main()

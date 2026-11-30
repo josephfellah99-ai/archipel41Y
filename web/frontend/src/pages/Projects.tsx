@@ -253,6 +253,44 @@ function Terrain({ project, onSave, canEdit }: { project: any; onSave: (p: any) 
   );
 }
 
+/** Vue d'ensemble d'une opération : lots, offres, marchés, avenants, facturé, réglé, documents récents, alertes, actions en attente. */
+function OperationSummary({ projectId }: { projectId: string }) {
+  const { data, loading, error } = useApi<any>(`/api/projects/${projectId}/operation-summary`);
+  if (loading && !data) return <Spinner />;
+  if (error || !data) return <ErrorBox error={error} />;
+  const LEVEL: Record<string, string> = { haute: "bg-danger/15 text-danger", moyenne: "bg-warn/15 text-warn", info: "bg-info/15 text-info" };
+  return (
+    <div className="space-y-6">
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card title={`Actions en attente (${data.actions.length})`}>
+          {!data.actions.length ? <div className="text-sm text-ok">Rien en attente.</div> : <ul className="space-y-1.5 text-sm">{data.actions.map((a: any) => (
+            <li key={a.kind}><Link className="hover:text-sage" to={a.link}>{a.label} →</Link></li>))}</ul>}
+        </Card>
+        <Card title="Documents récents">
+          {!data.visible.documents ? <div className="text-sm text-muted">Module non autorisé.</div> : !data.recent_documents.length ? <Empty title="Aucun document" /> : (
+            <ul className="space-y-1 text-sm">{data.recent_documents.map((d: any) => <li key={d.id} className="flex gap-2">
+              <Link className="hover:text-sage truncate" to={`/documents?doc=${d.id}`}>{d.name}</Link><span className="text-xs text-muted ml-auto whitespace-nowrap">{dateFr(d.updated_at)}</span></li>)}</ul>)}
+        </Card>
+      </div>
+      <Card title="Par lot : offres, marché, facturation" pad={false}>
+        {!data.lots.length ? <Empty title="Aucun lot ni aucune pièce" /> : <div className="overflow-x-auto"><table className="table text-xs">
+          <thead><tr><th>Lot</th>{data.visible.devis && <><th className="text-right">Offres</th><th>Comparaison</th></>}
+            {data.visible.finances && <><th className="text-right">Marché initial HT</th><th className="text-right">Avenants HT</th><th className="text-right">Demandé net HT</th><th className="text-right">Réglé TTC</th><th className="text-right">Reste à payer TTC</th></>}</tr></thead>
+          <tbody>{data.lots.map((l: any) => <tr key={l.lot_id || "none"}>
+            <td>{l.lot}<div className="text-muted">{l.company || "non attribué"}</div></td>
+            {data.visible.devis && <><td className="text-right tabular-nums">{l.offers}{l.offers_to_check ? <div className="text-warn">{l.offers_to_check} à vérifier</div> : null}</td>
+              <td>{l.comparison ? <Link className="hover:text-sage" to={`/comparatifs/${l.comparison.id}`}>{l.comparison.status === "valide" ? <span className="chip bg-ok/15 text-ok">Validée</span> : <span className="chip bg-warn/15 text-warn">Provisoire</span>}</Link> : "—"}</td></>}
+            {data.visible.finances && <><td className="text-right tabular-nums">{eur(l.contract_initial_ht, 0)}</td><td className="text-right tabular-nums">{eur(l.avenants_ht, 0)}</td>
+              <td className="text-right tabular-nums">{eur(l.net_demande_ht, 0)}</td><td className="text-right tabular-nums">{eur(l.regle_ttc, 0)}</td><td className="text-right tabular-nums">{eur(l.reste_a_payer_ttc, 0)}</td></>}
+          </tr>)}</tbody></table></div>}
+      </Card>
+      {data.alerts.length > 0 && <Card title="Alertes financières" pad={false}><table className="table text-xs"><tbody>{data.alerts.map((a: any, i: number) => <tr key={i}>
+        <td><span className={`chip ${LEVEL[a.level] || "bg-sunken"}`}>{a.level === "haute" ? "Haute" : a.level === "moyenne" ? "Moyenne" : "Info"}</span></td><td>{a.message}</td><td className="text-muted">{a.action}</td></tr>)}</tbody></table>
+        <div className="p-3 text-xs"><Link className="text-sage" to="/finances">Voir le contrôle financier complet →</Link></div></Card>}
+    </div>
+  );
+}
+
 export function ProjectDetail() {
   const { id } = useParams();
   const { perms, toast, toastError, reloadProjects, setProjectId } = useApp();
@@ -260,7 +298,7 @@ export function ProjectDetail() {
   const clients = useApi<any[]>("/api/clients");
   const companies = useApi<any[]>("/api/companies");
   const users = useApi<any[]>("/api/users");
-  const [tab, setTab] = useState("synthese");
+  const [tab, setTab] = useState("ensemble");
   const fe = useEditable(data?.project, (p: any) => ({ ...emptyProject, ...p }));
   const form = fe.value;
   const setForm = fe.setValue;
@@ -298,7 +336,7 @@ export function ProjectDetail() {
         <div className="card p-4"><div className="text-xs text-muted">Échéance</div><div className="text-sm font-medium mt-1">{dateFr(p.start_date)} → {dateFr(p.end_date)}</div></div>
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[
-        { id: "synthese", label: "Fiche projet" }, { id: "phases", label: "Phases" }, { id: "lots", label: `Lots (${data.lots.length})` },
+        { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "phases", label: "Phases" }, { id: "lots", label: `Lots (${data.lots.length})` },
         { id: "terrain", label: "Terrain" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "incidents", label: `Incidents (${data.incidents.length})` },
         { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "echanges", label: "Échanges" }]} />
       {tab === "synthese" && form && (
@@ -309,6 +347,7 @@ export function ProjectDetail() {
           {data.companies.length > 0 && <div className="mt-4 text-sm"><span className="text-muted">Entreprises suivies : </span>{data.companies.join(" · ")}</div>}
         </Card>
       )}
+      {tab === "ensemble" && <OperationSummary projectId={p.id} />}
       {tab === "phases" && <Phases project={p} onSave={save} canEdit={perms.write} />}
       {tab === "lots" && <Lots projectId={p.id} companies={companies.data || []} />}
       {tab === "terrain" && <Terrain project={p} onSave={save} canEdit={perms.write} />}

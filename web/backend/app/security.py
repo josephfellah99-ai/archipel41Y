@@ -153,18 +153,92 @@ def validate_password_strength(password: str) -> None:
         )
 
 
-def create_access_token(user: User) -> str:
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def open_session(db: Session, user: User, request: Request | None = None, device: str | None = None):
+    """Ouvre une session révocable (aucun jeton n'est conservé en base)."""
+    from .models import UserSession
+
     s = get_settings()
-    now = datetime.now(timezone.utc)
-    payload = {
-        "sub": user.id,
-        "agency": user.agency_id,
-        "role": user.role,
-        "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=s.access_token_minutes)).timestamp()),
-        "typ": "access",
-    }
+    now = _now()
+    life = timedelta(days=s.device_session_days) if device else timedelta(minutes=s.access_token_minutes)
+    ua = (request.headers.get("user-agent", "") if request else "")[:250]
+    sess = UserSession(agency_id=user.agency_id, user_id=user.id, created_at=now, last_seen_at=now, expires_at=now + life,
+                       ip=(request.client.host if request and request.client else None),
+                       user_agent=(f"[poste] {device} · {ua}" if device else ua)[:300])
+    db.add(sess)
+    db.flush()
+    return sess
+
+
+def create_access_token(user: User, db: Session | None = None, request: Request | None = None, device: str | None = None) -> str:
+    """Jeton signé lié à une session. Sans session de base fournie, une session est ouverte dans sa propre transaction."""
+    s = get_settings()
+    own = db is None
+    if own:
+        from .db import SessionLocal
+
+        db = SessionLocal()
+    try:
+        sess = open_session(db, user, request, device)
+        if own:
+            db.commit()
+        payload = {"sub": user.id, "agency": user.agency_id, "role": user.role, "sid": sess.id,
+                   "iat": int(sess.created_at.timestamp()), "exp": int(_aware(sess.expires_at).timestamp()), "typ": "access"}
+        if device:
+            payload["dev"] = 1
+        return jwt.encode(payload, s.secret_key, algorithm="HS256")
+    finally:
+        if own:
+            db.close()
+
+
+def create_media_token(principal_payload: dict) -> str:
+    """Jeton court pour les liens directs (images, aperçus) : lecture seule (GET), lié à la session, 15 min par défaut.
+    Il ne remplace jamais une autorisation : les droits sont vérifiés à chaque requête."""
+    s = get_settings()
+    now = _now()
+    payload = {"sub": principal_payload["sub"], "agency": principal_payload["agency"], "sid": principal_payload.get("sid"),
+               "typ": "media", "iat": int(now.timestamp()), "exp": int((now + timedelta(minutes=s.media_token_minutes)).timestamp())}
     return jwt.encode(payload, s.secret_key, algorithm="HS256")
+
+
+def revoke_sessions(db: Session, user_id: str, reason: str, except_session: str | None = None) -> int:
+    from .models import UserSession
+
+    q = db.query(UserSession).filter(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+    n = 0
+    for sess in q:
+        if sess.id != except_session:
+            sess.revoked_at, sess.revoked_reason = _now(), reason
+            n += 1
+    return n
+
+
+def _check_session(db: Session, payload: dict) -> None:
+    """Session existante, non révoquée, non expirée, et active récemment (inactivité)."""
+    from .models import UserSession
+
+    sid = payload.get("sid")
+    sess = db.get(UserSession, sid) if sid else None
+    if not sess or sess.user_id != payload.get("sub"):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expirée, veuillez vous reconnecter.")
+    now = _now()
+    if sess.revoked_at:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session fermée, veuillez vous reconnecter.")
+    if _aware(sess.expires_at) < now:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expirée, veuillez vous reconnecter.")
+    s = get_settings()
+    idle = timedelta(days=s.device_idle_days) if payload.get("dev") else timedelta(minutes=s.session_idle_minutes)
+    if now - _aware(sess.last_seen_at) > idle:
+        sess.revoked_at, sess.revoked_reason = now, "inactivite"
+        db.commit()
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session fermée après une période d'inactivité, veuillez vous reconnecter.")
+    if payload.get("typ") == "access" and now - _aware(sess.last_seen_at) > timedelta(seconds=60):
+        sess.last_seen_at = now  # mise à jour au plus une fois par minute
+        db.commit()
 
 
 def decode_token(token: str) -> dict:
@@ -181,8 +255,12 @@ def _extract_token(request: Request) -> str | None:
     auth = request.headers.get("authorization", "")
     if auth.lower().startswith("bearer "):
         return auth[7:].strip()
-    # Téléchargements directs (liens <a>) : jeton en paramètre
-    return request.query_params.get("token")
+    # Liens directs (images, aperçus) : seul un jeton « média » court est admis en paramètre, et seulement en lecture
+    t = request.query_params.get("token")
+    if t and request.method == "GET":
+        request.state.query_token = True
+        return t
+    return None
 
 
 class GuestPrincipal:
@@ -227,6 +305,8 @@ def get_principal(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentification requise.")
     payload = decode_token(token)
     if payload.get("typ") == "guest":
+        if getattr(request.state, "query_token", False):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Jeton d'authentification invalide.")
         g = _guest_from_payload(db, payload)
         request.state.user = g
         return g
@@ -234,8 +314,11 @@ def get_principal(request: Request, db: Session = Depends(get_db)):
 
 
 def _user_from_payload(db: Session, payload: dict, request: Request) -> User:
-    if payload.get("typ") != "access":
+    via_query = getattr(request.state, "query_token", False)
+    typ = payload.get("typ")
+    if typ not in ("access", "media") or (via_query and typ != "media") or (typ == "media" and not via_query):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Jeton d'authentification invalide.")
+    _check_session(db, payload)
     user = db.get(User, payload.get("sub"))
     if not user or not user.active or user.deleted:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Compte inactif ou inexistant.")

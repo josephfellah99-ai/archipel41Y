@@ -4,7 +4,8 @@ Statuts d'une cellule (offre × prestation) :
 - inclus         : poste chiffré (ou mentionné « compris ») dans l'offre ;
 - non_inclus     : poste EXPRESSÉMENT exclu par l'entreprise (ligne « non compris »,
                    ou correspondance avec la liste des exclusions du devis) ;
-- non_renseigne  : poste absent de l'offre — sans mention d'exclusion ;
+- non_renseigne  : poste absent de l'offre — sans mention d'exclusion (JAMAIS compté comme un prix nul) ;
+- compris_ailleurs : poste déclaré compris dans un autre poste de l'offre (sans montant propre) ;
 - optionnel      : poste proposé en option ;
 - variante       : poste proposé en variante ;
 - non_comparable : unité incompatible avec la référence (ex. m² contre ml) ;
@@ -33,6 +34,7 @@ STATUS_LABELS = {
     "inclus": "Inclus",
     "non_inclus": "Non inclus (exclu)",
     "non_renseigne": "Non renseigné",
+    "compris_ailleurs": "Compris dans un autre poste",
     "optionnel": "Optionnel",
     "variante": "Variante",
     "non_comparable": "Non comparable",
@@ -248,7 +250,11 @@ def compare(quotes: list[dict], reference: list[dict] | None = None, cctp: list[
             "totals_mismatch": any(a.get("code") in ("total_ht", "total_tva", "total_ttc", "coherence_declaree") for a in q.get("anomalies", [])),
             "anomaly_details": q.get("anomalies", []),
             "exclusions": q.get("exclusions", []), "reserves": q.get("reserves", []),
-            "validity_days": q.get("validity_days"),
+            "validity_days": q.get("validity_days"), "quote_date": q.get("quote_date"),
+            # prix ANNONCÉ par l'entreprise et prix RECALCULÉ par l'application, toujours présentés côte à côte
+            "declared_ht": q.get("declared_ht"), "declared_ttc": q.get("declared_ttc"),
+            "declared_gap_ht": (round(total_ht - q["declared_ht"], 2) if q.get("declared_ht") is not None and total_ht else None),
+            "vat_rates": sorted({float(ln["vat_rate"]) for ln in q["lines"] if ln.get("vat_rate") is not None}),
         })
 
     # 5) conformité CCTP : ouvrage cité + précisions techniques (classes, épaisseurs…)
@@ -290,6 +296,11 @@ def compare(quotes: list[dict], reference: list[dict] | None = None, cctp: list[
     # Remarques techniques et optimisation économique à qualité constante
     from .optimize import analyse
     result["optimization"] = analyse(result)
+    # Recommandations argumentées (constat, source, incidence, action, confiance) — aide à la décision uniquement
+    from .advice import recommendations
+    result["recommendations"] = recommendations(result, quotes)
+    result["disclaimer"] = ("Aide à la décision : l'analyse ne retient aucune entreprise. Le choix appartient aux personnes "
+                            "responsables de l'analyse et de la validation.")
     return result
 
 

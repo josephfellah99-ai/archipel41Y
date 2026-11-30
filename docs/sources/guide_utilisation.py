@@ -379,6 +379,42 @@ def build() -> Doc:
     d.raw("</div>")
     d.img("51_tablette_devis", "Module Devis sur tablette.", maxh=150)
 
+    d.part("Nouveautés de la version 1.3")
+    d.sec("Devis, factures et autres pièces : chaque pièce à sa place")
+    d.p("À l'import, Archipel41 identifie la <b>nature</b> de chaque pièce : devis, devis rectificatif, facture, avoir, situation de travaux, décompte, "
+        "bon de commande, marché, avenant, ordre de service. Les indices qui fondent la proposition sont affichés (mention, extrait, page).")
+    d.ul("Une <b>facture</b>, un <b>avoir</b> ou une <b>situation</b> déposés dans le comparateur n'y entrent jamais : un bandeau propose de "
+         "<b>préparer l'écriture financière</b>, pré-remplie, que vous vérifiez avant de l'enregistrer.",
+         "Une pièce dont la nature est <b>incertaine</b> est marquée « À classer » : elle est exclue des comparaisons tant que vous n'avez pas "
+         "cliqué sur <b>Confirmer la nature</b> (décision enregistrée dans l'historique).",
+         "Un <b>devis rectificatif</b> remplace l'offre précédente de la même entreprise : l'ancienne reste consultable mais n'est plus comparée par défaut ; "
+         "le lien peut être défait.")
+    d.sec("Comparer les offres et valider l'analyse")
+    d.ul("Pour chaque entreprise, le prix <b>annoncé</b> et le prix <b>recalculé</b> sont présentés côte à côte : un écart est signalé, jamais corrigé.",
+         "Onglet <b>Points à éclaircir</b> : chaque point indique le constat, sa source (entreprise, poste, page), l'incidence possible, l'action recommandée "
+         "et le niveau de confiance. Aucune entreprise n'est désignée : la décision vous appartient.",
+         "Onglet <b>Documents analysés</b> : les versions exactes des devis utilisés.",
+         "<b>Valider l'analyse</b> (gestionnaires et administrateurs) fige l'analyse relue, avec votre nom et la date. Si un devis change ensuite, "
+         "la comparaison est signalée comme périmée.",
+         "<b>Signaler une erreur</b> : une extraction ou une analyse incorrecte se signale en deux clics ; le signalement est transmis aux responsables.")
+    d.sec("Suivre marchés, avenants et factures")
+    d.steps("Dans <b>Finances › Écritures</b>, enregistrez le marché (ou le bon de commande) du lot.",
+            "Pour chaque avenant, situation, facture, avoir ou paiement, choisissez le <b>marché de rattachement</b>.",
+            "Ouvrez l'onglet <b>Marchés et contrôles</b> : montant initial, avenants, montant actualisé, demandé, avoirs, réglé et reste à payer.")
+    d.note("Les alertes (facture en double, montant supérieur au marché, pièce non rattachée, mauvais lot ou mauvaise entreprise, avoir non rapproché, "
+           "situation incohérente, TTC incohérent) signalent sans bloquer. Le TTC indiqué sur une pièce est toujours conservé tel quel.", "Alertes")
+    d.sec("Corbeille et suppression définitive")
+    d.p("Un document supprimé va dans l'onglet <b>Corbeille</b> de la bibliothèque, d'où il se restaure avec toutes ses versions. "
+        "Seul un administrateur peut le supprimer définitivement, avec un motif et une confirmation ; pour une pièce contractuelle ou financière, "
+        "il confirme en plus que la durée de conservation fixée par l'agence est échue. La fiche et son historique restent dans le journal.")
+    d.sec("Sécurité du compte")
+    d.ul("<b>Paramètres › Mon compte</b> : vos sessions ouvertes et la <b>double authentification</b> (code à 6 chiffres d'une application d'authentification).",
+         "Une session se ferme à la déconnexion, après 4 heures d'inactivité, et lorsque vous changez votre mot de passe (sur vos autres appareils).",
+         "<b>Équipe</b> : un administrateur peut fermer toutes les sessions d'un collaborateur ou réinitialiser sa double authentification (téléphone perdu).")
+    d.sec("Vue d'ensemble d'une opération")
+    d.p("La fiche d'un projet s'ouvre sur sa <b>vue d'ensemble</b> : par lot, les offres reçues, la comparaison, le marché, les avenants, le facturé et le réglé ; "
+        "les documents récents, les alertes financières et les <b>actions en attente</b> (pièces à classer, devis à vérifier, comparaisons à valider…).")
+
     d.part("Questions fréquentes")
     d.table(["Question", "Réponse"], [
         ["Une prestation n'apparaît pas dans un devis : est-elle exclue ?", "Non. Elle est « non renseignée » : demandez à l'entreprise de préciser. Seule une mention expresse rend un poste « non inclus »."],

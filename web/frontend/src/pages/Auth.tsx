@@ -38,6 +38,8 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
   const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).get("invitation") ? "invite" : "collaborateur"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [needTotp, setNeedTotp] = useState(false);
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("invitation") || "");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,10 +53,11 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
         const r = await api.call("POST", "/api/guest/redeem", { code });
         await login(r.token);
       } else {
-        const r = await api.call("POST", "/api/auth/login", { email, password, mode });
+        const r = await api.call("POST", "/api/auth/login", { email, password, mode, ...(needTotp ? { totp } : {}) });
         await login(r.token);
       }
     } catch (e: any) {
+      if (e?.data?.detail?.code === "totp_requis") { setNeedTotp(true); setErr(null); return; }
       setErr(e.message);
     } finally {
       setBusy(false);
@@ -93,6 +96,9 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
           <>
             <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             <Field label="Mot de passe"><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+            {needTotp && <Field label="Code de double authentification" hint="Code à 6 chiffres affiché par votre application d'authentification.">
+              <input className="input text-center tracking-[0.3em] font-mono text-lg" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={7}
+                value={totp} onChange={(e) => setTotp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} aria-label="Code de double authentification" /></Field>}
             <ErrorBox error={err} />
             <button className="btn-primary w-full" disabled={busy}>{busy ? "Connexion…" : mode === "admin" ? "Se connecter (administration)" : "Se connecter"}</button>
             {onSetup && <button type="button" className="btn-secondary w-full" onClick={onSetup}>Créer mon agence réelle</button>}

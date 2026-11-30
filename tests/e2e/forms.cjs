@@ -105,6 +105,7 @@ async function main() {
   const pid = page.url().split("/projets/")[1];
   await page.reload();
   await page.waitForSelector("text=Fiche projet");
+  await page.click("button[role=tab]:has-text('Fiche projet')");  // la fiche s'ouvre sur la vue d'ensemble de l'opération
   r = await api(page, "GET", `/api/projects/${pid}`);
   check("Projet : « 1 250 000,50 » € enregistré exactement", r.data.budget_initial === 1250000.5, String(r.data.budget_initial));
   check("Projet : surface « 1 152,5 » m² et honoraires « 11,5 » %", r.data.surface_m2 === 1152.5 && r.data.fee_rate === 11.5, `${r.data.surface_m2} / ${r.data.fee_rate}`);
