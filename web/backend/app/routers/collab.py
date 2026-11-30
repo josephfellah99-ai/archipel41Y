@@ -205,6 +205,7 @@ def team(user: User = Depends(require("read")), db: Session = Depends(get_db)):
     for u in users:
         mine = [p for p in projects if any(m.get("user_id") == u.id for m in (p.team or []))]
         out.append({"id": u.id, "full_name": u.full_name, "email": u.email, "phone": u.phone, "job_title": u.job_title,
+                    "position": u.position, "skills": u.skills or [], "weekly_hours": u.weekly_hours,
                     "role": u.role, "role_label": ROLE_LABELS.get(u.role, u.role), "color": u.color, "active": u.active,
                     "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
                     "projects": [{"id": p.id, "code": p.code, "name": p.name,

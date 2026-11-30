@@ -74,6 +74,10 @@ class User(SyncMixin, Base):
     # Double authentification (TOTP, RFC 6238) : secret chiffré, jamais renvoyé ni journalisé
     totp_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Profil professionnel (information métier, SANS effet sur les droits informatiques — ceux-ci restent `role` + `permissions`)
+    position: Mapped[str | None] = mapped_column(String(30), nullable=True)  # direction|associe|chef_projet|architecte|assistant|raf|externe|autre
+    skills: Mapped[list] = mapped_column(JSONType, default=list)
+    weekly_hours: Mapped[float | None] = mapped_column(Float, nullable=True)  # capacité hebdomadaire (heures)
 
 
 class UserSession(Base):
@@ -124,6 +128,8 @@ class Company(SyncMixin, Base):
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     history: Mapped[list] = mapped_column(JSONType, default=list)
+    # entreprise|architecte|bet|economiste|controle|sps|opc|geometre|fournisseur|autre
+    category: Mapped[str] = mapped_column(String(30), default="entreprise", server_default="entreprise")
 
 
 # --------------------------------------------------------------------------- Projets
@@ -905,6 +911,55 @@ class MeetingPoint(SyncMixin, Base):
     observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
+# --------------------------------------------------------------------------- ERP : socle de l'opération (1.5)
+class ProjectParty(SyncMixin, Base):
+    """Intervenant d'une opération : maître d'ouvrage, mandataire, cotraitant, BET, contrôleur, SPS, entreprise…
+    Il renvoie à l'annuaire existant (client ou entreprise) : aucune fiche n'est dupliquée."""
+
+    __tablename__ = "project_parties"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    org_kind: Mapped[str] = mapped_column(String(20), default="company")  # client|company|libre
+    org_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str] = mapped_column(String(200))  # nom affiché (repris de l'annuaire ou saisi)
+    role: Mapped[str] = mapped_column(String(40))
+    is_mandataire: Mapped[bool] = mapped_column(Boolean, default=False)
+    mission: Mapped[str | None] = mapped_column(Text, nullable=True)
+    share_percent: Mapped[float | None] = mapped_column(Float, nullable=True)  # part des honoraires (cotraitance)
+    contact_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    contact_email: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class MissionPhase(SyncMixin, Base):
+    """Phase de la mission d'une opération (DIAG, ESQ, APS…). Remplace progressivement la liste `projects.phases`,
+    tenue à jour en parallèle pour la compatibilité (postes synchronisés en version antérieure)."""
+
+    __tablename__ = "mission_phases"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    code: Mapped[str] = mapped_column(String(20))
+    label: Mapped[str] = mapped_column(String(200))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    folder: Mapped[str | None] = mapped_column(String(300), nullable=True)  # dossier des livrables dans l'arborescence
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    members: Mapped[list] = mapped_column(JSONType, default=list)  # [{user_id, planned_hours}]
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    milestones: Mapped[list] = mapped_column(JSONType, default=list)  # [{label, date, done}]
+    deliverables: Mapped[list] = mapped_column(JSONType, default=list)  # [{label, due_date, document_ids, done}]
+    services: Mapped[str | None] = mapped_column(Text, nullable=True)  # prestations attendues
+    planned_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
+    budget_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)  # honoraires prévus pour la phase
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="a_venir")  # a_venir|en_cours|terminee|validee
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 SYNC_MODELS: dict[str, type] = {
     "users": User,
     "comments": Comment,
@@ -940,4 +995,6 @@ SYNC_MODELS: dict[str, type] = {
     "observation_events": ObservationEvent,
     "observation_photos": ObservationPhoto,
     "meeting_points": MeetingPoint,
+    "project_parties": ProjectParty,
+    "mission_phases": MissionPhase,
 }

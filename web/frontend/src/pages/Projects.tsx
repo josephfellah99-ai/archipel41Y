@@ -1,7 +1,8 @@
 import { CoordinationPanel } from "./Coordination";
+import { MissionPhases, PartiesPanel } from "./Mission";
 import { FolderKanban, Plus, Trash2, Save, AlertTriangle, Lock, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, toNum } from "../lib/format";
@@ -103,35 +104,6 @@ export function StaleNotice({ stale, onDiscard }: { stale: boolean; onDiscard: (
     enregistrez-la ou <button className="underline" onClick={onDiscard}>chargez la version la plus récente</button> (vos modifications non enregistrées seront abandonnées).</Notice></div>;
 }
 
-function Phases({ project, onSave, canEdit }: { project: any; onSave: (patch: any) => Promise<boolean>; canEdit: boolean }) {
-  const ed = useEditable(project, (p: any) => ({ phases: (p.phases || []) as any[], current: (p.current_phase || "") as string }));
-  const phases = ed.value!.phases;
-  const current = ed.value!.current;
-  const setCurrent = (c: string) => ed.setValue((prev) => ({ ...prev, current: c }));
-  const upd = (i: number, k: string, v: any) => ed.setValue((prev) => ({ ...prev, phases: prev.phases.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
-  return (
-    <Card title="Phases de la mission" actions={canEdit && <AsyncButton onClick={async () => {
-      let ph;
-      try { ph = phases.map((p) => ({ ...p, progress: toNum(p.progress, `Avancement ${p.code}`) ?? 0 })); } catch (e: any) { alert(e.message); return; }
-      if (await onSave({ phases: ph, current_phase: current || null })) ed.markSaved();
-    }}><Save size={15} /> Enregistrer</AsyncButton>}>
-      <StaleNotice stale={ed.stale} onDiscard={ed.discard} />
-      <div className="overflow-x-auto"><table className="table">
-        <thead><tr><th>Active</th><th>Phase</th><th>Intitulé</th><th>Début</th><th>Fin</th><th>Statut</th><th>Avancement</th><th>En cours</th></tr></thead>
-        <tbody>{phases.map((p, i) => (
-          <tr key={p.code} className={p.enabled ? "" : "opacity-50"}>
-            <td><input type="checkbox" checked={p.enabled} disabled={!canEdit} onChange={(e) => upd(i, "enabled", e.target.checked)} aria-label={`Activer ${p.code}`} /></td>
-            <td className="font-medium">{p.code}</td><td className="text-muted min-w-[220px]">{p.label}</td>
-            <td><input type="date" className="input py-1" disabled={!canEdit} value={p.start || ""} onChange={(e) => upd(i, "start", e.target.value || null)} /></td>
-            <td><input type="date" className="input py-1" disabled={!canEdit} value={p.end || ""} onChange={(e) => upd(i, "end", e.target.value || null)} /></td>
-            <td><Select className="py-1" disabled={!canEdit} value={p.status} onChange={(v) => upd(i, "status", v)} options={[{ value: "a_venir", label: "À venir" }, { value: "en_cours", label: "En cours" }, { value: "terminee", label: "Terminée" }]} /></td>
-            <td className="w-24"><NumberInput integer min={0} max={100} className="py-1" disabled={!canEdit} value={p.progress} onChange={(v) => upd(i, "progress", v)} aria-label={`Avancement ${p.code}`} /></td>
-            <td><input type="radio" name="current" disabled={!canEdit || !p.enabled} checked={current === p.code} onChange={() => setCurrent(p.code)} aria-label={`Phase en cours ${p.code}`} /></td>
-          </tr>))}</tbody>
-      </table></div>
-    </Card>
-  );
-}
 
 function Lots({ projectId, companies }: { projectId: string; companies: any[] }) {
   const { perms, toastError, toast } = useApp();
@@ -299,7 +271,8 @@ export function ProjectDetail() {
   const clients = useApi<any[]>("/api/clients");
   const companies = useApi<any[]>("/api/companies");
   const users = useApi<any[]>("/api/users");
-  const [tab, setTab] = useState("ensemble");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("onglet") || "ensemble");
   const fe = useEditable(data?.project, (p: any) => ({ ...emptyProject, ...p }));
   const form = fe.value;
   const setForm = fe.setValue;
@@ -337,7 +310,7 @@ export function ProjectDetail() {
         <div className="card p-4"><div className="text-xs text-muted">Échéance</div><div className="text-sm font-medium mt-1">{dateFr(p.start_date)} → {dateFr(p.end_date)}</div></div>
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[
-        { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "phases", label: "Phases" }, { id: "lots", label: `Lots (${data.lots.length})` },
+        { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "mission", label: "Mission et phases" }, { id: "intervenants", label: "Intervenants" }, { id: "lots", label: `Lots (${data.lots.length})` },
         { id: "terrain", label: "Terrain" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "incidents", label: `Incidents (${data.incidents.length})` },
         { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "coordination", label: "Coordination" }, { id: "echanges", label: "Échanges" }]} />
       {tab === "synthese" && form && (
@@ -351,7 +324,8 @@ export function ProjectDetail() {
       {tab === "ensemble" && <OperationSummary projectId={p.id} />}
       {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link><Link className="text-sage" to="/transmissions">Transmissions</Link>
         <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
-      {tab === "phases" && <Phases project={p} onSave={save} canEdit={perms.write} />}
+      {tab === "mission" && <MissionPhases projectId={p.id} />}
+      {tab === "intervenants" && <PartiesPanel projectId={p.id} />}
       {tab === "lots" && <Lots projectId={p.id} companies={companies.data || []} />}
       {tab === "terrain" && <Terrain project={p} onSave={save} canEdit={perms.write} />}
       {tab === "equipe" && <Team project={p} users={users.data || []} onSave={save} canEdit={perms.write} />}

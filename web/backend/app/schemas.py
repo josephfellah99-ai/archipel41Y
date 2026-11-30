@@ -159,6 +159,7 @@ class CompanyIn(Strict):
     rating: int | None = Field(None, ge=1, le=5)
     notes: str | None = None
     history: list[dict] = []
+    category: Literal["entreprise", "architecte", "bet", "economiste", "controle", "sps", "opc", "geometre", "fournisseur", "autre"] = "entreprise"
 
     _empty_email = field_validator("email", mode="before")(lambda cls, v: v or None)
     _siret = field_validator("siret")(ClientIn.siret_ok.__func__)
@@ -468,6 +469,9 @@ class UserCreate(Strict):
     phone: str | None = None
     color: str | None = None
     permissions: UserPermissions | None = None
+    position: Literal["direction", "associe", "chef_projet", "architecte", "assistant", "raf", "externe", "autre"] | None = None
+    skills: list[str] = []
+    weekly_hours: float | None = Field(None, ge=0, le=80)
 
 
 class UserUpdate(Strict):
@@ -480,6 +484,9 @@ class UserUpdate(Strict):
     password: str | None = None
     preferences: dict | None = None
     permissions: UserPermissions | None = None
+    position: Literal["direction", "associe", "chef_projet", "architecte", "assistant", "raf", "externe", "autre"] | None = None
+    skills: list[str] | None = None
+    weekly_hours: float | None = Field(None, ge=0, le=80)
     version: int | None = None
 
 

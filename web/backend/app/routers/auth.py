@@ -362,7 +362,7 @@ def update_user(user_id: str, payload: UserUpdate, request: Request, current: Us
     data = payload.model_dump(exclude_unset=True)
     version = data.pop("version", None)
     if not is_admin:
-        for forbidden in ("role", "active", "permissions"):
+        for forbidden in ("role", "active", "permissions", "position", "weekly_hours"):
             data.pop(forbidden, None)
     if target.id == current.id and (data.get("role") not in (None, "admin") or data.get("active") is False):
         admins = db.query(User).filter(User.agency_id == current.agency_id, User.role == "admin", User.active.is_(True),

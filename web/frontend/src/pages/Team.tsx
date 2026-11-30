@@ -6,6 +6,8 @@ import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, ROLE_LABELS } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 
+export const POSITIONS: Record<string, string> = { direction: "Direction", associe: "Associé(e)", chef_projet: "Chef(fe) de projet", architecte: "Architecte",
+  assistant: "Assistant(e)", raf: "Responsable administratif et financier", externe: "Collaborateur externe", autre: "Autre" };
 const LEVEL_SHORT: Record<string, string> = { none: "Aucun", read: "Lecture", write: "Modification", full: "Complet" };
 const ROLE_HELP: Record<string, string> = {
   admin: "Gestion complète : comptes, autorisations, invitations, paramètres, historiques.",
@@ -102,10 +104,12 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
       const perms = f.role === "admin" ? {} : (f.permissions || {});
       if (f.id) {
         await api.call("PUT", `/api/users/${f.id}`, { full_name: f.full_name, role: f.role, active: f.active, job_title: f.job_title || null,
-          phone: f.phone || null, color: f.color || null, permissions: perms, ...(f.password ? { password: f.password } : {}) });
+          phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
+          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")), ...(f.password ? { password: f.password } : {}) });
       } else {
         await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password,
-          job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms });
+          job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
+          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")) });
       }
       toast("Compte enregistré.");
       onSaved();
@@ -123,6 +127,10 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           <Field label="E-mail (identifiant)" required><input className="input" type="email" disabled={!!f.id} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Rôle" hint={ROLE_HELP[f.role]}><Select value={f.role} onChange={(v) => setF({ ...f, role: v })} options={Object.entries(ROLE_LABELS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
           <Field label="Fonction"><input className="input" value={f.job_title || ""} onChange={(e) => setF({ ...f, job_title: e.target.value })} placeholder="Architecte, conducteur de travaux…" /></Field>
+          <Field label="Niveau de responsabilité" hint="Information métier : ne donne aucun droit (les droits viennent du rôle et des autorisations).">
+            <Select value={f.position || ""} onChange={(v) => setF({ ...f, position: v })} placeholder="—" options={Object.entries(POSITIONS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
+          <Field label="Capacité hebdomadaire (heures)"><input className="input" inputMode="decimal" value={f.weekly_hours ?? ""} onChange={(e) => setF({ ...f, weekly_hours: e.target.value })} placeholder="35" /></Field>
+          <Field label="Compétences (séparées par des virgules)" className="sm:col-span-2"><input className="input" value={(f.skills || []).join(", ")} onChange={(e) => setF({ ...f, skills: e.target.value.split(",").map((x: string) => x.trim()).filter(Boolean) })} placeholder="BIM, réhabilitation, économie de la construction…" /></Field>
           <Field label="Téléphone"><input className="input" value={f.phone || ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <Field label="Couleur (agenda, planning)"><input className="input h-10 p-1" type="color" value={f.color || "#718578"} onChange={(e) => setF({ ...f, color: e.target.value })} /></Field>
           <Field label={f.id ? "Nouveau mot de passe (facultatif)" : "Mot de passe initial"} required={!f.id} hint="10 caractères minimum, 3 types de caractères. À changer par la personne à sa première connexion.">
@@ -158,7 +166,7 @@ function Members() {
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium truncate">{u.full_name}{u.id === user?.id && <span className="text-xs text-muted font-normal"> (vous)</span>}
                 {!u.active && <span className="chip bg-sunken text-muted ml-2">désactivé</span>}</div>
-              <div className="text-xs text-muted truncate">{[u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
+              <div className="text-xs text-muted truncate">{[POSITIONS[u.position] || u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
             </div>
             <div className="hidden md:block text-xs text-muted text-right w-44 truncate">{u.projects.length ? u.projects.map((p: any) => p.code).join(", ") : "aucun projet"}</div>
             <div className="text-xs w-20 text-right">{u.open_tasks ? <span className="chip bg-info/15 text-info">{u.open_tasks} tâche(s)</span> : ""}</div>

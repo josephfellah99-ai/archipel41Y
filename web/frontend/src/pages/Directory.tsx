@@ -39,7 +39,8 @@ function EntityForm({ kind, value, onChange, disabled }: { kind: "client" | "com
     <div className="grid sm:grid-cols-2 gap-3">
       <Field label="Nom / raison sociale *" className="sm:col-span-2"><input className="input" disabled={disabled} value={value.name || ""} onChange={set("name")} /></Field>
       {kind === "client" ? <Field label="Type"><Select disabled={disabled} value={value.kind} onChange={(v) => onChange({ ...value, kind: v })} options={Object.entries(KINDS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
-        : <Field label="Spécialités (séparées par des virgules)"><ListInput disabled={disabled} placeholder="Gros œuvre, Maçonnerie" value={value.specialties || []} onChange={(v) => onChange({ ...value, specialties: v })} /></Field>}
+        : <><Field label="Catégorie"><Select disabled={disabled} value={value.category || "entreprise"} onChange={(v) => onChange({ ...value, category: v })} options={Object.entries(COMPANY_CATEGORIES).map(([v, l]) => ({ value: v, label: l }))} /></Field>
+          <Field label="Spécialités (séparées par des virgules)"><ListInput disabled={disabled} placeholder="Gros œuvre, Maçonnerie" value={value.specialties || []} onChange={(v) => onChange({ ...value, specialties: v })} /></Field></>}
       <Field label="SIRET"><input className="input" disabled={disabled} value={value.siret || ""} onChange={set("siret")} /></Field>
       <Field label="E-mail"><input className="input" type="email" disabled={disabled} value={value.email || ""} onChange={set("email")} /></Field>
       <Field label="Téléphone"><input className="input" disabled={disabled} value={value.phone || ""} onChange={set("phone")} /></Field>
@@ -54,12 +55,16 @@ function EntityForm({ kind, value, onChange, disabled }: { kind: "client" | "com
   );
 }
 
+export const COMPANY_CATEGORIES: Record<string, string> = { entreprise: "Entreprise de travaux", architecte: "Architecte / maître d'œuvre", bet: "Bureau d'études",
+  economiste: "Économiste", controle: "Bureau de contrôle", sps: "Coordonnateur SPS", opc: "OPC", geometre: "Géomètre", fournisseur: "Fournisseur", autre: "Autre" };
+
 const clean = (v: any) => { const o: any = {}; for (const [k, x] of Object.entries(v)) o[k] = x === "" ? null : x; return o; };
 
 export function Directory() {
   const { perms, toast, toastError } = useApp();
   const [tab, setTab] = useState("clients");
   const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
   const path = tab === "clients" ? "clients" : "companies";
   const { data, loading, reload } = useApi<any[]>(`/api/${path}${q ? `?q=${encodeURIComponent(q)}` : ""}`);
   const [create, setCreate] = useState<any>(null);
@@ -72,13 +77,14 @@ export function Directory() {
       <PageHeader title="Clients et entreprises" icon={<Users size={22} />} subtitle="Maîtres d'ouvrage, entreprises, contacts, devis, marchés et historique."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(tab === "clients" ? { kind: "particulier", contacts: [] } : { specialties: [], contacts: [] })}><Plus size={16} /> {tab === "clients" ? "Nouveau client" : "Nouvelle entreprise"}</button>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "clients", label: "Clients" }, { id: "entreprises", label: "Entreprises" }]} />
-      <input className="input w-72 mb-4" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex flex-wrap gap-2 mb-4"><input className="input w-72" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {tab !== "clients" && <Select className="w-64" value={cat} onChange={setCat} placeholder="Toutes catégories" options={Object.entries(COMPANY_CATEGORIES).map(([v, l]) => ({ value: v, label: l }))} aria-label="Catégorie" />}</div>
       {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucune fiche" /> : (
-        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{data.map((c) => (
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{data.filter((c) => tab === "clients" || !cat || (c.category || "entreprise") === cat).map((c) => (
           <Link key={c.id} to={`/annuaire/${tab === "clients" ? "clients" : "entreprises"}/${c.id}`} className="card p-4 hover:border-sage transition">
             <div className="flex items-center gap-2">{tab === "clients" ? <User size={16} className="text-sage" /> : <Building2 size={16} className="text-sage" />}<span className="font-medium truncate">{c.name}</span>
               {c.rating && <span className="ml-auto text-xs text-warn flex items-center">{c.rating}<Star size={11} fill="currentColor" /></span>}</div>
-            <div className="text-xs text-muted mt-1">{tab === "clients" ? KINDS[c.kind] : (c.specialties || []).join(" · ") || "Spécialités non renseignées"}</div>
+            <div className="text-xs text-muted mt-1">{tab === "clients" ? KINDS[c.kind] : [COMPANY_CATEGORIES[c.category || "entreprise"], (c.specialties || []).join(" · ")].filter(Boolean).join(" — ")}</div>
             <div className="text-xs text-muted mt-1">{[c.city, c.phone, c.email].filter(Boolean).join(" · ") || "—"}</div>
           </Link>))}</div>)}
       <Modal open={!!create} onClose={() => setCreate(null)} title={tab === "clients" ? "Nouveau client" : "Nouvelle entreprise"} wide

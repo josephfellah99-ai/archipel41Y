@@ -47,6 +47,19 @@ MODULES: dict[str, str] = {
     "annuaire": "Clients et entreprises",
     "assistant": "Assistant IA",
     "rapports": "Rapports",
+    "commercial": "Commercial (prospects, opportunités, propositions)",
+    "honoraires": "Honoraires et facturation de l'agence",
+    "temps": "Temps passés",
+    "couts": "Coûts et rentabilité (coûts horaires, marges)",
+}
+# Modules sensibles : niveau par défaut propre (l'administrateur ouvre l'accès personne par personne).
+# « Coûts et rentabilité » : en plus, chaque membre de l'équipe d'une opération voit les coûts et la marge AGRÉGÉS
+# de cette opération (contrôle fait dans les routes concernées) ; les coûts horaires individuels restent fermés.
+MODULE_ROLE_DEFAULTS: dict[str, dict[str, str]] = {
+    "commercial": {"manager": "full", "member": "none", "viewer": "none"},
+    "honoraires": {"manager": "full", "member": "none", "viewer": "none"},
+    "temps": {"manager": "full", "member": "write", "viewer": "read"},
+    "couts": {"manager": "none", "member": "none", "viewer": "none"},
 }
 LEVELS = ("none", "read", "write", "full")
 LEVEL_LABELS = {"none": "Aucun accès", "read": "Consultation", "write": "Consultation et modification", "full": "Gestion complète"}
@@ -72,6 +85,7 @@ PATH_RULES: list[tuple[str, str]] = [
     (r"^/api/(clients|companies)\b", "annuaire"),
     (r"^/api/(assistant|conversations)\b", "assistant"),
     (r"^/api/reports\b", "rapports"),
+    (r"^/api/(mission|mission-phases|project-parties)\b", "projets"),
     (r"^/api/(projects|lots|incidents|chantiers)\b", "projets"),
     (r"^/api/(comments|team)\b", "equipe"),
 ]
@@ -98,6 +112,7 @@ def module_level(user, module: str | None) -> str:
     base = ROLE_DEFAULT_LEVEL.get(user.role, "none")
     if not module:
         return base
+    base = MODULE_ROLE_DEFAULTS.get(module, {}).get(user.role, base)
     override = ((user.permissions or {}).get("modules") or {}).get(module)
     if user.role == "admin":
         return "full"  # un administrateur garde toujours la maîtrise complète

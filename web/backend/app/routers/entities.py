@@ -20,8 +20,14 @@ def default_phases() -> list[dict]:
 
 
 def _project_defaults(db: Session, p: Project, user: User) -> None:
+    from ..services import mission as ms
+
     if not p.phases:
-        p.phases = default_phases()
+        # nouvelle opération : phases issues du catalogue de l'agence (arborescence ARCHIPEL 41), liste historique tenue à jour
+        rows = ms.ensure_phases(db, p, user)
+        ms.sync_legacy(p, rows)
+    else:
+        ms.from_legacy(db, p, user)  # modification par une version antérieure : report sur les phases de mission
     if not p.current_phase:
         p.current_phase = next((ph["code"] for ph in p.phases if ph.get("enabled", True)), None)
 
