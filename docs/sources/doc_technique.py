@@ -190,8 +190,44 @@ def build() -> Doc:
         rj = json.loads(rst.read_text(encoding="utf-8"))
         d.p(f"Restauration dans un environnement distinct (serveur A SQLite → serveur B PostgreSQL, autre clé secrète) : "
             f"{'données identiques' if rj['identique'] else 'ÉCARTS : ' + ', '.join(rj['ecarts'])} — documents et empreintes des fichiers, corbeille, devis, comparaison validée "
-            f"et versions, marchés, alertes ; journal : {rj['restauration']['journal']['entrees_verifiees']} entrée(s) vérifiée(s), intégrité "
+            f"et versions, marchés, alertes, tâches, bordereaux et destinataires, réserves et leur historique ; journal : {rj['restauration']['journal']['entrees_verifiees']} entrée(s) vérifiée(s), intégrité "
             f"{'confirmée' if rj['integrite_journal']['intact'] else 'en défaut'} après restauration.")
+
+    d.part("Évolutions de la version 1.4 — flux documentaires, transmissions, tâches et réserves")
+    d.p("Objectif : remplacer des modules isolés par un système relié. Chaque objet de coordination connaît son origine (<code>source_kind</code>, "
+        "<code>source_id</code>, <code>source_label</code>) et chaque transition est historisée (journal scellé <code>audit_logs</code>, "
+        "<code>record_change</code>, et historique propre <code>observation_events</code> pour les réserves).")
+    d.table(["Élément", "Implémentation"], [
+        ["Modèle", "Tables actions, transmittals, transmittal_items, transmittal_recipients, share_links, observations, observation_events, observation_photos, "
+         "meeting_points (toutes SyncMixin, ajoutées à SYNC_MODELS : synchronisées et sauvegardées) ; colonnes documents.revision, documents.replaced_by_id, "
+         "document_versions.revision, change_summary, comments.visibility (interne | externe), notifications.level"],
+        ["Règles", "services/coordination.py : statuts (codes stables, libellés configurables par l'agence — clé « coordination » de settings_store), "
+         "numérotation BT-AAAA-NNNN et R-/O-NNN, liens de partage, doublons possibles (similarité), rappels regroupés (une notification par jour et par personne)"],
+        ["API", "routers/coordination.py : /api/actions (vues, transitions, validation), /api/transmittals (émission, états des destinataires, liens, PDF), "
+         "/api/observations (qualification, transitions, photos EXIF, espace entreprise, exports PDF/Excel), /api/meetings, /api/meeting-points (conversion, report, "
+         "propositions), /api/documents/{id}/circulation|compare|replace-by, /api/coordination/overview|weekly|labels|settings ; "
+         "/api/notifications/preferences (routers/collab.py)"],
+        ["Portail externe", "Routeur public /api/share/{jeton} : consultation, téléchargement de la version transmise, accusé de réception, réponse avec pièces "
+         "(documents créés « à vérifier »), photos, déclaration de correction. Jeton secrets.token_urlsafe(32), seule l'empreinte SHA-256 est stockée, "
+         "expiration 1 à 180 jours, révocation, compteur d'accès ; chaque accès est journalisé (acteur « Externe · … », journal scellé) ; "
+         "seuls les commentaires « externe » sont servis ; aucun accès aux routes authentifiées (401)."],
+        ["Autorisations", "PATH_RULES : /api/actions → module planning ; /api/transmittals → documents ; /api/observations, /api/meetings, /api/meeting-points → projets. "
+         "Décisions (statuts documentaires valide/refusé/diffusé/archivé, levée, refus de levée, clôture, archivage d'une réserve) : niveau « full » du module ou "
+         "rôle gestionnaire/administrateur, contrôlé côté serveur. Le responsable d'une tâche ne peut pas valider son propre résultat."],
+        ["Interface", "pages/Coordination.tsx (Tâches : liste, tableau, calendrier, chronologie ; Transmissions ; Observations et réserves avec repère sur plan PDF ; "
+         "Réunions ; Pilotage ; CoordinationPanel réutilisé par le tableau de bord et la fiche projet), pages/SharePortal.tsx (#/partage/{jeton}, rendu avant "
+         "l'authentification, n'envoie aucun jeton de session), onglet Circulation et bouton Transmettre (Documents.tsx), niveaux de notification (Layout.tsx), "
+         "Paramètres › Coordination et Mon compte › Mes notifications"],
+        ["IA / automatisations", "Propositions uniquement : actions extraites d'un compte rendu (règles), doublons possibles, bilan hebdomadaire proposé. "
+         "Aucune validation, levée, attribution contractuelle, notification externe ni modification d'échéance n'est faite sans action d'un utilisateur."],
+        ["Limite assumée", "Aucun serveur de messagerie : la « notification » d'un intervenant externe est un lien que l'agence transmet elle-même ; "
+         "l'interface le dit explicitement."],
+    ], [18, 82])
+    d.p("Migration <b>0006</b> (ajouts uniquement, colonnes ajoutées avec valeur par défaut serveur) : vérifiée sur une base 0005 contenant des données, "
+        "sous SQLite et PostgreSQL — sauvegarde automatique préalable, montée, aucun écart modèle / base (hors index PostGIS et plein texte propres à PostgreSQL), "
+        "document, commentaire (→ visibilité « interne ») et notification (→ niveau « info ») conservés, descente vers 0005 puis remontée.")
+    d.p("Tests : tests/backend/test_flux.py (scénarios A à E, tableau de bord, rappels, réglages, préférences de notification) ; tests/e2e/flux.cjs "
+        "(les mêmes scénarios joués dans le navigateur, portail externe compris).")
 
     d.part("Tests et résultats")
     rows = []

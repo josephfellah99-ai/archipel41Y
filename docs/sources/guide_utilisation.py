@@ -415,6 +415,91 @@ def build() -> Doc:
     d.p("La fiche d'un projet s'ouvre sur sa <b>vue d'ensemble</b> : par lot, les offres reçues, la comparaison, le marché, les avenants, le facturé et le réglé ; "
         "les documents récents, les alertes financières et les <b>actions en attente</b> (pièces à classer, devis à vérifier, comparaisons à valider…).")
 
+    d.part("Nouveautés de la version 1.4 — documents, transmissions, tâches et réserves")
+    d.p("La version 1.4 relie entre eux les documents, les envois, les tâches, les réserves et les comptes rendus : chaque élément sait d'où il vient "
+        "(un document, une transmission, une réserve, un point de réunion) et ce qu'il est devenu. Tout changement d'état est enregistré dans l'historique.")
+    d.sec("Transmettre un document : le bordereau")
+    d.steps("Ouvrez le document (bibliothèque <b>Documents</b>) puis cliquez <b>Transmettre</b> — ou <b>Documents › Transmissions › Nouvelle transmission</b>.",
+            "Saisissez l'objet, la date de réponse attendue et, pour chaque document, le motif : pour information, vérification, correction, validation ou exécution.",
+            "Cochez les destinataires de l'agence ; ajoutez les destinataires externes (nom, organisation, entreprise).",
+            "Cliquez <b>Émettre</b> : le bordereau reçoit un numéro unique (BT-2026-0001…). La version et l'indice de chaque document sont figés.")
+    d.img("100_transmission_creation", "Nouvelle transmission : documents, motif, destinataires internes et externes.")
+    d.ul("Les destinataires de l'agence reçoivent une notification et, si une action est attendue, une <b>tâche de traitement</b>.",
+         "Chaque destinataire externe reçoit un <b>lien sécurisé</b>, limité à ce bordereau, valable le nombre de jours choisi, révocable. Il s'affiche "
+         "<b>une seule fois</b> : copiez-le et transmettez-le vous-même.")
+    d.note("Archipel41 n'envoie aucun courriel. Le lien est à communiquer par vos moyens habituels (messagerie, téléphone). S'il est perdu, "
+           "« Nouveau lien » en crée un autre et révoque l'ancien.", "Important")
+    d.img("101_transmission_lien_externe", "Le lien externe n'est affiché qu'une fois.")
+    d.sec("Ce que voit l'intervenant externe")
+    d.p("En ouvrant le lien, l'intervenant voit uniquement le bordereau : documents (indice, version), message, date de réponse attendue. Il peut télécharger, "
+        "<b>accuser réception</b> et <b>répondre</b> (traitement terminé, version corrigée jointe, demande de précision, refus motivé). Les documents qu'il joint "
+        "arrivent dans l'opération avec le statut « à vérifier » : ils ne sont jamais validés automatiquement.")
+    d.img("102_portail_externe_bordereau", "Portail externe : sans compte, sans accès au reste de l'application.")
+    d.note("L'accusé de réception atteste la réception, pas la validation du contenu. Les commentaires internes de l'agence ne sont jamais visibles : "
+           "seuls les messages cochés « Visible des intervenants externes » le sont.")
+    d.sec("Suivre une transmission")
+    d.p("Ouvrez le bordereau : état de chaque destinataire (envoyé, reçu, en cours, précision demandée, refusé, version corrigée, terminé), réponses, "
+        "état du lien (actif, expiré, révoqué, nombre d'accès), échanges et historique. <b>Bordereau PDF</b> produit le document à archiver.")
+    d.img("104_transmission_detail", "Détail d'un bordereau : un document a été remplacé depuis l'envoi.")
+    d.sec("Versions, indices et circulation d'un document")
+    d.ul("<b>Nouvelle version</b> : indiquez l'indice (ou laissez l'indice suivant : A → B, 01 → 02) et la nature de la modification. L'ancienne version reste consultable.",
+         "Les destinataires des transmissions précédentes sont prévenus ; les bordereaux concernés signalent que la version transmise a été remplacée.",
+         "Onglet <b>Circulation</b> : versions (en vigueur / remplacée), transmissions, tâches et réserves liées ; <b>Comparer</b> deux versions "
+         "(texte extrait : à confirmer sur le document lui-même).",
+         "Statuts : document de travail, brouillon, en préparation, à vérifier, en attente de validation, transmis, en traitement, à corriger, corrigé, "
+         "validé, refusé (motif obligatoire), diffusé, archivé. Valider, refuser, diffuser et archiver sont réservés aux personnes habilitées.")
+    d.img("103_document_circulation", "Onglet Circulation : versions, transmission obsolète signalée, comparaison.")
+    d.sec("Les tâches")
+    d.steps("<b>Tâches › Nouvelle tâche</b>, ou <b>Créer une tâche</b> depuis un document, une réserve, un point de réunion (l'origine est conservée).",
+            "Indiquez l'objectif, le <b>responsable</b> (une seule personne), les collaborateurs associés, le <b>validateur</b> (par défaut : vous), l'échéance, la priorité.",
+            "Le responsable démarre la tâche, signale une attente ou un blocage (motif obligatoire), puis la <b>déclare terminée</b>.",
+            "Le validateur <b>valide et clôture</b>, ou <b>refuse le résultat</b> (motif) : la tâche repart en cours.")
+    d.img("106_tache_creation", "Création d'une tâche : responsable, validateur, échéance, priorité.")
+    d.ul("Un commentaire ne change jamais le statut ; personne ne valide son propre résultat.",
+         "Changer une échéance demande un motif, communiqué au créateur et au validateur.",
+         "Vues rapides : mes tâches, à valider par moi, en retard, bloquées, sans responsable ; affichages liste, <b>tableau</b> (glisser-déposer), "
+         "calendrier, chronologie ; regroupement par opération, collaborateur ou entreprise.")
+    d.raw('<div class="grid2">')
+    d.img("107_taches_a_valider", "Vue « À valider par moi ».")
+    d.img("108_taches_kanban", "Affichage en tableau par statut.")
+    d.raw("</div>")
+    d.sec("Observations et réserves")
+    d.steps("<b>Chantiers › Observations et réserves › Nouveau constat</b> : description, localisation, lot, entreprise, échéance, photos ; cliquez sur le plan "
+            "pour poser un <b>repère</b> (la version du plan est enregistrée).",
+            "Le constat est enregistré comme <b>observation</b>. Pour en faire une réserve ou une non-conformité, ouvrez-le et cliquez <b>Requalifier…</b> : "
+            "la justification est obligatoire.",
+            "Créez l'<b>espace de suivi de l'entreprise</b> (lien sécurisé) : elle y voit les points qui lui sont attribués et <b>déclare ses corrections</b>, photos à l'appui.",
+            "Vous vérifiez : <b>Vérifié : lever</b> ou <b>Refuser la levée</b> (la réserve est rouverte, son historique conservé). Puis <b>Clôturer</b>.")
+    d.img("109_constat_creation_repere", "Nouveau constat avec repère posé sur le plan.")
+    d.img("111_portail_entreprise_reserves", "Espace entreprise : consultation et déclaration de correction — jamais de levée.")
+    d.note("Une entreprise ne peut jamais lever une réserve ; une photo documente mais ne vaut pas levée sans vérification par la personne habilitée. "
+           "Si le plan est remplacé, le repère est signalé comme posé sur une version antérieure.")
+    d.img("112_reserve_historique", "Historique d'une réserve : qualification, déclaration externe, vérification, levée.")
+    d.p("Exports : <b>Liste générale</b> (par lot), <b>Non levées par entreprise</b>, <b>Rapport de levée</b> (PDF) et tableau <b>Excel</b>. "
+        "Les catégories (observation, anomalie, non-conformité, réserve, réserve de réception, demande de correction, demande de précision, "
+        "point de vigilance, désordre) se renomment ou se désactivent dans <b>Paramètres › Coordination</b>.")
+    d.img("110_reserves_liste", "Liste des observations et réserves, compteurs et liens des entreprises.")
+    d.sec("Réunions et comptes rendus")
+    d.ul("Ajoutez les points de la réunion et leur nature (information, décision, action, observation, précision, point à suivre).",
+         "<b>Transformer…</b> relie un point à une tâche, une observation, une réserve (justifiée) ou une demande de précision ; le point suit l'état de l'élément créé.",
+         "<b>Reporter les points non résolus</b> reprend les points ouverts de la réunion précédente avec le lien vers leur origine, sans jamais les dupliquer.",
+         "<b>Proposer des actions depuis le texte</b> suggère des actions : rien n'est créé sans votre clic.")
+    d.raw('<div class="grid2">')
+    d.img("113_compte_rendu_points", "Points du compte rendu et suites données.")
+    d.img("114_compte_rendu_report", "Points non résolus reportés à la réunion suivante.")
+    d.raw("</div>")
+    d.sec("Pilotage, notifications et réglages")
+    d.ul("<b>Tableau de bord</b> et onglet <b>Coordination</b> d'un projet : à faire, en retard, bloqué, en attente de réponse, à valider, échéances à 14 jours.",
+         "<b>Tâches › Pilotage de l'agence</b> : par opération et par collaborateur.",
+         "Notifications classées <b>urgentes</b>, <b>action requise</b>, <b>informations</b>, <b>système</b>, avec filtre ; un rappel regroupé par jour.",
+         "<b>Paramètres › Mon compte › Mes notifications</b> : « actions seulement » et types de notification (les urgences restent toujours reçues).",
+         "<b>Paramètres › Coordination</b> (administrateur) : libellés des statuts, catégories d'observation, délai des rappels.")
+    d.img("115_pilotage_agence", "Pilotage de l'agence : par opération et par collaborateur.")
+    d.raw('<div class="grid2">')
+    d.img("116_notifications_niveaux", "Notifications filtrées : action requise.")
+    d.img("117_reglages_coordination", "Réglages de coordination.")
+    d.raw("</div>")
+
     d.part("Questions fréquentes")
     d.table(["Question", "Réponse"], [
         ["Une prestation n'apparaît pas dans un devis : est-elle exclue ?", "Non. Elle est « non renseignée » : demandez à l'entreprise de préciser. Seule une mention expresse rend un poste « non inclus »."],

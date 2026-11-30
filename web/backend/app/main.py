@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
-from .routers import agenda, assistant, auth, calendar, collab, documents, entities, geo, guest, history, insights, planning, quotes, reports, system, urbanisme  # noqa: E402
+from .routers import agenda, assistant, auth, calendar, collab, coordination, documents, entities, geo, guest, history, insights, planning, quotes, reports, system, urbanisme  # noqa: E402
 
 log = logging.getLogger("archipel41")
 
@@ -195,7 +195,7 @@ def create_app(migrate: bool = True) -> FastAPI:
 
     # Les routes spécifiques précèdent les routes CRUD génériques (/{id})
     for r in (auth.router, guest.router, collab.router, history.router, calendar.router, geo.router, documents.router, quotes.router, agenda.router, planning.router, urbanisme.router,
-              assistant.router, insights.router, reports.router, system.router, entities.extra, *entities.routers):
+              assistant.router, insights.router, reports.router, system.router, coordination.router, coordination.public, entities.extra, *entities.routers):
         app.include_router(r)
 
     dist = Path(s.frontend_dist)

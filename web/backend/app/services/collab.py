@@ -45,7 +45,9 @@ def project_team_ids(db: Session, project_id: str | None) -> set[str]:
 
 
 def notify(db: Session, agency_id: str, user_ids, *, kind: str, title: str, body: str | None = None, link: str | None = None,
-           project_id: str | None = None, actor_id: str | None = None, module: str | None = None) -> int:
+           project_id: str | None = None, actor_id: str | None = None, module: str | None = None, level: str = "info") -> int:
+    """level : info (informative) | action (action requise) | urgent | systeme. Les préférences individuelles peuvent
+    couper un type de notification, sauf les notifications urgentes."""
     ids = {u for u in user_ids if u and u != actor_id}
     if not ids:
         return 0
@@ -54,10 +56,12 @@ def notify(db: Session, agency_id: str, user_ids, *, kind: str, title: str, body
         if u.id not in ids or not can_see(db, u, project_id, module):
             continue
         prefs = (u.preferences or {}).get("notifications") or {}
-        if prefs.get(kind) is False:
+        if prefs.get(kind) is False and level != "urgent":
             continue  # l'utilisateur a désactivé ce type de notification
+        if level == "info" and prefs.get("__info") is False:
+            continue  # l'utilisateur ne souhaite que les notifications qui demandent une action
         db.add(Notification(agency_id=agency_id, user_id=u.id, kind=kind, title=title[:300], body=(body or "")[:2000] or None,
-                            link=link, project_id=project_id, actor_id=actor_id, version=1))
+                            link=link, project_id=project_id, actor_id=actor_id, version=1, level=level))
         n += 1
     return n
 
@@ -86,11 +90,12 @@ def entity_link(entity: str, entity_id: str, project_id: str | None) -> str:
 
 
 def entity_label(db: Session, entity: str, entity_id: str) -> str:
-    from ..models import Event, Quote
+    from ..models import Action, Event, MeetingPoint, Observation, Quote, Transmittal
 
-    model = {"projects": Project, "documents": Document, "tasks": Task, "events": Event, "quotes": Quote}.get(entity)
+    model = {"projects": Project, "documents": Document, "tasks": Task, "events": Event, "quotes": Quote, "actions": Action,
+             "observations": Observation, "transmittals": Transmittal, "meeting_points": MeetingPoint}.get(entity)
     obj = db.get(model, entity_id) if model else None
-    for attr in ("name", "title", "reference", "code"):
+    for attr in ("name", "title", "subject", "text", "reference", "code"):
         if obj is not None and getattr(obj, attr, None):
             return str(getattr(obj, attr))
     return "élément"

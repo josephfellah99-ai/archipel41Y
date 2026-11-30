@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, timeFr } from "../lib/format";
+import { CoordinationPanel } from "./Coordination";
 import { Card, Empty, ErrorBox, Markdown, PageHeader, Progress, Select, Spinner, Stat } from "../components/ui";
 
 const ACTIONS: Record<string, string> = { create: "a créé", update: "a modifié", delete: "a supprimé", validate: "a validé", new_version: "a ajouté une version de" };
@@ -95,6 +96,9 @@ export default function Dashboard() {
             <Stat label="Tâches prioritaires" value={data.kpis.taches_prioritaires} icon={<ListTodo size={18} />} tone="warn" />
             <Stat label="Alertes" value={data.kpis.alertes} icon={<AlertTriangle size={18} />} tone="danger" />
           </div>
+          <Card title="Coordination : à faire, à valider, en attente" actions={<span className="flex gap-3 text-xs"><Link to="/taches" className="text-sage">Tâches</Link><Link to="/transmissions" className="text-sage">Transmissions</Link><Link to="/pilotage" className="text-sage">Pilotage</Link></span>}>
+            <CoordinationPanel projectId={pid || null} />
+          </Card>
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
               <DailySummary />

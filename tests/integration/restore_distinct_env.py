@@ -79,6 +79,13 @@ def snapshot(c, h, pid):
                         "recommandations": len(cmp["result"]["recommendations"])},
         "marches": [(x["label"], x["initial_ht"], x["avenants_ht"], x["net_demande_ht"], x["reste_a_payer_ttc"]) for x in ctl["contracts"]],
         "alertes": sorted(a["code"] for a in ctl["alerts"]),
+        # 1.4 : coordination (tâches, bordereaux et destinataires, réserves et leur historique, points de réunion)
+        "taches": sorted((a["title"], a["status"], a["source_kind"] or "") for a in ok(c.get("/api/actions", params={"project_id": pid, "view": "toutes"}, headers=h))),
+        "bordereaux": sorted((t["number"], t["subject"], t["status"],
+                              tuple(sorted((r["name"], r["state"]) for r in ok(c.get(f"/api/transmittals/{t['id']}", headers=h))["recipients"])))
+                             for t in ok(c.get("/api/transmittals", params={"project_id": pid}, headers=h))),
+        "reserves": sorted((o["ref"], o["kind"], o["status"], len(ok(c.get(f"/api/observations/{o['id']}", headers=h))["events"]))
+                           for o in ok(c.get("/api/observations", params={"project_id": pid}, headers=h))),
     }
 
 
@@ -111,6 +118,12 @@ def main():
         ok(A.post(f"/api/documents/{d['id']}/versions", files={"file": ("CR-12.txt", b"compte rendu version 2")}, headers=h), 201)
         t = ok(A.post("/api/documents/upload", files={"files": ("brouillon.txt", b"a jeter")}, data={"project_id": p["id"]}, headers=h), 201)["documents"][0]
         ok(A.delete(f"/api/documents/{t['id']}", headers=h))
+        # coordination 1.4 : tâche, bordereau (destinataire externe), réserve qualifiée
+        ok(A.post("/api/actions", json={"project_id": p["id"], "title": "Relire le CR 12", "due_date": "2026-12-15"}, headers=h), 201)
+        ok(A.post("/api/transmittals", json={"project_id": p["id"], "subject": "CR 12 pour information", "issue": True,
+                                             "items": [{"document_id": d["id"], "purpose": "information"}], "recipients": [{"name": "BET Structure"}]}, headers=h), 201)
+        o = ok(A.post("/api/observations", json={"project_id": p["id"], "title": "Fissure enduit", "observed_at": "2026-11-20"}, headers=h), 201)
+        ok(A.put(f"/api/observations/{o['id']}", json={"kind": "reserve", "reason": "Défaut d'exécution", "version": o["version"]}, headers=h))
         before = snapshot(A, h, p["id"])
         hist_before = ok(A.get("/api/history/activity", params={"limit": 200}, headers=h))["total"]
         b = ok(A.post("/api/backups", headers=h))

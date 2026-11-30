@@ -263,6 +263,9 @@ class Document(SyncMixin, Base):
     # Suppression définitive (procédure autorisée) : le contenu est effacé, la fiche et son historique restent
     purged_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     purge_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Indice de révision (plans, pièces écrites : A, B, C…) et document qui le remplace (le rend obsolète)
+    revision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    replaced_by_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class DocumentVersion(SyncMixin, Base):
@@ -276,6 +279,8 @@ class DocumentVersion(SyncMixin, Base):
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_synced: Mapped[bool] = mapped_column(Boolean, default=True)
+    revision: Mapped[str | None] = mapped_column(String(20), nullable=True)  # indice de cette version
+    change_summary: Mapped[str | None] = mapped_column(Text, nullable=True)  # changements détectés vs version précédente
 
 
 class DocumentAnnotation(SyncMixin, Base):
@@ -493,6 +498,7 @@ class Comment(SyncMixin, Base):
     author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     author_name: Mapped[str] = mapped_column(String(200))
     guest: Mapped[bool] = mapped_column(Boolean, default=False)
+    visibility: Mapped[str] = mapped_column(String(10), default="interne")  # interne | externe (visible des intervenants)
     body: Mapped[str] = mapped_column(Text)
     mentions: Mapped[list] = mapped_column(JSONType, default=list)  # user_ids
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -508,6 +514,7 @@ class Notification(SyncMixin, Base):
     project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    level: Mapped[str] = mapped_column(String(12), default="info")  # info | action | urgent | systeme
 
 
 class GeoLayer(SyncMixin, Base):
@@ -717,6 +724,187 @@ class SyncConflict(Base):
 
 
 # Entités synchronisées, dans l'ordre de dépendance (clés étrangères).
+
+# --------------------------------------------------------------------------- Coordination : actions, transmissions, réserves, réunions
+class Action(SyncMixin, Base):
+    """Tâche du gestionnaire d'actions (distincte des tâches du planning de chantier) : un responsable, un objectif,
+    une échéance, un résultat attendu ; reliée à son origine (document, transmission, réserve, point de réunion…)."""
+
+    __tablename__ = "actions"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # entreprise destinataire / concernée
+    recipient: Mapped[str | None] = mapped_column(String(200), nullable=True)  # destinataire de l'information (texte)
+    creator_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    assignees: Mapped[list] = mapped_column(JSONType, default=list)  # collaborateurs associés
+    validator_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    priority: Mapped[str] = mapped_column(String(10), default="normale")  # basse|normale|haute|urgente
+    status: Mapped[str] = mapped_column(String(30), default="a_faire", index=True)
+    blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    depends_on: Mapped[list] = mapped_column(JSONType, default=list)
+    source_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)  # document|transmission|reserve|reunion|commentaire|validation
+    source_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    source_label: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    document_ids: Mapped[list] = mapped_column(JSONType, default=list)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class Transmittal(SyncMixin, Base):
+    """Bordereau de transmission : un envoi groupé de documents (versions figées), interne ou externe."""
+
+    __tablename__ = "transmittals"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    number: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(10), default="interne")  # interne | externe
+    sender_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    subject: Mapped[str] = mapped_column(String(300))
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")  # brouillon|emis|en_cours|repondu|clos|annule
+    issued_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class TransmittalItem(SyncMixin, Base):
+    __tablename__ = "transmittal_items"
+    transmittal_id: Mapped[str] = mapped_column(String(36), index=True)
+    document_id: Mapped[str] = mapped_column(String(36), index=True)
+    version_number: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    doc_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    purpose: Mapped[str] = mapped_column(String(20), default="information")  # information|verification|correction|validation|execution
+    observation: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class TransmittalRecipient(SyncMixin, Base):
+    """Destinataire d'un bordereau : collaborateur (user_id) ou intervenant externe (lien de partage)."""
+
+    __tablename__ = "transmittal_recipients"
+    transmittal_id: Mapped[str] = mapped_column(String(36), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    organisation: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    role: Mapped[str] = mapped_column(String(20), default="destinataire")  # destinataire | copie
+    state: Mapped[str] = mapped_column(String(30), default="envoye")  # envoye|recu|en_traitement|precision|refuse|corrige|termine
+    ack_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    responded_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    share_link_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class ShareLink(SyncMixin, Base):
+    """Accès externe limité : un jeton (stocké haché), une portée précise, une expiration, une révocation."""
+
+    __tablename__ = "share_links"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # transmission | reserves
+    target_id: Mapped[str] = mapped_column(String(36))  # destinataire de bordereau, ou entreprise (réserves)
+    label: Mapped[str] = mapped_column(String(300))
+    token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    permissions: Mapped[dict] = mapped_column(JSONType, default=dict)  # {download, respond, declare}
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    last_access_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    access_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Observation(SyncMixin, Base):
+    """Observation de chantier, anomalie, non-conformité, réserve… : qualification maîtrisée par l'utilisateur,
+    localisation (texte et repère sur plan), entreprise responsable, preuves, cycle de vie et clôture vérifiée."""
+
+    __tablename__ = "observations"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(30), default="observation")
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    building: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    zone: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    level: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    room: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    location_text: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    observed_at: Mapped[date] = mapped_column(Date)
+    author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # suivi côté agence
+    priority: Mapped[str] = mapped_column(String(10), default="normale")
+    status: Mapped[str] = mapped_column(String(30), default="constatee", index=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    anchor: Mapped[dict] = mapped_column(JSONType, default=dict)  # {document_id, version_number, page, x, y}
+    reception: Mapped[dict] = mapped_column(JSONType, default=dict)  # {pv_reference, reception_date}
+    verified_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    verification_result: Mapped[str | None] = mapped_column(String(20), nullable=True)  # acceptee | refusee
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    source_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    source_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class ObservationEvent(SyncMixin, Base):
+    """Historique d'une observation / réserve (jamais réécrit) : qualification, attribution, déclaration, vérification…"""
+
+    __tablename__ = "observation_events"
+    observation_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    actor_label: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(30))
+    from_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_ids: Mapped[list] = mapped_column(JSONType, default=list)
+    external: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ObservationPhoto(SyncMixin, Base):
+    __tablename__ = "observation_photos"
+    observation_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    document_id: Mapped[str] = mapped_column(String(36))
+    caption: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    taken_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # date de prise de vue (EXIF) si disponible
+    phase: Mapped[str] = mapped_column(String(20), default="constat")  # constat | correction | verification
+    uploaded_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class MeetingPoint(SyncMixin, Base):
+    """Point d'un compte rendu de réunion. Un point non résolu est reporté à la réunion suivante (même origine,
+    jamais dupliqué) ; il peut être transformé en tâche, observation, réserve, demande de précision ou décision."""
+
+    __tablename__ = "meeting_points"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    event_id: Mapped[str] = mapped_column(String(36), index=True)
+    origin_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    carried_from_event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    number: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(20), default="information")  # information|decision|action|observation|precision|suivi
+    status: Mapped[str] = mapped_column(String(20), default="ouvert")  # ouvert | resolu | reporte
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    action_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
 SYNC_MODELS: dict[str, type] = {
     "users": User,
     "comments": Comment,
@@ -743,4 +931,13 @@ SYNC_MODELS: dict[str, type] = {
     "parcel_analyses": ParcelAnalysis,
     "reports": Report,
     "conversations": Conversation,
+    "actions": Action,
+    "transmittals": Transmittal,
+    "transmittal_items": TransmittalItem,
+    "transmittal_recipients": TransmittalRecipient,
+    "share_links": ShareLink,
+    "observations": Observation,
+    "observation_events": ObservationEvent,
+    "observation_photos": ObservationPhoto,
+    "meeting_points": MeetingPoint,
 }

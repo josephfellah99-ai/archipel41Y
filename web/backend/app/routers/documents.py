@@ -28,6 +28,8 @@ router = APIRouter(prefix="/api/documents", tags=["documents"])
 def doc_out(db: Session, d: Document) -> dict:
     out = to_dict(d)
     out["versions_count"] = d.current_version
+    out["validity"] = ("obsolete" if d.replaced_by_id else "a_mettre_a_jour" if d.status == "a_corriger"
+                       else "valide" if d.status in ("valide", "diffuse") else "en_vigueur")
     return out
 
 
@@ -76,6 +78,52 @@ def list_documents(project_id: str | None = None, category: str | None = None, q
     if lot_id:
         rows = [r for r in rows if (r.linked or {}).get("lot_id") == lot_id]
     return [doc_out(db, d) for d in rows]
+
+
+def _next_revision(rev: str | None) -> str | None:
+    """A → B, B → C… ; indice numérique 01 → 02. Sans indice initial, aucun n'est inventé."""
+    if not rev:
+        return None
+    if rev.isdigit():
+        return str(int(rev) + 1).zfill(len(rev))
+    if len(rev) == 1 and rev.isalpha() and rev.upper() != "Z":
+        return chr(ord(rev.upper()) + 1)
+    return None
+
+
+def _after_new_version(db: Session, user: User, d: Document, previous: DocumentVersion, revision: str | None) -> None:
+    """Nouvelle version : indice, résumé des changements détectables, information des destinataires des transmissions
+    antérieures (dont la version est désormais remplacée). L'ancienne version reste consultable."""
+    import difflib
+
+    from ..models import Transmittal, TransmittalItem, TransmittalRecipient
+    from ..services.collab import notify
+
+    v = docsvc.current_version(db, d)
+    rev = revision or _next_revision(d.revision)
+    if rev:
+        v.revision, d.revision = rev, rev
+    if previous.text and v.text:
+        diff = [ln for ln in difflib.unified_diff(previous.text.splitlines(), v.text.splitlines(), lineterm="", n=0)
+                if not ln.startswith(("---", "+++", "@@"))]
+        add, rem = len([x for x in diff if x.startswith("+")]), len([x for x in diff if x.startswith("-")])
+        v.change_summary = (f"{add} ligne(s) ajoutée(s), {rem} supprimée(s) par rapport à la version {previous.number}."
+                            if add or rem else f"Texte identique à la version {previous.number} (changement de mise en page ou d'image ?).")
+    elif previous.sha256 == v.sha256:
+        v.change_summary = "Fichier identique à la version précédente."
+    else:
+        v.change_summary = "Changements non détectables automatiquement (plan, image) : comparez visuellement."
+    if d.status in ("valide", "diffuse", "a_corriger", "refuse"):
+        d.status = "corrige" if d.status in ("a_corriger", "refuse") else "a_verifier"  # une nouvelle version doit être revérifiée
+    tids = {it.transmittal_id for it in db.query(TransmittalItem).filter(TransmittalItem.document_id == d.id, TransmittalItem.deleted.is_(False))}
+    users = set()
+    for t in db.query(Transmittal).filter(Transmittal.id.in_(tids or {""}), Transmittal.status.notin_(["brouillon", "annule"])):
+        users |= {r.user_id for r in db.query(TransmittalRecipient).filter(TransmittalRecipient.transmittal_id == t.id) if r.user_id}
+        users.add(t.sender_id)
+    if users:
+        notify(db, d.agency_id, users, kind="nouvelle_version", title=f"Nouvelle version de « {d.name} » (v{v.number}{' – indice ' + rev if rev else ''})",
+               body="Les transmissions antérieures portent sur une version désormais remplacée.", link=f"/documents?doc={d.id}",
+               project_id=d.project_id, actor_id=user.id, module="documents", level="action")
 
 
 def _quote_company(db: Session, d: Document) -> str | None:
@@ -306,12 +354,18 @@ def patch_document(doc_id: str, payload: dict, request: Request, user: User = De
                    db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
     version = payload.pop("version", None)
-    data = DocumentPatch.model_validate(payload).model_dump(exclude_unset=True)
-    if "status" in data and data["status"] != d.status and data["status"] in ("valide", "archive"):
-        from ..security import module_level
+    data = DocumentPatch.model_validate({k: v for k, v in payload.items() if k != "reason"}).model_dump(exclude_unset=True)
+    if "status" in data and data["status"] != d.status:
+        from ..services.coordination import DOC_DECISION_STATUSES, DOC_STATUSES
 
-        if module_level(user, "documents") != "full":
-            raise HTTPException(403, "La validation et l'archivage des documents sont réservés aux gestionnaires et administrateurs.")
+        if data["status"] in DOC_DECISION_STATUSES and module_level(user, "documents") != "full":
+            raise HTTPException(403, "La validation, le refus, la diffusion et l'archivage d'un document sont réservés aux gestionnaires "
+                                     "et administrateurs.")
+        if data["status"] == "refuse" and not (payload.get("reason") or "").strip():
+            raise HTTPException(422, "Indiquez le motif du refus.")
+        audit(db, user, "document_status", "documents", d.id, f"{d.name} : {DOC_STATUSES.get(d.status, d.status)} → "
+              f"{DOC_STATUSES.get(data['status'])}" + (f" – {payload['reason']}" if payload.get("reason") else ""), request,
+              project_id=d.project_id, module="documents")
     if "folder" in data:
         data["folder"] = (data["folder"] or "").strip().strip("/") or None
     if "project_id" in data and data["project_id"] != d.project_id:
@@ -354,13 +408,15 @@ def delete_document(doc_id: str, request: Request, user: User = Depends(require(
 
 
 @router.post("/{doc_id}/versions", status_code=201)
-async def new_version(doc_id: str, file: UploadFile = File(...), comment: str | None = Form(None),
+async def new_version(doc_id: str, file: UploadFile = File(...), comment: str | None = Form(None), revision: str | None = Form(None),
                       user: User = Depends(require("write")), db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
     data = await file.read()
     if Path(file.filename or "").suffix.lower() != Path(d.name).suffix.lower():
         raise HTTPException(422, "La nouvelle version doit avoir le même format que le document d'origine.")
+    previous = docsvc.current_version(db, d)
     doc, ex = docsvc.add_document(db, user, file.filename or d.name, data, existing=d, comment=comment)
+    _after_new_version(db, user, d, previous, (revision or "").strip() or None)
     db.commit()
     return {"document": doc_out(db, doc), "extraction": ex.to_dict()}
 

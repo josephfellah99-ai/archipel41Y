@@ -217,6 +217,53 @@ function AuditTab() {
     <tbody>{(data || []).map((a, i) => <tr key={i}><td className="whitespace-nowrap">{dateTimeFr(a.at)}</td><td>{a.user}</td><td>{a.action}</td><td>{a.entity}</td><td className="max-w-md truncate">{a.summary}</td><td className="text-muted">{a.ip}</td></tr>)}</tbody></table></div></Card>;
 }
 
+/** Préférences de notification : « actions seulement », types de notification. Les urgences restent toujours reçues. */
+function NotificationPrefsCard() {
+  const { toast, toastError } = useApp();
+  const { data, reload } = useApi<any>("/api/notifications/preferences");
+  const put = async (body: any) => { try { await api.call("PUT", "/api/notifications/preferences", body); reload(); toast("Préférences enregistrées."); } catch (e) { toastError(e); } };
+  return (
+    <Card title="Mes notifications">
+      {!data ? <Spinner /> : <div className="space-y-2 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={data.only_actions} onChange={(e) => put({ only_actions: e.target.checked })} />
+          Ne recevoir que les notifications qui demandent une action (et les urgences)</label>
+        <div className="border-t border-line pt-2 space-y-1">{data.groups.map((g: any) => <label key={g.id} className="flex items-center gap-2">
+          <input type="checkbox" checked={g.enabled} onChange={(e) => put({ groups: { [g.id]: e.target.checked } })} />{g.label}</label>)}</div>
+        <p className="text-[11px] text-muted">{data.note}</p>
+      </div>}
+    </Card>
+  );
+}
+
+/** Réglages de coordination (administrateur) : libellés des statuts, catégories d'observation actives, délai des rappels. */
+function CoordinationTab() {
+  const { toast, toastError } = useApp();
+  const { data, reload } = useApi<any>("/api/coordination/labels");
+  const [v, setV] = useState<any>(null);
+  useEffect(() => { if (data) setV({ task_statuses: { ...data.task_statuses }, obs_kinds: { ...data.obs_kinds }, doc_statuses: { ...data.doc_statuses },
+    disabled: Object.keys(data.obs_kinds).filter((k) => !data.obs_kinds_enabled.includes(k)), reminder_days: data.reminder_days }); }, [data]);
+  if (!v) return <Spinner />;
+  const edit = (group: string) => <div className="grid sm:grid-cols-2 gap-2">{Object.entries(v[group]).map(([k, l]: any) => <label key={k} className="text-xs">
+    <span className="text-muted font-mono">{k}</span><input className="input mt-0.5" value={l} onChange={(e) => setV({ ...v, [group]: { ...v[group], [k]: e.target.value } })} /></label>)}</div>;
+  return (
+    <div className="grid lg:grid-cols-2 gap-6 mt-4">
+      <Card title="Statuts des tâches">{edit("task_statuses")}<p className="text-[11px] text-muted mt-2">Seul le libellé change : le fonctionnement (validation, blocage motivé…) reste identique.</p></Card>
+      <Card title="Statuts des documents">{edit("doc_statuses")}</Card>
+      <Card title="Catégories d'observation">
+        <div className="space-y-2">{Object.entries(v.obs_kinds).map(([k, l]: any) => <div key={k} className="flex items-center gap-2 text-xs">
+          <input type="checkbox" aria-label={`Activer ${l}`} disabled={k === "observation"} checked={!v.disabled.includes(k)} onChange={(e) => setV({ ...v, disabled: e.target.checked ? v.disabled.filter((x: string) => x !== k) : [...v.disabled, k] })} />
+          <input className="input" value={l} onChange={(e) => setV({ ...v, obs_kinds: { ...v.obs_kinds, [k]: e.target.value } })} aria-label={`Libellé ${k}`} /></div>)}</div>
+      </Card>
+      <Card title="Rappels">
+        <Field label="Prévenir des échéances (jours avant)"><input className="input w-24" type="number" min={0} max={30} value={v.reminder_days} onChange={(e) => setV({ ...v, reminder_days: e.target.value })} /></Field>
+        <p className="text-[11px] text-muted mt-2">Une notification regroupée par jour et par personne : retards, échéances proches, validations et réponses attendues.</p>
+      </Card>
+      <div className="lg:col-span-2"><AsyncButton onClick={async () => { try { await api.call("PUT", "/api/coordination/settings", { task_statuses: v.task_statuses, doc_statuses: v.doc_statuses,
+        obs_kinds: v.obs_kinds, obs_kinds_disabled: v.disabled, reminder_days: Number(v.reminder_days) }); toast("Réglages de coordination enregistrés."); reload(); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton></div>
+    </div>
+  );
+}
+
 function AccountTab() {
   const { user, theme, toggleTheme, toast, toastError, mode } = useApp();
   const sessions = useApi<any[]>("/api/auth/sessions");
@@ -235,6 +282,7 @@ function AccountTab() {
           <button className="btn-primary" onClick={async () => { if (pw.new_password !== pw.confirm) return toast("Les mots de passe ne correspondent pas.", "error"); try { await api.call("POST", "/api/auth/change-password", pw); toast("Mot de passe modifié : vos autres sessions ont été fermées."); setPw({ current_password: "", new_password: "", confirm: "" }); sessions.reload(); } catch (e) { toastError(e); } }}>Modifier</button>
         </div>
       </Card>
+      <NotificationPrefsCard />
       {mode === "server" && <TwoFactorCard />}
       <Card title="Mes sessions" pad={false} className="lg:col-span-2">
         {!sessions.data ? <Spinner /> : (
@@ -420,7 +468,7 @@ export default function SettingsPage() {
   const [tab, setTab] = useState(params.get("onglet") || (perms.admin ? "agence" : "compte"));
   const tabs = [
     ...(perms.admin ? [{ id: "agence", label: "Agence" }] : []), { id: "utilisateurs", label: "Utilisateurs et permissions" },
-    ...(perms.admin ? [{ id: "ia", label: "Intelligence artificielle" }, { id: "meteo", label: "Météo" }, { id: "urbanisme", label: "Urbanisme" }] : []),
+    ...(perms.admin ? [{ id: "ia", label: "Intelligence artificielle" }, { id: "meteo", label: "Météo" }, { id: "urbanisme", label: "Urbanisme" }, { id: "coordination", label: "Coordination" }] : []),
     { id: "agendas", label: "Agendas externes" }, { id: "sync", label: "Synchronisation" }, ...(perms.admin ? [{ id: "sauvegardes", label: "Sauvegardes" }, { id: "journal", label: "Journal" }] : []),
     { id: "compte", label: "Mon compte" }, { id: "systeme", label: "Système" },
   ];
@@ -430,7 +478,7 @@ export default function SettingsPage() {
       <Tabs value={tab} onChange={setTab} tabs={tabs} />
       {tab === "agence" && <AgencyTab />}{tab === "utilisateurs" && <UsersTab />}{tab === "ia" && <AITab />}
       {tab === "meteo" && <ServiceTab k="weather" />}{tab === "urbanisme" && <ServiceTab k="urbanisme" />}{tab === "sync" && <SyncTab />}{tab === "agendas" && <CalendarTab />}
-      {tab === "sauvegardes" && <BackupTab />}{tab === "journal" && <AuditTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}
+      {tab === "sauvegardes" && <BackupTab />}{tab === "journal" && <AuditTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}{tab === "coordination" && <CoordinationTab />}
     </div>
   );
 }

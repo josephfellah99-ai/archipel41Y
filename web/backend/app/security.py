@@ -36,12 +36,12 @@ PERMISSIONS: dict[str, set[str]] = {
 
 # ------------------------------------------------------------------ autorisations par module
 MODULES: dict[str, str] = {
-    "projets": "Projets et chantiers",
+    "projets": "Projets, chantiers, observations et réserves",
     "devis": "Devis et comparateur",
     "documents": "Documents",
     "terrain": "Terrain, urbanisme et cartographie",
     "agenda": "Agenda",
-    "planning": "Planning et météo",
+    "planning": "Planning, tâches et météo",
     "equipe": "Équipe et collaboration",
     "finances": "Finances",
     "annuaire": "Clients et entreprises",
@@ -61,6 +61,9 @@ PATH_RULES: list[tuple[str, str]] = [
     (r"^/api/projects/[^/]+/(schedule|baseline|weather)", "planning"),
     (r"^/api/projects/[^/]+/geo", "terrain"),
     (r"^/api/(finances|finance-entries|budget-lines)\b", "finances"),
+    (r"^/api/actions\b", "planning"),
+    (r"^/api/transmittals\b", "documents"),
+    (r"^/api/(observations|observations-links|meetings|meeting-points)\b", "projets"),
     (r"^/api/(quotes|comparisons|dpgf|dpgf-items|cctp)\b", "devis"),
     (r"^/api/(events|calendar)\b", "agenda"),
     (r"^/api/(tasks|proposals|planning|weather)\b", "planning"),

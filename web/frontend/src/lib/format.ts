@@ -101,3 +101,21 @@ export const DOC_CATEGORIES: Record<string, string> = {
   plan: "Plan", devis: "Devis", cctp: "CCTP", dpgf: "DPGF", contrat: "Contrat / marché", facture: "Facture", compte_rendu: "Compte rendu",
   photo: "Photo", administratif: "Administratif", urbanisme: "Urbanisme", maquette: "Maquette BIM", rapport: "Rapport", courrier: "Courrier", autre: "Autre",
 };
+
+/** Coordination : libellés par défaut (l'agence peut les personnaliser : /api/coordination/labels). */
+export const TASK_STATUS_TONE: Record<string, string> = {
+  a_faire: "bg-sunken", a_prendre: "bg-warn/15 text-warn", en_cours: "bg-info/15 text-info", attente_info: "bg-warn/15 text-warn",
+  attente_tiers: "bg-warn/15 text-warn", bloquee: "bg-danger/15 text-danger", a_verifier: "bg-info/15 text-info", a_valider: "bg-sage/15 text-sage",
+  terminee: "bg-ok/15 text-ok", annulee: "bg-sunken text-muted",
+};
+export const PRIORITY_TONE: Record<string, string> = { basse: "text-muted", normale: "", haute: "text-warn", urgente: "text-danger font-semibold" };
+export const OBS_STATUS_TONE: Record<string, string> = {
+  constatee: "bg-sunken", enregistree: "bg-sunken", qualifiee: "bg-info/15 text-info", attribuee: "bg-info/15 text-info", notifiee: "bg-info/15 text-info",
+  intervention_programmee: "bg-warn/15 text-warn", correction_en_cours: "bg-warn/15 text-warn", correction_declaree: "bg-sage/15 text-sage",
+  rouverte: "bg-danger/15 text-danger", levee: "bg-ok/15 text-ok", close: "bg-ok/15 text-ok", archivee: "bg-sunken text-muted",
+};
+export const VALIDITY: Record<string, { label: string; cls: string }> = {
+  en_vigueur: { label: "En vigueur", cls: "bg-ok/15 text-ok" }, remplacee: { label: "Remplacée", cls: "bg-sunken text-muted" },
+  a_mettre_a_jour: { label: "En attente de mise à jour", cls: "bg-warn/15 text-warn" }, obsolete: { label: "Obsolète", cls: "bg-danger/15 text-danger" },
+  valide: { label: "Validé", cls: "bg-ok/15 text-ok" }, supprime: { label: "Supprimé", cls: "bg-danger/15 text-danger" },
+};

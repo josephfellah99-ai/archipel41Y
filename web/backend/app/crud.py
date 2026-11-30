@@ -17,7 +17,7 @@ from .security import accessible_project_ids, check_project_access, get_current_
 
 INTERNAL_FIELDS = {"dirty", "base_version", "password_hash"}
 # Jamais exportés, ni par l'API, ni par la synchronisation (secret de double authentification, propre au serveur)
-SECRET_FIELDS = {"totp_secret", "totp_enabled"}
+SECRET_FIELDS = {"totp_secret", "totp_enabled", "token_hash"}
 ENTITY_BY_MODEL = {m: name for name, m in SYNC_MODELS.items()}
 
 

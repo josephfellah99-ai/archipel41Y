@@ -15,21 +15,73 @@ from ..services.collab import entity_label, mentions_in, notify_comment
 
 router = APIRouter(prefix="/api", tags=["collaboration"])
 
-COMMENTABLE = {"projects": Project, "documents": Document, "tasks": Task, "events": Event}
+from ..models import Action, MeetingPoint, Observation, Transmittal  # noqa: E402
+
+# Échanges contextualisés : chaque commentaire reste rattaché à son élément (document, tâche, réserve, transmission…)
+COMMENTABLE = {"projects": Project, "documents": Document, "tasks": Task, "events": Event, "actions": Action, "observations": Observation,
+               "transmittals": Transmittal, "meeting_points": MeetingPoint}
 
 
 # ------------------------------------------------------------------ notifications
 @router.get("/notifications")
-def my_notifications(unread: bool = False, limit: int = 50, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_notifications(unread: bool = False, limit: int = 50, level: str | None = None, user: User = Depends(get_current_user),
+                     db: Session = Depends(get_db)):
+    from ..services.coordination import run_reminders
+
+    run_reminders(db, user)  # rappels regroupés : au plus une notification par jour
     q = db.query(Notification).filter(Notification.user_id == user.id, Notification.agency_id == user.agency_id,
                                       Notification.deleted.is_(False))
     if unread:
         q = q.filter(Notification.read_at.is_(None))
+    if level:
+        q = q.filter(Notification.level.in_(level.split(",")))
     rows = q.order_by(Notification.created_at.desc()).limit(min(limit, 200)).all()
     names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
     unread_n = db.query(func.count(Notification.id)).filter(Notification.user_id == user.id, Notification.read_at.is_(None),
                                                              Notification.deleted.is_(False)).scalar()
     return {"unread": unread_n, "items": [{**to_dict(n), "actor": names.get(n.actor_id)} for n in rows]}
+
+
+# Préférences de notification de l'utilisateur (les notifications urgentes ne peuvent pas être coupées).
+NOTIF_GROUPS = {
+    "commentaires": ("Commentaires et mentions", ["commentaire", "mention"]),
+    "taches": ("Tâches (attribution, validation, blocage)", ["tache_attribuee", "tache_associee", "tache_a_valider", "tache_terminee", "tache_refusee",
+                                                          "tache_bloquee", "echeance_modifiee"]),
+    "transmissions": ("Transmissions et réponses", ["transmission", "transmission_reponse"]),
+    "documents": ("Documents (ajouts, nouvelles versions)", ["document_ajoute", "document_modifie", "nouvelle_version"]),
+    "reserves": ("Observations et réserves", ["reserve_declaree", "reserve_verifiee", "observation", "attribution"]),
+    "projets": ("Modifications de projet", ["projet_modifie"]),
+    "rappels": ("Rappel quotidien regroupé", ["rappel"]),
+}
+
+
+@router.get("/notifications/preferences")
+def notification_prefs(user: User = Depends(get_current_user)):
+    prefs = (getattr(user, "preferences", None) or {}).get("notifications") or {}
+    return {"only_actions": prefs.get("__info") is False,
+            "groups": [{"id": k, "label": lbl, "enabled": all(prefs.get(x) is not False for x in kinds)} for k, (lbl, kinds) in NOTIF_GROUPS.items()],
+            "note": "Les notifications urgentes (retards, échéances dépassées) sont toujours reçues."}
+
+
+@router.put("/notifications/preferences")
+def set_notification_prefs(payload: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not isinstance(user, User):
+        raise HTTPException(403, "Réservé aux comptes de l'agence.")
+    prefs = dict((user.preferences or {}).get("notifications") or {})
+    if "only_actions" in payload:
+        if payload["only_actions"]:
+            prefs["__info"] = False
+        else:
+            prefs.pop("__info", None)
+    for gid, enabled in (payload.get("groups") or {}).items():
+        for k in NOTIF_GROUPS.get(gid, ("", []))[1]:
+            if enabled:
+                prefs.pop(k, None)
+            else:
+                prefs[k] = False
+    user.preferences = {**(user.preferences or {}), "notifications": prefs}
+    db.commit()
+    return notification_prefs(user)
 
 
 @router.post("/notifications/read")
@@ -85,8 +137,11 @@ def add_comment(payload: dict, request: Request, user: User = Depends(require("w
     entity, entity_id = str(payload.get("entity") or ""), str(payload.get("entity_id") or "")
     _, pid = _target(db, user, entity, entity_id)
     mentions = mentions_in(db, user.agency_id, body)
+    visibility = "externe" if payload.get("visibility") == "externe" else "interne"
+    if visibility == "externe" and entity not in ("transmittals", "observations"):
+        raise HTTPException(422, "Un commentaire visible des intervenants externes se rattache à une transmission ou à une réserve.")
     c = Comment(agency_id=user.agency_id, project_id=pid, entity=entity, entity_id=entity_id, author_id=user.id,
-                author_name=user.full_name, body=body, mentions=mentions, updated_by=user.id, version=1)
+                author_name=user.full_name, body=body, mentions=mentions, updated_by=user.id, version=1, visibility=visibility)
     db.add(c)
     db.flush()
     from ..crud import record_change

@@ -307,9 +307,11 @@ class DocumentPatch(Strict):
     confidential: bool | None = None
     description: str | None = None
     linked: dict | None = None
-    status: Literal["travail", "valide", "archive"] | None = None
+    status: Literal["travail", "brouillon", "en_preparation", "a_verifier", "attente_validation", "transmis", "en_traitement", "a_corriger",
+                    "corrige", "valide", "refuse", "diffuse", "archive"] | None = None
     related_ids: list[str] | None = None
     folder: str | None = Field(None, max_length=300)
+    revision: str | None = Field(None, max_length=20)  # indice (A, B, C…)
     # nature confirmée par l'utilisateur (devis, facture, avoir…) : remplace la proposition de l'analyse, décision tracée
     doc_kind: Literal["devis", "devis_rectificatif", "devis_signe", "facture", "avoir", "situation", "decompte", "bon_commande",
                       "marche", "avenant", "ordre_service"] | None = None

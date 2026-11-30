@@ -1,3 +1,4 @@
+import { CoordinationPanel } from "./Coordination";
 import { FolderKanban, Plus, Trash2, Save, AlertTriangle, Lock, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -338,7 +339,7 @@ export function ProjectDetail() {
       <Tabs value={tab} onChange={setTab} tabs={[
         { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "phases", label: "Phases" }, { id: "lots", label: `Lots (${data.lots.length})` },
         { id: "terrain", label: "Terrain" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "incidents", label: `Incidents (${data.incidents.length})` },
-        { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "echanges", label: "Échanges" }]} />
+        { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "coordination", label: "Coordination" }, { id: "echanges", label: "Échanges" }]} />
       {tab === "synthese" && form && (
         <Card title="Fiche projet" actions={perms.write && <AsyncButton onClick={async () => { if (await save(form)) fe.markSaved(); }} disabled={!form.code?.trim() || !form.name?.trim()}><Save size={15} /> Enregistrer</AsyncButton>}>
           <StaleNotice stale={fe.stale} onDiscard={fe.discard} />
@@ -348,6 +349,8 @@ export function ProjectDetail() {
         </Card>
       )}
       {tab === "ensemble" && <OperationSummary projectId={p.id} />}
+      {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link><Link className="text-sage" to="/transmissions">Transmissions</Link>
+        <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
       {tab === "phases" && <Phases project={p} onSave={save} canEdit={perms.write} />}
       {tab === "lots" && <Lots projectId={p.id} companies={companies.data || []} />}
       {tab === "terrain" && <Terrain project={p} onSave={save} canEdit={perms.write} />}

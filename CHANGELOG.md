@@ -1,5 +1,31 @@
 # Journal des versions
 
+## 1.4.0 – 30/11/2026
+Flux documentaires, transmissions, tâches et suivi des réserves : un système relié, du document à la levée de réserve.
+- Circuit documentaire : 13 statuts (travail → archivé) distincts des statuts de tâche ; décisions (validé, refusé, diffusé,
+  archivé) réservées aux personnes habilitées, refus motivé ; chaque changement historisé.
+- Versions et indices : indice incrémenté à chaque nouvelle version (A → B, 01 → 02 ; jamais inventé), nature de la modification,
+  auteur, date, comparaison du texte de deux versions ; mentions « en vigueur », « remplacée », « à mettre à jour », « obsolète » ;
+  destinataires précédents prévenus ; onglet « Circulation » (versions, transmissions, tâches, réserves liées).
+- Bordereaux de transmission : numéro unique (BT-AAAA-NNNN), version et indice figés à l'envoi, motif par document, réponse
+  attendue, destinataires internes et externes, accusé de réception distinct de la validation, états de traitement, PDF.
+- Accès externe sans compte : lien sécurisé limité à un bordereau ou aux réserves d'une entreprise, permissions, expiration,
+  révocation et renouvellement, accès journalisés ; commentaires internes jamais visibles. Aucun courriel n'est envoyé :
+  l'agence transmet le lien elle-même.
+- Tâches : responsable unique, collaborateurs, validateur, destinataire, origine (document, transmission, réserve, point de
+  réunion) ; statuts personnalisables ; blocage et attente motivés ; échéance modifiée avec motif ; sous-tâches, dépendances ;
+  un commentaire ne termine jamais une tâche ; personne ne valide son propre résultat ; vues liste, tableau, calendrier,
+  chronologie, regroupements et filtres.
+- Observations et réserves : 9 catégories configurables, qualification en réserve ou non-conformité explicite et justifiée,
+  repère sur plan avec version du plan (repère périmé signalé), photos avec date de prise de vue, cycle de vie complet,
+  vérification et levée réservées à la maîtrise d'œuvre, réouverture avec historique, espace de suivi des entreprises,
+  exports PDF/Excel (liste générale, non levées par entreprise, rapport de levée).
+- Comptes rendus : points transformés en tâche, observation, réserve, demande de précision ou décision ; report des points non
+  résolus sans doublon ; propositions d'actions extraites du texte, jamais créées sans validation.
+- Notifications par niveau (information, action requise, urgent, système), filtre, préférences individuelles (« actions
+  seulement », types) ; rappel quotidien regroupé ; tableau de bord de coordination et page « Pilotage » de l'agence.
+- Migration 0006 : ajouts uniquement, sauvegarde automatique préalable, retour arrière vérifié (SQLite et PostgreSQL).
+
 ## 1.3.0 – 30/11/2026
 Audit global : sécurité, traçabilité, nature des pièces, circuit financier, comparaison des offres.
 - Sessions révocables : déconnexion effective, fermeture après inactivité (4 h), fermeture des autres sessions au changement de

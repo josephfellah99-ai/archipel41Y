@@ -11,6 +11,7 @@ const SUITES = [
   ["access.cjs", "connexion, rôles, autorisations, invités"], ["history.cjs", "historique, diagnostic, aperçu PDF"],
   ["terrain.cjs", "terrain et cartographie"], ["documents.cjs", "bibliothèque documentaire, visionneuses, annotations, aide"],
   ["audit.cjs", "audit : nature des pièces, finances, comparaison validée, corbeille, sessions, double authentification"],
+  ["flux.cjs", "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

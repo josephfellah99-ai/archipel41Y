@@ -21,9 +21,16 @@ import GuestApp from "./pages/Guest";
 import Chantiers from "./pages/Chantiers";
 import HistoryPage from "./pages/History";
 import TerrainPage from "./pages/Terrain";
+import { MeetingsPage, PilotagePage, ReservesPage, TasksPage, TransmittalsPage } from "./pages/Coordination";
+import SharePortal from "./pages/SharePortal";
+
+/** Lien d'accès externe (#/partage/<jeton>) : affiché sans compte, avant toute connexion. */
+const shareToken = () => { const m = /^#\/partage\/([A-Za-z0-9_-]{20,})/.exec(window.location.hash); return m ? m[1] : null; };
 
 export default function App() {
   const { user, loading, guest } = useApp();
+  const token = shareToken();
+  if (token) return <SharePortal token={token} />;
   if (loading) return <div className="h-full flex items-center justify-center"><Spinner label="Démarrage d'Archipel41…" /></div>;
   if (!user) return <AuthGate />;
   if (guest) return <GuestApp />;
@@ -41,6 +48,11 @@ export default function App() {
         <Route path="/urbanisme" element={<Urbanisme />} />
         <Route path="/terrain" element={<TerrainPage />} />
         <Route path="/chantiers" element={<Chantiers />} />
+        <Route path="/taches" element={<TasksPage />} />
+        <Route path="/pilotage" element={<PilotagePage />} />
+        <Route path="/transmissions" element={<TransmittalsPage />} />
+        <Route path="/reserves" element={<ReservesPage />} />
+        <Route path="/reunions" element={<MeetingsPage />} />
         <Route path="/equipe" element={<TeamPage />} />
         <Route path="/historique" element={<HistoryPage />} />
         <Route path="/assistant" element={<AssistantPage />} />

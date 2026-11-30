@@ -1,18 +1,28 @@
-import { Files, Upload, Download, Eye, Search, Lock, Trash2, RefreshCw, Archive, Folder, FolderOpen, ChevronRight, ChevronDown, PenLine, ExternalLink, Link2, Info } from "lucide-react";
+import { Files, Upload, Download, Eye, Search, Lock, Trash2, RefreshCw, Archive, Folder, FolderOpen, ChevronRight, ChevronDown, PenLine, ExternalLink, Link2, Info, Send, ListChecks } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { ActionForm, TransmitModal } from "./Coordination";
 import { api, blobUrl, download, openNative } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { Comments } from "../components/Comments";
-import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS } from "../lib/format";
+import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS, VALIDITY } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs, useDebounced, AsyncButton } from "../components/ui";
 import { AnnotLayer, AnnotList, StructuredView, useAnnotations, type Annotation } from "../components/DocViewers";
 
 const PREVIEWABLE = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "txt", "md"]);
 const STRUCTURED = new Set(["xlsx", "xlsm", "xls", "csv", "tsv", "docx", "dxf", "ifc"]);
 const ANNOTATABLE = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "bmp"]);
-export const DOC_STATUS: Record<string, string> = { travail: "Document de travail", valide: "Validé", archive: "Archivé" };
-const STATUS_CHIP: Record<string, string> = { travail: "bg-sunken text-muted", valide: "bg-ok/15 text-ok", archive: "bg-ink/10 text-ink" };
+export const DOC_STATUS: Record<string, string> = {
+  travail: "Document de travail", brouillon: "Brouillon", en_preparation: "En préparation", a_verifier: "À vérifier", attente_validation: "En attente de validation",
+  transmis: "Transmis", en_traitement: "En cours de traitement", a_corriger: "À corriger", corrige: "Corrigé", valide: "Validé", refuse: "Refusé", diffuse: "Diffusé", archive: "Archivé",
+};
+/** Statuts de décision : réservés aux personnes habilitées (contrôle refait par le serveur). */
+const DOC_DECISION = new Set(["valide", "refuse", "diffuse", "archive"]);
+const STATUS_CHIP: Record<string, string> = {
+  travail: "bg-sunken text-muted", brouillon: "bg-sunken text-muted", en_preparation: "bg-sunken", a_verifier: "bg-warn/15 text-warn", attente_validation: "bg-warn/15 text-warn",
+  transmis: "bg-info/15 text-info", en_traitement: "bg-info/15 text-info", a_corriger: "bg-danger/15 text-danger", corrige: "bg-info/15 text-info",
+  valide: "bg-ok/15 text-ok", refuse: "bg-danger/15 text-danger", diffuse: "bg-ok/15 text-ok", archive: "bg-ink/10 text-ink",
+};
 const TEXT_STATUS: Record<string, string> = { ok: "Texte extrait", ocr: "Texte extrait par OCR", vide: "Aucun texte", non_supporte: "Format non analysé", erreur: "Erreur d'extraction", en_attente: "En attente" };
 
 /** File d'attente : les pages sont rendues l'une après l'autre (jamais en parallèle), ce qui ménage le
@@ -24,7 +34,7 @@ function queued<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function PageImage({ docId, n, version, overlay }: { docId: string; n: number; version?: number; overlay?: ReactNode }) {
+export function PageImage({ docId, n, version, overlay }: { docId: string; n: number; version?: number; overlay?: ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -139,10 +149,15 @@ function ClassementTab({ doc, full, onSaved }: { doc: any; full: any; onSaved: (
   const advice = useApi<any>(`/api/documents/${doc.id}/advice`);
   const siblings = useApi<any[]>(doc.project_id ? `/api/documents?project_id=${doc.project_id}` : null);
   const [meta, setMeta] = useState<any>({ name: doc.name, category: doc.category, tags: (doc.tags || []).join(", "), project_id: doc.project_id || "",
-    confidential: doc.confidential, description: doc.description || "", folder: doc.folder || "", status: doc.status || "travail", related_ids: doc.related_ids || [] });
+    confidential: doc.confidential, description: doc.description || "", folder: doc.folder || "", status: doc.status || "travail", related_ids: doc.related_ids || [], revision: doc.revision || "" });
   const save = async (extra: any = {}) => {
+    let reason: string | undefined;
+    if (meta.status === "refuse" && doc.status !== "refuse") {
+      reason = window.prompt("Motif du refus (communiqué et conservé dans l'historique) :") || "";
+      if (!reason.trim()) { toast("Un refus doit être motivé.", "error"); return; }
+    }
     try {
-      await api.call("PUT", `/api/documents/${doc.id}`, { ...meta, ...extra, project_id: meta.project_id || null, folder: (extra.folder ?? meta.folder) || null,
+      await api.call("PUT", `/api/documents/${doc.id}`, { ...meta, ...extra, ...(reason ? { reason } : {}), revision: meta.revision || null, project_id: meta.project_id || null, folder: (extra.folder ?? meta.folder) || null,
         tags: meta.tags.split(",").map((t: string) => t.trim()).filter(Boolean), version: full?.version });
       toast("Classement enregistré."); onSaved(); advice.reload();
     } catch (e) { toastError(e); }
@@ -175,9 +190,10 @@ function ClassementTab({ doc, full, onSaved }: { doc: any; full: any; onSaved: (
         {perms.write && doc.project_id && <Field label="… ou dossier propre au projet" className="sm:col-span-2" hint="Ex. 5-Réalisation/06_EXE entreprises/71_Lots/Lot 03 - Charpente">
           <input className="input" value={meta.folder} onChange={(e) => setMeta({ ...meta, folder: e.target.value })} /></Field>}
         <Field label="Catégorie"><Select disabled={!perms.write} value={meta.category} onChange={(v) => setMeta({ ...meta, category: v })} options={Object.entries(DOC_CATEGORIES).map(([v, l]) => ({ value: v, label: l }))} /></Field>
-        <Field label="Statut" hint={canValidate ? undefined : "Valider ou archiver : gestionnaires et administrateurs."}>
+        <Field label="Statut" hint={canValidate ? "Un refus demande un motif (champ Description ou échange)." : "Valider, refuser, diffuser ou archiver : personnes habilitées."}>
           <Select disabled={!perms.write} value={meta.status} onChange={(v) => setMeta({ ...meta, status: v })}
-            options={Object.entries(DOC_STATUS).map(([v, l]) => ({ value: v, label: l, disabled: !canValidate && v !== "travail" && v !== doc.status }))} /></Field>
+            options={Object.entries(DOC_STATUS).map(([v, l]) => ({ value: v, label: l, disabled: !canValidate && DOC_DECISION.has(v) && v !== doc.status }))} /></Field>
+        <Field label="Indice (révision)" hint="A, B, C… ou 01, 02… — incrémenté automatiquement à chaque nouvelle version si vous ne le précisez pas."><input className="input" disabled={!perms.write} value={meta.revision} maxLength={20} onChange={(e) => setMeta({ ...meta, revision: e.target.value })} /></Field>
         <Field label="Projet"><Select disabled={!perms.write} value={meta.project_id} onChange={(v) => setMeta({ ...meta, project_id: v })} placeholder="— Documents de l'agence —" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} /></Field>
         <Field label="Mots-clés (séparés par des virgules)"><input className="input" disabled={!perms.write} value={meta.tags} onChange={(e) => setMeta({ ...meta, tags: e.target.value })} /></Field>
         <Field label="Description" className="sm:col-span-2"><textarea className="input" disabled={!perms.write} value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} /></Field>
@@ -274,6 +290,40 @@ function Trash({ projectId }: { projectId?: string | null }) {
   );
 }
 
+/** Circulation : versions (en vigueur / remplacées), transmissions (versions transmises, obsolètes), tâches et réserves liées, comparaison. */
+function CirculationTab({ docId }: { docId: string }) {
+  const { data, error } = useApi<any>(`/api/documents/${docId}/circulation`);
+  const labels = useApi<any>("/api/coordination/labels").data;
+  const [cmp, setCmp] = useState<{ a: number; b: number } | null>(null);
+  const diff = useApi<any>(cmp ? `/api/documents/${docId}/compare?a=${cmp.a}&b=${cmp.b}` : null);
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <Spinner />;
+  const vs = data.versions;
+  return (
+    <div className="space-y-4 text-sm">
+      <div><h3 className="font-medium mb-1">Versions</h3>
+        <table className="table"><thead><tr><th>Version</th><th>Indice</th><th>Auteur</th><th>Date</th><th>Modification</th><th>État</th><th /></tr></thead>
+          <tbody>{vs.map((v: any, i: number) => <tr key={v.number}><td>v{v.number}</td><td>{v.revision || "—"}</td><td>{v.author || "—"}</td><td>{dateTimeFr(v.at)}</td>
+            <td className="text-xs text-muted max-w-[260px]">{v.comment || ""}{v.change_summary && <div>{v.change_summary}</div>}</td>
+            <td><span className={`chip ${v.validity === "en_vigueur" ? "bg-ok/15 text-ok" : "bg-sunken text-muted"}`}>{v.validity === "en_vigueur" ? "En vigueur" : "Remplacée"}</span></td>
+            <td>{i > 0 && <button className="btn-ghost py-0.5 text-xs" onClick={() => setCmp({ a: vs[i - 1].number, b: v.number })}>Comparer à v{vs[i - 1].number}</button>}</td></tr>)}</tbody></table>
+        {cmp && <div className="mt-2 card p-3">{!diff.data ? <Spinner /> : !diff.data.comparable ? <Notice tone="info">{diff.data.message}</Notice> : <>
+          <div className="text-xs mb-1">v{cmp.a} → v{cmp.b} : {diff.data.added} ligne(s) ajoutée(s), {diff.data.removed} supprimée(s){diff.data.truncated ? " (extrait)" : ""}. Comparaison du texte extrait : à confirmer sur le document.</div>
+          <pre className="text-[11px] max-h-64 overflow-auto whitespace-pre-wrap">{diff.data.diff.map((l: string, i: number) => <div key={i} className={l.startsWith("+") ? "text-ok" : l.startsWith("-") ? "text-danger" : "text-muted"}>{l}</div>)}</pre></>}</div>}
+      </div>
+      <div><h3 className="font-medium mb-1">Transmissions ({data.transmittals.length})</h3>
+        {!data.transmittals.length ? <div className="text-muted">Jamais transmis.</div> : <ul className="space-y-1">{data.transmittals.map((t: any) => <li key={t.id}>
+          <Link className="text-sage" to={`/transmissions?bordereau=${t.id}`}>{t.number}</Link> {t.subject} · v{t.version_number} · {dateFr(t.issued_at)}
+          {t.obsolete && <span className="chip bg-warn/15 text-warn ml-1">version remplacée depuis</span>}</li>)}</ul>}</div>
+      <div><h3 className="font-medium mb-1">Tâches ({data.actions.length})</h3>
+        {!data.actions.length ? <div className="text-muted">Aucune tâche liée.</div> : <ul>{data.actions.map((a: any) => <li key={a.id}><Link className="text-sage" to={`/taches?tache=${a.id}`}>{a.title}</Link> · {labels?.task_statuses?.[a.status] || a.status}</li>)}</ul>}</div>
+      <div><h3 className="font-medium mb-1">Observations et réserves repérées sur ce plan ({data.observations.length})</h3>
+        {!data.observations.length ? <div className="text-muted">Aucune.</div> : <ul>{data.observations.map((o: any) => <li key={o.id}><Link className="text-sage" to={`/reserves?obs=${o.id}`}>{o.ref} {o.title}</Link> · {labels?.obs_statuses?.[o.status] || o.status} · plan v{o.version}
+          {o.version && o.version < data.document.current_version && <span className="chip bg-warn/15 text-warn ml-1">repère sur une version antérieure</span>}</li>)}</ul>}</div>
+    </div>
+  );
+}
+
 function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () => void; onChanged: () => void; onOpen: (d: any) => void }) {
   const { perms, toast, toastError } = useApp();
   const full = useApi<any>(`/api/documents/${doc.id}`);
@@ -281,9 +331,16 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
   const [tab, setTab] = useState("apercu");
   const [ver, setVer] = useState<number | undefined>();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [transmit, setTransmit] = useState(false);
+  const [task, setTask] = useState(false);
   const newVersion = async (f: File) => {
+    const rev = window.prompt("Indice de la nouvelle version (laisser vide pour l'indice suivant automatique) :", "");
+    if (rev === null) return;
+    const comment = window.prompt("Nature de la modification (facultatif) :", "") || "";
     const fd = new FormData(); fd.append("file", f);
-    try { await api.upload(`/api/documents/${doc.id}/versions`, fd); toast("Nouvelle version ajoutée ; la précédente reste consultable."); full.reload(); hist.reload(); onChanged(); } catch (e) { toastError(e); }
+    if (rev.trim()) fd.append("revision", rev.trim());
+    if (comment.trim()) fd.append("comment", comment.trim());
+    try { await api.upload(`/api/documents/${doc.id}/versions`, fd); toast("Nouvelle version ajoutée ; la précédente reste consultable. Les destinataires des transmissions précédentes sont prévenus."); full.reload(); hist.reload(); onChanged(); } catch (e) { toastError(e); }
   };
   const d = full.data || doc;
   return (
@@ -293,16 +350,20 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
         try { await api.del(`/api/documents/${doc.id}`); toast("Document placé dans la corbeille."); onChanged(); onClose(); } catch (e) { toastError(e); }
       }}><Trash2 size={15} /> Supprimer</button>}
       <button className="btn-secondary" onClick={() => download(`/api/documents/${doc.id}/download${ver ? `?version=${ver}` : ""}`).catch(toastError)}><Download size={15} /> Télécharger</button>
+      {perms.write && <button className="btn-secondary" onClick={() => setTask(true)}><ListChecks size={15} /> Créer une tâche</button>}
+      {perms.write && <button className="btn-secondary" onClick={() => setTransmit(true)}><Send size={15} /> Transmettre</button>}
       {perms.write && <><input ref={fileRef} type="file" hidden onChange={(e) => e.target.files?.[0] && newVersion(e.target.files[0])} />
         <button className="btn-primary" onClick={() => fileRef.current?.click()}><Upload size={15} /> Nouvelle version</button></>}</>}>
       <div className="flex flex-wrap gap-1.5 mb-2 text-xs">
         <span className={`chip ${STATUS_CHIP[d.status] || "bg-sunken"}`}>{DOC_STATUS[d.status] || d.status}</span>
+        {d.revision && <span className="chip bg-sunken">Indice {d.revision}</span>}
+        {d.validity && d.validity !== "en_vigueur" && <span className={`chip ${VALIDITY[d.validity]?.cls || "bg-sunken"}`}>{VALIDITY[d.validity]?.label || d.validity}</span>}
         {d.doc_kind && <span className={`chip ${d.doc_kind_status === "a_valider" ? "bg-warn/15 text-warn" : "bg-info/15 text-info"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " ?" : ""}</span>}
         {d.folder ? <span className="chip bg-sunken"><Folder size={11} className="inline mr-1" />{d.folder}</span> : d.project_id && <span className="chip bg-warn/15 text-warn">Non classé</span>}
         {ver && <span className="chip bg-sage/10 text-sage">Version {ver} affichée</span>}
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "apercu", label: "Aperçu" }, { id: "infos", label: "Classement" }, { id: "versions", label: `Versions (${full.data?.versions?.length || doc.current_version})` },
-        { id: "similaires", label: "Similaires" }, { id: "historique", label: "Historique" }, { id: "echanges", label: "Échanges" }]} />
+        { id: "circulation", label: "Circulation" }, { id: "similaires", label: "Similaires" }, { id: "historique", label: "Historique" }, { id: "echanges", label: "Échanges" }]} />
       {tab === "apercu" && <ViewerTab doc={d} version={ver} />}
       {tab === "infos" && (full.data ? <ClassementTab doc={full.data} full={full.data} onSaved={() => { full.reload(); hist.reload(); onChanged(); }} /> : <Spinner />)}
       {tab === "versions" && (full.data ? (
@@ -311,10 +372,14 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
             <tr key={v.id}><td>v{v.number}{v.number === full.data.current_version && <span className="chip bg-ok/15 text-ok ml-1">actuelle</span>}</td><td>{v.filename}</td><td>{bytes(v.size)}</td><td>{dateTimeFr(v.created_at)}</td><td className="text-muted">{v.comment || ""}</td>
               <td className="whitespace-nowrap">{v.has_file ? <><button className="btn-ghost p-1" onClick={() => { setVer(v.number); setTab("apercu"); }} title="Aperçu"><Eye size={14} /></button>
                 <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${doc.id}/download?version=${v.number}`).catch(toastError)} title="Télécharger"><Download size={14} /></button></> : <span className="text-xs text-warn">non synchronisé</span>}</td></tr>))}</tbody></table>) : <Spinner />)}
+      {tab === "circulation" && <CirculationTab docId={doc.id} />}
       {tab === "similaires" && <SimilarTab doc={doc} onOpen={onOpen} />}
       {tab === "echanges" && <Comments entity="documents" entityId={doc.id} />}
       {tab === "historique" && <ul className="space-y-2">{(hist.data || []).map((h, i) => <li key={i} className="text-sm"><span className="font-medium">{h.user}</span> · {h.op} · <span className="text-muted">{dateTimeFr(h.at)}</span>
         {h.changes && <span className="text-xs text-muted"> — {Object.keys(h.changes).join(", ")}</span>}</li>)}</ul>}
+      {transmit && <TransmitModal initial={{ project_id: d.project_id || "", document_ids: [d.id] }} onClose={() => setTransmit(false)} onDone={() => { full.reload(); hist.reload(); onChanged(); }} />}
+      {task && <ActionForm initial={{ project_id: d.project_id || "", title: `Traiter « ${d.name} »`, document_ids: [d.id], source_kind: "document", source_id: d.id, source_label: `Document ${d.name}` }}
+        onClose={() => setTask(false)} onSaved={() => toast("Tâche créée et rattachée au document.")} />}
     </Modal>
   );
 }

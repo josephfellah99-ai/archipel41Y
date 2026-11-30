@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, FolderKanban, CalendarDays, GanttChartSquare, Map, Sparkles, Files, Users, Wallet, FileText,
   Settings, Search, Moon, Sun, LogOut, Menu, X, Wifi, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, HardHat, Scale, History,
-  Contact, CheckCheck, HelpCircle, BookOpen,
+  Contact, CheckCheck, HelpCircle, BookOpen, ListChecks, Send, ShieldAlert, Users2, Gauge,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -18,15 +18,17 @@ type NavItem = { to: string; label: string; icon: any; n?: string; module?: stri
 export const NAV: NavItem[] = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard, n: "01" },
   { to: "/projets", label: "Projets", icon: FolderKanban, n: "02", module: "projets", sub: [{ to: "/annuaire", label: "Clients et entreprises", icon: Contact, module: "annuaire" }] },
-  { to: "/chantiers", label: "Chantiers", icon: HardHat, n: "03", module: "projets", sub: [{ to: "/planning", label: "Planning et météo", icon: GanttChartSquare, module: "planning" }] },
-  { to: "/devis", label: "Comparateur", icon: Scale, n: "04", module: "devis" },
-  { to: "/documents", label: "Documents", icon: Files, n: "05", module: "documents", sub: [{ to: "/rapports", label: "Rapports", icon: FileText, module: "rapports" }] },
-  { to: "/terrain", label: "Terrain et cartographie", icon: Map, n: "06", module: "terrain" },
-  { to: "/agenda", label: "Agenda", icon: CalendarDays, n: "07", module: "agenda" },
-  { to: "/equipe", label: "Équipe", icon: Users, n: "08", module: "equipe" },
-  { to: "/finances", label: "Finances", icon: Wallet, n: "09", module: "finances" },
-  { to: "/assistant", label: "Assistant IA", icon: Sparkles, n: "10", module: "assistant" },
-  { to: "/historique", label: "Historique et activité", icon: History, n: "11" },
+  { to: "/chantiers", label: "Chantiers", icon: HardHat, n: "03", module: "projets", sub: [{ to: "/reserves", label: "Observations et réserves", icon: ShieldAlert, module: "projets" },
+    { to: "/reunions", label: "Réunions et comptes rendus", icon: Users2, module: "projets" }, { to: "/planning", label: "Planning et météo", icon: GanttChartSquare, module: "planning" }] },
+  { to: "/taches", label: "Tâches", icon: ListChecks, n: "04", module: "planning", sub: [{ to: "/pilotage", label: "Pilotage de l'agence", icon: Gauge, module: "planning" }] },
+  { to: "/devis", label: "Comparateur", icon: Scale, n: "05", module: "devis" },
+  { to: "/documents", label: "Documents", icon: Files, n: "06", module: "documents", sub: [{ to: "/transmissions", label: "Transmissions", icon: Send, module: "documents" }, { to: "/rapports", label: "Rapports", icon: FileText, module: "rapports" }] },
+  { to: "/terrain", label: "Terrain et cartographie", icon: Map, n: "07", module: "terrain" },
+  { to: "/agenda", label: "Agenda", icon: CalendarDays, n: "08", module: "agenda" },
+  { to: "/equipe", label: "Équipe", icon: Users, n: "09", module: "equipe" },
+  { to: "/finances", label: "Finances", icon: Wallet, n: "10", module: "finances" },
+  { to: "/assistant", label: "Assistant IA", icon: Sparkles, n: "11", module: "assistant" },
+  { to: "/historique", label: "Historique et activité", icon: History, n: "12" },
 ];
 const visible = (n: NavItem, p: Perms) => (!n.module || canModule(p, n.module)) && (!n.admin || p.admin);
 
@@ -92,17 +94,21 @@ function ProjectPicker() {
   );
 }
 
-/** Centre de notifications : activité qui vous concerne + rappels de rendez-vous. */
+const LEVEL_BADGE: Record<string, { label: string; cls: string }> = {
+  urgent: { label: "Urgent", cls: "bg-danger/15 text-danger" }, action: { label: "Action", cls: "bg-warn/15 text-warn" }, systeme: { label: "Système", cls: "bg-sunken text-muted" },
+};
+/** Centre de notifications : informations, actions requises, urgences, messages système ; rappels de rendez-vous. */
 function Notifications() {
   const { user } = useApp();
   const [data, setData] = useState<{ unread: number; items: any[] }>({ unread: 0, items: [] });
   const [reminders, setReminders] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
+  const [level, setLevel] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
   const load = useCallback(async () => {
-    try { setData(await api.get("/api/notifications?limit=30")); } catch { /* hors ligne */ }
-  }, []);
+    try { setData(await api.get(`/api/notifications?limit=30${level ? `&level=${level}` : ""}`)); } catch { /* hors ligne */ }
+  }, [level]);
   useEffect(() => {
     if (!user) return;
     const seen = new Set<string>(JSON.parse(sessionStorage.getItem("a41.reminded") || "[]"));
@@ -152,6 +158,10 @@ function Notifications() {
             <span className="text-sm font-semibold">Notifications</span>
             {data.unread > 0 && <button className="text-xs text-sage flex items-center gap-1" onClick={markAll}><CheckCheck size={13} /> Tout marquer comme lu</button>}
           </div>
+          <div className="flex gap-1 px-3 py-1.5 border-b border-line text-[11px]" role="tablist" aria-label="Type de notification">
+            {[["", "Toutes"], ["urgent", "Urgentes"], ["action", "Action requise"], ["info", "Informations"], ["systeme", "Système"]].map(([v, l]) =>
+              <button key={v} role="tab" aria-selected={level === v} className={`px-2 py-0.5 rounded ${level === v ? "bg-sage/15 text-sage font-medium" : "text-muted hover:bg-sunken"}`} onClick={() => setLevel(v)}>{l}</button>)}
+          </div>
           <div className="max-h-[60vh] overflow-y-auto scrollbar-thin">
             {reminders.map((r) => (
               <button key={r.reminder_key} onClick={() => { setOpen(false); nav("/agenda"); }} className="w-full text-left px-4 py-2.5 border-b border-line hover:bg-sunken/60 flex gap-2">
@@ -162,7 +172,7 @@ function Notifications() {
             {data.items.map((n) => (
               <button key={n.id} onClick={() => go(n)} className={`w-full text-left px-4 py-2.5 border-b border-line hover:bg-sunken/60 flex gap-2 ${n.read_at ? "opacity-70" : ""}`}>
                 <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.read_at ? "bg-transparent" : "bg-sage"}`} />
-                <span className="min-w-0"><span className="block text-sm font-medium truncate">{n.title}</span>
+                <span className="min-w-0"><span className="block text-sm font-medium truncate">{LEVEL_BADGE[n.level] && <span className={`chip mr-1 text-[10px] ${LEVEL_BADGE[n.level].cls}`}>{LEVEL_BADGE[n.level].label}</span>}{n.title}</span>
                   {n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}
                   <span className="block text-[11px] text-muted mt-0.5">{dateTimeFr(n.created_at)}</span></span>
               </button>))}
@@ -251,7 +261,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="p-3 border-t border-line space-y-0.5">
         <NavLink to="/parametres" onClick={() => setMobile(false)}
           className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
-          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] opacity-50 tabular-nums">12</span>
+          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] opacity-50 tabular-nums">13</span>
         </NavLink>
         <div className="flex items-center gap-2.5 px-3 py-2">
           <div className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#718578" }}>
