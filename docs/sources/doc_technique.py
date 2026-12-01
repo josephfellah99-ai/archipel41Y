@@ -275,7 +275,7 @@ def build() -> Doc:
         ["Modifications simultanées", "<code>crud.update_obj</code> : UPDATE … SET version = version WHERE id = … AND version = attendue, puis "
          "contrôle du nombre de lignes ; sinon annulation et 409 avec l'état actuel (champ <code>current</code>).", "INT-07, INT-11 ; REL-03"],
         ["Installateur", "desktop/installer/installer.nsh : macros customUnInstallCheck / customUnInstallCheckCurrentUser — un ancien désinstalleur "
-         "absent ou en échec n'interrompt plus la mise à jour ; les données de %APPDATA% ne sont pas touchées.", "Contrôle du script extrait"],
+         "absent ou en échec n'interrompt plus la mise à jour ; les données de %APPDATA% ne sont pas touchées.", "Compilé dans l'installateur ; non exécuté sous Windows"],
     ], [18, 60, 22])
     d.p("Tests ajoutés : tests/backend/test_intranet17.py ; tests/integration/intranet_fiabilite.py (serveur réel : réseau local, 25 "
         "utilisateurs, modifications simultanées, arrêt brutal, redémarrage) ; tests/e2e/ergonomie.cjs, parcours.cjs (mesure des parcours "

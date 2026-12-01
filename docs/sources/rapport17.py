@@ -69,7 +69,8 @@ ANOMALIES = [
      "Comportement par défaut de l'installateur NSIS : l'échec de l'ancien désinstalleur interrompt l'installation.",
      "L'installateur poursuit l'installation par-dessus l'ancienne version en le signalant ; les données (%APPDATA%\\Archipel41) ne "
      "sont jamais touchées. Procédure manuelle ajoutée au guide d'installation.",
-     "Macros présentes dans l'installateur construit (contrôle du script NSIS extrait). Non exécuté sur un poste Windows."),
+     "Script inclus dans la configuration de construction (nsis.include) et compilé sans erreur avec l'installateur 1.7.0. "
+     "Comportement non exécuté : aucun poste Windows disponible ; le script compilé ne peut pas être relu dans le binaire."),
     ("A10", "Faible", "Accessibilité — défaut introduit puis corrigé",
      "Pendant la refonte : le bouton de recherche portait un nom accessible différent de son texte visible (31 écrans, tablette et "
      "bureau) ; une première version du rejeu, qui écrivait dans la base, bloquait le serveur sous charge (REL-02).",
