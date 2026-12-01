@@ -205,7 +205,7 @@ export default function Finances() {
   const ov = useApi<any[]>("/api/finances/overview");
   return (
     <div>
-      <PageHeader title="Finances" icon={<Wallet size={22} />} subtitle="Suivi budgétaire et financier : marchés, avenants, situations, factures, avoirs et paiements — chaque pièce garde son montant."
+      <PageHeader title="Budget des travaux" icon={<Wallet size={22} />} subtitle="Marchés, avenants, situations et factures des entreprises."
         actions={projectId && perms.write && <button className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", "/api/reports", { kind: "financier", fmt: "xlsx", project_id: projectId }); await download(r.download_url); } catch (e) { toastError(e); } }}><FileText size={15} /> Rapport financier (Excel)</button>} />
       {!projectId && (
         <Card title="Vue d'ensemble des projets" pad={false}>

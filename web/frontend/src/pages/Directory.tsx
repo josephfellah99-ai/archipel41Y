@@ -74,7 +74,7 @@ export function Directory() {
   };
   return (
     <div>
-      <PageHeader title="Clients et entreprises" icon={<Users size={22} />} subtitle="Maîtres d'ouvrage, entreprises, contacts, devis, marchés et historique."
+      <PageHeader title="Contacts" icon={<Users size={22} />} subtitle="Clients, entreprises et leurs interlocuteurs."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(tab === "clients" ? { kind: "particulier", contacts: [] } : { specialties: [], contacts: [] })}><Plus size={16} /> {tab === "clients" ? "Nouveau client" : "Nouvelle entreprise"}</button>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "clients", label: "Clients" }, { id: "entreprises", label: "Entreprises" }]} />
       <div className="flex flex-wrap gap-2 mb-4"><input className="input w-72" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />

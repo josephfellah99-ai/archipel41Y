@@ -127,7 +127,7 @@ async function main() {
 
   // ----------------------------------------------------------------- 4. projet
   await go(page, "/projets");
-  await page.click("button:has-text('Nouveau projet')");
+  await page.click("button:has-text('Nouvelle opération')");
   const pm = page.locator("[role=dialog]");
   await pm.locator("input").nth(0).fill("26-014");
   await pm.locator("input").nth(1).fill("Maison Martin – extension et rénovation");
@@ -139,9 +139,10 @@ async function main() {
   await pm.locator("input").nth(7).fill("95000");
   await shot(page, "09_nouveau_projet");
   await pm.locator("button:has-text('Créer le projet')").click();
-  await page.waitForSelector("text=Fiche projet");
+  await page.waitForSelector("button[role=tab]:has-text('Synthèse')");
   check("Projets : création du projet et des 10 phases", (await page.locator("text=ESQ").count()) >= 0);
   await shot(page, "10_fiche_projet");
+  await page.click("button[role=tab]:has-text('Mission')");
   await page.click("button[role=tab]:has-text('Phases')");
   await shot(page, "11_phases_projet");
   await page.click("button[role=tab]:has-text('Lots')");
@@ -266,7 +267,7 @@ async function main() {
   await page.locator("input[type=file]").first().setInputFiles([path.join(DEMO, "Reglement_PLU_FICTIF_Demo.pdf")]);
   await page.waitForSelector("text=Reglement_PLU_FICTIF_Demo.pdf");
   await page.fill("input[placeholder^='ex. classe']", "hauteur maximale zone UB");
-  await page.click("button:has-text('Rechercher')");
+  await page.click("main form:has(input[placeholder^='ex. classe']) button:has-text('Rechercher')");
   await page.waitForTimeout(1500);
   check("Documents : import et recherche dans le contenu", (await page.locator("text=9 mètres").count()) > 0);
   await shot(page, "30_documents", { full: true });
@@ -307,17 +308,18 @@ async function main() {
 
   // ----------------------------------------------------------------- 9. paramètres
   await go(page, "/parametres");
-  await page.click("button[role=tab]:has-text('Intelligence artificielle')");
+  await page.click("[data-subnav] >> text=Intelligence artificielle");
   await page.locator("label:has-text('Fournisseur') select").selectOption("anthropic");
   await shot(page, "36_parametres_ia", { full: true });
   await page.locator("label:has-text('Fournisseur') select").selectOption("aucun");
+  await page.click("[data-subnav] >> text=Réglages des modules");
   await page.click("button[role=tab]:has-text('Météo')");
   await shot(page, "37_parametres_meteo");
   await page.click("button[role=tab]:has-text('Urbanisme')");
   await shot(page, "38_parametres_urbanisme");
-  await page.click("button[role=tab]:has-text('Synchronisation')");
+  await go(page, "/parametres?onglet=sync");
   await shot(page, "39_parametres_synchronisation", { full: true });
-  await page.click("button[role=tab]:has-text('Sauvegardes')");
+  await go(page, "/parametres?onglet=sauvegardes");
   const [bdl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.click("button:has-text('Sauvegarder maintenant')")]);
   const bp = path.join(os.tmpdir(), "sauvegarde.zip");
   await bdl.saveAs(bp);
@@ -327,7 +329,7 @@ async function main() {
   await page.locator("input[type=file][accept='.zip']").setInputFiles(bp);
   await page.waitForSelector("text=Intégrité vérifiée");
   await shot(page, "41_restauration");
-  await page.click("button[role=tab]:has-text('Système')");
+  await page.click("[data-subnav] >> text=Système");
   await shot(page, "42_parametres_systeme");
 
   // ----------------------------------------------------------------- 10. hors connexion (PWA)
@@ -386,10 +388,13 @@ async function main() {
   check("Urbanisme : analyse de parcelle et du règlement avec indicateurs", true);
   await shot(page, "48_urbanisme", { full: true });
   await go(page, "/");
-  await page.click("button[title='Mode sombre']");
+  // 1.7 : le thème se choisit dans le menu personnel (clic sur son nom en bas de la barre latérale)
+  await page.click("aside button[aria-haspopup=menu]");
+  await page.click("[role=menuitem]:has-text('Thème sombre')");
   await page.waitForTimeout(800);
   await shot(page, "49_mode_sombre");
-  await page.click("button[title='Mode clair']");
+  await page.click("aside button[aria-haspopup=menu]");
+  await page.click("[role=menuitem]:has-text('Thème clair')");
   await page.click("button:has-text('Assistant')");
   await page.waitForTimeout(600);
   await shot(page, "50_assistant_panneau");

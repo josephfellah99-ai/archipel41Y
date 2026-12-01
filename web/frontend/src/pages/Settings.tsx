@@ -1,6 +1,6 @@
-import { Settings as Cog, Plus, Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
+import { Plus, Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { MissionCatalogTab } from "./Mission";
 import { BillingSettingsTab, CostRatesTab } from "./Erp";
 import { canModule } from "../lib/app";
@@ -37,15 +37,6 @@ function AgencyTab() {
         {s.v && <Field label="Taux de TVA par défaut (devis sans taux)"><Select disabled={!perms.admin} value={String(s.v.default_vat)} onChange={(x) => s.setV({ ...s.v, default_vat: Number(x) })} options={["20", "10", "5.5"].map((x) => ({ value: x, label: `${x.replace(".", ",")} %` }))} /></Field>}
       </div>
       {perms.admin && <SaveBar onSave={async () => { try { await api.call("PUT", "/api/agency", a); if (s.v) await api.call("PUT", "/api/settings/agency", s.v); toast("Agence enregistrée."); refreshMe(); } catch (e) { toastError(e); } }} />}
-    </Card>
-  );
-}
-
-function UsersTab() {
-  return (
-    <Card title="Utilisateurs et autorisations">
-      <p className="text-sm">La gestion des comptes (création, rôles, autorisations par module et par projet, désactivation, suppression) et des invitations se fait désormais dans le module <b>Équipe</b>.</p>
-      <a className="btn-primary mt-3 inline-flex" href="#/equipe">Ouvrir la gestion de l'équipe</a>
     </Card>
   );
 }
@@ -211,13 +202,6 @@ function BackupTab() {
       </Card>
     </div>
   );
-}
-
-function AuditTab() {
-  const { data, loading } = useApi<any[]>("/api/audit?limit=300");
-  if (loading && !data) return <Spinner />;
-  return <Card title="Journal d'audit" pad={false}><div className="overflow-x-auto max-h-[70vh] scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détail</th><th>IP</th></tr></thead>
-    <tbody>{(data || []).map((a, i) => <tr key={i}><td className="whitespace-nowrap">{dateTimeFr(a.at)}</td><td>{a.user}</td><td>{a.action}</td><td>{a.entity}</td><td className="max-w-md truncate">{a.summary}</td><td className="text-muted">{a.ip}</td></tr>)}</tbody></table></div></Card>;
 }
 
 /** Préférences de notification : « actions seulement », types de notification. Les urgences restent toujours reçues. */
@@ -465,24 +449,40 @@ function CalendarTab() {
   return <div className="space-y-6">{perms.admin && <CalendarAdmin />}<CalendarAccounts /></div>;
 }
 
+/** Paramètres répartis (1.7) : « Mon compte » (menu personnel), Administration (agence, IA, sauvegardes, système) et
+ *  « Réglages des modules » (aussi atteints par l'icône ⚙ de chaque rubrique). Les écrans eux-mêmes sont inchangés. */
+const ACCOUNT = [{ id: "compte", label: "Mon compte et sécurité" }, { id: "agendas", label: "Agendas externes" }, { id: "sync", label: "Synchronisation du poste" }];
+const MODULES = [{ id: "missions", label: "Missions et phases", admin: true }, { id: "facturation", label: "Facturation", admin: true },
+  { id: "coordination", label: "Coordination", admin: true }, { id: "meteo", label: "Météo", admin: true }, { id: "urbanisme", label: "Urbanisme", admin: true },
+  { id: "couts", label: "Coûts horaires", module: "couts" }];
+const ADMIN_TABS = ["agence", "ia", "sauvegardes", "systeme", "modules"];
+const TITLES: Record<string, string> = { agence: "Agence", ia: "Intelligence artificielle", sauvegardes: "Sauvegardes", systeme: "Système", modules: "Réglages des modules" };
+
 export default function SettingsPage() {
   const { perms } = useApp();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("onglet") || (perms.admin ? "agence" : "compte"));
-  const tabs = [
-    ...(perms.admin ? [{ id: "agence", label: "Agence" }] : []), { id: "utilisateurs", label: "Utilisateurs et permissions" },
-    ...(perms.admin ? [{ id: "ia", label: "Intelligence artificielle" }, { id: "meteo", label: "Météo" }, { id: "urbanisme", label: "Urbanisme" }, { id: "coordination", label: "Coordination" }, { id: "missions", label: "Missions et phases" }, { id: "facturation", label: "Facturation" }] : []),
-    ...(canModule(perms, "couts") ? [{ id: "couts", label: "Coûts horaires" }] : []),
-    { id: "agendas", label: "Agendas externes" }, { id: "sync", label: "Synchronisation" }, ...(perms.admin ? [{ id: "sauvegardes", label: "Sauvegardes" }, { id: "journal", label: "Journal" }] : []),
-    { id: "compte", label: "Mon compte" }, { id: "systeme", label: "Système" },
-  ];
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const modules = MODULES.filter((m) => (!m.admin || perms.admin) && (!m.module || canModule(perms, m.module)));
+  let tab = params.get("onglet") || (perms.admin ? "agence" : "compte");
+  // anciens onglets devenus des doublons : ouverts à leur place définitive (aucune fonction retirée)
+  useEffect(() => {
+    if (tab === "journal") navigate("/historique", { replace: true });
+    else if (tab === "utilisateurs") navigate("/equipe", { replace: true });
+  }, [tab, navigate]);
+  if (!perms.admin && ADMIN_TABS.includes(tab) && tab !== "systeme" && !(tab === "modules" && modules.length)) tab = "compte";
+  if (tab === "modules") tab = modules[0]?.id || "compte";
+  const set = (t: string) => setParams({ onglet: t });
+  const isAccount = ACCOUNT.some((a) => a.id === tab) || (tab === "systeme" && !perms.admin);
+  const isModule = modules.some((m) => m.id === tab);
+  const title = isAccount ? "Mon compte" : isModule ? "Réglages des modules" : TITLES[tab] || "Paramètres";
   return (
     <div>
-      <PageHeader title="Paramètres" icon={<Cog size={22} />} />
-      <Tabs value={tab} onChange={setTab} tabs={tabs} />
-      {tab === "agence" && <AgencyTab />}{tab === "utilisateurs" && <UsersTab />}{tab === "ia" && <AITab />}
+      <PageHeader title={title} />
+      {isAccount && <Tabs value={tab} onChange={set} tabs={[...ACCOUNT, ...(!perms.admin ? [{ id: "systeme", label: "À propos" }] : [])]} />}
+      {isModule && modules.length > 1 && <Tabs value={tab} onChange={set} tabs={modules} />}
+      {tab === "agence" && <AgencyTab />}{tab === "ia" && <AITab />}
       {tab === "meteo" && <ServiceTab k="weather" />}{tab === "urbanisme" && <ServiceTab k="urbanisme" />}{tab === "sync" && <SyncTab />}{tab === "agendas" && <CalendarTab />}
-      {tab === "sauvegardes" && <BackupTab />}{tab === "journal" && <AuditTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}{tab === "coordination" && <CoordinationTab />}{tab === "missions" && <MissionCatalogTab />}{tab === "facturation" && <BillingSettingsTab />}{tab === "couts" && <CostRatesTab />}
+      {tab === "sauvegardes" && <BackupTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}{tab === "coordination" && <CoordinationTab />}{tab === "missions" && <MissionCatalogTab />}{tab === "facturation" && <BillingSettingsTab />}{tab === "couts" && <CostRatesTab />}
     </div>
   );
 }

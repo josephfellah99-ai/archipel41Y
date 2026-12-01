@@ -229,7 +229,7 @@ export default function HistoryPage() {
   const [tab, setTab] = useState("activite");
   return (
     <div>
-      <PageHeader title="Historique et activité" icon={<HistoryIcon size={22} />} subtitle="Qui a fait quoi, quand, sur quel projet — avec les valeurs avant et après. Diagnostic des erreurs pour les administrateurs." />
+      <PageHeader title={perms.admin ? "Journal et intégrité" : "Activité"} subtitle="Qui a fait quoi, quand et sur quel projet, avec les valeurs avant et après." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "activite", label: "Activité" }, ...(perms.admin ? [{ id: "connexions", label: "Connexions" },
         { id: "diagnostic", label: "Erreurs et diagnostic" }, { id: "integrite", label: "Intégrité et conservation" }] : [])]} />
       {tab === "activite" && <Activity />}

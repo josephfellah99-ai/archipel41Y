@@ -220,7 +220,7 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   await shot(page, "96_vue_ensemble_operation");
 
   // ---------------------------------------------------------- sessions et double authentification
-  await page.goto(BASE + "#/parametres?tab=compte"); await page.reload();
+  await page.goto(BASE + "#/parametres?onglet=compte"); await page.reload();
   await page.locator("button[role=tab]:has-text('Mon compte')").click().catch(() => {});
   await page.waitForSelector("text=Mes sessions");
   await page.waitForSelector("text=Session en cours", { timeout: 15000 }).catch(() => {}); // la liste se charge après le titre

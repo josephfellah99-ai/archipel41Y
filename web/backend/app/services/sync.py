@@ -242,7 +242,7 @@ class SyncClient:
                 r = self.http.post(self._url("/api/sync/push"), headers=self._headers(),
                                    json={"device_id": self.cfg["device_id"], "changes": payload})
                 if r.status_code == 401:
-                    raise PermissionError("Session expirée sur le serveur : reconnectez le poste (Paramètres › Synchronisation).")
+                    raise PermissionError("Session expirée sur le serveur : reconnectez le poste (menu personnel › Synchronisation du poste).")
                 r.raise_for_status()
                 by_id = {o.id: o for o in dirty}
                 for res in r.json()["results"]:
@@ -293,7 +293,7 @@ class SyncClient:
         while True:
             r = self.http.get(self._url("/api/sync/pull"), headers=self._headers(), params={"since": since})
             if r.status_code == 401:
-                raise PermissionError("Session expirée sur le serveur : reconnectez le poste (Paramètres › Synchronisation).")
+                raise PermissionError("Session expirée sur le serveur : reconnectez le poste (menu personnel › Synchronisation du poste).")
             r.raise_for_status()
             body = r.json()
             for ch in body["changes"]:

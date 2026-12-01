@@ -14,7 +14,7 @@ export default function Chantiers() {
   const open = (id: string, to: string) => { setProjectId(id); nav(to); };
   return (
     <div>
-      <PageHeader title="Chantiers" icon={<HardHat size={22} />} subtitle="Avancement, incidents ouverts, tâches en retard et prochaines visites de chaque chantier."
+      <PageHeader title="Chantiers" icon={<HardHat size={22} />} subtitle="Avancement, incidents, retards et prochaines visites."
         actions={<label className="text-sm flex items-center gap-2"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Inclure les projets en études</label>} />
       <ErrorBox error={error} />
       {loading && !data ? <Spinner /> : !data?.length ? (

@@ -272,6 +272,7 @@ def change_password(payload: dict, request: Request, user: User = Depends(get_cu
         raise HTTPException(403, "Mot de passe actuel incorrect.")
     validate_password_strength(payload.get("new_password", ""))
     user.password_hash = hash_password(payload["new_password"])
+    user.must_change_password = False
     user.version += 1
     record_change(db, user, "update", user, {"password": "modifié"})
     n = revoke_sessions(db, user.id, "mot_de_passe_modifie", except_session=_current_sid(request))
@@ -377,6 +378,8 @@ def update_user(user_id: str, payload: UserUpdate, request: Request, current: Us
     if pw:
         validate_password_strength(pw)
         target.password_hash = hash_password(pw)
+        if target.id != current.id:  # mot de passe connu de l'administrateur : la personne devra le changer
+            target.must_change_password = True
         target.version += 1
         record_change(db, target, "update", current, {"password": "modifié"})
     if (was_active and not target.active) or (pw and target.id != current.id):

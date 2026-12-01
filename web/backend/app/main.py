@@ -40,6 +40,61 @@ def setup_logging() -> None:
         root.addHandler(sh)
 
 
+class Idempotency(BaseHTTPMiddleware):
+    """Rejeu sans doublon des créations (POST) portant un identifiant client X-Client-Id : si la même personne renvoie la
+    même création (coupure réseau, file hors connexion), la réponse déjà obtenue est renvoyée et rien n'est recréé.
+    Couvre toutes les routes de création, pas seulement les routes génériques (audit 1.7).
+    Mémoire du processus (24 h, 10 000 réponses au plus) : aucune écriture concurrente en base — une première version
+    qui écrivait en base a bloqué le serveur sous charge (test REL-02). Limite : la mémoire est vidée au redémarrage."""
+
+    SKIP = ("/api/auth/", "/api/setup", "/api/guest/", "/api/sync/", "/api/demo", "/api/share/")
+    TTL, MAX = 24 * 3600, 10_000
+
+    def __init__(self, app):
+        super().__init__(app)
+        import threading
+        from collections import OrderedDict
+
+        self._cache: OrderedDict = OrderedDict()
+        self._lock = threading.Lock()
+
+    async def dispatch(self, request: Request, call_next):
+        cid = request.headers.get("x-client-id", "")
+        path = request.url.path
+        if request.method != "POST" or len(cid) != 36 or not path.startswith("/api/") or path.startswith(self.SKIP):
+            return await call_next(request)
+        import hashlib
+
+        from starlette.responses import Response
+
+        from .security import decode_token
+
+        auth = request.headers.get("authorization", "")
+        try:
+            sub = decode_token(auth.split(" ", 1)[1]).get("sub") if auth.lower().startswith("bearer ") else None
+        except Exception:  # noqa: BLE001 — jeton invalide : la route le refusera elle-même
+            sub = None
+        if not sub:
+            return await call_next(request)
+        key = hashlib.sha256(f"{sub}|{cid}|{path}".encode()).hexdigest()
+        now = time.time()
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and now - hit[0] < self.TTL:
+                return Response(content=hit[2], status_code=hit[1], media_type="application/json", headers={"X-Idempotent-Replay": "1"})
+        response = await call_next(request)
+        if 200 <= response.status_code < 300 and (response.headers.get("content-type") or "").startswith("application/json"):
+            body = b"".join([chunk async for chunk in response.body_iterator])
+            if len(body) < 2_000_000:
+                with self._lock:
+                    self._cache[key] = (now, response.status_code, body)
+                    while len(self._cache) > self.MAX:
+                        self._cache.popitem(last=False)
+            headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+            return Response(content=body, status_code=response.status_code, headers=headers, media_type=response.media_type)
+        return response
+
+
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         start = time.time()
@@ -137,6 +192,7 @@ def create_app(migrate: bool = True) -> FastAPI:
                   description="API REST d'Archipel41 – gestion intelligente d'une agence d'architecture.",
                   docs_url="/api/docs" if s.api_docs else None, redoc_url="/api/redoc" if s.api_docs else None,
                   openapi_url="/api/openapi.json" if s.api_docs else None)
+    app.add_middleware(Idempotency)
     app.add_middleware(SecurityHeaders)
     if s.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in s.cors_origins.split(",")],

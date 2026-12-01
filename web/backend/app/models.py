@@ -24,6 +24,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.expression import false as sql_false
 
 from .db import Base, Embedding, JSONType, UTCDateTime, new_id, utcnow
 
@@ -74,6 +75,8 @@ class User(SyncMixin, Base):
     # Double authentification (TOTP, RFC 6238) : secret chiffré, jamais renvoyé ni journalisé
     totp_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # mot de passe fixé par un administrateur (création ou réinitialisation) : à changer à la prochaine connexion (1.7)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_false())
     # Profil professionnel (information métier, SANS effet sur les droits informatiques — ceux-ci restent `role` + `permissions`)
     position: Mapped[str | None] = mapped_column(String(30), nullable=True)  # direction|associe|chef_projet|architecte|assistant|raf|externe|autre
     skills: Mapped[list] = mapped_column(JSONType, default=list)
@@ -693,6 +696,7 @@ class AuditLog(Base):
     actor_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     hash: Mapped[str | None] = mapped_column(String(64), nullable=True)     # chaînage : toute altération est détectable
+
 
 
 class ChangeLog(Base):

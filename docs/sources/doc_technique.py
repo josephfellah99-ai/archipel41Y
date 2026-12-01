@@ -45,7 +45,7 @@ def build() -> Doc:
 ├── web/backend/app/          API FastAPI : main.py, config.py, db.py, models.py, schemas.py, security.py, crud.py
 │   ├── routers/              auth, documents, quotes, agenda, planning, urbanisme, assistant, insights, reports, system, entities
 │   └── services/             ai, documents, storage, settings_store, crypto, weather, urbanisme, exports, backup, sync
-├── web/frontend/src/         React + TypeScript : lib/ (api.ts local-first, app.tsx), components/, pages/ (11 modules + paramètres)
+├── web/frontend/src/         React + TypeScript : lib/ (api.ts local-first, app.tsx), components/, pages/ ; lib/nav.ts = arborescence unique de la navigation (1.7)
 ├── ai/document_analysis/     extract.py (PDF/OCR/XLSX/XLS/CSV/DOCX/DOC/ZIP), numbers.py, quote_parser.py, calc.py, comparator.py, specs.py
 ├── ai/rag/engine.py          découpage, embeddings locaux, recherche hybride
 ├── ai/llm/providers.py       fournisseurs d'IA ;  ai/prompts/  consignes versionnées
@@ -218,7 +218,7 @@ def build() -> Doc:
         ["Interface", "pages/Coordination.tsx (Tâches : liste, tableau, calendrier, chronologie ; Transmissions ; Observations et réserves avec repère sur plan PDF ; "
          "Réunions ; Pilotage ; CoordinationPanel réutilisé par le tableau de bord et la fiche projet), pages/SharePortal.tsx (#/partage/{jeton}, rendu avant "
          "l'authentification, n'envoie aucun jeton de session), onglet Circulation et bouton Transmettre (Documents.tsx), niveaux de notification (Layout.tsx), "
-         "Paramètres › Coordination et Mon compte › Mes notifications"],
+         "Administration › Réglages des modules › Coordination et Mon compte › Mes notifications"],
         ["IA / automatisations", "Propositions uniquement : actions extraites d'un compte rendu (règles), doublons possibles, bilan hebdomadaire proposé. "
          "Aucune validation, levée, attribution contractuelle, notification externe ni modification d'échéance n'est faite sans action d'un utilisateur."],
         ["Limite assumée", "Aucun serveur de messagerie : la « notification » d'un intervenant externe est un lien que l'agence transmet elle-même ; "
@@ -255,6 +255,31 @@ def build() -> Doc:
         "(honoraires, facturation, coûts, temps, absences, commercial ; colonnes phase_code et clients.status) : ajouts uniquement, vérifiées sous SQLite et "
         "PostgreSQL sur des bases 1.3 et 1.4 avec données (sauvegarde préalable, aucun écart modèle / base, descente et remontée).")
     d.p("Tests : tests/backend/test_erp_socle.py, test_erp_honoraires.py, test_erp_temps_pilotage.py ; tests/e2e/erp.cjs (parcours complet dans le navigateur).")
+
+    d.part("Évolutions de la version 1.7 — navigation et intranet")
+    d.p("Navigation : <code>web/frontend/src/lib/nav.ts</code> est la source unique de l'arborescence (SECTIONS : rubriques, pages, "
+        "correspondances d'adresses ; MODULE_SETTINGS : réglages par rubrique ; ACCOUNT_TABS : menu personnel). <code>locate()</code> "
+        "retrouve la rubrique et la page d'une adresse ; <code>visibleSections()</code> filtre selon les droits (affichage seulement : "
+        "le serveur vérifie toujours). En dérivent la barre latérale (réductible, mémorisée dans <code>a41.nav.mini</code>), "
+        "<code>PageHeader</code> (fil d'Ariane, onglets <code>[data-subnav]</code>, menu ⚙), la palette Ctrl K, le menu personnel et "
+        "l'aide contextuelle. Aucune adresse n'a changé ; une adresse inconnue affiche <code>NotFound</code>.")
+    d.table(["Mécanisme", "Fonctionnement", "Tests"], [
+        ["Mot de passe à changer", "Colonne users.must_change_password (migration 0010, réversible). Posée à la création si demandée et à toute "
+         "réinitialisation par un administrateur ; levée par /api/auth/change-password. Tant qu'elle est posée, <code>security._user_from_payload</code> "
+         "refuse (403 <code>mot_de_passe_a_changer</code>) toute route hors PASSWORD_CHANGE_OPEN (me, change-password, logout, media-token, system/info).",
+         "test_intranet17.py INT-04 à INT-06 ; access.cjs"],
+        ["Rejeu sans doublon", "Intergiciel <code>Idempotency</code> (main.py) : un POST portant X-Client-Id (36 caractères) et un jeton valide est "
+         "indexé par sha256(utilisateur | identifiant | chemin) ; une réponse 2xx JSON est mémorisée 24 h (10 000 au plus) et renvoyée telle quelle "
+         "avec l'en-tête X-Idempotent-Replay: 1. Mémoire du processus, aucune écriture en base ; routes d'authentification, d'installation, "
+         "d'invité, de synchronisation et de partage exclues.", "INT-08, INT-10 ; intranet_fiabilite.py REL-02"],
+        ["Modifications simultanées", "<code>crud.update_obj</code> : UPDATE … SET version = version WHERE id = … AND version = attendue, puis "
+         "contrôle du nombre de lignes ; sinon annulation et 409 avec l'état actuel (champ <code>current</code>).", "INT-07, INT-11 ; REL-03"],
+        ["Installateur", "desktop/installer/installer.nsh : macros customUnInstallCheck / customUnInstallCheckCurrentUser — un ancien désinstalleur "
+         "absent ou en échec n'interrompt plus la mise à jour ; les données de %APPDATA% ne sont pas touchées.", "Contrôle du script extrait"],
+    ], [18, 60, 22])
+    d.p("Tests ajoutés : tests/backend/test_intranet17.py ; tests/integration/intranet_fiabilite.py (serveur réel : réseau local, 25 "
+        "utilisateurs, modifications simultanées, arrêt brutal, redémarrage) ; tests/e2e/ergonomie.cjs, parcours.cjs (mesure des parcours "
+        "avant/après), captures17.cjs (captures vérifiées de la navigation).")
 
     d.part("Tests et résultats")
     rows = []

@@ -8,6 +8,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy import inspect, or_
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from .config import get_settings
@@ -194,14 +195,27 @@ def create_obj(db: Session, model, data: dict, user: User, request: Request | No
 
 def update_obj(db: Session, obj, data: dict, user: User, expected_version: int | None,
                request: Request | None = None):
+    conflict = HTTPException(
+        409,
+        detail={
+            "message": "Conflit de modification : cet élément a été modifié entre-temps par un autre utilisateur ou appareil.",
+            "current": to_dict(obj),
+        },
+    )
     if expected_version is not None and expected_version != obj.version:
-        raise HTTPException(
-            409,
-            detail={
-                "message": "Conflit de modification : cet élément a été modifié entre-temps par un autre utilisateur ou appareil.",
-                "current": to_dict(obj),
-            },
-        )
+        raise conflict
+    if expected_version is not None:
+        # Contrôle ATOMIQUE de la version (audit 1.7, test REL-03) : la comparaison en mémoire ne suffit pas quand deux
+        # modifications arrivent en même temps. « UPDATE … SET version = version WHERE version = attendue » verrouille la
+        # ligne ; la seconde modification attend, puis ne trouve plus la version attendue → 409, rien n'est écrasé.
+        tbl = type(obj).__table__
+        res = db.execute(sql_update(tbl).where(tbl.c.id == obj.id, tbl.c.version == expected_version)
+                         .values(version=tbl.c.version).execution_options(synchronize_session=False))
+        if res.rowcount != 1:
+            db.rollback()
+            db.refresh(obj)
+            conflict.detail["current"] = to_dict(obj)
+            raise conflict
     pid0 = obj.id if isinstance(obj, Project) else getattr(obj, "project_id", None)
     if pid0:
         check_project_access(db, user, pid0, write=True)

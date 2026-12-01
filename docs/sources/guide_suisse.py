@@ -204,19 +204,20 @@ def build() -> G:
                             "<b>Créer mon agence</b> : votre agence réelle et votre compte administrateur.") +
             g.keep("Les deux agences sont strictement séparées. La démonstration est signalée en permanence par un bandeau ; elle ne se mélange jamais à vos données.") +
             g.fig("01_premier_demarrage", "L'écran de bienvenue."))
-    g.block("S'orienter", g.fig("44_tableau_de_bord", "L'interface : modules à gauche, outils en haut, contenu au centre.") +
+    g.block("S'orienter", g.fig("44_tableau_de_bord", "L'interface : rubriques à gauche, recherche en haut, contenu au centre.") +
             g.table(["Élément", "Usage"], [
-                ["Barre latérale", "Les 11 parties, puis Paramètres et votre compte. Sur téléphone : bouton ☰."],
+                ["Barre latérale", "Six rubriques (Accueil, Projets, Pilotage, Gestion, Équipe, Documents), Administration pour les administrateurs, puis votre nom : le menu personnel. Réductible en colonne d'icônes. Sur téléphone : bouton ☰."],
+                ["Onglets sous le titre", "Les pages de la rubrique ; le fil d'Ariane indique où vous êtes, l'icône ⚙ ouvre les réglages de la rubrique."],
                 ["Sélecteur de projet", "Fixe le <b>projet actif</b> ; les autres parties s'y rapportent automatiquement."],
-                ["Recherche", "Retrouve un projet, une entreprise, un devis… et cherche aussi dans le <b>contenu</b> des documents."],
+                ["Rechercher ou aller à… (Ctrl K)", "Va directement à une fonction (« factures », « congés »…), retrouve un projet, une entreprise, un devis… et cherche aussi dans le <b>contenu</b> des documents."],
                 ["Badge de connexion", "En ligne, hors ligne, synchronisé. Un clic lance une synchronisation."],
                 ["Cloche", "Rappels des prochains rendez-vous."],
-                ["Lune", "Mode sombre."],
+                ["Menu personnel", "Compte et sécurité, agendas externes, mode sombre, déconnexion."],
                 ["Assistant", "L'assistant IA, accessible depuis n'importe quel écran."],
             ]))
-    g.block("Former l'équipe", g.ol("<b>Paramètres › Utilisateurs</b> : créez un compte par collaborateur.",
+    g.block("Former l'équipe", g.ol("<b>Équipe › Collaborateurs</b> : créez un compte par collaborateur.",
                                     "Attribuez le bon rôle (voir chapitre 17).",
-                                    "Chacun change son mot de passe dans <b>Paramètres › Mon compte</b>."))
+                                    "Chacun change son mot de passe dans <b>menu personnel › Mon compte et sécurité</b>."))
     g.end()
 
     # ================================================================ 03
@@ -315,7 +316,7 @@ def build() -> G:
                 "Notez dans le compte rendu qui fait quoi et pour quand : la synthèse en extrait les actions."),
            [("26_agenda_semaine", "La vue semaine."), ("25_conflit_agenda", "Un conflit détecté avant enregistrement.")],
            "La synchronisation demande une application déclarée chez Microsoft ou Google (identifiants fournis par votre prestataire) et une connexion Internet.",
-           extra=[("Outlook et Google", "<p><b>Paramètres › Agendas</b> : connectez un compte Microsoft 365 / Outlook ou Google. Archipel41 n'enregistre jamais votre mot de passe : "
+           extra=[("Outlook et Google", "<p><b>menu personnel › Agendas externes</b> : connectez un compte Microsoft 365 / Outlook ou Google. Archipel41 n'enregistre jamais votre mot de passe : "
                    "la connexion passe par la page officielle du fournisseur. Les rendez-vous circulent dans les deux sens ; en cas de modification des deux côtés, "
                    "la règle choisie s'applique (la plus récente, Archipel41 ou l'agenda externe) et l'opération est inscrite au journal de synchronisation. "
                    "Un flux ICS permet aussi de s'abonner à l'agenda depuis n'importe quel logiciel.</p>")])
@@ -350,7 +351,7 @@ def build() -> G:
 
     module("Assistant IA", "Poser une question, obtenir une réponse sourcée.",
            "<p>Interroge vos documents, vos projets, vos comptes rendus et vos archives, dans le contexte du projet actif, et cite ses sources.</p>",
-           g.ol("Ouvrez l'assistant depuis la barre latérale ou le bouton en haut à droite.",
+           g.ol("Ouvrez l'assistant avec le bouton en haut à droite, depuis n'importe quel écran.",
                 "Choisissez le contexte : un projet ou toute l'agence.",
                 "Posez votre question en langage courant ; dépliez les sources pour vérifier."),
            g.ul("Soyez précis : « Quelle classe de béton exige le CCTP pour les fondations ? » plutôt que « béton ? ».",
@@ -480,7 +481,7 @@ def build() -> G:
     ]) + "<p>Chaque rôle peut être affiné module par module et projet par projet (chapitre 16).</p>")
     g.block("Les protections", g.ul("Projets confidentiels visibles de leur seule équipe.", "Clés d'accès aux services chiffrées, jamais réaffichées.",
                                     "Journal d'audit de toutes les actions sensibles.", "Sauvegardes vérifiées par empreinte, restauration confirmée."))
-    g.block("Sauvegarder", g.ol("<b>Paramètres › Sauvegardes › Sauvegarder maintenant</b>.", "Rangez l'archive sur un disque externe ou un espace partagé.",
+    g.block("Sauvegarder", g.ol("<b>Administration › Sauvegardes › Sauvegarder maintenant</b>.", "Rangez l'archive sur un disque externe ou un espace partagé.",
                                 "Au moins une fois par semaine, et toujours avant une mise à jour."))
     g.end()
 

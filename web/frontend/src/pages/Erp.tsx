@@ -417,7 +417,7 @@ export function TimePage() {
   const [tab, setTab] = useState(params.get("vue") === "valider" ? "valider" : params.get("vue") === "absences" ? "absences" : "semaine");
   return (
     <div>
-      <PageHeader title="Temps passés" icon={<Timer size={22} />} subtitle="Saisie de la semaine, validation par le responsable de phase, absences : les temps alimentent le suivi des phases et le pilotage économique." />
+      <PageHeader title="Temps" icon={<Timer size={22} />} subtitle="Saisie de la semaine, validation et absences." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "semaine", label: "Ma semaine" }, { id: "mes", label: "Mes temps" }, { id: "valider", label: "À valider" }, { id: "absences", label: "Absences" }]} />
       {tab === "semaine" && <WeekSheet />}{tab === "mes" && <MyEntries />}{tab === "valider" && <ToValidate />}{tab === "absences" && <Absences />}
     </div>
@@ -431,7 +431,7 @@ export function WorkloadPage() {
   const { data, error } = useApi<any>(`/api/workload?date_from=${from}&date_to=${to}`);
   return (
     <div>
-      <PageHeader title="Charge et absences" icon={<Timer size={22} />} subtitle="Heures prévues sur les phases (au prorata de leurs dates) comparées à la capacité de chacun, absences validées déduites." />
+      <PageHeader title="Charge et absences" icon={<Timer size={22} />} subtitle="Heures prévues comparées à la capacité de chacun." />
       <div className="flex flex-wrap gap-2 mb-4 items-center"><input type="date" className="input w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Début" />
         <Select className="w-40" value={weeks} onChange={setWeeks} options={[["1", "1 semaine"], ["4", "4 semaines"], ["8", "8 semaines"], ["13", "Trimestre"]].map(([value, label]) => ({ value, label }))} aria-label="Durée" />
         <Link to="/temps?vue=absences" className="text-sage text-sm ml-auto">Gérer les absences</Link></div>
@@ -452,14 +452,14 @@ export function HonorairesPage() {
   const { data, error } = useApi<any>("/api/fees/overview");
   return (
     <div>
-      <PageHeader title="Honoraires et facturation" icon={<Receipt size={22} />} subtitle="Contrats, avenants, facturé, encaissé, reste à facturer et créances de chaque opération. Le détail se gère dans l'onglet « Honoraires » de l'opération." />
+      <PageHeader title="Honoraires" icon={<Receipt size={22} />} subtitle="Contrats, facturé, encaissé et reste à facturer de chaque opération." />
       <ErrorBox error={error} />
       {!data ? <Spinner /> : <>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
           <Stat label="Honoraires actuels" value={money(data.totals.actuel_ht)} /><Stat label="Facturé HT" value={money(data.totals.facture_ht)} tone="info" />
           <Stat label="Encaissé TTC" value={money(data.totals.encaisse_ttc)} tone="ok" /><Stat label="Reste à facturer" value={money(data.totals.reste_a_facturer_ht)} tone="warn" />
           <Stat label="Créances TTC" value={money(data.totals.creances_ttc)} tone="danger" /></div>
-        <Card pad={false}>{!data.rows.length ? <Empty title="Aucun contrat d'honoraires">Ouvrez une opération, onglet « Honoraires ».</Empty> :
+        <Card pad={false}>{!data.rows.length ? <Empty title="Aucun contrat d'honoraires">Ouvrez une opération, onglet « Économie », puis « Honoraires ».</Empty> :
           <table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right">Actuel HT</th><th className="text-right">Facturé HT</th><th className="text-right">Encaissé TTC</th><th className="text-right">Reste à facturer</th><th className="text-right">Créances</th><th>Retards</th></tr></thead>
             <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="hover:text-sage" to={`/projets/${r.project_id}?onglet=honoraires`}>{r.project}</Link></td>
               <td className="text-right tabular-nums">{money(r.actuel_ht)}</td><td className="text-right tabular-nums">{money(r.facture_ht)}</td><td className="text-right tabular-nums">{money(r.encaisse_ttc)}</td>
@@ -478,7 +478,7 @@ export function EconomicsPage() {
     facture_impayee: "Facture impayée", honoraires_insuffisants: "Honoraires insuffisants", echeance_contractuelle: "Échéance contractuelle", surcharge_equipe: "Surcharge d'équipe" };
   return (
     <div>
-      <PageHeader title="Pilotage et analyse" icon={<LineChart size={22} />} subtitle="Honoraires, facturation, encaissements, temps, coûts et marge de chaque opération, avec les alertes qui demandent une décision." />
+      <PageHeader title="Rentabilité" icon={<LineChart size={22} />} subtitle="Honoraires, coûts et marge de chaque opération, avec les alertes." />
       <ErrorBox error={error} />
       {!data ? <Spinner /> : <>
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
@@ -569,7 +569,7 @@ export function CommercialPage() {
   const pAct = async (id: string, a: string, ok: string) => { try { await api.call("POST", `/api/fee-proposals/${id}/${a}`, {}); toast(ok); reload(); } catch (e) { toastError(e); } };
   return (
     <div>
-      <PageHeader title="Commercial" icon={<Handshake size={22} />} subtitle="Prospects, consultations, propositions d'honoraires et négociations ; une affaire gagnée devient une opération en un clic, sans ressaisie."
+      <PageHeader title="Commercial" icon={<Handshake size={22} />} subtitle="Prospects, propositions d'honoraires et négociations."
         actions={write && <button className="btn-primary" onClick={() => setEdit({})}><Plus size={15} /> Opportunité</button>} />
       <ErrorBox error={error} />
       {!data ? <Spinner /> : <>

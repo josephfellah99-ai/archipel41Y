@@ -125,7 +125,7 @@ def project_economics(db: Session, p: Project) -> dict:
             "margin": {"forecast": fs.f2(margin_forecast) if margin_forecast is not None else None, "realized_on_billed": fs.f2(margin_realized) if margin_realized is not None else None,
                        "rate_forecast_pct": round(float(margin_forecast / fees_agency * 100), 1) if (margin_forecast is not None and fees_agency) else None},
             "alerts": alerts,
-            "notes": [n for n, cond in (("Aucun coût horaire renseigné : les coûts internes ne sont pas calculés (Paramètres › Coûts et rentabilité).", avg is None),
+            "notes": [n for n, cond in (("Aucun coût horaire renseigné : les coûts internes ne sont pas calculés (Équipe › ⚙ Coûts horaires).", avg is None),
                                         (f"{round(unpriced, 1):g} h saisies sans coût horaire en vigueur à leur date : coût interne et marge non calculés "
                                          f"(part valorisée : {_eur(fs.f2(internal))} €).", unpriced > 0 and avg is not None),
                                         (f"{round(unpriced, 1):g} h saisies sans coût horaire : coût interne et marge non calculés.", unpriced > 0 and avg is None),

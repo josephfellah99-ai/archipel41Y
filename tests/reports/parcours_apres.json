@@ -1,0 +1,244 @@
+{
+ "version": "apres",
+ "parcours": [
+  {
+   "id": "P1",
+   "label": "Créer un projet",
+   "clics": 2,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Projets",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 2,
+     "actions_principales": 1,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Nouvelle opération",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 5,
+     "actions_principales": 2,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P2",
+   "label": "Retrouver un document",
+   "clics": 2,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Documents",
+     "nav_visibles": 9,
+     "onglets": 2,
+     "boutons": 34,
+     "actions_principales": 2,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Ouvrir le CCTP",
+     "nav_visibles": 9,
+     "onglets": 9,
+     "boutons": 48,
+     "actions_principales": 3,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P3",
+   "label": "Consulter un devis",
+   "clics": 3,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Gestion",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 1,
+     "actions_principales": 0,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Devis et marchés",
+     "nav_visibles": 9,
+     "onglets": 3,
+     "boutons": 4,
+     "actions_principales": 0,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Ouvrir un devis",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 17,
+     "actions_principales": 2,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P4",
+   "label": "Suivre une tâche",
+   "clics": 2,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Pilotage",
+     "nav_visibles": 9,
+     "onglets": 4,
+     "boutons": 13,
+     "actions_principales": 3,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Ouvrir la tâche",
+     "nav_visibles": 9,
+     "onglets": 8,
+     "boutons": 23,
+     "actions_principales": 4,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P5",
+   "label": "Modifier la fiche d'un projet",
+   "clics": 3,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Projets",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 2,
+     "actions_principales": 1,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Ouvrir le projet",
+     "nav_visibles": 9,
+     "onglets": 7,
+     "boutons": 11,
+     "actions_principales": 0,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Synthèse › Fiche",
+     "nav_visibles": 9,
+     "onglets": 7,
+     "boutons": 12,
+     "actions_principales": 1,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P6",
+   "label": "Gérer une facture d'honoraires",
+   "clics": 3,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Projets",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 2,
+     "actions_principales": 1,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Ouvrir le projet",
+     "nav_visibles": 9,
+     "onglets": 7,
+     "boutons": 11,
+     "actions_principales": 0,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Économie",
+     "nav_visibles": 9,
+     "onglets": 8,
+     "boutons": 22,
+     "actions_principales": 1,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P7",
+   "label": "Consulter les paramètres (sauvegardes)",
+   "clics": 2,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Administration",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 1,
+     "actions_principales": 1,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Sauvegardes",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 2,
+     "actions_principales": 1,
+     "fil_ariane": true
+    }
+   ]
+  },
+  {
+   "id": "P8",
+   "label": "Ouvrir l'analyse d'urbanisme",
+   "clics": 3,
+   "atteint": true,
+   "echec": null,
+   "ecrans": [
+    {
+     "ecran": "Projets",
+     "nav_visibles": 9,
+     "onglets": 0,
+     "boutons": 2,
+     "actions_principales": 1,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Terrain et urbanisme",
+     "nav_visibles": 9,
+     "onglets": 4,
+     "boutons": 15,
+     "actions_principales": 0,
+     "fil_ariane": true
+    },
+    {
+     "ecran": "Analyse urbanistique",
+     "nav_visibles": 9,
+     "onglets": 4,
+     "boutons": 7,
+     "actions_principales": 1,
+     "fil_ariane": true
+    }
+   ]
+  }
+ ],
+ "accueil": {
+  "nav_visibles": 9,
+  "onglets": 0,
+  "boutons": 1,
+  "actions_principales": 0,
+  "fil_ariane": false
+ }
+}

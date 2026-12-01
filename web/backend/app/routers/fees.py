@@ -553,7 +553,7 @@ def issue_invoice(iid: str, payload: dict, request: Request, user: User = Depend
                                  "la numérotation doit rester chronologique.")
     bs = fs.billing_settings(db, user.agency_id)
     issuer, customer = _issuer(db, user.agency_id), _customer(db, p, c)
-    warnings = [m for m, ok in (("SIRET de l'agence non renseigné (Paramètres › Agence).", issuer.get("siret")),
+    warnings = [m for m, ok in (("SIRET de l'agence non renseigné (Administration › Agence).", issuer.get("siret")),
                                 ("Adresse de l'agence non renseignée.", issuer.get("address")),
                                 ("Destinataire non renseigné : rattachez un client à l'opération ou au contrat.", customer.get("name"))) if not ok]
     if not customer.get("name") and not payload.get("force"):

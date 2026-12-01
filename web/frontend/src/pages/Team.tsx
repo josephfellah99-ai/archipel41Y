@@ -107,7 +107,7 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
           weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")), ...(f.password ? { password: f.password } : {}) });
       } else {
-        await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password,
+        await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password, must_change_password: true,
           job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
           weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")) });
       }
@@ -299,7 +299,7 @@ export default function TeamPage() {
   const act = useApi<any[]>(tab === "activite" ? "/api/team/activity/recent?days=30" : null);
   return (
     <div>
-      <PageHeader title="Équipe" icon={<Users size={22} />} subtitle="Collaborateurs, rôles et autorisations, projets attribués, invitations et activité de l'agence." />
+      <PageHeader title="Collaborateurs" icon={<Users size={22} />} subtitle="Rôles, autorisations, projets attribués et accès invités." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "equipe", label: "Collaborateurs" }, ...(perms.admin ? [{ id: "invitations", label: "Gestion des accès invités" }] : []),
         { id: "activite", label: "Activité récente" }]} />
       {tab === "equipe" && <Members />}

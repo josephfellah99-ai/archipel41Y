@@ -467,6 +467,7 @@ class UserCreate(Strict):
     full_name: str = Field(min_length=1, max_length=200)
     role: Literal["admin", "manager", "member", "viewer"] = "member"
     password: str
+    must_change_password: bool = False
     job_title: str | None = None
     phone: str | None = None
     color: str | None = None

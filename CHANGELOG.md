@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 1.7.0 – 01/12/2026
+Refonte ergonomique de la navigation et renforcement de l'intranet (aucune fonction retirée, aucune adresse modifiée, aucune donnée supprimée).
+Rapport complet : docs/RAPPORT_ARCHIPEL41_1.7.pdf (audit avant/après, sécurité et fiabilité, tableau des tests, risques résiduels).
+- Navigation : six rubriques (Accueil, Projets, Pilotage, Gestion, Équipe, Documents) et Administration, au lieu de 26 entrées ;
+  pages en onglets sous le titre ; fil d'Ariane ; barre réductible en colonne d'icônes ; Ctrl K pour aller à une fonction par
+  son nom ; page « introuvable » au lieu d'un renvoi silencieux à l'accueil ; titres harmonisés (menu = titre = aide).
+- Paramètres répartis : menu personnel (compte et sécurité, agendas, thème, déconnexion), Administration (agence, réglages des
+  modules, IA, sauvegardes, journal, système), icône ⚙ pour les réglages de chaque rubrique. Doublons supprimés (Assistant,
+  journal, onglet Utilisateurs) ; anciennes adresses redirigées.
+- Fiche d'une opération : cinq onglets (Synthèse, Mission, Économie, Chantier, Documents) au lieu de quatorze.
+- Intranet (élevé) : une création renvoyée après une coupure réseau n'est plus exécutée deux fois, sur toutes les routes.
+- Intranet (élevé) : deux modifications simultanées du même élément ne s'écrasent plus ; la seconde reçoit un conflit (409).
+- Sécurité : un mot de passe fixé ou réinitialisé par un administrateur doit être remplacé à la première connexion ; le serveur
+  refuse tout le reste tant que ce n'est pas fait. Migration 0010 (une colonne, réversible) ; comptes existants non concernés.
+- Poste Windows : la mise à jour n'est plus bloquée si l'ancien désinstalleur a disparu ; données conservées.
+- Écran de connexion : affiche la vraie version (restait « 1.1 »).
+- Tests : test_intranet17.py (INT-01 à 11), intranet_fiabilite.py sur serveur réel (réseau local, 25 utilisateurs, arrêt
+  brutal, redémarrage), mesure des parcours avant/après (parcours.cjs), captures vérifiées (captures17.cjs).
+
 ## 1.6.0 – 30/11/2026
 Audit technique intégral, tests approfondis, corrections et fiabilisation (aucune fonctionnalité retirée, aucune donnée modifiée).
 Rapport complet : docs/RAPPORT_AUDIT_ARCHIPEL41_1.6.pdf (anomalies, causes, corrections, tests, mesures, risques résiduels).

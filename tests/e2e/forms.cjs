@@ -92,7 +92,7 @@ async function main() {
 
   // ---------------------------------------------------------- projet : montants et surfaces à la française
   await go(page, "/projets");
-  await page.click("button:has-text('Nouveau projet')");
+  await page.click("button:has-text('Nouvelle opération')");
   dlg = page.locator("[role=dialog]");
   await field(dlg, "Code projet").fill("26-101");
   await field(dlg, "Nom du projet").fill("École des Sablons");
@@ -101,11 +101,11 @@ async function main() {
   await field(dlg, "Taux d'honoraires (%)").fill("11,5");
   await field(dlg, "Début").fill("2026-12-01");
   await dlg.locator("button:has-text('Créer le projet')").click();
-  await page.waitForSelector("text=Fiche projet");
+  await page.waitForSelector("button[role=tab]:has-text('Synthèse')");
   const pid = page.url().split("/projets/")[1];
   await page.reload();
-  await page.waitForSelector("text=Fiche projet");
-  await page.click("button[role=tab]:has-text('Fiche projet')");  // la fiche s'ouvre sur la vue d'ensemble de l'opération
+  await page.waitForSelector("button[role=tab]:has-text('Synthèse')");
+  await page.click("button[role=tab]:text-is('Fiche')");  // la fiche s'ouvre sur la vue d'ensemble de l'opération
   r = await api(page, "GET", `/api/projects/${pid}`);
   check("Projet : « 1 250 000,50 » € enregistré exactement", r.data.budget_initial === 1250000.5, String(r.data.budget_initial));
   check("Projet : surface « 1 152,5 » m² et honoraires « 11,5 » %", r.data.surface_m2 === 1152.5 && r.data.fee_rate === 11.5, `${r.data.surface_m2} / ${r.data.fee_rate}`);
@@ -139,16 +139,17 @@ async function main() {
   check("Projet : double clic → un seul enregistrement, pas de conflit", (await page.locator("text=Conflit").count()) === 0 && r.data.version - before <= 1, `version ${before} → ${r.data.version}`);
 
   // terrain : coordonnées avec virgule
+  await page.click("button[role=tab]:has-text('Chantier')");
   await page.click("button[role=tab]:has-text('Terrain')");
   await field(page, "Latitude (WGS84)").fill("47,2184");
   await field(page, "Longitude (WGS84)").fill("-1,5536");
   await page.locator("button:has-text('Enregistrer')").first().click();
-  await page.waitForSelector("text=Projet enregistré.");
-  r = await api(page, "GET", `/api/projects/${pid}`);
+  // attendre l'enregistrement effectif (et non un message resté affiché par l'enregistrement précédent)
+  for (let i = 0; i < 20; i++) { r = await api(page, "GET", `/api/projects/${pid}`); if (r.data.latitude != null) break; await page.waitForTimeout(250); }
   check("Terrain : coordonnées « 47,2184 / -1,5536 » enregistrées", r.data.latitude === 47.2184 && r.data.longitude === -1.5536, `${r.data.latitude}, ${r.data.longitude}`);
 
   // phases (1.5 : onglet « Mission et phases ») : avancement et dates, liste historique tenue à jour
-  await page.click("button[role=tab]:has-text('Mission et phases')");
+  await page.click("button[role=tab]:has-text('Mission')");
   await page.locator("button[aria-label='Détail ESQ']").click();
   const ed = page.locator("td[colspan='9']");
   await ed.locator("label:has-text('Avancement') input").fill("80");

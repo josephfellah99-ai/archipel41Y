@@ -197,5 +197,5 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
            "journal": {**chain, "rescelle": resealed}}
     if totp_off:
         out["notice"] = (f"Double authentification désactivée pour {len(totp_off)} compte(s) (sauvegarde issue d'un autre serveur) : "
-                         "à reconfigurer dans Paramètres › Mon compte.")
+                         "à reconfigurer dans menu personnel › Mon compte et sécurité.")
     return out

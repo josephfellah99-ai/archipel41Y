@@ -57,7 +57,7 @@ function AnalysisView({ id, onDeleted }: { id: string; onDeleted: () => void }) 
   const gpu = a.latitude ? `https://www.geoportail-urbanisme.gouv.fr/map/#tile=1&lon=${a.longitude}&lat=${a.latitude}&zoom=18` : null;
   return (
     <div className="space-y-6">
-      {a.mode === "demo" && <Notice tone="warn"><b>Mode démonstration</b> : toutes les informations ci-dessous sont fictives. Désactivez le mode démonstration dans Paramètres › Urbanisme pour interroger les services officiels.</Notice>}
+      {a.mode === "demo" && <Notice tone="warn"><b>Mode démonstration</b> : toutes les informations ci-dessous sont fictives. Désactivez le mode démonstration dans Administration › Réglages des modules › Urbanisme pour interroger les services officiels.</Notice>}
       <div className="grid lg:grid-cols-3 gap-6">
         <Card title="Terrain" className="lg:col-span-2" actions={<>
           {gpu && a.mode !== "demo" && <a className="btn-secondary" href={gpu} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Géoportail</a>}
@@ -153,7 +153,7 @@ export default function Urbanisme() {
   const placeholder = { adresse: "12 rue des Ateliers, 44000 Nantes", cadastre: "44109 AB 0123 (INSEE + section + numéro)", coordonnees: "47.2184, -1.5536 (latitude, longitude)" }[qt];
   return (
     <div>
-      <PageHeader title="Urbanisme et contraintes de site" icon={<MapIcon size={22} />} subtitle="Sources officielles : Géoportail de l'Urbanisme, API Carto IGN (cadastre), Géorisques, Base Adresse Nationale, Légifrance." />
+      <PageHeader title="Urbanisme" icon={<MapIcon size={22} />} subtitle="Contraintes du site d'après les sources officielles (Géoportail de l'Urbanisme, IGN)." />
       {lf.data?.demo && <div className="mb-4"><Notice tone="warn">Mode démonstration actif : les recherches renvoient des données fictives.</Notice></div>}
       {perms.write && (
         <Card className="mb-6">
@@ -174,7 +174,7 @@ export default function Urbanisme() {
       </div>
       <div className="mt-6">
         <Card title="Légifrance – code de l'urbanisme">
-          {!lf.data?.legifrance_client_secret_set ? <div className="text-sm text-muted">Connecteur Légifrance non configuré : renseignez vos identifiants de l'API PISTE (DILA) dans Paramètres › Urbanisme pour rechercher les articles du code de l'urbanisme.</div> : (
+          {!lf.data?.legifrance_client_secret_set ? <div className="text-sm text-muted">Connecteur Légifrance non configuré : renseignez vos identifiants de l'API PISTE (DILA) dans Administration › Réglages des modules › Urbanisme pour rechercher les articles du code de l'urbanisme.</div> : (
             <>
               <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); try { setLres(await api.get(`/api/urbanisme/legifrance?q=${encodeURIComponent(lq)}`)); } catch (err) { toastError(err); } }}>
                 <input className="input" value={lq} onChange={(e) => setLq(e.target.value)} placeholder="ex. emprise au sol, règlement national d'urbanisme, R111-2" /><button className="btn-primary">Rechercher</button></form>

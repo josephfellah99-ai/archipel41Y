@@ -294,7 +294,7 @@ Image.new("RGB", (320, 200), (90, 150, 100)).save(d / "Enduit-repris.png")
 
   // ================================================================== C. RÉSERVE
   await page.goto(BASE + "#/reserves"); await page.reload();
-  await page.waitForSelector("text=Constater, qualifier");
+  await page.waitForSelector("text=constater, attribuer, vérifier");
   await page.locator("button:has-text('Nouveau constat')").click();
   m = dlg(page);
   await m.locator("label:has-text('Constat (titre)') input").fill("Fissure d'enduit façade nord");
@@ -364,7 +364,7 @@ Image.new("RGB", (320, 200), (90, 150, 100)).save(d / "Enduit-repris.png")
 
   // ================================================================== D. COMPTE RENDU
   await page.goto(BASE + "#/reunions"); await page.reload();
-  await page.waitForSelector("text=Chaque point devient");
+  await page.waitForSelector("text=Points de réunion, comptes rendus");
   await page.locator("button:has-text('Nouvelle réunion')").click();
   await dlg(page).locator("label:has-text('Titre') input").fill("Réunion de chantier n°12");
   await dlg(page).locator("button:has-text('Créer')").click();
@@ -407,7 +407,8 @@ Image.new("RGB", (320, 200), (90, 150, 100)).save(d / "Enduit-repris.png")
 
   // ---------------------------------------------------------- tableaux de bord, notifications, réglages
   await page.goto(BASE + "#/pilotage"); await page.reload();
-  await page.waitForSelector("text=Par opération");
+  await page.waitForSelector("text='Par opération'");  // titre exact (le sous-titre contient « par opération »)
+  await page.waitForSelector("td:has-text('26-090')");
   check("Pilotage : vue par opération et par collaborateur", (await page.locator("text=Par collaborateur").count()) > 0 && (await page.locator("td:has-text('26-090')").count()) > 0);
   await shot(page, "115_pilotage_agence");
   await page.goto(BASE + "#/"); await page.reload();

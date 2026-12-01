@@ -283,7 +283,7 @@ async function main() {
   await shot(page, "129_temps_operation");
 
   // ================================================================== LOT 4 — ÉCONOMIE ET PILOTAGE
-  await page.locator("button[role=tab]:has-text('Économie')").click();
+  await page.locator("button[role=tab]:has-text('Coûts et marge')").click();
   await page.waitForSelector("text=Marge prévisionnelle");
   const eco = (await api(page, "GET", `/api/projects/${p.id}/economie`)).data;
   check("Tableau économique : coût interne = 7,5 h × 48 € = 360 €", eco.costs.internal === 360 && eco.fees.agence_ht === 33500);
@@ -303,7 +303,7 @@ async function main() {
 
   // ================================================================== LOT 5 — COMMERCIAL
   await page.goto(BASE + "#/commercial"); await page.reload();
-  await page.waitForSelector("text=Prospects, consultations");
+  await page.waitForSelector("text=Prospects, propositions");
   await page.getByRole("button", { name: "Opportunité", exact: true }).click();
   m = dlg(page);
   await m.locator("label:has-text('Intitulé') input").fill("Médiathèque intercommunale (démo)");
@@ -342,8 +342,9 @@ async function main() {
   await page.waitForSelector("text=Facturation des honoraires");
   await shot(page, "135_parametres_facturation");
   await page.goto(BASE + "#/"); await page.reload();
-  await page.waitForSelector("text=Pilotage et analyse");
-  check("Navigation par espaces : Opérations, Production, Collaborateurs, Commercial, Finances, Documents, Pilotage", (await page.locator("aside nav >> text=Commercial").count()) > 0 && (await page.locator("aside nav >> text=Production").count()) > 0);
+  await page.waitForSelector("aside nav >> text=Gestion");
+  const navTexts = await page.locator("aside nav a").allInnerTexts();
+  check("Navigation : 6 rubriques (Accueil, Projets, Pilotage, Gestion, Équipe, Documents) + Administration", ["Accueil", "Projets", "Pilotage", "Gestion", "Équipe", "Documents", "Administration"].every((t) => navTexts.some((x) => x.trim() === t)), navTexts.join(" | "));
   await shot(page, "136_tableau_de_bord_erp");
 
   check("Aucune erreur JavaScript", errors.length === 0, errors.slice(0, 3).join(" | "));

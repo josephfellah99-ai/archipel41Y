@@ -158,7 +158,7 @@ export default function Agenda() {
   );
   return (
     <div>
-      <PageHeader title="Agenda et rendez-vous" icon={<CalendarDays size={22} />} subtitle={<span className="first-letter:uppercase inline-block">{title}</span>}
+      <PageHeader title="Agenda" icon={<CalendarDays size={22} />} subtitle={<span className="first-letter:uppercase inline-block">{title}</span>}
         actions={<>
           <div className="flex rounded-lg border border-line overflow-hidden">{(["jour", "semaine", "mois"] as View[]).map((v) => (
             <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 text-sm capitalize ${view === v ? "bg-forest text-white dark:text-bg" : "bg-surface hover:bg-sunken"}`}>{v}</button>))}</div>

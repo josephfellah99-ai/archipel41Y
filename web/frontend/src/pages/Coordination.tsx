@@ -205,7 +205,7 @@ export function TasksPage() {
   }, [rows, group]);
   return (
     <div>
-      <PageHeader title="Tâches" icon={<ListChecks size={22} />} subtitle="Qui fait quoi, pour qui, pour quand, à partir de quel document — reliées aux opérations, documents, réserves et réunions."
+      <PageHeader title="Tâches" icon={<ListChecks size={22} />} subtitle="Qui fait quoi, pour quand, à partir de quel document."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouvelle tâche</button>} />
       <div className="flex flex-wrap gap-2 mb-3">
         {[["mes", "Mes tâches"], ["a_valider", "À valider par moi"], ["retard", "En retard"], ["bloquees", "Bloquées"], ["sans_responsable", "Sans responsable"], ["ouvertes", "Toutes les ouvertes"], ["toutes", "Toutes"]].map(([v, l]) =>
@@ -435,7 +435,7 @@ export function TransmittalsPage() {
   const setOpen = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set("bordereau", id); else p.delete("bordereau"); setParams(p); };
   return (
     <div>
-      <PageHeader title="Transmissions" icon={<Send size={22} />} subtitle="Bordereaux de transmission : documents (versions figées), destinataires internes et externes, accusés de réception, réponses."
+      <PageHeader title="Transmissions" icon={<Send size={22} />} subtitle="Envois de documents par bordereau et suivi des réponses."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouvelle transmission</button>} />
       <div className="flex flex-wrap gap-2 mb-4">
         {[["recus", "Reçues"], ["envoyes", "Envoyées"], ["toutes", "Toutes"]].map(([v, l]) => <button key={v} className={box === v ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setBox(v)}>{l}</button>)}
@@ -630,13 +630,13 @@ export function ReservesPage() {
   const links = useApi<any[]>(projectId ? `/api/observations-links?project_id=${projectId}` : null);
   const open = params.get("obs");
   const setOpen = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set("obs", id); else p.delete("obs"); setParams(p); };
-  if (!projectId) return <><PageHeader title="Observations et réserves" icon={<ShieldAlert size={22} />} /><Card><Empty title="Choisissez une opération">Sélectionnez l'opération en haut de l'écran.</Empty></Card></>;
+  if (!projectId) return <><PageHeader title="Réserves" icon={<ShieldAlert size={22} />} /><Card><Empty title="Choisissez une opération">Sélectionnez l'opération en haut de l'écran.</Empty></Card></>;
   const rows = data || [];
   const count = (f: (o: any) => boolean) => rows.filter(f).length;
   const exp = (fmt: string, group: string, scope: string) => download(`/api/observations/export/${fmt}?project_id=${projectId}&group=${group}&scope=${scope}`).catch(toastError);
   return (
     <div>
-      <PageHeader title="Observations et réserves" icon={<ShieldAlert size={22} />} subtitle="Constater, qualifier, attribuer, documenter, vérifier, lever : chaque étape est tracée, la levée est réservée à la personne habilitée."
+      <PageHeader title="Réserves" icon={<ShieldAlert size={22} />} subtitle="Observations et réserves : constater, attribuer, vérifier, lever."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouveau constat</button>} />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
         <Stat label="Ouvertes" value={count((o) => ["enregistree", "qualifiee", "attribuee", "notifiee"].includes(o.status))} />
@@ -694,11 +694,11 @@ export function MeetingsPage() {
   const [conv, setConv] = useState<any>(null);
   const [newM, setNewM] = useState<any>(null);
   useEffect(() => { if (!sel && meetings.data?.length) setSel(meetings.data[0].id); }, [meetings.data]);
-  if (!projectId) return <><PageHeader title="Réunions et comptes rendus" icon={<Users2 size={22} />} /><Card><Empty title="Choisissez une opération" /></Card></>;
+  if (!projectId) return <><PageHeader title="Réunions" icon={<Users2 size={22} />} /><Card><Empty title="Choisissez une opération" /></Card></>;
   const addPoint = async (p: any) => { try { await api.call("POST", `/api/meetings/${sel}/points`, p); pts.reload(); meetings.reload(); } catch (e) { toastError(e); } };
   return (
     <div>
-      <PageHeader title="Réunions et comptes rendus" icon={<Users2 size={22} />} subtitle="Chaque point devient une tâche, une observation, une réserve, une demande de précision ou une décision ; les points non résolus sont reportés sans doublon."
+      <PageHeader title="Réunions" icon={<Users2 size={22} />} subtitle="Points de réunion, comptes rendus et suites à donner."
         actions={perms.write && <button className="btn-primary" onClick={() => setNewM({ title: "", kind: "reunion_chantier", date: today() })}><Plus size={15} /> Nouvelle réunion</button>} />
       <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">
         <Card title="Réunions" pad={false}>{!meetings.data?.length ? <Empty title="Aucune réunion" /> : <ul>{meetings.data.map((m) => <li key={m.id}>
@@ -778,7 +778,7 @@ export function PilotagePage() {
   const { data } = useApi<any>("/api/coordination/overview");
   return (
     <div>
-      <PageHeader title="Pilotage" icon={<Gauge size={22} />} subtitle="Ce qui doit être fait, par qui, pour quand ; ce qui est bloqué, attend une réponse ou une validation — pour toute l'agence." />
+      <PageHeader title="Coordination" icon={<Gauge size={22} />} subtitle="À faire, bloqué, en attente et à valider, par opération et par personne." />
       <CoordinationPanel />
       {data && <div className="grid lg:grid-cols-2 gap-4 mt-4">
         <Card title="Par opération" pad={false}><table className="table text-sm"><thead><tr><th>Opération</th><th>Tâches ouvertes</th><th>En retard</th><th>Bloquées</th><th>Réserves ouvertes</th><th>Réponses attendues</th></tr></thead>

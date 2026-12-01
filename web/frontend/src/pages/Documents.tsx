@@ -535,9 +535,9 @@ export default function Documents() {
   const [view, setView] = useState("bibliotheque");
   return (
     <div>
-      <PageHeader title="Documents" icon={<Files size={22} />} subtitle="Bibliothèque documentaire : arborescence de l'agence, classement, versions, visionneuses, annotations, recherche et exports."
+      <PageHeader title="Bibliothèque" icon={<Files size={22} />} subtitle="Classement, versions, aperçus et recherche dans les documents."
         actions={projectId && <Select className="w-64" aria-label="Périmètre des documents" value={scope} onChange={(v) => setScope(v as any)} options={[{ value: "projet", label: `Projet ${p?.code || ""}` }, { value: "tous", label: "Toute l'agence" }]} />} />
-      <Tabs value={view} onChange={setView} tabs={[{ id: "bibliotheque", label: "Bibliothèque" }, { id: "corbeille", label: "Corbeille" }]} />
+      <Tabs value={view} onChange={setView} tabs={[{ id: "bibliotheque", label: "Documents" }, { id: "corbeille", label: "Corbeille" }]} />
       {view === "corbeille" ? <Trash projectId={inProject ? projectId : null} /> : <div className="space-y-6">
         {inProject ? <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">
           <FolderTree projectId={projectId!} value={folder} onChange={setFolder} />

@@ -14,7 +14,7 @@ function AgencyEconomy() {
   const t = data.totals;
   const urgent = data.alerts.filter((a: any) => a.level === "urgent").length;
   return (
-    <Card title="Économie" actions={<Link to="/pilotage-economique" className="text-xs text-sage">Pilotage et analyse</Link>}>
+    <Card title="Économie" actions={<Link to="/pilotage-economique" className="text-xs text-sage">Rentabilité</Link>}>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Stat label="Honoraires (part agence)" value={eurFmt(t.honoraires_agence_ht, 0)} /><Stat label="Facturé HT" value={eurFmt(t.facture_ht, 0)} tone="info" />
         <Stat label="Créances TTC" value={eurFmt(t.creances_ttc, 0)} tone="danger" /><Stat label="Marge prévisionnelle" value={t.marge_prev == null ? "—" : eurFmt(t.marge_prev, 0)} hint={t.marge_prev == null ? "incomplète : coûts horaires ou contrat manquants" : undefined} tone={t.marge_prev != null && t.marge_prev < 0 ? "danger" : "ok"} />

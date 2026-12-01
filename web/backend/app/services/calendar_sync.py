@@ -328,7 +328,7 @@ def start_oauth(db: Session, user: User, name: str, redirect_uri: str) -> str:
     p = provider(db, user.agency_id, name)
     if not p.configured():
         raise CalendarError(f"La connexion {p.label} n'est pas configurée : un administrateur doit renseigner l'identifiant "
-                            "de l'application dans Paramètres › Agendas externes.")
+                            "de l'application dans menu personnel › Agendas externes.")
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(24)

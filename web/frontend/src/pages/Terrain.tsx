@@ -413,7 +413,7 @@ export default function TerrainPage() {
   const sorted = useMemo(() => [...(layers.data || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), [layers.data]);
   return (
     <div>
-      <PageHeader title="Terrain et cartographie" icon={<MapIcon size={22} />} subtitle="Carte interactive, données cadastrales et géographiques, fiche terrain et analyse urbanistique du projet." />
+      <PageHeader title="Terrain et urbanisme" icon={<MapIcon size={22} />} subtitle="Carte, cadastre, fiche terrain et analyse urbanistique." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "carte", label: "Carte" }, { id: "fiche", label: "Fiche terrain" }, { id: "couches", label: "Couches et imports" }, { id: "urbanisme", label: "Analyse urbanistique" }]} />
       {tab === "urbanisme" ? <Urbanisme /> : !projectId ? <NeedProject what="Le terrain" /> : p.loading && !p.data ? <Spinner /> : !p.data ? <ErrorBox error={p.error} /> : (
         <>

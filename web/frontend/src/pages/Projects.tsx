@@ -72,14 +72,14 @@ export function ProjectsList() {
   const clientName = useMemo(() => Object.fromEntries((clients.data || []).map((c) => [c.id, c.name])), [clients.data]);
   return (
     <div>
-      <PageHeader title="Projets et chantiers" icon={<FolderKanban size={22} />} subtitle="Toutes les opérations de l'agence, de l'esquisse à la réception."
-        actions={perms.write && <button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> Nouveau projet</button>} />
+      <PageHeader title="Opérations" icon={<FolderKanban size={22} />} subtitle="Toutes les opérations de l'agence, de l'esquisse à la réception."
+        actions={perms.write && <button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> Nouvelle opération</button>} />
       <div className="flex flex-wrap gap-2 mb-4">
         <input className="input w-64" placeholder="Filtrer par nom, code, commune…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select className="w-48" value={status} onChange={setStatus} placeholder="Tous les statuts" options={Object.entries(STATUS_PROJECT).map(([v, l]) => ({ value: v, label: l }))} />
       </div>
       <ErrorBox error={error} />
-      {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucun projet">Créez votre premier projet avec le bouton « Nouveau projet ».</Empty> : (
+      {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucune opération">Créez votre première opération avec le bouton « Nouvelle opération ».</Empty> : (
         <div className="card overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Code</th><th>Projet</th><th>Maître d'ouvrage</th><th>Commune</th><th>Statut</th><th>Phase</th><th className="w-40">Avancement</th><th className="text-right">Budget HT</th></tr></thead>
           <tbody>{data.map((p) => (
@@ -91,7 +91,7 @@ export function ProjectsList() {
               <td className="text-right tabular-nums">{eur(p.budget_initial, 0)}</td></tr>))}</tbody>
         </table></div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="Nouveau projet" wide
+      <Modal open={open} onClose={() => setOpen(false)} title="Nouvelle opération" wide
         footer={<><button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button><AsyncButton onClick={create} disabled={!form.code?.trim() || !form.name?.trim()}>Créer le projet</AsyncButton></>}>
         <ProjectForm value={form} onChange={setForm} clients={clients.data || []} />
         <p className="text-xs text-muted mt-3">Les phases ESQ, APS, APD, PC, PRO, DCE, ACT, EXE/VISA, DET et AOR sont créées automatiquement ; vous pourrez les adapter à la mission.</p>
@@ -297,6 +297,15 @@ export function ProjectDetail() {
   if (loading && !data) return <Spinner />;
   if (error || !data) return <ErrorBox error={error} />;
   const p = data.project;
+  // 14 onglets regroupés en 5 rubriques (1.7) ; les identifiants d'onglet (liens ?onglet=…) sont inchangés
+  const groups = [
+    { id: "synthese", label: "Synthèse", subs: [{ id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche" }] },
+    { id: "mission", label: "Mission", subs: [{ id: "mission", label: "Phases" }, { id: "intervenants", label: "Intervenants" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "lots", label: `Lots (${data.lots.length})` }] },
+    { id: "economie", label: "Économie", subs: [...(canModule(perms, "honoraires") ? [{ id: "honoraires", label: "Honoraires" }] : []), ...(canModule(perms, "temps") ? [{ id: "temps", label: "Temps" }] : []), { id: "economie", label: "Coûts et marge" }] },
+    { id: "chantier", label: "Chantier", subs: [{ id: "terrain", label: "Terrain" }, { id: "incidents", label: `Incidents (${data.incidents.length})` }, { id: "coordination", label: "Coordination" }] },
+    { id: "documents", label: "Documents", subs: [{ id: "documents", label: `Documents (${data.counts.documents})` }, { id: "echanges", label: "Échanges" }] },
+  ];
+  const group = groups.find((g) => g.subs.some((x) => x.id === tab)) || groups[0];
   return (
     <div>
       <PageHeader title={p.name} subtitle={<span>{p.code} · {STATUS_PROJECT[p.status]} · phase {p.current_phase || "—"} {p.confidential && <span className="chip bg-sunken ml-1"><Lock size={11} /> confidentiel</span>}</span>}
@@ -305,18 +314,21 @@ export function ProjectDetail() {
           <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
           {perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
         </>} />
+      <div className="flex gap-1 border-b border-line mb-5 overflow-x-auto scrollbar-thin" role="tablist" aria-label="Rubriques de l'opération">
+        {groups.map((g) => (
+          <button key={g.id} role="tab" aria-selected={group.id === g.id} onClick={() => setTab(g.subs[0].id)}
+            className={`px-3.5 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition ${group.id === g.id ? "border-forest text-forest font-medium" : "border-transparent text-muted hover:text-ink"}`}>{g.label}</button>
+        ))}
+      </div>
+      {group.subs.length > 1 && <Tabs value={tab} onChange={setTab} tabs={group.subs} />}
+      {group.id === "synthese" && (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         <div className="card p-4"><div className="text-xs text-muted">Avancement</div><div className="text-xl font-semibold">{p.progress} %</div><Progress value={p.progress} /></div>
         <div className="card p-4"><div className="text-xs text-muted">Budget initial</div><div className="text-xl font-semibold">{eur(p.budget_initial, 0)}</div></div>
         <div className="card p-4"><div className="text-xs text-muted">Maître d'ouvrage</div><div className="text-sm font-medium mt-1">{data.client ? <Link className="hover:text-sage" to={`/annuaire/clients/${data.client.id}`}>{data.client.name}</Link> : "—"}</div></div>
         <div className="card p-4"><div className="text-xs text-muted">Échéance</div><div className="text-sm font-medium mt-1">{dateFr(p.start_date)} → {dateFr(p.end_date)}</div></div>
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[
-        { id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche projet" }, { id: "mission", label: "Mission et phases" }, { id: "intervenants", label: "Intervenants" },
-        ...(canModule(perms, "honoraires") ? [{ id: "honoraires", label: "Honoraires" }] : []), ...(canModule(perms, "temps") ? [{ id: "temps", label: "Temps" }] : []),
-        { id: "economie", label: "Économie" }, { id: "lots", label: `Lots (${data.lots.length})` },
-        { id: "terrain", label: "Terrain" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "incidents", label: `Incidents (${data.incidents.length})` },
-        { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "coordination", label: "Coordination" }, { id: "echanges", label: "Échanges" }]} />
+      )}
       {tab === "synthese" && form && (
         <Card title="Fiche projet" actions={perms.write && <AsyncButton onClick={async () => { if (await save(form)) fe.markSaved(); }} disabled={!form.code?.trim() || !form.name?.trim()}><Save size={15} /> Enregistrer</AsyncButton>}>
           <StaleNotice stale={fe.stale} onDiscard={fe.discard} />

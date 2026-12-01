@@ -176,7 +176,7 @@ export function QuotesPage() {
   const [useAi, setUseAi] = useState(false);
   const nav = useNavigate();
   useEffect(() => { setImportLot(lotId); }, [lotId]);
-  if (!projectId) return <><PageHeader title="Devis et comparateur intelligent" icon={<FileSpreadsheet size={22} />} /><NeedProject what="L'analyse des devis" /></>;
+  if (!projectId) return <><PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />} /><NeedProject what="L'analyse des devis" /></>;
   const lotMap = Object.fromEntries((lots.data || []).map((l) => [l.id, l]));
   const doImport = async (files: File[]) => {
     if (!files.length) return;
@@ -204,7 +204,7 @@ export function QuotesPage() {
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
     <div>
-      <PageHeader title="Devis et comparateur intelligent" icon={<FileSpreadsheet size={22} />}
+      <PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />}
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={<Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />

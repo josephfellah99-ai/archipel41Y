@@ -349,8 +349,15 @@ def _user_from_payload(db: Session, payload: dict, request: Request) -> User:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Compte inactif ou inexistant.")
     if user.agency_id != payload.get("agency"):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Jeton invalide pour cette agence.")
+    if getattr(user, "must_change_password", False) and request.url.path not in PASSWORD_CHANGE_OPEN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, {"code": "mot_de_passe_a_changer",
+                                                        "message": "Choisissez votre propre mot de passe avant de continuer."})
     request.state.user = user
     return user
+
+
+# Routes accessibles avec un mot de passe à changer (fixé par un administrateur) : le strict nécessaire pour le changer.
+PASSWORD_CHANGE_OPEN = {"/api/auth/me", "/api/auth/change-password", "/api/auth/logout", "/api/auth/media-token", "/api/system/info"}
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:

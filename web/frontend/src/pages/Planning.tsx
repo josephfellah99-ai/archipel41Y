@@ -216,7 +216,7 @@ export default function Planning() {
   const { data, loading, error, reload } = useApi<any>(projectId ? `/api/projects/${projectId}/schedule` : null);
   const [edit, setEdit] = useState<any>(null);
   const [tab, setTab] = useState("gantt");
-  if (!projectId) return <><PageHeader title="Planning et météo" icon={<GanttChartSquare size={22} />} /><NeedProject what="Le planning" /></>;
+  if (!projectId) return <><PageHeader title="Planning" icon={<GanttChartSquare size={22} />} /><NeedProject what="Le planning" /></>;
   const move = async (t: any, start: string, dur: number) => {
     try { await api.put(`/api/tasks/${t.id}`, { start_date: start, duration_days: dur, version: t.version }, `Tâche ${t.name}`); reload(); } catch (e) { toastError(e); reload(); }
   };
@@ -224,7 +224,7 @@ export default function Planning() {
   const todos = (data?.tasks || []).filter((t: any) => t.kind === "todo");
   return (
     <div>
-      <PageHeader title="Planning et météo" icon={<GanttChartSquare size={22} />}
+      <PageHeader title="Planning" icon={<GanttChartSquare size={22} />}
         subtitle={data && <>{dateFr(data.start)} → {dateFr(data.end)} · {data.tasks.length} tâche(s){data.late_count ? <span className="text-warn"> · {data.late_count} en retard</span> : ""}{data.violations ? <span className="text-danger"> · {data.violations} dépendance(s) non respectée(s)</span> : ""}</>}
         actions={<>
           {perms.validate && <button className="btn-secondary" onClick={async () => { await api.call("POST", `/api/projects/${projectId}/baseline`); toast("Planning de référence enregistré."); reload(); }}>Figer la référence</button>}

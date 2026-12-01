@@ -1,8 +1,8 @@
 import { Route, Routes } from "react-router-dom";
-import { Layout } from "./components/Layout";
+import { Layout, NotFound } from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { useApp } from "./lib/app";
-import AuthGate from "./pages/Auth";
+import AuthGate, { ForcePasswordChange } from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import { ProjectDetail, ProjectsList } from "./pages/Projects";
 import { QuotesPage, QuoteReview, ComparisonView } from "./pages/Quotes";
@@ -35,6 +35,7 @@ export default function App() {
   if (loading) return <div className="h-full flex items-center justify-center"><Spinner label="Démarrage d'Archipel41…" /></div>;
   if (!user) return <AuthGate />;
   if (guest) return <GuestApp />;
+  if (user.must_change_password) return <ForcePasswordChange />;
   return (
     <Layout>
       <Routes>
@@ -70,7 +71,7 @@ export default function App() {
         <Route path="/rapports" element={<Reports />} />
         <Route path="/parametres" element={<SettingsPage />} />
         <Route path="/recherche" element={<SearchPage />} />
-        <Route path="*" element={<Dashboard />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Layout>
   );

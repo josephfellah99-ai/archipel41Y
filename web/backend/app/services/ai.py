@@ -48,7 +48,7 @@ def may_send(db: Session, agency_id: str, confidential: bool) -> tuple[bool, str
         return False, "L'envoi de documents à un fournisseur externe est désactivé dans les paramètres."
     if confidential and not cfg.get("allow_confidential", False):
         return False, ("Contenu confidentiel : l'envoi à un fournisseur d'IA externe n'est pas autorisé "
-                       "(Paramètres › Intelligence artificielle).")
+                       "(Administration › Intelligence artificielle).")
     return True, None
 
 

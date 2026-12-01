@@ -192,7 +192,7 @@ export function PartiesPanel({ projectId }: { projectId: string }) {
   );
 }
 
-/** Paramètres › Missions : catalogue des phases de l'agence (administrateur). */
+/** Administration › Réglages des modules › Missions et phases : catalogue des phases de l'agence (administrateur). */
 export function MissionCatalogTab() {
   const { toast, toastError } = useApp();
   const m = useApi<any>("/api/mission/meta");

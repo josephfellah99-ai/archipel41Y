@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, getToken, refreshMediaToken, setToken, startMediaTokens, stopMediaTokens, type ApiError } from "./api";
 
-export type User = { id: string; email: string; full_name: string; role: string; role_label: string; color?: string; job_title?: string; version: number };
+export type User = { id: string; email: string; full_name: string; role: string; role_label: string; color?: string; job_title?: string; version: number; must_change_password?: boolean };
 export type Agency = { id: string; name: string; is_demo: boolean; siret?: string; address?: string; email?: string; phone?: string };
 export type Level = "none" | "read" | "write" | "full";
 export type Perms = { read: boolean; write: boolean; delete: boolean; validate: boolean; admin: boolean; modules: Record<string, Level> };

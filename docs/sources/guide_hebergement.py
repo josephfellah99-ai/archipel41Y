@@ -81,7 +81,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
         ["Agenda", "Créer deux rendez-vous qui se chevauchent", "Le conflit est signalé avant l'enregistrement"],
         ["Équipe", "Créer un collaborateur au rôle « Lecteur », se connecter avec", "Il consulte mais ne peut ni modifier ni ouvrir les paramètres"],
         ["Historique", "Ouvrir une ligne du journal", "Ancienne et nouvelle valeur, auteur, date ; contrôle d'intégrité « OK »"],
-        ["Paramètres › Sauvegardes", "Sauvegarder maintenant, puis télécharger le ZIP", "Un fichier <code>.zip</code> est produit"],
+        ["Administration › Sauvegardes", "Sauvegarder maintenant, puis télécharger le ZIP", "Un fichier <code>.zip</code> est produit"],
         ["Aide", "Bouton « ? » en haut de chaque écran", "Fiche d'aide de l'écran ; lien vers le guide pratique"],
     ], [18, 44, 38])
     d.sec("Créer votre propre agence")
@@ -151,7 +151,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
             "Il affiche l'adresse à ouvrir : <code>https://archipel41.monagence.fr</code>.")
     d.note("Le fichier <code>.env</code> contient les secrets du serveur : il reste sur le serveur, n'est jamais envoyé par e-mail et "
            "n'est jamais publié. Les clés des services d'IA ne s'y inscrivent pas : elles se saisissent dans l'application "
-           "(Paramètres › Intelligence artificielle) et sont chiffrées en base.", "Secrets")
+           "(Administration › Intelligence artificielle) et sont chiffrées en base.", "Secrets")
     d.sec("Vérifier que tout fonctionne")
     d.pre("docker compose ps                 # trois services « running » (db « healthy »)\n"
           "docker compose logs -f app        # journal de l'application (Ctrl+C pour quitter)\n"
@@ -165,7 +165,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
             "Pour un partenaire extérieur (BET, entreprise), utilisez une <b>invitation par code</b> à durée limitée : il n'accède qu'aux projets désignés, jamais aux paramètres.")
     d.sec("Raccorder chaque poste Windows")
     d.steps("Sur le poste, installez l'application (chapitre A : télécharger, vérifier, installer).",
-            "Ouvrez <b>Paramètres › Synchronisation</b>.",
+            "Ouvrez <b>menu personnel › Synchronisation du poste</b>.",
             "Saisissez l'adresse du serveur (<code>https://archipel41.monagence.fr</code>), votre e-mail et votre mot de passe du serveur.",
             "Cliquez sur <b>Raccorder ce poste</b>. Le poste adopte l'agence du serveur ; ses données locales existantes lui sont envoyées.",
             "Cliquez sur <b>Synchroniser maintenant</b> : l'état indique le nombre d'éléments envoyés et reçus.")
@@ -176,7 +176,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
         "et peut être ajoutée à l'écran d'accueil (application web).")
     d.sec("Sauvegardes")
     d.p("Deux niveaux complémentaires, à mettre en place dès le premier jour :")
-    d.ul("<b>Dans l'application</b> : <b>Paramètres › Sauvegardes › Sauvegarder maintenant</b> (administrateur) produit un ZIP "
+    d.ul("<b>Dans l'application</b> : <b>Administration › Sauvegardes › Sauvegarder maintenant</b> (administrateur) produit un ZIP "
          "(données + fichiers, avec empreintes). Téléchargez-le et conservez-le hors du serveur.",
          "<b>Sur le serveur</b> : une copie quotidienne de la base et des fichiers (commandes ci-dessous), à copier ensuite vers un "
          "stockage externe (autre serveur, NAS de l'agence, stockage objet de l'hébergeur).")
@@ -189,7 +189,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
         "<code>crontab -e</code> et ajoutez :")
     d.pre("0 2 * * * bash /opt/sauvegarde_archipel41.sh")
     d.warn("Une sauvegarde qui n'a jamais été restaurée n'est pas une sauvegarde. Une fois par trimestre, restaurez le ZIP de l'application "
-           "sur un poste de test (Paramètres › Sauvegardes › Restaurer) et vérifiez quelques projets.", "Tester la restauration")
+           "sur un poste de test (Administration › Sauvegardes › Restaurer) et vérifiez quelques projets.", "Tester la restauration")
     d.sec("Mettre à jour")
     d.steps("Faites une sauvegarde (section « Sauvegardes »).",
             "Envoyez la nouvelle archive source sur le serveur (section « Déposer Archipel41 », commande <code>scp</code>).",
@@ -203,7 +203,7 @@ def build(server_verified: str = VERIFIED) -> Doc:
            "Attention")
     d.note("Au démarrage, une version qui modifie la structure de la base en fait d'abord une copie (dossier <code>backups/_avant_migration</code> "
            "dans le volume de données). Passage à la version 1.3 : chaque utilisateur se reconnecte une fois, et chaque poste Windows synchronisé "
-           "est raccordé à nouveau une fois (Paramètres › Synchronisation › Raccorder ce poste) ; mettez aussi à jour l'application sur les postes.",
+           "est raccordé à nouveau une fois (menu personnel › Synchronisation du poste › Raccorder ce poste) ; mettez aussi à jour l'application sur les postes.",
            "Mise à jour vers la 1.3")
     d.note("Passage à la version 1.4 : la migration 0006 ajoute les tables des tâches, transmissions, réserves et comptes rendus, sans rien modifier "
            "des données existantes (copie préalable automatique). Les liens externes (bordereaux, espaces entreprises) ont la forme "
