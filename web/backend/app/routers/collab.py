@@ -271,7 +271,9 @@ def chantiers(all: bool = False, user: User = Depends(require("read")), db: Sess
 
     from ..models import Incident
 
-    projects = [p for p in _visible_projects(db, user) if all or p.status in ("chantier", "reception")]
+    works = {"EXE", "VISA", "EXE/VISA", "DET", "OPC", "AOR"}
+    projects = [p for p in _visible_projects(db, user)
+                if all or p.status in ("chantier", "reception") or (p.status == "suspendu" and (p.current_phase or "") in works)]
     today = _date.today()
     out = []
     for p in sorted(projects, key=lambda x: (x.status != "chantier", x.code)):

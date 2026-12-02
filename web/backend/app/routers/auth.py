@@ -49,18 +49,33 @@ def setup_status(db: Session = Depends(get_db)):
     s = get_settings()
     real = db.query(Agency).filter(Agency.is_demo.is_(False)).count()
     demo = db.query(Agency).filter(Agency.is_demo.is_(True)).count()
-    return {"needs_setup": real == 0 and demo == 0, "has_real_agency": real > 0, "has_demo": demo > 0,
+    hint = None
+    if demo:  # adresse du compte administrateur de l'agence FICTIVE (jamais celle d'une agence réelle)
+        a = db.query(Agency).filter(Agency.is_demo.is_(True)).order_by(Agency.created_at).first()
+        u = db.query(User).filter(User.agency_id == a.id, User.role == "admin", User.active.is_(True)).order_by(User.created_at).first() if a else None
+        hint = u.email if u else None
+    return {"needs_setup": real == 0 and demo == 0, "has_real_agency": real > 0, "has_demo": demo > 0, "demo_login": hint,
+            "demo_environment": s.demo_environment,
             "mode": s.mode, "version": APP_VERSION, "database": "sqlite" if s.is_sqlite else "postgresql"}
 
 
 @router.post("/setup", status_code=201)
 def setup(payload: SetupIn, request: Request, db: Session = Depends(get_db)):
+    demo_env = get_settings().demo_environment
+    if demo_env:
+        # base de démonstration : seule une agence FICTIVE (préfixe [DÉMO], domaine .demo) peut y être créée, une seule fois
+        fictive = payload.agency_name.strip().startswith("[DÉMO]") and payload.admin_email.lower().strip().endswith(".demo")
+        if not fictive:
+            raise HTTPException(403, "Environnement de démonstration : aucune agence réelle ne peut y être créée. "
+                                     "Installez l'application sur la base de production de l'agence.")
+        if db.query(Agency).count():
+            raise HTTPException(409, "L'environnement de démonstration contient déjà son agence fictive.")
     if db.query(Agency).filter(Agency.is_demo.is_(False)).count():
         raise HTTPException(409, "L'application est déjà configurée.")
     validate_password_strength(payload.admin_password)
     if db.query(User).filter(User.email == payload.admin_email.lower()).first():
         raise HTTPException(409, "Cette adresse e-mail est déjà utilisée.")
-    agency = Agency(name=payload.agency_name, siret=payload.agency_siret, address=payload.agency_address)
+    agency = Agency(name=payload.agency_name, siret=payload.agency_siret, address=payload.agency_address, is_demo=demo_env)
     db.add(agency)
     db.flush()
     admin = User(agency_id=agency.id, email=payload.admin_email.lower(), full_name=payload.admin_name, role="admin",

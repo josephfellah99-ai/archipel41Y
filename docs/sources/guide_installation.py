@@ -117,6 +117,18 @@ def build() -> Doc:
     d.note("Les données de démonstration ne se mélangent jamais avec les vôtres : elles appartiennent à une autre agence, un bandeau orange "
            "« ESPACE DE DÉMONSTRATION » est affiché en permanence et chaque rapport porte la mention « DONNÉES DE DÉMONSTRATION ». "
            "La météo et l'urbanisme y fonctionnent en mode simulé, clairement signalé.", "Séparation des données")
+    d.sec("Environnement de démonstration séparé (20 opérations fictives, 1.8)")
+    d.p("Pour une présentation ou une formation, préférez une <b>base de démonstration distincte</b> de la base de l'agence : "
+        "elle contient 20 opérations fictives de typologies variées (études, chantier, suspendu, livré, abandonné…), 20 comptes "
+        "fictifs et plusieurs centaines de documents. Trois environnements ne se mélangent jamais : <b>développement</b> (var/), "
+        "<b>démonstration</b> (var-demo/) et <b>production</b> (la base de l'agence).")
+    d.steps("Créer : <code>python scripts/demo/demo_agence.py creer</code> (dossier var-demo/, base SQLite propre, quelques dizaines de secondes).",
+            "Lancer : <code>python scripts/demo/demo_agence.py serveur</code> puis ouvrir http://127.0.0.1:8042.",
+            "Identifiants : fichier <code>var-demo/IDENTIFIANTS-DEMO.txt</code> (mot de passe tiré au hasard, jamais versionné ni affiché).",
+            "Réinitialiser : <code>python scripts/demo/demo_agence.py reinitialiser</code> ; état : <code>… etat</code>.")
+    d.note("Le script refuse de fonctionner si ARCHIPEL_ENV=production, s'il vise le dossier de données courant, ou si la base "
+           "contient une agence réelle ou un compte hors des domaines de démonstration. Dans une base de démonstration, le serveur "
+           "refuse la création d'une agence réelle.", "Garde-fous")
     d.sec("Ajouter les collaborateurs")
     d.steps("Cliquez sur <b>Paramètres</b> (en bas à gauche) puis sur l'onglet <b>Utilisateurs et permissions</b>.",
             "Cliquez sur <b>+ Utilisateur</b>.",

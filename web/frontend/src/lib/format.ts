@@ -58,7 +58,11 @@ export const toNum = (v: unknown, label = "Valeur"): number | null => {
 };
 export const bytes = (n: number) => (n < 1024 ? `${n} o` : n < 1048576 ? `${(n / 1024).toFixed(0)} Ko` : `${(n / 1048576).toFixed(1)} Mo`);
 
-export const STATUS_PROJECT: Record<string, string> = { etude: "Études", consultation: "Consultation", chantier: "Chantier", reception: "Réception", archive: "Archivé" };
+export const STATUS_PROJECT: Record<string, string> = { etude: "Études", consultation: "Consultation", chantier: "Chantier", reception: "Réception", archive: "Archivé",
+  suspendu: "Suspendu", abandonne: "Abandonné" };
+/** Teinte sobre du statut d'une opération (1.8) : les situations à surveiller (suspendue, abandonnée) ressortent. */
+export const STATUS_PROJECT_TONE: Record<string, string> = { etude: "bg-sunken text-ink", consultation: "bg-sunken text-ink", chantier: "bg-ok/15 text-ok",
+  reception: "bg-ok/15 text-ok", archive: "bg-sunken text-muted", suspendu: "bg-warn/15 text-warn", abandonne: "bg-danger/10 text-danger" };
 export const LOT_STATUS: Record<string, string> = { a_consulter: "À consulter", consultation: "En consultation", attribue: "Attribué", en_cours: "En cours", receptionne: "Réceptionné" };
 export const EVENT_KINDS: Record<string, string> = { rdv_client: "Rendez-vous client", reunion_chantier: "Réunion de chantier", visite_chantier: "Visite de site",
   reunion_entreprise: "Réunion entreprise", echeance_admin: "Échéance administrative", livrable: "Remise de livrable", interne: "Interne", autre: "Autre" };

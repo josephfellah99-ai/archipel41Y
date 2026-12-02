@@ -81,10 +81,7 @@ def list_invitations(admin: User = Depends(require("admin")), db: Session = Depe
 
 @router.post("/invitations", status_code=201)
 def create_invitation(payload: InvitationIn, request: Request, admin: User = Depends(require("admin")), db: Session = Depends(get_db)):
-    agency = db.get(Agency, admin.agency_id)
     if payload.kind == "projet":
-        if agency.is_demo:
-            pass
         for pid in payload.project_ids:
             p = db.get(Project, pid)
             if not p or p.agency_id != admin.agency_id or p.deleted:

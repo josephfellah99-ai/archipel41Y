@@ -356,6 +356,10 @@ def audit_log(limit: int = 200, user: User = Depends(require("admin")), db: Sess
 @router.post("/demo")
 def create_demo(payload: dict, db: Session = Depends(get_db)):
     """Crée l'espace de DÉMONSTRATION (agence fictive séparée, comptes dédiés)."""
+    from ..config import get_settings as _gs
+
+    if _gs().demo_environment:
+        raise HTTPException(409, "Cet environnement de démonstration contient déjà son agence fictive.")
     if db.query(Agency).filter(Agency.is_demo.is_(True)).count():
         raise HTTPException(409, "L'espace de démonstration existe déjà (compte demo@archipel41.demo).")
     from ..security import validate_password_strength

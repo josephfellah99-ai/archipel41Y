@@ -290,10 +290,13 @@ def build() -> Doc:
         ul("les fichiers : PDF, DOCX, XLSX, CSV, images, DWG, DXF, IFC, PLN, PLA, ZIP… ;", "projet, catégorie, mots-clés, confidentialité."),
         "<h3>Importer, organiser et retrouver</h3>" + ol(
             "Ouvrez <b>Documents</b> (portée : projet actif ou toute l'agence).",
-            "Cochez <b>Confidentiel</b> si nécessaire, puis <b>Importer</b> ou glissez-déposez des fichiers (une archive ZIP est dépliée).",
+            "Cochez <b>Confidentiel</b> si nécessaire, puis <b>Importer</b> ou glissez-déposez des fichiers (une archive ZIP est dépliée). "
+            "Un lot est contrôlé en entier avant enregistrement : si un fichier est refusé (vide, endommagé, format interdit), "
+            "aucun fichier du lot n'est enregistré et le message nomme chaque fichier refusé (1.8).",
             "Le texte est extrait automatiquement (OCR pour les scans) et indexé pour la recherche.",
             "Cliquez sur un document : onglets <b>Aperçu</b>, <b>Classement</b> (nom, catégorie, projet, mots-clés, description), <b>Versions</b>, <b>Historique</b>.",
-            "<b>Nouvelle version</b> : déposez la version mise à jour (même format) ; les anciennes restent consultables.",
+            "<b>Nouvelle version</b> : déposez la version mise à jour (même format) ; les anciennes restent consultables. L'onglet "
+            "<b>Versions</b> indique la <b>dernière version validée</b> (date, auteur) et signale une version plus récente encore à vérifier (1.8).",
             "Recherchez par nom ou contenu, ou utilisez la <b>Recherche dans le contenu des documents</b> (recherche sémantique).",
             "Cochez plusieurs documents puis <b>Exporter</b> pour les obtenir dans une archive ZIP."),
         "Camille importe le règlement du PLU ; la recherche « hauteur maximale zone UB » renvoie l'extrait de l'article UB 10 (9 mètres au faîtage).",

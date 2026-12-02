@@ -149,7 +149,7 @@ class Project(SyncMixin, Base):
     city: Mapped[str | None] = mapped_column(String(120), nullable=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
-    status: Mapped[str] = mapped_column(String(30), default="etude")  # etude|consultation|chantier|reception|archive
+    status: Mapped[str] = mapped_column(String(30), default="etude")  # etude|consultation|chantier|reception|archive|suspendu|abandonne
     phases: Mapped[list] = mapped_column(JSONType, default=list)
     current_phase: Mapped[str | None] = mapped_column(String(20), nullable=True)
     team: Mapped[list] = mapped_column(JSONType, default=list)  # [{user_id, role}]
@@ -292,6 +292,9 @@ class DocumentVersion(SyncMixin, Base):
     file_synced: Mapped[bool] = mapped_column(Boolean, default=True)
     revision: Mapped[str | None] = mapped_column(String(20), nullable=True)  # indice de cette version
     change_summary: Mapped[str | None] = mapped_column(Text, nullable=True)  # changements détectés vs version précédente
+    # 1.8 : validation de CETTE version (une nouvelle version repasse « à vérifier » : on retrouve ainsi la dernière validée)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class DocumentAnnotation(SyncMixin, Base):

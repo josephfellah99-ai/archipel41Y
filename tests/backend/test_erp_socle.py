@@ -11,7 +11,7 @@ def test_phases_catalogue_et_nouvelle_operation(client):
     p = client.post("/api/projects", json={"code": "E1", "name": "Opération ERP"}, headers=a["admin"]).json()
     ph = client.get(f"/api/projects/{p['id']}/phases", headers=a["member"]).json()["phases"]
     assert [x["code"] for x in ph] == codes
-    assert next(x for x in ph if x["code"] == "PRO")["folder"] == "2-Conception/03_Livrables/06_PRO"
+    assert next(x for x in ph if x["code"] == "PRO")["folder"] == "2-Conception/03_Livrables/05_PCG"   # PRO = PCG à l'agence
     assert not next(x for x in ph if x["code"] == "EXE")["enabled"]  # optionnelle
     # la liste historique est tenue à jour (versions antérieures)
     legacy = client.get(f"/api/projects/{p['id']}", headers=a["admin"]).json()["phases"]

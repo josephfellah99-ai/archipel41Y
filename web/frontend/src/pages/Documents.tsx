@@ -366,12 +366,17 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
         { id: "circulation", label: "Circulation" }, { id: "similaires", label: "Similaires" }, { id: "historique", label: "Historique" }, { id: "echanges", label: "Échanges" }]} />
       {tab === "apercu" && <ViewerTab doc={d} version={ver} />}
       {tab === "infos" && (full.data ? <ClassementTab doc={full.data} full={full.data} onSaved={() => { full.reload(); hist.reload(); onChanged(); }} /> : <Spinner />)}
-      {tab === "versions" && (full.data ? (
+      {tab === "versions" && (full.data ? (<>
+        <div className="text-sm mb-2" data-testid="last-validated">{full.data.last_validated
+          ? <>Dernière version validée : <b>v{full.data.last_validated.number}{full.data.last_validated.revision ? ` (indice ${full.data.last_validated.revision})` : ""}</b>, le {dateTimeFr(full.data.last_validated.at)}{full.data.last_validated.by ? ` par ${full.data.last_validated.by}` : ""}
+            {!full.data.last_validated.is_current && <span className="chip bg-warn/15 text-warn ml-1">une version plus récente reste à vérifier</span>}</>
+          : <span className="text-muted">Aucune version n'a encore été validée.</span>}</div>
         <table className="table"><thead><tr><th>Version</th><th>Fichier</th><th>Taille</th><th>Date</th><th>Commentaire</th><th /></tr></thead>
           <tbody>{full.data.versions.map((v: any) => (
-            <tr key={v.id}><td>v{v.number}{v.number === full.data.current_version && <span className="chip bg-ok/15 text-ok ml-1">actuelle</span>}</td><td>{v.filename}</td><td>{bytes(v.size)}</td><td>{dateTimeFr(v.created_at)}</td><td className="text-muted">{v.comment || ""}</td>
+            <tr key={v.id}><td className="whitespace-nowrap">v{v.number}{v.number === full.data.current_version && <span className="chip bg-ok/15 text-ok ml-1">actuelle</span>}
+              {v.validated_at && <span className="chip bg-sage/15 text-sage ml-1" title={`Validée le ${dateTimeFr(v.validated_at)}${v.validated_by_name ? ` par ${v.validated_by_name}` : ""}`}>validée</span>}</td><td>{v.filename}</td><td>{bytes(v.size)}</td><td>{dateTimeFr(v.created_at)}</td><td className="text-muted">{v.comment || ""}</td>
               <td className="whitespace-nowrap">{v.has_file ? <><button className="btn-ghost p-1" onClick={() => { setVer(v.number); setTab("apercu"); }} title="Aperçu"><Eye size={14} /></button>
-                <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${doc.id}/download?version=${v.number}`).catch(toastError)} title="Télécharger"><Download size={14} /></button></> : <span className="text-xs text-warn">non synchronisé</span>}</td></tr>))}</tbody></table>) : <Spinner />)}
+                <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${doc.id}/download?version=${v.number}`).catch(toastError)} title="Télécharger"><Download size={14} /></button></> : <span className="text-xs text-warn">non synchronisé</span>}</td></tr>))}</tbody></table></>) : <Spinner />)}
       {tab === "circulation" && <CirculationTab docId={doc.id} />}
       {tab === "similaires" && <SimilarTab doc={doc} onOpen={onOpen} />}
       {tab === "echanges" && <Comments entity="documents" entityId={doc.id} />}
@@ -483,7 +488,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
         <ErrorBox error={error} />
         {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucun document" icon={<Files size={18} />}>Glissez-déposez des fichiers ici : PDF, Word, Excel, images, DWG, DXF, IFC, PLN, PLA…</Empty> : (
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
-            <thead><tr><th className="w-8" /><th>Nom</th>{projectId && <th>Dossier</th>}<th>Statut</th><th>Catégorie</th><th>Version</th><th>Taille</th><th>Modifié</th><th /></tr></thead>
+            <thead><tr><th className="w-8" /><th>Nom</th>{projectId && <th>Dossier</th>}<th>Statut</th><th>Catégorie</th><th>Version</th><th>Modifié</th><th /></tr></thead>
             <tbody>{data.map((d) => (
               <tr key={d.id} className="hover:bg-sunken/50">
                 <td><input type="checkbox" checked={sel.has(d.id)} onChange={() => setSel((s) => { const n = new Set(s); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })} aria-label="Sélectionner" /></td>
@@ -491,7 +496,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
                   {(d.tags || []).length > 0 && <div className="flex gap-1 mt-1">{d.tags.map((t: string) => <span key={t} className="chip bg-sage/10 text-sage">{t}</span>)}</div>}</td>
                 {projectId && <td className="text-xs text-muted max-w-[220px] truncate" title={d.folder || ""}>{d.folder ? d.folder.split("/").pop() : <span className="text-warn">non classé</span>}</td>}
                 <td><span className={`chip ${STATUS_CHIP[d.status] || "bg-sunken"}`}>{DOC_STATUS[d.status] || d.status}</span></td>
-                <td>{DOC_CATEGORIES[d.category] || d.category}{d.doc_kind && <div className={`text-[11px] ${d.doc_kind_status === "a_valider" ? "text-warn" : "text-muted"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " · à confirmer" : ""}</div>}</td><td>v{d.current_version}</td><td className="text-muted">{bytes(d.size)}</td><td className="text-muted">{dateFr(d.updated_at)}</td>
+                <td>{DOC_CATEGORIES[d.category] || d.category}{d.doc_kind && <div className={`text-[11px] ${d.doc_kind_status === "a_valider" ? "text-warn" : "text-muted"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " · à confirmer" : ""}</div>}</td><td className="whitespace-nowrap">v{d.current_version}<div className="text-[11px] text-muted">{bytes(d.size)}</div></td><td className="text-muted whitespace-nowrap">{dateFr(d.updated_at)}</td>
                 <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => setOpen(d)} title="Ouvrir"><Eye size={15} /></button>
                   <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${d.id}/download`).catch(toastError)} title="Télécharger"><Download size={15} /></button></td>
               </tr>))}</tbody>

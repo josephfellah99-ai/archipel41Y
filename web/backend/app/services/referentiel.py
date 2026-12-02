@@ -41,6 +41,9 @@ def _norm(s: str) -> str:
 # (motif sur le nom + la description + le début du texte, dossier, règle source, certitude)
 # L'ordre compte : les règles les plus spécifiques d'abord.
 RULES: list[tuple[str, str, str, str]] = [
+    # réponse de l'agence (02/12/2026) : 14_Classement = classeurs papier. « classeur » seul est exclu (classeur Excel)
+    (r"\betiquettes? (de |du |des |pour )?classeurs?\b|\bdos de classeurs?\b|\bintercalaires?\b", "1-Administration/14_Classement",
+     "Réponse de l'agence (02/12/2026) : 14_Classement regroupe les classeurs (étiquettes et autres)", "Probable"),
     (r"\bordre de service\b|\bos\s?n|\bos\b.*sign|\bexe1 ?t\b", "5-Réalisation/05_Organisation chantier/64_OS", "R49 — original de l'OS signé dans 64_OS", "Probable"),
     (r"\bavenant", "5-Réalisation/01_Marchés - OS/23_Avenants Marchés", "Dossier 23_Avenants Marchés", "Probable"),
     (r"acte d engagement|\bmarche de base\b|\bmarche de travaux\b", "5-Réalisation/01_Marchés - OS/22_Marchés de Base", "Note « Classer ici » de 22_Marchés de Base (acte d'engagement)", "Probable"),
@@ -97,6 +100,14 @@ RULES: list[tuple[str, str, str, str]] = [
 # PRO : à l'agence, cette phase s'appelle PCG (Plans de Conception Générale) ; 06_PRO n'est plus utilisé.
 PHASES = {"esq": "02_ESQ", "aps": "03_APS", "apd": "04_APD", "pcg": "05_PCG", "pro": "05_PCG", "dce": "07_DCE", "diag": "01_DIAG"}
 # repli par catégorie lorsque aucun mot-clé ne s'applique
+IMAGE_EXT = ("jpg", "jpeg", "png", "heic", "webp", "tif", "tiff")
+
+
+def _readable(text: str | None) -> bool:
+    """Texte OCR exploitable : au moins une douzaine de mots de 3 lettres et plus (sinon : bruit d'une photo)."""
+    return len(re.findall(r"[A-Za-zÀ-ÿ]{3,}", text or "")) >= 12
+
+
 CATEGORY_FALLBACK = {
     "cctp": ("4-Economie - Appel Offres/03_CCTP", "catégorie « CCTP »"), "dpgf": ("4-Economie - Appel Offres/04_DPGF", "catégorie « DPGF »"),
     "devis": ("4-Economie - Appel Offres/06_Analyse/01_Offres-Echanges", "catégorie « devis »"),
@@ -122,16 +133,22 @@ def suggest_folder(name: str, description: str | None = None, text: str | None =
             why += " : à l'agence, le PRO s'appelle PCG"
         return {"folder": f"2-Conception/03_Livrables/{PHASES[m.group(1)]}", "reason": why,
                 "source": "R20 — chaque émission de livrable dans 03_Livrables", "certitude": "Probable"}
-    for pat, folder, source, cert in RULES:
-        # les mots-clés du titre comptent davantage que ceux du contenu
-        where = "nom" if re.search(pat, title) else ("contenu" if re.search(pat, hay) else None)
-        if not where:
-            continue
+    ext = (extension or "").lower()
+    if ext in IMAGE_EXT and not _readable(text):
+        # photo : le texte lu par OCR n'est souvent qu'un bruit (« Cr » lu sur une façade) : il ne sert pas au classement
+        hay = title
+    # les mots-clés du NOM priment sur ceux du contenu : une règle reconnue dans le nom l'emporte toujours
+    # (1.8 : auparavant la première règle trouvée dans le nom OU le contenu gagnait — un contrat citant des honoraires
+    #  était proposé dans Factures)
+    hit = next(((r, "nom") for r in RULES if re.search(r[0], title)), None) or \
+        next(((r, "contenu") for r in RULES if re.search(r[0], hay)), None)
+    if hit:
+        (pat, folder, source, cert), where = hit
         if folder == "5-Réalisation/09_CR" or folder == "1-Administration/12_Comptes-rendus":
             folder = "5-Réalisation/09_CR" if (project_status in ("chantier", "reception") or "chantier" in hay) else "1-Administration/12_Comptes-rendus"
         return {"folder": folder, "reason": f"Mot-clé reconnu dans le {where} du document", "source": source,
                 "certitude": cert if where == "nom" else "À confirmer"}
-    if (extension or "").lower() in ("jpg", "jpeg", "png", "heic", "webp") or category == "photo":
+    if ext in IMAGE_EXT or category == "photo":
         f = "5-Réalisation/10_Photos" if project_status in ("chantier", "reception") else "2-Conception/01_Données d'entrée/Contexte-Existant/Photos"
         return {"folder": f, "reason": "Photographie, selon l'avancement du projet", "source": "Dossiers Photos (existant / chantier)", "certitude": "À confirmer"}
     if (extension or "").lower() in ("eml", "msg"):

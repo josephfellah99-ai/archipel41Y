@@ -88,7 +88,7 @@ export function Stat({ label, value, hint, icon, tone = "forest" }: { label: str
       {icon && <div className={`rounded-lg p-2 bg-${tone}/10 text-${tone}`}>{icon}</div>}
       <div className="min-w-0">
         <div className="text-xs text-muted">{label}</div>
-        <div className="text-2xl font-semibold tracking-tight mt-0.5">{value}</div>
+        <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-0.5">{value}</div>
         {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
       </div>
     </div>
@@ -244,7 +244,7 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
 
 export function Progress({ value, tone = "forest", label = "Avancement" }: { value: number; tone?: string; label?: string }) {
   return (
-    <div className="h-1.5 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-1.5 w-full min-w-[3rem] flex-1 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full bg-${tone} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );

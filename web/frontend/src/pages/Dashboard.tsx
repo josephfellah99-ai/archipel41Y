@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
-import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, timeFr } from "../lib/format";
+import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, STATUS_PROJECT_TONE, timeFr } from "../lib/format";
 import { CoordinationPanel } from "./Coordination";
 import { eur as eurFmt } from "../lib/format";
 
@@ -100,14 +100,14 @@ export default function Dashboard() {
             options={[{ value: "7", label: "7 prochains jours" }, { value: "30", label: "30 jours" }, { value: "90", label: "90 jours" }]} />
           <Select className="h-9 py-1 w-48" value={pid} onChange={setPid} placeholder="Tous les projets" aria-label="Projet"
             options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} />
-          <Select className="h-9 py-1 w-44" value={uid} onChange={setUid} placeholder="Tous les collaborateurs" aria-label="Collaborateur"
+          <Select className="h-9 py-1 w-52" value={uid} onChange={setUid} placeholder="Tous les collaborateurs" aria-label="Collaborateur"
             options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} />
         </>} />
       <ErrorBox error={error} />
       {loading && !data ? <Spinner /> : data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            <Stat label="Projets actifs" value={data.kpis.projets_actifs} icon={<FolderKanban size={18} />} />
+            <Stat label="Projets actifs" value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
             <Stat label="Chantiers en cours" value={data.kpis.chantiers} icon={<HardHat size={18} />} tone="sage" />
             <Stat label="Devis à vérifier" value={data.kpis.devis_en_attente} icon={<FileSpreadsheet size={18} />} tone="info" />
             <Stat label="Rendez-vous" value={data.kpis.rendez_vous} hint={`sur ${period} jours`} icon={<CalendarDays size={18} />} tone="forest" />
@@ -140,7 +140,7 @@ export default function Dashboard() {
                   {data.projects.map((p: any) => (
                     <Link key={p.id} to={`/projets/${p.id}`} className="rounded-lg border border-line p-3 hover:border-sage transition">
                       <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color || "#58675D" }} />
-                        <span className="text-xs text-muted">{p.code}</span><span className="chip bg-sunken text-muted ml-auto">{STATUS_PROJECT[p.status]}</span></div>
+                        <span className="text-xs text-muted">{p.code}</span><span className={`chip ml-auto ${STATUS_PROJECT_TONE[p.status] || "bg-sunken text-muted"}`}>{STATUS_PROJECT[p.status]}</span></div>
                       <div className="text-sm font-medium mt-1.5 line-clamp-2">{p.name}</div>
                       <div className="text-xs text-muted mt-1">{p.city || "—"} · phase {p.current_phase || "—"}</div>
                       <div className="mt-2"><Progress value={p.progress} /></div>

@@ -124,7 +124,7 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     today = date.today()
     now = utcnow()
     horizon = now + timedelta(days=max(1, min(period, 365)))
-    projects = scoped_query(db, Project, me).filter(Project.status != "archive")
+    projects = scoped_query(db, Project, me).filter(Project.status.notin_(("archive", "abandonne")))
     if project_id:
         projects = projects.filter(Project.id == project_id)
     projects = projects.all()
@@ -192,6 +192,7 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     alerts.sort(key=lambda a: order.get(a["level"], 3))
     return {
         "kpis": {"projets_actifs": len(projects), "chantiers": sum(1 for p in projects if p.status == "chantier"),
+                 "suspendus": sum(1 for p in projects if p.status == "suspendu"),
                  "devis_en_attente": len(quotes), "rendez_vous": len(events), "taches_prioritaires": len(prio_rows),
                  "alertes": len(alerts)},
         "projects": [{**{k: v for k, v in to_dict(p).items() if k in ("id", "code", "name", "status", "progress", "city", "current_phase", "color", "latitude", "longitude")}} for p in projects],

@@ -1,5 +1,28 @@
 # Journal des versions
 
+## 1.8.0 – 02/12/2026
+Audit global sur une agence simulée (20 opérations fictives, 20 comptes, invités) : corrections ciblées, aucune donnée supprimée,
+aucune règle de classement validée modifiée. Rapport : docs/RAPPORT_AUDIT_ARCHIPEL41_1.8.pdf (tableau de suivi, tests, arbitrages).
+- Environnement de démonstration séparé : scripts/demo/demo_agence.py (creer, reinitialiser, etat, serveur) construit dans
+  var-demo/ une base SQLite distincte (marqueur .archipel41-demo) ; refus en production, sur le dossier de données courant ou
+  sur une base contenant des données non fictives ; mot de passe aléatoire dans IDENTIFIANTS-DEMO.txt (jamais versionné).
+  Dans une base de démonstration, le serveur refuse la création d'une agence réelle (403) et l'écran de connexion n'en propose plus.
+- Statuts « suspendu » et « abandonné » : enregistrés, tracés, affichés (bandeau sur la fiche) ; le tableau de bord exclut les
+  opérations abandonnées des actives et compte les suspendues à part ; un chantier suspendu reste visible dans Chantiers.
+- Documents : un lot importé est contrôlé en entier avant tout enregistrement (avant : arrêt au milieu, fichiers orphelins,
+  fichier fautif non nommé) ; la dernière version validée est conservée et affichée (date, auteur) — migration 0011
+  (deux colonnes, réversible).
+- Classement : un mot-clé du nom du fichier l'emporte sur un mot-clé du contenu (un contrat citant des honoraires n'est plus
+  proposé en Factures) ; le bruit d'OCR d'une photo n'est plus lu comme un compte rendu ; étiquettes et dos de classeurs
+  proposés en 14_Classement. 13_Données-Projet conservé, marqué « suppression probable », en attente de votre arbitrage.
+- Catalogue des phases : PRO rangé en 2-Conception/03_Livrables/05_PCG, PC en 3-Autorisation.
+- Interface (vérifiée sur 50 écrans × 3 largeurs) : barre d'avancement invisible dans la liste des opérations, montants des
+  indicateurs qui débordaient, « -100 % vs budget » trompeur sans marché signé, filtres et colonnes du journal coupés,
+  colonne de la bibliothèque coupée, chemins de phase trop longs sur téléphone, « 100 % » sur deux lignes, statuts sans couleur,
+  tableau par lot vide sans message.
+- Tests : test_audit18.py, scénarios d'agence (tests/scenarios/agence_scenarios.py, 88 vérifications), parcours de tous les
+  écrans sur la démonstration (tests/e2e/demo_crawl.cjs, 54 vérifications). Installateur Windows non reconstruit pour la 1.8.
+
 ## 1.7.0 – 01/12/2026
 Refonte ergonomique de la navigation et renforcement de l'intranet (aucune fonction retirée, aucune adresse modifiée, aucune donnée supprimée).
 Rapport complet : docs/RAPPORT_ARCHIPEL41_1.7.pdf (audit avant/après, sécurité et fiabilité, tableau des tests, risques résiduels).

@@ -35,7 +35,7 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
 
 type Mode = "admin" | "collaborateur" | "invite";
 
-function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void }) {
+function Login({ hasDemo, demoLogin, demoEnv, onSetup }: { hasDemo: boolean; demoLogin?: string | null; demoEnv?: boolean; onSetup?: () => void }) {
   const { login } = useApp();
   const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).get("invitation") ? "invite" : "collaborateur"));
   const [email, setEmail] = useState("");
@@ -104,7 +104,8 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
             <ErrorBox error={err} />
             <button className="btn-primary w-full" disabled={busy}>{busy ? "Connexion…" : mode === "admin" ? "Se connecter (administration)" : "Se connecter"}</button>
             {onSetup && <button type="button" className="btn-secondary w-full" onClick={onSetup}>Créer mon agence réelle</button>}
-            {hasDemo && <p className="text-xs text-muted">Espace de démonstration disponible : compte <b>demo@archipel41.demo</b> avec le mot de passe choisi lors de sa création.</p>}
+            {demoEnv ? <p className="text-xs text-muted" data-testid="demo-env">Environnement de <b>démonstration</b> (données fictives, base séparée) : identifiants dans le fichier IDENTIFIANTS-DEMO.txt du dossier de démonstration.</p>
+              : hasDemo && demoLogin && <p className="text-xs text-muted">Espace de démonstration disponible : compte <b>{demoLogin}</b> avec le mot de passe choisi lors de sa création.</p>}
           </>
         )}
       </form>
@@ -226,5 +227,6 @@ export default function AuthGate() {
   if (err) return <div className="p-10 max-w-lg mx-auto"><ErrorBox error={`Impossible de joindre le serveur Archipel41 : ${err}`} /></div>;
   if (!status) return null;
   if (status.needs_setup || forceSetup) return <Setup onDone={load} />;
-  return <Login hasDemo={status.has_demo} onSetup={!status.has_real_agency ? () => setForceSetup(true) : undefined} />;
+  return <Login hasDemo={status.has_demo} demoLogin={status.demo_login} demoEnv={status.demo_environment}
+    onSetup={!status.has_real_agency && !status.demo_environment ? () => setForceSetup(true) : undefined} />;
 }

@@ -232,27 +232,43 @@ async def upload(request: Request, files: list[UploadFile] = File(...), project_
                  expand_archives: bool = Form(True), user: User = Depends(require("write")), db: Session = Depends(get_db)):
     created, report = [], []
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
+    items: list[tuple[str, bytes]] = []
     for f in files:
         data = await f.read()
-        items = [(f.filename or "fichier", data)]
         if expand_archives and (f.filename or "").lower().endswith(".zip"):
             tmp = docsvc.temp_copy(data, ".zip")
             try:
-                items = expand_zip(tmp)
+                items += expand_zip(tmp)
             except (zipfile.BadZipFile, ValueError) as exc:
-                raise HTTPException(422, f"Archive ZIP invalide : {exc}")
+                raise HTTPException(422, f"Archive ZIP « {f.filename} » invalide : {exc}. Aucun fichier n'a été enregistré.")
             finally:
                 tmp.unlink(missing_ok=True)
-        for name, content in items:
-            dups = _duplicates(db, user, content)
-            doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
-                                          confidential=confidential, tags=tag_list)
-            created.append(doc_out(db, doc))
-            rep = {"document_id": doc.id, "name": doc.name, **ex.to_dict(), **_advice(db, doc, ex.text), "doublon_de": dups}
-            if dups:  # signalé, jamais bloqué ni fusionné : la décision reste à l'utilisateur
-                rep["warnings"] = list(rep.get("warnings") or []) + [
-                    f"Contenu identique à un document déjà présent : « {dups[0]['name']} »" + (f" et {len(dups) - 1} autre(s)" if len(dups) > 1 else "") + "."]
-            report.append(rep)
+        else:
+            items.append((f.filename or "fichier", data))
+    # 1.8 : TOUS les fichiers sont contrôlés avant d'en enregistrer un seul — un lot n'est jamais importé à moitié et
+    # chaque refus est nommé (auparavant : arrêt au premier fichier refusé, sans son nom, après stockage des précédents)
+    refused = []
+    for name, content in items:
+        try:
+            docsvc.check_upload(storage.safe_filename(name), content)
+        except HTTPException as exc:
+            refused.append((name, exc.status_code, str(exc.detail)))
+    if refused:
+        if len(items) == 1:
+            raise HTTPException(refused[0][1], refused[0][2])
+        detail = "; ".join(f"« {n} » : {m}" for n, _, m in refused)
+        raise HTTPException(refused[0][1] if len({c for _, c, _ in refused}) == 1 else 422,
+                            f"{len(refused)} fichier(s) refusé(s) sur {len(items)} – aucun fichier du lot n'a été enregistré. {detail}")
+    for name, content in items:
+        dups = _duplicates(db, user, content)
+        doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
+                                      confidential=confidential, tags=tag_list)
+        created.append(doc_out(db, doc))
+        rep = {"document_id": doc.id, "name": doc.name, **ex.to_dict(), **_advice(db, doc, ex.text), "doublon_de": dups}
+        if dups:  # signalé, jamais bloqué ni fusionné : la décision reste à l'utilisateur
+            rep["warnings"] = list(rep.get("warnings") or []) + [
+                f"Contenu identique à un document déjà présent : « {dups[0]['name']} »" + (f" et {len(dups) - 1} autre(s)" if len(dups) > 1 else "") + "."]
+        report.append(rep)
     db.commit()
     return {"documents": created, "extraction": report}
 
@@ -362,9 +378,14 @@ def _annotation_out(db: Session, a: DocumentAnnotation) -> dict:
 def get_document(doc_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
     out = doc_out(db, d)
-    out["versions"] = [to_dict(v) | {"text": None, "has_file": storage.exists(v.storage_key)} for v in
+    names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
+    out["versions"] = [to_dict(v) | {"text": None, "has_file": storage.exists(v.storage_key),
+                                     "validated_by_name": names.get(v.validated_by) if v.validated_by else None} for v in
                        db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.deleted.is_(False))
                        .order_by(DocumentVersion.number.desc())]
+    last = next((v for v in out["versions"] if v.get("validated_at")), None)
+    out["last_validated"] = ({"number": last["number"], "revision": last.get("revision"), "at": last["validated_at"],
+                              "by": last["validated_by_name"], "is_current": last["number"] == d.current_version} if last else None)
     return out
 
 
@@ -382,6 +403,9 @@ def patch_document(doc_id: str, payload: dict, request: Request, user: User = De
                                      "et administrateurs.")
         if data["status"] == "refuse" and not (payload.get("reason") or "").strip():
             raise HTTPException(422, "Indiquez le motif du refus.")
+        if data["status"] == "valide":  # la version EN VIGUEUR est celle qui est validée (trace conservée après une nouvelle version)
+            cur = docsvc.current_version(db, d)
+            cur.validated_at, cur.validated_by = utcnow(), user.id
         audit(db, user, "document_status", "documents", d.id, f"{d.name} : {DOC_STATUSES.get(d.status, d.status)} → "
               f"{DOC_STATUSES.get(data['status'])}" + (f" – {payload['reason']}" if payload.get("reason") else ""), request,
               project_id=d.project_id, module="documents")

@@ -178,7 +178,8 @@ class ProjectIn(Strict):
     city: str | None = Field(None, max_length=120)
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
-    status: Literal["etude", "consultation", "chantier", "reception", "archive"] = "etude"
+    # suspendu / abandonne (1.8) : situations d'une opération, en plus des étapes du cycle de vie
+    status: Literal["etude", "consultation", "chantier", "reception", "archive", "suspendu", "abandonne"] = "etude"
     phases: list[Phase] | None = None
     current_phase: str | None = None
     team: list[TeamMember] = []

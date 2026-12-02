@@ -54,7 +54,7 @@ function Activity() {
   const exp = async (fmt: string) => { try { await download(`/api/history/activity/export?${qs({ ...f, fmt })}`); } catch (e) { toastError(e); } };
   return (
     <Card pad={false} title="Journal d'activité" actions={<><button className="btn-secondary py-1" onClick={() => exp("csv")}><Download size={14} /> CSV</button><button className="btn-secondary py-1" onClick={() => exp("pdf")}><Download size={14} /> PDF</button></>}>
-      <div className="px-5 pb-3 grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-2">
+      <div className="px-5 pb-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
         <Select value={f.user_id} onChange={(v) => set("user_id", v)} placeholder="Tous les utilisateurs" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Utilisateur" />
         <Select value={f.project_id} onChange={(v) => set("project_id", v)} placeholder="Tous les projets" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Projet" />
         <Select value={f.module} onChange={(v) => set("module", v)} placeholder="Tous les modules" options={Object.entries(data?.filters?.modules || {}).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Module" />
@@ -72,8 +72,8 @@ function Activity() {
             <Fragment key={a.id}>
               <tr className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(open === a.id ? null : a.id)}>
                 <td>{a.changes ? (open === a.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : null}</td>
-                <td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(a.at)}</td><td>{a.user}</td><td className="text-muted">{a.module_label}</td>
-                <td className="text-muted max-w-[180px] truncate">{a.project || "—"}</td><td>{a.action_label}</td><td className="max-w-[320px] truncate">{a.summary}</td>
+                <td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(a.at)}</td><td className="min-w-[9rem]">{a.user}</td><td className="text-muted min-w-[8rem]">{a.module_label}</td>
+                <td className="text-muted max-w-[140px] truncate" title={a.project || undefined}>{a.project || "—"}</td><td>{a.action_label}</td><td className="max-w-[240px] truncate" title={a.summary || undefined}>{a.summary}</td>
                 <td>{a.result === "succes" ? <span className="chip bg-ok/15 text-ok">réussi</span> : <span className="chip bg-danger/15 text-danger">{a.result}</span>}</td>
               </tr>
               {open === a.id && <tr><td /><td colSpan={7} className="bg-sunken/40"><Changes changes={a.changes} /></td></tr>}
@@ -92,7 +92,7 @@ function Connections() {
   const set = (k: string, v: string) => { setF({ ...f, [k]: v }); setPage(1); };
   return (
     <Card pad={false} title="Historique des connexions" actions={<button className="btn-secondary py-1" onClick={async () => { try { await download(`/api/history/connections/export?${qs({ ...f, fmt: "csv" })}`); } catch (e) { toastError(e); } }}><Download size={14} /> CSV</button>}>
-      <div className="px-5 pb-3 grid sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="px-5 pb-3 grid sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-2">
         <Select value={f.user_id} onChange={(v) => set("user_id", v)} placeholder="Tous les utilisateurs" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Utilisateur" />
         <Select value={f.kind} onChange={(v) => set("kind", v)} placeholder="Tous les types" options={Object.entries(KIND).map(([v, l]) => ({ value: v, label: l }))} aria-label="Type" />
         <Select value={f.success} onChange={(v) => set("success", v)} placeholder="Réussies et échouées" options={[{ value: "true", label: "Réussies" }, { value: "false", label: "Échouées" }]} aria-label="Résultat" />

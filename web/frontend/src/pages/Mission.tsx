@@ -118,12 +118,12 @@ export function MissionPhases({ projectId }: { projectId: string }) {
           <tr key={p.id} className={`${p.enabled ? "" : "opacity-50"} hover:bg-sunken/40`}>
             <td className="w-10"><button className="btn-ghost p-1" onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={`Détail ${p.code}`} aria-expanded={open === p.id}>{open === p.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
             <td className="cursor-pointer" onClick={() => setOpen(open === p.id ? null : p.id)}><b>{p.code}</b> <span className="text-muted">{p.label}</span>
-              {p.folder && <div className="text-[11px] text-muted flex items-center gap-1"><FolderOpen size={11} /> {p.folder}</div>}</td>
+              {p.folder && <div className="text-[11px] text-muted flex items-center gap-1" title={p.folder}><FolderOpen size={11} className="shrink-0" /> {p.folder.split("/").pop()}</div>}</td>
             <td>{p.responsible_name || "—"}{p.members.length > 0 && <div className="text-[11px] text-muted">{p.members.map((m: any) => m.name).join(", ")}</div>}</td>
             <td className={`text-xs whitespace-nowrap ${p.late ? "text-danger font-medium" : ""}`}>{p.start_date ? dateFr(p.start_date) : "—"} → {p.end_date ? dateFr(p.end_date) : "—"}</td>
             <td className="tabular-nums">{p.planned_hours_total ? `${Number(p.planned_hours_total).toLocaleString("fr-FR")} h` : "—"}</td>
             <td className="tabular-nums">{p.budget_ht != null ? eur(Number(p.budget_ht), 0) : "—"}</td>
-            <td className="w-24"><div className="h-1.5 bg-sunken rounded"><div className="h-1.5 bg-sage rounded" style={{ width: `${p.progress}%` }} /></div><span className="text-[11px] text-muted">{p.progress} %</span></td>
+            <td className="w-24"><div className="h-1.5 bg-sunken rounded"><div className="h-1.5 bg-sage rounded" style={{ width: `${p.progress}%` }} /></div><span className="text-[11px] text-muted whitespace-nowrap">{p.progress} %</span></td>
             <td><span className={`chip text-xs ${STATUS_TONE[p.status]}`}>{meta?.phase_statuses?.[p.status] || p.status}</span></td>
             <td className="whitespace-nowrap">{perms.write && <>
               <label className="text-xs mr-2" title="Phase incluse dans la mission"><input type="checkbox" checked={p.enabled} onChange={() => toggle(p)} aria-label={`Activer ${p.code}`} /> active</label>

@@ -76,15 +76,15 @@
   {
    "path": "1-Administration/13_Données-Projet",
    "label": "13_Données-Projet",
-   "fonction": "Données du projet (dossier listé dans la note Gestion de l'agence). Les anciennes listes de contrôle y étaient rangées : leur pied de page porte encore ce chemin. Contenu exact à préciser par l'agence.",
-   "note": null,
+   "fonction": "Dossier provisoire, probablement appelé à disparaître (réponse de l'agence du 02/12/2026) : les données d'entrée (programme, PLU, réglementations, contexte existant) sont désormais rangées dans 2-Conception/01_Données d'entrée. Conservé tant que l'agence n'a pas confirmé sa suppression ; les anciennes listes de contrôle portent encore ce chemin.",
+   "note": "Ne plus y classer de nouvelles pièces : utiliser 2-Conception/01_Données d'entrée.",
    "gabarit_sous_dossier": null
   },
   {
    "path": "1-Administration/14_Classement",
    "label": "14_Classement",
-   "fonction": "Dossier listé dans la note Gestion de l'agence. Contenu à préciser par l'agence.",
-   "note": null,
+   "fonction": "Classeurs papier du projet : étiquettes, dos de classeurs, intercalaires et autres supports du classement physique (réponse de l'agence du 02/12/2026).",
+   "note": "Classer ici\n- les étiquettes et dos de classeurs,\n- les intercalaires,\n- les autres supports du classement papier.",
    "gabarit_sous_dossier": null
   },
   {
@@ -1058,6 +1058,11 @@
   {
    "objet": "Attestation de solidité ERP de 2015 (5-Réalisation/13_Fin Travaux/145-Attestations)",
    "etat": "Obsolète : à remplacer par le formulaire en vigueur",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "objet": "1-Administration/13_Données-Projet",
+   "etat": "Suppression probable : à confirmer par l'agence (données d'entrée déplacées dans 2-Conception/01_Données d'entrée)",
    "source": "Réponse de l'agence du 02/12/2026"
   }
  ]

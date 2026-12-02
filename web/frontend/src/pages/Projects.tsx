@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
-import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, toNum } from "../lib/format";
+import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, STATUS_PROJECT_TONE, toNum } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Progress, Select, Spinner, Tabs } from "../components/ui";
 import { DocumentsTable } from "./Documents";
 import { Comments } from "../components/Comments";
@@ -86,8 +86,8 @@ export function ProjectsList() {
             <tr key={p.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/projets/${p.id}`)}>
               <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#58675D" }} />{p.code}</td>
               <td>{p.name} {p.confidential && <Lock size={12} className="inline text-muted" />}</td><td className="text-muted">{clientName[p.client_id] || "—"}</td>
-              <td className="text-muted">{p.city || "—"}</td><td><span className="chip bg-sunken">{STATUS_PROJECT[p.status]}</span></td><td>{p.current_phase || "—"}</td>
-              <td><div className="flex items-center gap-2"><Progress value={p.progress} /><span className="text-xs text-muted w-9">{p.progress} %</span></div></td>
+              <td className="text-muted">{p.city || "—"}</td><td><span className={`chip ${STATUS_PROJECT_TONE[p.status] || "bg-sunken"}`}>{STATUS_PROJECT[p.status]}</span></td><td>{p.current_phase || "—"}</td>
+              <td><div className="flex items-center gap-2"><Progress value={p.progress} /><span className="text-xs text-muted w-10 whitespace-nowrap">{p.progress} %</span></div></td>
               <td className="text-right tabular-nums">{eur(p.budget_initial, 0)}</td></tr>))}</tbody>
         </table></div>
       )}
@@ -314,6 +314,9 @@ export function ProjectDetail() {
           <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
           {perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
         </>} />
+      {(p.status === "suspendu" || p.status === "abandonne") && <div className="mb-4" data-testid="project-situation"><Notice tone={p.status === "suspendu" ? "warn" : "danger"}>
+        {p.status === "suspendu" ? "Opération suspendue : elle reste comptée parmi les opérations actives (indicateur « dont suspendues ») ; changez son statut dans la fiche à la reprise."
+          : "Opération abandonnée : elle n'est plus comptée parmi les opérations actives ; toutes ses pièces et son historique sont conservés."}</Notice></div>}
       <div className="flex gap-1 border-b border-line mb-5 overflow-x-auto scrollbar-thin" role="tablist" aria-label="Rubriques de l'opération">
         {groups.map((g) => (
           <button key={g.id} role="tab" aria-selected={group.id === g.id} onClick={() => setTab(g.subs[0].id)}

@@ -25,8 +25,9 @@ DEFAULT_CATALOG = [
     {"code": "ESQ", "label": "Esquisse", "folder": "2-Conception/03_Livrables/02_ESQ", "default": True},
     {"code": "APS", "label": "Avant-projet sommaire", "folder": "2-Conception/03_Livrables/03_APS", "default": True},
     {"code": "APD", "label": "Avant-projet définitif", "folder": "2-Conception/03_Livrables/04_APD", "default": True},
-    {"code": "PC", "label": "Dossier de permis de construire", "folder": "2-Conception/03_Livrables/05_PCG", "default": True},
-    {"code": "PRO", "label": "Projet", "folder": "2-Conception/03_Livrables/06_PRO", "default": True},
+    # réponse de l'agence (02/12/2026) : le PRO s'appelle PCG (Plans de Conception Générale) ; le permis relève de 3-Autorisation
+    {"code": "PC", "label": "Dossier de permis de construire", "folder": "3-Autorisation", "default": True},
+    {"code": "PRO", "label": "Projet (PCG – Plans de Conception Générale)", "folder": "2-Conception/03_Livrables/05_PCG", "default": True},
     {"code": "DCE", "label": "Dossier de consultation des entreprises", "folder": "2-Conception/03_Livrables/07_DCE", "default": True},
     {"code": "ACT", "label": "Assistance aux contrats de travaux", "folder": "4-Economie - Appel Offres/06_Analyse", "default": True},
     {"code": "EXE", "label": "Études d'exécution", "folder": "5-Réalisation/06_EXE entreprises", "default": False},

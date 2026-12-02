@@ -25,7 +25,8 @@ router = APIRouter(prefix="/api/reports", tags=["rapports"])
 KINDS = {"devis": "Rapport d'analyse des devis", "urbanisme": "Rapport urbanistique et de faisabilité",
          "chantier": "Rapport de chantier", "compte_rendu": "Compte rendu de réunion", "financier": "Rapport financier",
          "synthese": "Synthèse de projet"}
-STATUS = {"etude": "Études", "consultation": "Consultation", "chantier": "Chantier", "reception": "Réception", "archive": "Archivé"}
+STATUS = {"etude": "Études", "consultation": "Consultation", "chantier": "Chantier", "reception": "Réception", "archive": "Archivé",
+          "suspendu": "Suspendu", "abandonne": "Abandonné"}
 
 
 def _d(v) -> str:

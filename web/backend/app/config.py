@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.8.0"
 ROOT_DIR = Path(__file__).resolve().parents[3]  # .../ARCHIPEL41
 
 
@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     @property
     def logs_dir(self) -> Path:
         return self.data_dir / "logs"
+
+    @property
+    def demo_environment(self) -> bool:
+        """Dossier de données de l'environnement de DÉMONSTRATION (marqueur posé par scripts/demo/demo_agence.py) :
+        aucune agence réelle ne peut y être créée."""
+        return (self.data_dir / ".archipel41-demo").is_file()
 
 
 def _ensure_secret(s: Settings) -> Settings:

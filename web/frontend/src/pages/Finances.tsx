@@ -150,10 +150,10 @@ function ProjectFinances({ projectId }: { projectId: string }) {
   };
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
         <Stat label="Budget initial" value={eur(d.budget_initial, 0)} />
         <Stat label="Budget actualisé" value={eur(d.budget_actualise, 0)} />
-        <Stat label="Engagé (marchés + TS)" value={eur(d.engage, 0)} hint={d.ecart_pct !== null ? `${d.ecart_pct > 0 ? "+" : ""}${d.ecart_pct} % vs budget` : undefined} />
+        <Stat label="Engagé (marchés + TS)" value={eur(d.engage, 0)} hint={d.ecart_pct !== null && d.engage > 0 ? `${d.ecart_pct > 0 ? "+" : ""}${d.ecart_pct} % vs budget` : d.engage > 0 ? undefined : "aucun marché signé"} />
         <Stat label="Facturé" value={eur(d.facture, 0)} hint={`dont situations ${eur(d.situations, 0)}`} />
         <Stat label="Payé" value={eur(d.paye, 0)} hint={`reste à payer ${eur(d.reste_a_payer, 0)}`} />
         <Stat label="Échéances dépassées" value={d.en_retard} tone="danger" />
@@ -166,7 +166,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
         <Card title="Budget, engagements et facturation par lot">{d.by_lot.length ? <LotBars lots={d.by_lot} /> : <Empty title="Aucun lot" />}</Card>
         <Card title="Détail par lot (HT)" pad={false}><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
           <thead><tr><th>Lot</th><th className="text-right">Budget</th><th className="text-right">Marché</th><th className="text-right">TS</th><th className="text-right">Facturé</th><th className="text-right">Écart</th></tr></thead>
-          <tbody>{d.by_lot.map((l: any) => <tr key={l.lot_id}><td>{l.code} {l.name}<div className="text-muted">{l.company || "non attribué"}</div></td><td className="text-right tabular-nums">{eur(l.budget, 0)}</td>
+          <tbody>{!d.by_lot.length && <tr><td colSpan={6} className="text-center text-muted py-6">Aucun lot défini pour cette opération.</td></tr>}{d.by_lot.map((l: any) => <tr key={l.lot_id}><td>{l.code} {l.name}<div className="text-muted">{l.company || "non attribué"}</div></td><td className="text-right tabular-nums">{eur(l.budget, 0)}</td>
             <td className="text-right tabular-nums">{eur(l.marche, 0)}</td><td className="text-right tabular-nums">{eur(l.travaux_supp, 0)}</td><td className="text-right tabular-nums">{eur(l.facture, 0)}</td>
             <td className={`text-right tabular-nums ${l.ecart > 0 ? "text-danger" : ""}`}>{eur(l.ecart, 0)}</td></tr>)}</tbody></table></div></Card>
       </div>}
