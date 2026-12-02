@@ -369,7 +369,7 @@ def build() -> G:
                 "Onglet <b>Classement</b> : dossier, statut (travail, validé, archivé), documents liés, nom conforme à la convention.",
                 "<b>Nouvelle version</b> plutôt que nouveau document : l'ancienne reste consultable et téléchargeable."),
            g.ul("La suggestion de classement cite la règle qui la justifie (par exemple R49 : l'ordre de service signé va dans 64_OS) ; <b>Classer ici</b> ou <b>Ignorer</b>.",
-                "Convention de nommage de l'agence : composantes séparées par « - », dates AAAA-MM-JJ, « MOA » pour la maîtrise d'ouvrage. Archipel41 la vérifie et propose un nom ; il ne renomme jamais tout seul.",
+                "Convention de nommage de l'agence : composantes séparées par « _ », dates AAMMJJ (261202), « MO » ou « MOA » selon l'usage. Archipel41 la vérifie et propose un nom ; il ne renomme jamais tout seul.",
                 "Un dossier propre au projet (un lot particulier, par exemple) se saisit librement : il apparaît dans l'arborescence du projet.",
                 "Dans l'application Windows, <b>Ouvrir avec l'application</b> ouvre une copie du document dans votre logiciel (ArchiCAD, AutoCAD, Excel…)."),
            [("80_documents_arborescence", "L'arborescence du projet et les documents importés."),

@@ -212,7 +212,7 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await page.waitForTimeout(1000);
   const osDoc = (await api(page, "GET", `/api/documents?project_id=${p.id}`)).data.find((d) => d.extension === "txt");
   check("Document classé dans 64_OS après acceptation", osDoc.folder === "5-Réalisation/05_Organisation chantier/64_OS");
-  check("Nom conforme appliqué (AAAA-MM-JJ, « - »)", osDoc.name === "2026-11-27-A41-XXX-PRJ-ordre de service signe.txt", osDoc.name);
+  check("Nom conforme appliqué (AAMMJJ, « _ »)", osDoc.name === "261127_A41_XXX_PRJ_ordre de service signe.txt", osDoc.name);
   check("Statut « Validé » et document lié enregistrés", osDoc.status === "valide" && osDoc.related_ids.length === 1);
   await tab(page, "Similaires");
   await page.waitForTimeout(1000);
@@ -247,7 +247,7 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await page.click("button[aria-label='Aide sur cet écran']");
   await page.waitForSelector("[role=dialog][aria-label^='Aide']");
   const help = await page.locator("[role=dialog][aria-label^='Aide']").textContent();
-  check("Aide contextuelle de l'écran Documents (conventions de l'agence rappelées)", help.includes("Documents") && help.includes("AAAA-MM-JJ") && help.includes("jamais écrasé"));
+  check("Aide contextuelle de l'écran Documents (conventions de l'agence rappelées)", help.includes("Documents") && help.includes("AAMMJJ") && help.includes("jamais écrasé"));
   await shot(page, "88_aide_contextuelle");
   const guide = await page.evaluate(async () => { const r = await fetch("/api/guides/guide-pratique", { headers: { Authorization: "Bearer " + localStorage.getItem("a41.token") } }); return { s: r.status, t: r.headers.get("content-type") }; });
   check("Guide pratique embarqué accessible depuis l'aide", guide.s === 200 && guide.t === "application/pdf");

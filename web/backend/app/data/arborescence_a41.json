@@ -1,11 +1,13 @@
 {
  "nom": "Arborescence projet ARCHIPEL 41",
- "version": "modèles v4 (27/11/2026)",
- "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence.",
+ "version": "modèles v5 (02/12/2026)",
+ "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires).",
  "conventions": {
-  "separateur": "-",
-  "date": "AAAA-MM-JJ",
-  "maitrise_ouvrage": "MOA"
+  "separateur": "_",
+  "date": "AAMMJJ",
+  "date_exemple": "261202",
+  "maitrise_ouvrage": "MOA ou MO (non imposé : usage le plus courant à l'agence)",
+  "versions": "La dernière version, unique, reste à la racine du dossier, sans date ni indice ; la précédente part dans le dossier d'archives de la zone. Rien n'est écrasé."
  },
  "dossiers": [
   {
@@ -46,7 +48,7 @@
   {
    "path": "6-Archivage phases",
    "label": "6-Archivage phases",
-   "fonction": "Archivage des dossiers en fin de phase.",
+   "fonction": "Archive de phase : fichiers de travail d'une phase du projet, une fois la phase terminée.",
    "note": null,
    "gabarit_sous_dossier": null
   },
@@ -68,6 +70,20 @@
    "path": "1-Administration/12_Comptes-rendus",
    "label": "12_Comptes-rendus",
    "fonction": "Ordres du jour et comptes rendus des réunions d'études (conception). Modèles CRR et ODJ à la racine.",
+   "note": null,
+   "gabarit_sous_dossier": null
+  },
+  {
+   "path": "1-Administration/13_Données-Projet",
+   "label": "13_Données-Projet",
+   "fonction": "Données du projet (dossier listé dans la note Gestion de l'agence). Les anciennes listes de contrôle y étaient rangées : leur pied de page porte encore ce chemin. Contenu exact à préciser par l'agence.",
+   "note": null,
+   "gabarit_sous_dossier": null
+  },
+  {
+   "path": "1-Administration/14_Classement",
+   "label": "14_Classement",
+   "fonction": "Dossier listé dans la note Gestion de l'agence. Contenu à préciser par l'agence.",
    "note": null,
    "gabarit_sous_dossier": null
   },
@@ -102,7 +118,7 @@
   {
    "path": "1-Administration/10_General/4_Archivage",
    "label": "4_Archivage",
-   "fonction": "Archivage administratif du projet.",
+   "fonction": "Archive administrative du projet.\nCe dossier conserve les versions précédentes sans encombrer la zone principale : la dernière version, unique, reste à la racine sans date ni indice.",
    "note": null,
    "gabarit_sous_dossier": null
   },
@@ -116,8 +132,8 @@
   {
    "path": "1-Administration/10_General/1_Contrat - Factures/Factures",
    "label": "Factures",
-   "fonction": "Factures liées à la mission.",
-   "note": "Classer ici\n- les factures émises par l'agence (honoraires),\n- les factures reçues.",
+   "fonction": "Factures envoyées par l'agence (dossier conservé, réponse de l'agence du 02/12/2026).",
+   "note": "Classer ici\n- les factures envoyées par l'agence.",
    "gabarit_sous_dossier": null
   },
   {
@@ -130,7 +146,7 @@
   {
    "path": "1-Administration/11_Correspondances/Courrier",
    "label": "Courrier",
-   "fonction": "Correspondance générale (rôle exact non défini).",
+   "fonction": "Copie des écrits, par interlocuteur et par type : courriers en LRAR et archivage des mails importants.",
    "note": null,
    "gabarit_sous_dossier": null
   },
@@ -363,7 +379,7 @@
    "label": "05_Diffusions",
    "fonction": "Traçabilité des envois de documents : un sous-dossier par diffusion.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-DESTINATAIRE-CONTENU"
+   "gabarit_sous_dossier": "AAMMJJ_DESTINATAIRE_CONTENU"
   },
   {
    "path": "2-Conception/02_Etudes/06_References",
@@ -375,14 +391,14 @@
   {
    "path": "2-Conception/02_Etudes/01_Pièces écrites/00_ARCHIVES",
    "label": "00_ARCHIVES",
-   "fonction": "Versions remplacées des pièces écrites.",
+   "fonction": "Archive en cours de travail : versions précédentes, notamment les versions des collaborateurs.\nCe dossier conserve les versions précédentes sans encombrer la zone principale : la dernière version, unique, reste à la racine sans date ni indice.",
    "note": null,
    "gabarit_sous_dossier": null
   },
   {
    "path": "2-Conception/02_Etudes/02_Pièces graphiques/00_ARCHIVES",
    "label": "00_ARCHIVES",
-   "fonction": "Versions remplacées des pièces graphiques.",
+   "fonction": "Archive en cours de travail : versions précédentes, notamment les versions des collaborateurs.\nCe dossier conserve les versions précédentes sans encombrer la zone principale : la dernière version, unique, reste à la racine sans date ni indice.",
    "note": null,
    "gabarit_sous_dossier": null
   },
@@ -536,7 +552,7 @@
   {
    "path": "2-Conception/02_Etudes/04_Presentations/Archives",
    "label": "Archives",
-   "fonction": "Présentations antérieures / remplacées.",
+   "fonction": "Archive en cours de travail : versions précédentes, notamment les versions des collaborateurs.\nCe dossier conserve les versions précédentes sans encombrer la zone principale : la dernière version, unique, reste à la racine sans date ni indice.",
    "note": null,
    "gabarit_sous_dossier": null
   },
@@ -545,62 +561,62 @@
    "label": "01_DIAG",
    "fonction": "Livrables de la phase de diagnostic.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/02_ESQ",
    "label": "02_ESQ",
    "fonction": "Livrables de l'esquisse.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/03_APS",
    "label": "03_APS",
    "fonction": "Livrables de l'APS.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/04_APD",
    "label": "04_APD",
    "fonction": "Livrables de l'APD.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/05_PCG",
    "label": "05_PCG",
-   "fonction": "Livrables d'une phase « PCG » (permis de construire ?).",
+   "fonction": "Livrables des Plans de Conception Générale (PCG) : c'est le nom de la phase PRO à l'agence.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/06_PRO",
    "label": "06_PRO",
-   "fonction": "Livrables du PRO (dossier optionnel).",
-   "note": "Dossier optionnel : à utiliser lorsque la mission comprend une phase PRO ; sinon, il peut être supprimé.\nClasser ici\n- les livrables du PRO, un sous-dossier par émission (AAAA-MM-JJ-PHASE-INDICE).",
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "fonction": "Non utilisé à l'agence : le PRO s'appelle PCG. Classer les livrables dans 05_PCG.",
+   "note": "Dossier conservé uniquement pour les documents qui y seraient déjà classés.\nClasser les livrables du PRO dans 05_PCG.",
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/07_DCE",
    "label": "07_DCE",
    "fonction": "Livrables du DCE.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "2-Conception/03_Livrables/08_DOE",
    "label": "08_DOE",
-   "fonction": "Livrables « DOE ».",
-   "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ-PHASE-INDICE"
+   "fonction": "DOE produits par l'agence, lorsque la mission en prévoit un.",
+   "note": "Classer ici\n- les DOE produits par l'agence.\nLes DOE des entreprises vont dans 5-Réalisation/13_Fin Travaux/141_DOE.",
+   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
    "path": "3-Autorisation/01_Pièces ecrites",
    "label": "01_Pièces ecrites",
    "fonction": "Pièces écrites du dossier de demande d'autorisation (formulaire CERFA, notices…).",
-   "note": null,
+   "note": "Attention : les numéros CERFA cités dans les listes de contrôle sont obsolètes. Vérifier le formulaire en vigueur avant tout dépôt.",
    "gabarit_sous_dossier": null
   },
   {
@@ -620,8 +636,8 @@
   {
    "path": "4-Economie - Appel Offres/02_CCAG-CCAP",
    "label": "02_CCAG-CCAP",
-   "fonction": "Clauses administratives (CCAG de référence, CCAP du projet).",
-   "note": null,
+   "fonction": "Clauses administratives : CCAG de référence, CCAP du projet (appelé aussi CCTC) et CCAP adaptés à certains lots. Le CCAP fixe l'ordre de priorité entre les pièces du marché.",
+   "note": "Classer ici\n- le CCAP du projet et les CCAP adaptés à certains lots ;\n- le guide pédagogique du CCTC / CCAP (document support).",
    "gabarit_sous_dossier": null
   },
   {
@@ -755,7 +771,7 @@
    "label": "10_Photos",
    "fonction": "Photos de chantier, une date par sous-dossier.",
    "note": null,
-   "gabarit_sous_dossier": "AAAA-MM-JJ"
+   "gabarit_sous_dossier": "AAMMJJ"
   },
   {
    "path": "5-Réalisation/11_Jalons",
@@ -992,8 +1008,57 @@
    "path": "5-Réalisation/13_Fin Travaux/145-Attestations",
    "label": "145-Attestations",
    "fonction": "Déclaration d'achèvement des travaux (DACT), attestations diverses.",
-   "note": "classer ici\n- Declaration d'achevement de travaux (DACT),\n- Attestations diverses.",
+   "note": "classer ici\n- Declaration d'achevement de travaux (DACT),\n- Attestations diverses.\nAttention : le modèle d'attestation de solidité ERP de 2015 est obsolète ; utiliser le formulaire en vigueur.",
    "gabarit_sous_dossier": null
+  }
+ ],
+ "sigles": [
+  {
+   "sigle": "PCG",
+   "sens": "Plans de Conception Générale : nom donné à l'agence à la phase PRO",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "sigle": "CCTC",
+   "sens": "Appelé plus communément CCAP à l'agence ; décliné en CCAP pour les adaptations à certains lots ; le CCAP fixe l'ordre de priorité entre les pièces du marché",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "sigle": "MAT",
+   "sens": "Matrice (courrier type), ex. « A41-MAT-Courrier »",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "sigle": "SHE",
+   "sens": "Santé, Hygiène et Environnement (variante de HSE)",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "sigle": "S1, N0, N1, N2…",
+   "sens": "Zones d'un grand bâtiment qui doit être zoné, notamment pour les plans (S1 sous-sol 1, N0 niveau 0…)",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "sigle": "VBI",
+   "sens": "Ancienne désignation d'entreprise ; préfixe historique, à conserver dans les archives",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "sigle": "LRAR",
+   "sens": "Lettre recommandée avec accusé de réception",
+   "source": "Usage courant"
+  }
+ ],
+ "a_mettre_a_jour": [
+  {
+   "objet": "Numéros CERFA cités dans les listes de contrôle (2-Conception/01_Données d'entrée/Check-list)",
+   "etat": "Obsolètes : à mettre à jour par l'agence",
+   "source": "Réponse de l'agence du 02/12/2026"
+  },
+  {
+   "objet": "Attestation de solidité ERP de 2015 (5-Réalisation/13_Fin Travaux/145-Attestations)",
+   "etat": "Obsolète : à remplacer par le formulaire en vigueur",
+   "source": "Réponse de l'agence du 02/12/2026"
   }
  ]
 }
