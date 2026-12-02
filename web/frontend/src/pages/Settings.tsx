@@ -1,6 +1,9 @@
-import { Settings as Cog, Plus, Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
+import { Plus, Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { MissionCatalogTab } from "./Mission";
+import { BillingSettingsTab, CostRatesTab } from "./Erp";
+import { canModule } from "../lib/app";
 import { api, conflictItems, download, dropConflict, flushOutbox, outboxItems } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
@@ -34,15 +37,6 @@ function AgencyTab() {
         {s.v && <Field label="Taux de TVA par défaut (devis sans taux)"><Select disabled={!perms.admin} value={String(s.v.default_vat)} onChange={(x) => s.setV({ ...s.v, default_vat: Number(x) })} options={["20", "10", "5.5"].map((x) => ({ value: x, label: `${x.replace(".", ",")} %` }))} /></Field>}
       </div>
       {perms.admin && <SaveBar onSave={async () => { try { await api.call("PUT", "/api/agency", a); if (s.v) await api.call("PUT", "/api/settings/agency", s.v); toast("Agence enregistrée."); refreshMe(); } catch (e) { toastError(e); } }} />}
-    </Card>
-  );
-}
-
-function UsersTab() {
-  return (
-    <Card title="Utilisateurs et autorisations">
-      <p className="text-sm">La gestion des comptes (création, rôles, autorisations par module et par projet, désactivation, suppression) et des invitations se fait désormais dans le module <b>Équipe</b>.</p>
-      <a className="btn-primary mt-3 inline-flex" href="#/equipe">Ouvrir la gestion de l'équipe</a>
     </Card>
   );
 }
@@ -143,6 +137,7 @@ function SyncTab() {
             <Field label="Intervalle (minutes)"><NumberInput integer min={1} value={f.interval_minutes} onChange={(v) => setF({ ...f, interval_minutes: v })} /></Field>
             <Field label="E-mail (compte serveur)"><input className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
             <Field label="Mot de passe (compte serveur)"><input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+            <Field label="Code de double authentification" hint="Seulement si ce compte est protégé par la double authentification."><input className="input" inputMode="numeric" value={f.totp || ""} onChange={(e) => setF({ ...f, totp: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} /></Field>
             <div className="sm:col-span-2"><AsyncButton onClick={async () => { try { const r = await api.call("POST", "/api/sync/configure", { ...f, interval_minutes: toNum(f.interval_minutes, "Intervalle") ?? 15 }); toast(r.message); st.reload(); } catch (e) { toastError(e); } }}>Raccorder ce poste</AsyncButton></div>
           </div>}
         </Card>
@@ -194,7 +189,7 @@ function BackupTab() {
         <p className="text-sm text-muted">L'archive ZIP contient toutes les données de l'agence (projets, devis, agenda, finances, paramètres, historique) et les fichiers des documents, avec un manifeste et des empreintes SHA-256 pour vérifier son intégrité. Les clés API restent chiffrées.</p>
         <table className="table mt-3"><thead><tr><th>Sauvegarde</th><th>Taille</th><th>Date</th><th /></tr></thead>
           <tbody>{(list.data || []).map((b) => <tr key={b.name}><td>{b.name}</td><td>{bytes(b.size)}</td><td>{new Date(b.created_at * 1000).toLocaleString("fr-FR")}</td>
-            <td><button className="btn-ghost p-1" onClick={() => download(`/api/backups/${b.name}`, b.name).catch(toastError)}><Download size={15} /></button></td></tr>)}</tbody></table>
+            <td><button aria-label="Télécharger" className="btn-ghost p-1" onClick={() => download(`/api/backups/${b.name}`, b.name).catch(toastError)}><Download size={15} /></button></td></tr>)}</tbody></table>
       </Card>
       <Card title="Restaurer une sauvegarde">
         <Notice tone="danger">La restauration <b>remplace</b> toutes les données actuelles de l'agence. Une sauvegarde de sécurité est créée automatiquement juste avant.</Notice>
@@ -209,15 +204,58 @@ function BackupTab() {
   );
 }
 
-function AuditTab() {
-  const { data, loading } = useApi<any[]>("/api/audit?limit=300");
-  if (loading && !data) return <Spinner />;
-  return <Card title="Journal d'audit" pad={false}><div className="overflow-x-auto max-h-[70vh] scrollbar-thin"><table className="table text-xs"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détail</th><th>IP</th></tr></thead>
-    <tbody>{(data || []).map((a, i) => <tr key={i}><td className="whitespace-nowrap">{dateTimeFr(a.at)}</td><td>{a.user}</td><td>{a.action}</td><td>{a.entity}</td><td className="max-w-md truncate">{a.summary}</td><td className="text-muted">{a.ip}</td></tr>)}</tbody></table></div></Card>;
+/** Préférences de notification : « actions seulement », types de notification. Les urgences restent toujours reçues. */
+function NotificationPrefsCard() {
+  const { toast, toastError } = useApp();
+  const { data, reload } = useApi<any>("/api/notifications/preferences");
+  const put = async (body: any) => { try { await api.call("PUT", "/api/notifications/preferences", body); reload(); toast("Préférences enregistrées."); } catch (e) { toastError(e); } };
+  return (
+    <Card title="Mes notifications">
+      {!data ? <Spinner /> : <div className="space-y-2 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" checked={data.only_actions} onChange={(e) => put({ only_actions: e.target.checked })} />
+          Ne recevoir que les notifications qui demandent une action (et les urgences)</label>
+        <div className="border-t border-line pt-2 space-y-1">{data.groups.map((g: any) => <label key={g.id} className="flex items-center gap-2">
+          <input type="checkbox" checked={g.enabled} onChange={(e) => put({ groups: { [g.id]: e.target.checked } })} />{g.label}</label>)}</div>
+        <p className="text-[11px] text-muted">{data.note}</p>
+      </div>}
+    </Card>
+  );
+}
+
+/** Réglages de coordination (administrateur) : libellés des statuts, catégories d'observation actives, délai des rappels. */
+function CoordinationTab() {
+  const { toast, toastError } = useApp();
+  const { data, reload } = useApi<any>("/api/coordination/labels");
+  const [v, setV] = useState<any>(null);
+  useEffect(() => { if (data) setV({ task_statuses: { ...data.task_statuses }, obs_kinds: { ...data.obs_kinds }, doc_statuses: { ...data.doc_statuses },
+    disabled: Object.keys(data.obs_kinds).filter((k) => !data.obs_kinds_enabled.includes(k)), reminder_days: data.reminder_days }); }, [data]);
+  if (!v) return <Spinner />;
+  const edit = (group: string) => <div className="grid sm:grid-cols-2 gap-2">{Object.entries(v[group]).map(([k, l]: any) => <label key={k} className="text-xs">
+    <span className="text-muted font-mono">{k}</span><input className="input mt-0.5" value={l} onChange={(e) => setV({ ...v, [group]: { ...v[group], [k]: e.target.value } })} /></label>)}</div>;
+  return (
+    <div className="grid lg:grid-cols-2 gap-6 mt-4">
+      <Card title="Statuts des tâches">{edit("task_statuses")}<p className="text-[11px] text-muted mt-2">Seul le libellé change : le fonctionnement (validation, blocage motivé…) reste identique.</p></Card>
+      <Card title="Statuts des documents">{edit("doc_statuses")}</Card>
+      <Card title="Catégories d'observation">
+        <div className="space-y-2">{Object.entries(v.obs_kinds).map(([k, l]: any) => <div key={k} className="flex items-center gap-2 text-xs">
+          <input type="checkbox" aria-label={`Activer ${l}`} disabled={k === "observation"} checked={!v.disabled.includes(k)} onChange={(e) => setV({ ...v, disabled: e.target.checked ? v.disabled.filter((x: string) => x !== k) : [...v.disabled, k] })} />
+          <input className="input" value={l} onChange={(e) => setV({ ...v, obs_kinds: { ...v.obs_kinds, [k]: e.target.value } })} aria-label={`Libellé ${k}`} /></div>)}</div>
+      </Card>
+      <Card title="Rappels">
+        <Field label="Prévenir des échéances (jours avant)"><input className="input w-24" type="number" min={0} max={30} value={v.reminder_days} onChange={(e) => setV({ ...v, reminder_days: e.target.value })} /></Field>
+        <p className="text-[11px] text-muted mt-2">Une notification regroupée par jour et par personne : retards, échéances proches, validations et réponses attendues.</p>
+      </Card>
+      <div className="lg:col-span-2"><AsyncButton onClick={async () => { try { await api.call("PUT", "/api/coordination/settings", { task_statuses: v.task_statuses, doc_statuses: v.doc_statuses,
+        obs_kinds: v.obs_kinds, obs_kinds_disabled: v.disabled, reminder_days: Number(v.reminder_days) }); toast("Réglages de coordination enregistrés."); reload(); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton></div>
+    </div>
+  );
 }
 
 function AccountTab() {
-  const { user, theme, toggleTheme, toast, toastError } = useApp();
+  const { user, theme, toggleTheme, toast, toastError, mode } = useApp();
+  const sessions = useApi<any[]>("/api/auth/sessions");
+  const me = useApi<any>("/api/auth/me");
+  const sessionIdle = me.data?.session_idle_minutes ?? 240;
   const [pw, setPw] = useState({ current_password: "", new_password: "", confirm: "" });
   return (
     <div className="grid lg:grid-cols-2 gap-6">
@@ -228,10 +266,63 @@ function AccountTab() {
           <Field label="Mot de passe actuel"><input className="input" type="password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
           <Field label="Nouveau mot de passe"><input className="input" type="password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
           <Field label="Confirmation"><input className="input" type="password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
-          <button className="btn-primary" onClick={async () => { if (pw.new_password !== pw.confirm) return toast("Les mots de passe ne correspondent pas.", "error"); try { await api.call("POST", "/api/auth/change-password", pw); toast("Mot de passe modifié."); setPw({ current_password: "", new_password: "", confirm: "" }); } catch (e) { toastError(e); } }}>Modifier</button>
+          <button className="btn-primary" onClick={async () => { if (pw.new_password !== pw.confirm) return toast("Les mots de passe ne correspondent pas.", "error"); try { await api.call("POST", "/api/auth/change-password", pw); toast("Mot de passe modifié : vos autres sessions ont été fermées."); setPw({ current_password: "", new_password: "", confirm: "" }); sessions.reload(); } catch (e) { toastError(e); } }}>Modifier</button>
         </div>
       </Card>
+      <NotificationPrefsCard />
+      {mode === "server" && <TwoFactorCard />}
+      <Card title="Mes sessions" pad={false} className="lg:col-span-2">
+        {!sessions.data ? <Spinner /> : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+            <thead><tr><th>Ouverte le</th><th>Dernière activité</th><th>Appareil</th><th>Adresse</th><th>État</th></tr></thead>
+            <tbody>{sessions.data.map((x: any) => <tr key={x.id}>
+              <td>{dateTimeFr(x.created_at)}</td><td>{dateTimeFr(x.last_seen_at)}</td><td className="max-w-[320px] truncate" title={x.user_agent || ""}>{x.user_agent || "—"}</td><td>{x.ip || "—"}</td>
+              <td>{x.current ? <span className="chip bg-ok/15 text-ok">Session en cours</span> : x.revoked_at ? <span className="chip bg-sunken text-muted">Fermée ({SESSION_REASON[x.revoked_reason] || x.revoked_reason})</span> : <span className="chip bg-info/15 text-info">Ouverte</span>}</td>
+            </tr>)}</tbody></table></div>)}
+        <div className="p-3 text-[11px] text-muted">Une session se ferme à la déconnexion, après {sessionIdle} minutes sans activité, au changement de mot de passe, ou sur décision d'un administrateur. Une session inconnue ? Changez votre mot de passe.</div>
+      </Card>
     </div>
+  );
+}
+
+const SESSION_REASON: Record<string, string> = { deconnexion: "déconnexion", inactivite: "inactivité", mot_de_passe_modifie: "mot de passe modifié", revoquee_par_admin: "par un administrateur",
+  compte_desactive: "compte désactivé", compte_supprime: "compte supprimé", mot_de_passe_reinitialise: "mot de passe réinitialisé", totp_reinitialise: "double authentification réinitialisée" };
+
+/** Double authentification (code à 6 chiffres d'une application d'authentification) — recommandée pour les administrateurs. */
+function TwoFactorCard() {
+  const { user, perms, toast, toastError, refreshMe } = useApp();
+  const [setup, setSetup] = useState<any>(null);
+  const [code, setCode] = useState("");
+  const [off, setOff] = useState({ password: "", code: "" });
+  const enabled = (user as any)?.totp_enabled;
+  return (
+    <Card title="Double authentification">
+      {enabled ? (
+        <div className="space-y-3 text-sm">
+          <div className="chip bg-ok/15 text-ok">Activée</div>
+          <p className="text-muted">Un code à 6 chiffres vous est demandé à chaque connexion sur le serveur.</p>
+          <div className="grid sm:grid-cols-2 gap-2">
+            <Field label="Mot de passe"><input className="input" type="password" value={off.password} onChange={(e) => setOff({ ...off, password: e.target.value })} /></Field>
+            <Field label="Code actuel"><input className="input" inputMode="numeric" value={off.code} onChange={(e) => setOff({ ...off, code: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) })} /></Field>
+          </div>
+          <button className="btn-secondary text-danger" onClick={async () => { try { await api.call("POST", "/api/auth/totp/disable", off); toast("Double authentification désactivée."); setOff({ password: "", code: "" }); refreshMe(); } catch (e) { toastError(e); } }}>Désactiver</button>
+        </div>
+      ) : setup ? (
+        <div className="space-y-3 text-sm">
+          <p>1. Dans votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP…), ajoutez un compte avec cette clé :</p>
+          <div className="font-mono text-base tracking-wider bg-sunken rounded-md px-3 py-2 break-all select-all">{setup.secret.match(/.{1,4}/g).join(" ")}</div>
+          <p className="text-xs text-muted break-all">Ou le lien de configuration : {setup.uri}</p>
+          <p>2. Saisissez le code affiché par l'application pour confirmer :</p>
+          <div className="flex gap-2"><input className="input w-40 text-center font-mono tracking-[0.3em]" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} aria-label="Code de confirmation" />
+            <button className="btn-primary" disabled={code.length !== 6} onClick={async () => { try { await api.call("POST", "/api/auth/totp/enable", { code }); toast("Double authentification activée."); setSetup(null); setCode(""); refreshMe(); } catch (e) { toastError(e); } }}>Activer</button></div>
+        </div>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <p className="text-muted">Protège votre compte par un code à 6 chiffres en plus du mot de passe.{perms.admin ? " Fortement recommandée pour les administrateurs." : ""}</p>
+          <button className="btn-primary" onClick={async () => { try { setSetup(await api.call("POST", "/api/auth/totp/setup")); } catch (e) { toastError(e); } }}>Configurer</button>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -248,7 +339,7 @@ function SystemTab() {
         <dt className="text-muted">LibreOffice (.doc)</dt><dd>{data.libreoffice ? <span className="text-ok">disponible</span> : <span className="text-muted">non installé – les fichiers Word 97-2003 (.doc) doivent être enregistrés en .docx</span>}</dd>
         <dt className="text-muted">IA</dt><dd>{data.ai.available ? `${data.ai.provider} – ${data.ai.model || ""}` : "Mode sans IA générative"}</dd>
         {data.data_dir && <><dt className="text-muted">Dossier des données</dt><dd className="break-all">{data.data_dir}</dd></>}
-        <dt className="text-muted">API</dt><dd><a className="text-sage" href="./api/docs" target="_blank" rel="noreferrer">Documentation interactive (OpenAPI)</a></dd>
+        <dt className="text-muted">API</dt><dd>Documentation interactive (OpenAPI) désactivée par défaut ; activable sur un serveur de développement par la variable <code>ARCHIPEL_API_DOCS=1</code> (voir la documentation technique).</dd>
       </dl>
     </Card>
   );
@@ -358,23 +449,40 @@ function CalendarTab() {
   return <div className="space-y-6">{perms.admin && <CalendarAdmin />}<CalendarAccounts /></div>;
 }
 
+/** Paramètres répartis (1.7) : « Mon compte » (menu personnel), Administration (agence, IA, sauvegardes, système) et
+ *  « Réglages des modules » (aussi atteints par l'icône ⚙ de chaque rubrique). Les écrans eux-mêmes sont inchangés. */
+const ACCOUNT = [{ id: "compte", label: "Mon compte et sécurité" }, { id: "agendas", label: "Agendas externes" }, { id: "sync", label: "Synchronisation du poste" }];
+const MODULES = [{ id: "missions", label: "Missions et phases", admin: true }, { id: "facturation", label: "Facturation", admin: true },
+  { id: "coordination", label: "Coordination", admin: true }, { id: "meteo", label: "Météo", admin: true }, { id: "urbanisme", label: "Urbanisme", admin: true },
+  { id: "couts", label: "Coûts horaires", module: "couts" }];
+const ADMIN_TABS = ["agence", "ia", "sauvegardes", "systeme", "modules"];
+const TITLES: Record<string, string> = { agence: "Agence", ia: "Intelligence artificielle", sauvegardes: "Sauvegardes", systeme: "Système", modules: "Réglages des modules" };
+
 export default function SettingsPage() {
   const { perms } = useApp();
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("onglet") || (perms.admin ? "agence" : "compte"));
-  const tabs = [
-    ...(perms.admin ? [{ id: "agence", label: "Agence" }] : []), { id: "utilisateurs", label: "Utilisateurs et permissions" },
-    ...(perms.admin ? [{ id: "ia", label: "Intelligence artificielle" }, { id: "meteo", label: "Météo" }, { id: "urbanisme", label: "Urbanisme" }] : []),
-    { id: "agendas", label: "Agendas externes" }, { id: "sync", label: "Synchronisation" }, ...(perms.admin ? [{ id: "sauvegardes", label: "Sauvegardes" }, { id: "journal", label: "Journal" }] : []),
-    { id: "compte", label: "Mon compte" }, { id: "systeme", label: "Système" },
-  ];
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const modules = MODULES.filter((m) => (!m.admin || perms.admin) && (!m.module || canModule(perms, m.module)));
+  let tab = params.get("onglet") || (perms.admin ? "agence" : "compte");
+  // anciens onglets devenus des doublons : ouverts à leur place définitive (aucune fonction retirée)
+  useEffect(() => {
+    if (tab === "journal") navigate("/historique", { replace: true });
+    else if (tab === "utilisateurs") navigate("/equipe", { replace: true });
+  }, [tab, navigate]);
+  if (!perms.admin && ADMIN_TABS.includes(tab) && tab !== "systeme" && !(tab === "modules" && modules.length)) tab = "compte";
+  if (tab === "modules") tab = modules[0]?.id || "compte";
+  const set = (t: string) => setParams({ onglet: t });
+  const isAccount = ACCOUNT.some((a) => a.id === tab) || (tab === "systeme" && !perms.admin);
+  const isModule = modules.some((m) => m.id === tab);
+  const title = isAccount ? "Mon compte" : isModule ? "Réglages des modules" : TITLES[tab] || "Paramètres";
   return (
     <div>
-      <PageHeader title="Paramètres" icon={<Cog size={22} />} />
-      <Tabs value={tab} onChange={setTab} tabs={tabs} />
-      {tab === "agence" && <AgencyTab />}{tab === "utilisateurs" && <UsersTab />}{tab === "ia" && <AITab />}
+      <PageHeader title={title} />
+      {isAccount && <Tabs value={tab} onChange={set} tabs={[...ACCOUNT, ...(!perms.admin ? [{ id: "systeme", label: "À propos" }] : [])]} />}
+      {isModule && modules.length > 1 && <Tabs value={tab} onChange={set} tabs={modules} />}
+      {tab === "agence" && <AgencyTab />}{tab === "ia" && <AITab />}
       {tab === "meteo" && <ServiceTab k="weather" />}{tab === "urbanisme" && <ServiceTab k="urbanisme" />}{tab === "sync" && <SyncTab />}{tab === "agendas" && <CalendarTab />}
-      {tab === "sauvegardes" && <BackupTab />}{tab === "journal" && <AuditTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}
+      {tab === "sauvegardes" && <BackupTab />}{tab === "compte" && <AccountTab />}{tab === "systeme" && <SystemTab />}{tab === "coordination" && <CoordinationTab />}{tab === "missions" && <MissionCatalogTab />}{tab === "facturation" && <BillingSettingsTab />}{tab === "couts" && <CostRatesTab />}
     </div>
   );
 }

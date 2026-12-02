@@ -112,7 +112,7 @@ def legifrance(q: str, user: User = Depends(require("read")), db: Session = Depe
     cfg = settings_store.get(db, user.agency_id, "urbanisme")
     lf = urb.Legifrance(cfg)
     if not lf.configured:
-        raise HTTPException(409, "Légifrance n'est pas configuré : renseignez vos identifiants PISTE dans Paramètres › Urbanisme.")
+        raise HTTPException(409, "Légifrance n'est pas configuré : renseignez vos identifiants PISTE dans Administration › Réglages des modules › Urbanisme.")
     try:
         return {"results": lf.search_code_urbanisme(q), "source": "Légifrance – API PISTE (DILA)"}
     except httpx.HTTPError as exc:

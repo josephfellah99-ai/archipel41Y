@@ -80,14 +80,14 @@ async function main() {
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Camille");
+  await page.waitForSelector("text=/Bon(jour|soir) Camille/");
   const p1 = (await api(page, "POST", "/api/projects", { code: "26-014", name: "Maison Martin", city: "Nantes", status: "chantier", description: "Extension bois de 45 m²." })).data;
   const p2 = (await api(page, "POST", "/api/projects", { code: "26-020", name: "Bureaux Erdre (confidentiel)", confidential: true })).data;
   await api(page, "POST", "/api/finance-entries", { project_id: p1.id, kind: "marche", label: "Marché GO", amount_ht: 34783, vat_rate: 20, entry_date: "2026-11-02", status: "valide" });
 
   // ---------------------------------------------------------- Équipe : collaborateur avec autorisations fines
   await go(page, "/equipe");
-  check("Navigation : 12 entrées dont Équipe, Chantiers, Terrain, Historique", (await page.locator("aside nav >> text=Chantiers").count()) > 0 && (await page.locator("aside nav >> text=Historique et activité").count()) > 0);
+  check("Navigation : rubriques Projets, Équipe et Administration ; sous-pages dans la page (Collaborateurs, Temps, Charge)", (await page.locator("aside nav >> text=Projets").count()) > 0 && (await page.locator("aside nav >> text=Administration").count()) > 0 && (await page.locator("[data-subnav] >> text=Charge et absences").count()) > 0);
   await page.click("button.btn-primary:has-text('Collaborateur')");
   let dlg = page.locator("[role=dialog]");
   await field(dlg, "Nom complet").fill("Léa Petit");
@@ -135,8 +135,19 @@ async function main() {
   await page.click("button[role=tab]:has-text('Collaborateur')");
   await page.fill("input[type=password]", "LeaPetit#2026");
   await page.click("form button.btn-primary");
-  await page.waitForSelector("text=Bonjour Léa");
-  check("Collaborateur : « Finances » absent de la navigation", (await page.locator("aside nav >> text=Finances").count()) === 0);
+  // 1.7 : mot de passe fixé par l'administratrice → la collaboratrice choisit le sien avant d'accéder à l'application
+  await page.waitForSelector("text=Choisissez votre mot de passe");
+  r = await api(page, "GET", "/api/projects");
+  check("Mot de passe fixé par l'administrateur : changement exigé, le serveur refuse les autres requêtes", r.status === 403 && r.data?.detail?.code === "mot_de_passe_a_changer", String(r.status));
+  await field(page, "Mot de passe reçu").fill("LeaPetit#2026");
+  await field(page, "Nouveau mot de passe").fill("LeaPersonnel#2026");
+  await field(page, "Confirmation").fill("LeaPersonnel#2026");
+  await page.click("button:has-text('Enregistrer et continuer')");
+  await page.waitForSelector("text=/Bon(jour|soir) Léa/");
+  await page.waitForSelector("aside nav");
+  check("Collaborateur : ni Administration ni Honoraires dans la navigation", (await page.locator("aside nav >> text=Administration").count()) === 0 && !(await page.locator("aside nav a").allInnerTexts()).includes("Honoraires"));
+  await go(page, "/pilotage-economique");
+  check("Collaborateur : Gestion sans l'onglet Honoraires (droit fin)", (await page.locator("[data-subnav] >> text=Honoraires").count()) === 0 && (await page.locator("[data-subnav] >> text=Rentabilité").count()) > 0);
   r = await api(page, "GET", "/api/finance-entries");
   check("Collaborateur : finances refusées par le serveur (pas seulement masquées)", r.status === 403, String(r.status));
   r = await api(page, "POST", "/api/events", { title: "Test", start: "2027-01-11T08:00:00Z", end: "2027-01-11T09:00:00Z" });
@@ -174,7 +185,7 @@ async function main() {
 
   // ---------------------------------------------------------- Administratrice : notifications, révocation
   await loginAs(page, "Administrateur", "camille@atelier-acces.fr", PASSWORD);
-  await page.waitForSelector("text=Bonjour Camille");
+  await page.waitForSelector("text=/Bon(jour|soir) Camille/");
   await page.click("button[aria-label^='Notifications']");
   await page.waitForSelector("text=vous a mentionné");
   check("Notifications : mention par Léa reçue", true);

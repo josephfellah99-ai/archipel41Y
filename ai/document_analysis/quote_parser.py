@@ -79,6 +79,9 @@ def _f(v) -> float | None:
 STATUS_PATTERNS = [
     ("exclu", re.compile(r"\b(non[\s-]compris|non[\s-]inclus|exclu(e|s|es)?|hors[\s-](lot|marche|prestation|offre)|"
                          r"a la charge (du|de la|des) (maitre d'ouvrage|client|moa|autres? lots?)|non chiffre|sans objet)\b")),
+    # prestation comprise dans un autre poste de l'offre (ni exclue, ni absente : pas de montant propre)
+    ("compris_ailleurs", re.compile(r"\b(compris|inclus|integre)e?s?\s+(dans|au|a|en)\s+(le\s+|la\s+)?(poste|article|prix|ligne)\b|"
+                                    r"\bvoir\s+(poste|article|ligne)\b")),
     ("variante", re.compile(r"\bvariantes?\b")),
     ("optionnel", re.compile(r"\b(en option|option(nel(le)?)?|facultati(f|ve)|plus[\s-]value optionnelle)\b")),
     ("a_verifier", re.compile(r"\b(p\.?m\.?|pour memoire|a definir|a preciser|sur devis|selon besoin)\b")),
@@ -152,7 +155,9 @@ def parse_header(text: str, q: ParsedQuote) -> None:
     if m:
         digits = re.sub(r"\D", "", m.group(1))
         q.siret = digits if len(digits) == 14 else None
-    m = re.search(r"devis\s*(?:n[°o.]|num[ée]ro|r[ée]f(?:[ée]rence)?\.?)\s*:?\s*([A-Z0-9][\w\-/.]*\d[\w\-/.]*)", text, re.I)
+    # référence de la pièce : devis, et aussi facture, avoir, situation ou bon de commande (pièces orientées vers les finances)
+    m = re.search(r"(?:devis|facture|avoir|situation(?:\s+de\s+travaux)?|bon\s+de\s+commande)\s*(?:n[°o.]|num[ée]ro|r[ée]f(?:[ée]rence)?\.?)\s*:?\s*"
+                  r"([A-Z0-9][\w\-/.]*\d[\w\-/.]*)", text, re.I)
     if m:
         q.reference = m.group(1).rstrip(".")
     q.quote_date = _date_from_text(text)

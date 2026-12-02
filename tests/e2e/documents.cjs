@@ -111,7 +111,7 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await inputs.nth(5).fill(PASSWORD);
   await inputs.nth(6).fill(PASSWORD);
   await page.click("button:has-text(\"Créer l'agence et me connecter\")");
-  await page.waitForSelector("text=Bonjour Joseph");
+  await page.waitForSelector("text=/Bon(jour|soir) Joseph/");
   const p = (await api(page, "POST", "/api/projects", { code: "26-052", name: "Concession – DCE (démo)" })).data;
   await page.evaluate((id) => localStorage.setItem("a41.project", id), p.id);
   await page.goto(BASE + "#/documents"); await page.reload();
@@ -212,7 +212,7 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await page.waitForTimeout(1000);
   const osDoc = (await api(page, "GET", `/api/documents?project_id=${p.id}`)).data.find((d) => d.extension === "txt");
   check("Document classé dans 64_OS après acceptation", osDoc.folder === "5-Réalisation/05_Organisation chantier/64_OS");
-  check("Nom conforme appliqué (AAAA-MM-JJ, « - »)", osDoc.name === "2026-11-27-A41-XXX-PRJ-ordre de service signe.txt", osDoc.name);
+  check("Nom conforme appliqué (AAMMJJ, « _ »)", osDoc.name === "261127_A41_XXX_PRJ_ordre de service signe.txt", osDoc.name);
   check("Statut « Validé » et document lié enregistrés", osDoc.status === "valide" && osDoc.related_ids.length === 1);
   await tab(page, "Similaires");
   await page.waitForTimeout(1000);
@@ -232,7 +232,8 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await shot(page, "87_arborescence_64_OS");
   await page.locator("button:has-text('Non classés')").click();
   await page.waitForTimeout(800);
-  check("Filtre « Non classés »", (await page.locator("tbody tr").count()) === 6);
+  const nc = await page.locator("tbody tr").count();
+  check("Filtre « Non classés »", nc === 6, `${nc} ligne(s)`);
   await openDoc(page, "Tableau des lots.xlsx");
   await tab(page, "Classement");
   await dialog(page).locator("label:has-text('… ou dossier propre au projet') input").fill("5-Réalisation/06_EXE entreprises/71_Lots/Lot 03 - Charpente");
@@ -246,7 +247,7 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   await page.click("button[aria-label='Aide sur cet écran']");
   await page.waitForSelector("[role=dialog][aria-label^='Aide']");
   const help = await page.locator("[role=dialog][aria-label^='Aide']").textContent();
-  check("Aide contextuelle de l'écran Documents (conventions de l'agence rappelées)", help.includes("Documents") && help.includes("AAAA-MM-JJ") && help.includes("jamais écrasé"));
+  check("Aide contextuelle de l'écran Documents (conventions de l'agence rappelées)", help.includes("Documents") && help.includes("AAMMJJ") && help.includes("jamais écrasé"));
   await shot(page, "88_aide_contextuelle");
   const guide = await page.evaluate(async () => { const r = await fetch("/api/guides/guide-pratique", { headers: { Authorization: "Bearer " + localStorage.getItem("a41.token") } }); return { s: r.status, t: r.headers.get("content-type") }; });
   check("Guide pratique embarqué accessible depuis l'aide", guide.s === 200 && guide.t === "application/pdf");

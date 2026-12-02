@@ -5,6 +5,8 @@ import { useApp } from "../lib/app";
 import { ErrorBox, Field, Notice } from "../components/ui";
 import logo from "../logo.svg";
 
+declare const __APP_VERSION__: string;
+
 function Shell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle: string }) {
   return (
     <div className="min-h-full grid lg:grid-cols-2">
@@ -17,7 +19,7 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
           <p className="text-3xl font-light leading-snug max-w-md">L'assistant numérique des agences d'architecture.</p>
           <p className="mt-4 text-white/70 max-w-md text-sm dark:text-bg/70">Projets, chantiers, devis, urbanisme, planning, finances et documents – réunis, analysés et sécurisés.</p>
         </div>
-        <p className="text-xs text-white/50 dark:text-bg/60">Version 1.1 · Données hébergées par votre agence</p>
+        <p className="text-xs text-white/50 dark:text-bg/60">Version {__APP_VERSION__} · Données hébergées par votre agence</p>
       </div>
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md">
@@ -38,6 +40,8 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
   const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).get("invitation") ? "invite" : "collaborateur"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [needTotp, setNeedTotp] = useState(false);
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("invitation") || "");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,10 +55,11 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
         const r = await api.call("POST", "/api/guest/redeem", { code });
         await login(r.token);
       } else {
-        const r = await api.call("POST", "/api/auth/login", { email, password, mode });
+        const r = await api.call("POST", "/api/auth/login", { email, password, mode, ...(needTotp ? { totp } : {}) });
         await login(r.token);
       }
     } catch (e: any) {
+      if (e?.data?.detail?.code === "totp_requis") { setNeedTotp(true); setErr(null); return; }
       setErr(e.message);
     } finally {
       setBusy(false);
@@ -93,6 +98,9 @@ function Login({ hasDemo, onSetup }: { hasDemo: boolean; onSetup?: () => void })
           <>
             <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             <Field label="Mot de passe"><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+            {needTotp && <Field label="Code de double authentification" hint="Code à 6 chiffres affiché par votre application d'authentification.">
+              <input className="input text-center tracking-[0.3em] font-mono text-lg" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={7}
+                value={totp} onChange={(e) => setTotp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} aria-label="Code de double authentification" /></Field>}
             <ErrorBox error={err} />
             <button className="btn-primary w-full" disabled={busy}>{busy ? "Connexion…" : mode === "admin" ? "Se connecter (administration)" : "Se connecter"}</button>
             {onSetup && <button type="button" className="btn-secondary w-full" onClick={onSetup}>Créer mon agence réelle</button>}
@@ -176,6 +184,36 @@ function Setup({ onDone }: { onDone: () => void }) {
         </form>
       )}
     </Shell>
+  );
+}
+
+/** Mot de passe fixé par un administrateur (création ou réinitialisation) : la personne choisit le sien avant d'accéder
+ *  à l'application. Le serveur refuse de toute façon les autres requêtes tant que ce n'est pas fait. */
+export function ForcePasswordChange() {
+  const { user, refreshMe, logout } = useApp();
+  const [f, setF] = useState({ current_password: "", new_password: "", confirm: "" });
+  const [err, setErr] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (f.new_password !== f.confirm) return setErr(new Error("Les deux saisies du nouveau mot de passe sont différentes."));
+    setBusy(true); setErr(null);
+    try { await api.call("POST", "/api/auth/change-password", { current_password: f.current_password, new_password: f.new_password }); await refreshMe(); }
+    catch (x) { setErr(x); } finally { setBusy(false); }
+  };
+  return (
+    <div className="min-h-full flex items-center justify-center p-6">
+      <form onSubmit={submit} className="card w-full max-w-md p-7 space-y-4">
+        <img src={logo} alt="" className="h-9 w-9" />
+        <div><h1 className="text-2xl font-semibold tracking-tight">Choisissez votre mot de passe</h1>
+          <p className="text-sm text-muted mt-1">Bonjour {user?.full_name}. Votre mot de passe a été fixé par un administrateur : remplacez-le par un mot de passe que vous seul connaissez.</p></div>
+        <ErrorBox error={err} />
+        <Field label="Mot de passe reçu"><input className="input" type="password" autoComplete="current-password" required value={f.current_password} onChange={(e) => setF({ ...f, current_password: e.target.value })} /></Field>
+        <Field label="Nouveau mot de passe" hint="10 caractères au moins, mêlant trois types parmi : minuscules, majuscules, chiffres, caractères spéciaux."><input className="input" type="password" autoComplete="new-password" required value={f.new_password} onChange={(e) => setF({ ...f, new_password: e.target.value })} /></Field>
+        <Field label="Confirmation"><input className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} /></Field>
+        <div className="flex gap-2 pt-1"><button className="btn-primary flex-1" disabled={busy}>Enregistrer et continuer</button><button type="button" className="btn-secondary" onClick={logout}>Se déconnecter</button></div>
+      </form>
+    </div>
   );
 }
 

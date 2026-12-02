@@ -1,15 +1,69 @@
-import { X, Loader2, Inbox } from "lucide-react";
+import { X, Loader2, Inbox, ChevronRight, Settings2 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { parseNum } from "../lib/format";
+import { canModule, useApp } from "../lib/app";
+import { MODULE_SETTINGS, locate, visibleSections } from "../lib/nav";
 
-export function PageHeader({ title, subtitle, actions, icon }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
+/** En-tête de page : fil d'Ariane, titre, action(s) principale(s), réglages du module (⚙), puis les sous-pages de la
+ *  rubrique en onglets. Fil d'Ariane et onglets sont déduits de l'adresse (lib/nav.ts) : aucune page ne les déclare. */
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
+  const { perms } = useApp();
+  const loc = useLocation();
+  const { section, sub, detail } = locate(loc.pathname, loc.search, perms);
+  const subs = section ? visibleSections(perms).find((s) => s.id === section.id)?.subs || [] : [];
+  const settings = section ? (MODULE_SETTINGS[section.id] || []).filter((m) => (!m.admin || perms.admin) && (!m.module || canModule(perms, m.module))) : [];
+  const crumbs: { label: string; to?: string }[] = [];
+  if (section) {
+    crumbs.push({ label: section.label, to: subs[0]?.to });
+    if (sub && (subs.length > 1 || detail)) crumbs.push({ label: sub.label, to: detail ? sub.to : undefined });
+  }
+  if (detail || !section) crumbs.push({ label: title });
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 text-forest">{icon}<h1 className="text-2xl font-semibold tracking-tight text-ink truncate">{title}</h1></div>
-        {subtitle && <div className="text-sm text-muted mt-1">{subtitle}</div>}
+    <div className="mb-6">
+      {crumbs.length > 1 && (
+        <nav aria-label="Fil d'Ariane" className="text-[13px] text-muted mb-2 flex items-center gap-1 flex-wrap">
+          {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight size={13} aria-hidden="true" />}
+            {c.to && i < crumbs.length - 1 ? <Link to={c.to} className="hover:text-ink">{c.label}</Link> : <span className={i === crumbs.length - 1 ? "text-ink" : ""}>{c.label}</span>}</Fragment>)}
+        </nav>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink truncate">{title}</h1>
+          {subtitle && <div className="text-sm text-muted mt-1 max-w-3xl">{subtitle}</div>}
+        </div>
+        {(actions || settings.length > 0) && <div className="flex flex-wrap items-center gap-2">
+          {settings.length > 0 && <SettingsMenu items={settings} />}
+          {actions}
+        </div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {!detail && subs.length > 1 && (
+        <nav aria-label={`Sous-pages : ${section!.label}`} data-subnav className="flex gap-1 border-b border-line mt-5 overflow-x-auto scrollbar-thin">
+          {subs.map((x) => (
+            <NavLink key={x.to} to={x.to} end aria-current={x === sub ? "page" : undefined}
+              className={() => `px-3 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition ${x === sub ? "border-forest text-forest font-medium" : "border-transparent text-muted hover:text-ink"}`}>{x.label}</NavLink>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+/** Réglages du module courant : les mêmes écrans que dans Paramètres, atteints depuis l'endroit où ils servent. */
+function SettingsMenu({ items }: { items: { label: string; tab: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  return (
+    <div className="relative" ref={ref}>
+      <button className="btn-ghost h-9 w-9 p-0" aria-label="Réglages du module" title="Réglages du module" aria-expanded={open} onClick={() => setOpen(!open)}><Settings2 size={17} /></button>
+      {open && <div className="absolute right-0 top-10 z-30 w-56 card p-1.5 shadow-soft" role="menu">
+        {items.map((m) => <Link key={m.tab} role="menuitem" to={`/parametres?onglet=${m.tab}`} className="block rounded-md px-3 py-2 text-sm hover:bg-sunken" onClick={() => setOpen(false)}>{m.label}</Link>)}
+      </div>}
     </div>
   );
 }
@@ -173,21 +227,24 @@ export function Modal({ open, onClose, title, children, footer, wide = false, di
 }
 
 export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: ReactNode }[]; value: string; onChange: (id: string) => void }) {
+  // onglets INTERNES à une page : contrôle segmenté, plus discret que les sous-pages de la rubrique (soulignées)
   return (
-    <div className="flex gap-1 border-b border-line mb-5 overflow-x-auto scrollbar-thin" role="tablist">
-      {tabs.map((t) => (
-        <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-          className={`px-3.5 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition ${value === t.id ? "border-forest text-forest font-medium" : "border-transparent text-muted hover:text-ink"}`}>
-          {t.label}
-        </button>
-      ))}
+    <div className="mb-5 overflow-x-auto scrollbar-thin">
+      <div className="inline-flex gap-0.5 rounded-lg bg-sunken p-0.5" role="tablist">
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+            className={`px-3 py-1.5 text-[13px] rounded-md whitespace-nowrap transition ${value === t.id ? "bg-surface text-ink font-medium shadow-sm" : "text-muted hover:text-ink"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
 
-export function Progress({ value, tone = "forest" }: { value: number; tone?: string }) {
+export function Progress({ value, tone = "forest", label = "Avancement" }: { value: number; tone?: string; label?: string }) {
   return (
-    <div className="h-1.5 rounded-full bg-sunken overflow-hidden" aria-valuenow={value} role="progressbar">
+    <div className="h-1.5 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full bg-${tone} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
@@ -252,7 +309,8 @@ export function Select({ value, onChange, options, placeholder, className = "", 
   value: string | null | undefined; onChange: (v: string) => void; options: { value: string; label: string; disabled?: boolean }[]; placeholder?: string; className?: string; [k: string]: any;
 }) {
   return (
-    <select className={`input ${className}`} value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...rest}>
+    <select className={`input ${className}`} value={value ?? ""} onChange={(e) => onChange(e.target.value)}
+      aria-label={rest["aria-label"] ?? (rest.id || rest["aria-labelledby"] ? undefined : placeholder)} {...rest}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
     </select>

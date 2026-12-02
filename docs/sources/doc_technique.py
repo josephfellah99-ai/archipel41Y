@@ -45,7 +45,7 @@ def build() -> Doc:
 ├── web/backend/app/          API FastAPI : main.py, config.py, db.py, models.py, schemas.py, security.py, crud.py
 │   ├── routers/              auth, documents, quotes, agenda, planning, urbanisme, assistant, insights, reports, system, entities
 │   └── services/             ai, documents, storage, settings_store, crypto, weather, urbanisme, exports, backup, sync
-├── web/frontend/src/         React + TypeScript : lib/ (api.ts local-first, app.tsx), components/, pages/ (11 modules + paramètres)
+├── web/frontend/src/         React + TypeScript : lib/ (api.ts local-first, app.tsx), components/, pages/ ; lib/nav.ts = arborescence unique de la navigation (1.7)
 ├── ai/document_analysis/     extract.py (PDF/OCR/XLSX/XLS/CSV/DOCX/DOC/ZIP), numbers.py, quote_parser.py, calc.py, comparator.py, specs.py
 ├── ai/rag/engine.py          découpage, embeddings locaux, recherche hybride
 ├── ai/llm/providers.py       fournisseurs d'IA ;  ai/prompts/  consignes versionnées
@@ -73,7 +73,7 @@ def build() -> Doc:
     ], [24, 76])
 
     d.part("API REST")
-    d.p("L'API est documentée automatiquement (OpenAPI) : <code>/api/docs</code> (Swagger) et <code>/api/redoc</code>. Authentification par jeton JWT (HS256, 12 h) "
+    d.p("La documentation OpenAPI (<code>/api/docs</code>, <code>/api/redoc</code>, <code>/api/openapi.json</code>) n'est plus publique depuis l'audit 1.6 : elle n'est servie que si <code>ARCHIPEL_API_DOCS=1</code> (serveur de développement). Authentification par jeton JWT (HS256, 12 h) "
         "dans l'en-tête <code>Authorization: Bearer</code>. Principales routes :")
     d.table(["Route", "Rôle"], [
         ["POST /api/setup · POST /api/auth/login · GET /api/auth/me", "Configuration initiale, connexion, profil et permissions"],
@@ -118,11 +118,17 @@ def build() -> Doc:
          "PULL : curseur sur <code>change_log.seq</code> ; les lignes en conflit ouvert ne sont jamais écrasées.",
          "Fichiers : transfert séparé, vérification SHA-256. Index RAG reconstruit localement.",
          "Raccordement : l'agence locale adopte l'identifiant de l'agence serveur ; comptes de même e-mail fusionnés.",
+         "Depuis la 1.6 : /api/sync/pull et /push réservés aux administrateurs ; factures et avoirs émis, contrats et avenants signés (et leurs lignes) figés face à la synchronisation — seules les transitions de statut prévues sont acceptées.",
          "Navigateur : cache IndexedDB des lectures, file d'attente des écritures (rejeu idempotent par X-Client-Id), conflits 409 présentés à l'utilisateur.")
 
     d.part("Sécurité")
     d.table(["Exigence", "Mise en œuvre"], [
-        ["Authentification", "Mots de passe PBKDF2-SHA256 (390 000 itérations, sel aléatoire), politique (10 caractères, 3 types), blocage 5 min après 5 échecs, JWT signé lié à l'agence"],
+        ["Authentification", "Mots de passe PBKDF2-SHA256 (390 000 itérations, sel aléatoire), politique (10 caractères, 3 types), blocage 5 min après 5 échecs, JWT signé lié à l'agence et à une session"],
+        ["Sessions", "Table user_sessions (aucun jeton stocké) : révocation à la déconnexion, au changement de mot de passe (autres sessions), à la désactivation, par l'administrateur ; "
+         "fermeture après 240 min d'inactivité (ARCHIPEL_SESSION_IDLE_MINUTES) ; postes synchronisés : sessions d'appareil (30 jours, 14 jours d'inactivité)"],
+        ["Double authentification", "TOTP RFC 6238 (services/totp.py, sans dépendance), secret chiffré (Fernet), anti-rejeu, jamais exporté (ni API, ni synchronisation) ; serveur central uniquement ; "
+         "réinitialisation par un administrateur ou par reset_admin_password.py --desactiver-double-authentification"],
+        ["Liens directs", "Le jeton de session n'est jamais accepté dans une adresse ; images et aperçus par jeton « média » de 15 min, lecture seule (GET), lié à la session"],
         ["Rôles et autorisations", "administrateur / gestionnaire / collaborateur / lecteur ; autorisations fines par module (aucun, lecture, modification, gestion) et par projet, vérifiées côté serveur à chaque requête (règles URL → module) ; invités par code (jeton distinct, accepté uniquement par /api/guest/*, codes HMAC-SHA256)"],
         ["Isolation", "Filtrage systématique par agence ; projets confidentiels limités à l'équipe"],
         ["Documents", "Liste blanche d'extensions, contrôle de signature PDF, refus des exécutables, noms d'origine conservés (accents compris) hors caractères interdits par Windows, stockage par empreinte hors racine web, téléchargement avec CSP sandbox ; aperçus Word et DXF construits à partir de texte échappé ; annotations stockées à part (original jamais modifié) ; ouverture dans le logiciel métier : copie temporaire, formats exécutables refusés"],
@@ -131,7 +137,10 @@ def build() -> Doc:
         ["IA", "Envoi externe désactivable ; contenus confidentiels exclus sauf autorisation explicite ; modèles locaux non considérés comme externes"],
         ["En-têtes", "nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, CSP, HSTS en HTTPS, Cache-Control no-store sur l'API"],
         ["Traçabilité", "Journal d'audit chaîné (SHA-256) et protégé par déclencheurs, contrôle d'intégrité, historique champ par champ, connexions avec appareil, erreurs référencées E-XXXXXX ; secrets masqués dans les journaux"],
-        ["Sauvegardes", "Archives avec manifeste et SHA-256, sauvegarde de sécurité avant restauration"],
+        ["Sauvegardes", "Archives avec manifeste et SHA-256, sauvegarde de sécurité avant restauration ; sauvegarde automatique de la base avant toute migration "
+         "(SQLite : copie cohérente ; PostgreSQL : pg_dump, mot de passe par variable d'environnement) ; journal de la sauvegarde vérifié puis re-scellé à la restauration"],
+        ["Documents (cycle de vie)", "Suppression logique (corbeille, restauration) ; suppression définitive : administrateur, motif, confirmation, contenu effacé sauf s'il sert un autre document, "
+         "fiche et historique conservés, pièces contractuelles et financières protégées ; téléchargements et exports journalisés"],
     ], [20, 80])
 
     d.part("Évolutions de la version 1.2")
@@ -148,6 +157,129 @@ def build() -> Doc:
     ], [6, 26, 68])
     d.p("Migration <b>0004</b> (non publiée avant la 1.2) : colonnes d'agenda externe, <code>documents.folder</code>, table <code>document_annotations</code>. "
         "Vérifiée : montée, comparaison automatique modèle / base sans écart, descente vers 0003 puis remontée.")
+
+    d.part("Évolutions de la version 1.3 — audit global")
+    d.p("Audit complet de l'application (architecture, données, API, sécurité, documents, devis, finances, historique, sauvegardes). "
+        "Chaque défaut a été reproduit par un test avant correction ; la correction est vérifiée par ce même test.")
+    d.table(["Domaine", "Défaut reproduit", "Correction", "Vérification"], [
+        ["Sécurité", "Session encore valide après déconnexion ; ancien jeton valide après changement de mot de passe ; aucune expiration d'inactivité ; aucune révocation",
+         "Table user_sessions, contrôle à chaque requête (security._check_session), révocations, inactivité", "test_audit_securite.py (8 tests)"],
+        ["Sécurité", "Jeton de session de 12 h placé dans l'adresse des images", "Jetons « média » courts en lecture seule (POST /api/auth/media-token)", "test_audit_securite.py, audit.cjs"],
+        ["Sécurité", "Fichier synchronisé d'un projet confidentiel servi hors équipe", "Contrôle d'accès au projet dans /api/sync/files", "test_audit_securite.py"],
+        ["Métier", "Une facture importée au comparateur devenait un devis comparable", "ai/document_analysis/doc_kind.py (12 natures, indices restitués, validation humaine si ambigu) ; "
+         "import : orientation vers les finances ; comparaison limitée aux offres confirmées", "test_audit_pieces.py, audit.cjs"],
+        ["Traçabilité", "Une comparaison ne conservait pas les versions des devis utilisés ; aucune validation", "result.sources (versions devis et documents), statut, validation tracée, analyse périmée signalée",
+         "test_audit_pieces.py"],
+        ["Finances", "Aucun rattachement facture ↔ marché ; doublons et dépassements non signalés ; ni avoir ni avenant ; TTC saisi recalculé en silence",
+         "finance_entries.parent_id, nouvelles natures, services/finance_control.py (contrats, 9 alertes), TTC de la pièce conservé", "test_audit_finances.py (3 tests)"],
+        ["Documents", "Pas de corbeille ni de restauration ; téléchargements non tracés", "Routes /trash, /{id}/restore, /{id}/purge ; audit download / export", "test_audit_documents.py (3 tests)"],
+        ["Sauvegardes", "Journal restauré sorti du scellement ; double authentification illisible après restauration sur un autre serveur",
+         "Vérification de la chaîne de la sauvegarde, re-scellement à l'insertion ; désactivation signalée de la double authentification", "tests/integration/restore_distinct_env.py"],
+        ["Interface", "Erreur Leaflet « _leaflet_pos » en quittant la carte juste après son ouverture (poste chargé)", "Recalage différé annulé au démontage (Terrain.tsx)",
+         "audit.cjs ×3 en parallèle"],
+    ], [12, 34, 34, 20])
+    d.p("Ajouts : comparaison (prix annoncé / recalculé, statut « compris dans un autre poste », recommandations argumentées — ai/document_analysis/advice.py), "
+        "devis rectificatifs (quotes.supersedes_id), historique filtrable par criticité, recherche transversale étendue (pièces financières, comparaisons, montants), "
+        "vue d'ensemble d'une opération (GET /api/projects/{id}/operation-summary), aide contextuelle mise à jour.")
+    d.p("Migration <b>0005</b> (ajouts uniquement) : table <code>user_sessions</code> ; colonnes <code>users.totp_*</code>, <code>documents.doc_kind</code>, "
+        "<code>doc_kind_status</code>, <code>classification</code>, <code>purged_at</code>, <code>purge_reason</code> ; <code>quotes.doc_kind</code>, <code>classification</code>, "
+        "<code>supersedes_id</code> ; <code>comparisons.status</code>, <code>validated_by</code>, <code>validated_at</code> ; <code>finance_entries.parent_id</code>, <code>document_id</code>. "
+        "Vérifiée sur une base 1.2.0 contenant des données, sous SQLite et PostgreSQL : sauvegarde automatique préalable, montée, aucun écart modèle / base (hors index PostGIS "
+        "et plein texte de la migration 0002, propres à PostgreSQL), données conservées, descente vers 0004 puis remontée.")
+    rst = ROOT / "tests" / "reports" / "restauration_environnement_distinct.json"
+    if rst.exists():
+        rj = json.loads(rst.read_text(encoding="utf-8"))
+        d.p(f"Restauration dans un environnement distinct (serveur A SQLite → serveur B PostgreSQL, autre clé secrète) : "
+            f"{'données identiques' if rj['identique'] else 'ÉCARTS : ' + ', '.join(rj['ecarts'])} — documents et empreintes des fichiers, corbeille, devis, comparaison validée "
+            f"et versions, marchés, alertes, tâches, bordereaux et destinataires, réserves et leur historique, phases, intervenants, honoraires, factures d'honoraires, temps, opportunités ; journal : {rj['restauration']['journal']['entrees_verifiees']} entrée(s) vérifiée(s), intégrité "
+            f"{'confirmée' if rj['integrite_journal']['intact'] else 'en défaut'} après restauration.")
+
+    d.part("Évolutions de la version 1.4 — flux documentaires, transmissions, tâches et réserves")
+    d.p("Objectif : remplacer des modules isolés par un système relié. Chaque objet de coordination connaît son origine (<code>source_kind</code>, "
+        "<code>source_id</code>, <code>source_label</code>) et chaque transition est historisée (journal scellé <code>audit_logs</code>, "
+        "<code>record_change</code>, et historique propre <code>observation_events</code> pour les réserves).")
+    d.table(["Élément", "Implémentation"], [
+        ["Modèle", "Tables actions, transmittals, transmittal_items, transmittal_recipients, share_links, observations, observation_events, observation_photos, "
+         "meeting_points (toutes SyncMixin, ajoutées à SYNC_MODELS : synchronisées et sauvegardées) ; colonnes documents.revision, documents.replaced_by_id, "
+         "document_versions.revision, change_summary, comments.visibility (interne | externe), notifications.level"],
+        ["Règles", "services/coordination.py : statuts (codes stables, libellés configurables par l'agence — clé « coordination » de settings_store), "
+         "numérotation BT-AAAA-NNNN et R-/O-NNN, liens de partage, doublons possibles (similarité), rappels regroupés (une notification par jour et par personne)"],
+        ["API", "routers/coordination.py : /api/actions (vues, transitions, validation), /api/transmittals (émission, états des destinataires, liens, PDF), "
+         "/api/observations (qualification, transitions, photos EXIF, espace entreprise, exports PDF/Excel), /api/meetings, /api/meeting-points (conversion, report, "
+         "propositions), /api/documents/{id}/circulation|compare|replace-by, /api/coordination/overview|weekly|labels|settings ; "
+         "/api/notifications/preferences (routers/collab.py)"],
+        ["Portail externe", "Routeur public /api/share/{jeton} : consultation, téléchargement de la version transmise, accusé de réception, réponse avec pièces "
+         "(documents créés « à vérifier »), photos, déclaration de correction. Jeton secrets.token_urlsafe(32), seule l'empreinte SHA-256 est stockée, "
+         "expiration 1 à 180 jours, révocation, compteur d'accès ; chaque accès est journalisé (acteur « Externe · … », journal scellé) ; "
+         "seuls les commentaires « externe » sont servis ; aucun accès aux routes authentifiées (401)."],
+        ["Autorisations", "PATH_RULES : /api/actions → module planning ; /api/transmittals → documents ; /api/observations, /api/meetings, /api/meeting-points → projets. "
+         "Décisions (statuts documentaires valide/refusé/diffusé/archivé, levée, refus de levée, clôture, archivage d'une réserve) : niveau « full » du module ou "
+         "rôle gestionnaire/administrateur, contrôlé côté serveur. Le responsable d'une tâche ne peut pas valider son propre résultat."],
+        ["Interface", "pages/Coordination.tsx (Tâches : liste, tableau, calendrier, chronologie ; Transmissions ; Observations et réserves avec repère sur plan PDF ; "
+         "Réunions ; Pilotage ; CoordinationPanel réutilisé par le tableau de bord et la fiche projet), pages/SharePortal.tsx (#/partage/{jeton}, rendu avant "
+         "l'authentification, n'envoie aucun jeton de session), onglet Circulation et bouton Transmettre (Documents.tsx), niveaux de notification (Layout.tsx), "
+         "Administration › Réglages des modules › Coordination et Mon compte › Mes notifications"],
+        ["IA / automatisations", "Propositions uniquement : actions extraites d'un compte rendu (règles), doublons possibles, bilan hebdomadaire proposé. "
+         "Aucune validation, levée, attribution contractuelle, notification externe ni modification d'échéance n'est faite sans action d'un utilisateur."],
+        ["Limite assumée", "Aucun serveur de messagerie : la « notification » d'un intervenant externe est un lien que l'agence transmet elle-même ; "
+         "l'interface le dit explicitement."],
+    ], [18, 82])
+    d.p("Migration <b>0006</b> (ajouts uniquement, colonnes ajoutées avec valeur par défaut serveur) : vérifiée sur une base 0005 contenant des données, "
+        "sous SQLite et PostgreSQL — sauvegarde automatique préalable, montée, aucun écart modèle / base (hors index PostGIS et plein texte propres à PostgreSQL), "
+        "document, commentaire (→ visibilité « interne ») et notification (→ niveau « info ») conservés, descente vers 0005 puis remontée.")
+    d.p("Tests : tests/backend/test_flux.py (scénarios A à E, tableau de bord, rappels, réglages, préférences de notification) ; tests/e2e/flux.cjs "
+        "(les mêmes scénarios joués dans le navigateur, portail externe compris).")
+
+    d.part("Évolutions de la version 1.5 — ERP d'agence")
+    d.p("Évolution de l'existant (aucun module reconstruit) : l'opération reste la table <code>projects</code>, l'annuaire reste <code>clients</code> / "
+        "<code>companies</code>, la bibliothèque reste <code>documents</code>. Les nouveaux registres s'y rattachent par <code>project_id</code> ; ils héritent "
+        "de <code>SyncMixin</code> et figurent dans <code>SYNC_MODELS</code> (synchronisation, sauvegarde, historique).")
+    d.table(["Domaine", "Tables", "Services et routes"], [
+        ["Socle de l'opération", "mission_phases, project_parties ; users.position, skills, weekly_hours ; companies.category ; clients.status",
+         "services/mission.py (catalogue ARCHIPEL 41, reprise de la liste historique, identifiants uuid5 projet+code) ; routers/mission.py : /api/mission/meta|catalog, "
+         "/api/projects/{id}/phases (ajout, ordre), /api/mission-phases/{id} (+ /validate), /api/projects/{id}/parties, /api/project-parties/{id}"],
+        ["Honoraires et facturation", "fee_contracts, fee_contract_lines, fee_amendments, fee_billing_items, fee_invoices (unique agence+numéro), fee_payments, cost_rates, external_costs",
+         "services/fees.py (montants calculés, numérotation, synthèse) ; routers/fees.py : /api/projects/{id}/fees, /api/fee-contracts (+ /sign, /close, /amendments, "
+         "/billing-plan, /propose), /api/fee-amendments/{id}/sign|cancel, /api/fee-invoices (+ /issue, /credit, /payments, /pdf), /api/cost-rates, /api/external-costs, /api/fees/settings"],
+        ["Temps et charge", "time_entries, absences ; actions.phase_code, tasks.phase_code",
+         "routers/timesheets.py : /api/time-entries (+ /week, /submit, /validate), /api/projects/{id}/production, /api/workload, /api/absences"],
+        ["Pilotage économique", "— (calculs sur les tables ci-dessus)", "routers/economics.py : /api/projects/{id}/economie (+ /synthese), /api/economie/overview ; 7 règles d'alerte sourcées"],
+        ["Commercial", "opportunities, fee_proposals", "routers/commercial.py : /api/opportunities (+ /proposals, /convert), /api/fee-proposals/{id}/send|accept|refuse"],
+        ["IA", "—", "ai/document_analysis/fee_extract.py : lecture d'un contrat d'honoraires (phases, montants, total, taux, coût des travaux) avec extraits ; proposition seulement"],
+    ], [16, 36, 48])
+    d.p("Droits : modules <b>commercial</b>, <b>honoraires</b>, <b>temps</b>, <b>couts</b> (MODULE_ROLE_DEFAULTS : gestionnaire complet sur commercial et "
+        "honoraires, collaborateur en modification sur temps, coûts fermés à tous sauf l'administrateur). Signature d'un contrat ou d'un avenant, émission "
+        "d'une facture ou d'un avoir : gestion complète du module Honoraires. Tableau économique d'une opération : équipe de l'opération, module couts ou "
+        "administrateur ; coûts agrégés, jamais de coût horaire individuel. Émission refusée sur un poste synchronisé (numérotation continue garantie par le serveur).")
+    d.p("Migrations <b>0007</b> (phases, intervenants, profil, catégorie ; reprise des phases depuis la liste historique, qui n'est pas modifiée) et <b>0008</b> "
+        "(honoraires, facturation, coûts, temps, absences, commercial ; colonnes phase_code et clients.status) : ajouts uniquement, vérifiées sous SQLite et "
+        "PostgreSQL sur des bases 1.3 et 1.4 avec données (sauvegarde préalable, aucun écart modèle / base, descente et remontée).")
+    d.p("Tests : tests/backend/test_erp_socle.py, test_erp_honoraires.py, test_erp_temps_pilotage.py ; tests/e2e/erp.cjs (parcours complet dans le navigateur).")
+
+    d.part("Évolutions de la version 1.7 — navigation et intranet")
+    d.p("Navigation : <code>web/frontend/src/lib/nav.ts</code> est la source unique de l'arborescence (SECTIONS : rubriques, pages, "
+        "correspondances d'adresses ; MODULE_SETTINGS : réglages par rubrique ; ACCOUNT_TABS : menu personnel). <code>locate()</code> "
+        "retrouve la rubrique et la page d'une adresse ; <code>visibleSections()</code> filtre selon les droits (affichage seulement : "
+        "le serveur vérifie toujours). En dérivent la barre latérale (réductible, mémorisée dans <code>a41.nav.mini</code>), "
+        "<code>PageHeader</code> (fil d'Ariane, onglets <code>[data-subnav]</code>, menu ⚙), la palette Ctrl K, le menu personnel et "
+        "l'aide contextuelle. Aucune adresse n'a changé ; une adresse inconnue affiche <code>NotFound</code>.")
+    d.table(["Mécanisme", "Fonctionnement", "Tests"], [
+        ["Mot de passe à changer", "Colonne users.must_change_password (migration 0010, réversible). Posée à la création si demandée et à toute "
+         "réinitialisation par un administrateur ; levée par /api/auth/change-password. Tant qu'elle est posée, <code>security._user_from_payload</code> "
+         "refuse (403 <code>mot_de_passe_a_changer</code>) toute route hors PASSWORD_CHANGE_OPEN (me, change-password, logout, media-token, system/info).",
+         "test_intranet17.py INT-04 à INT-06 ; access.cjs"],
+        ["Rejeu sans doublon", "Intergiciel <code>Idempotency</code> (main.py) : un POST portant X-Client-Id (36 caractères) et un jeton valide est "
+         "indexé par sha256(utilisateur | identifiant | chemin) ; une réponse 2xx JSON est mémorisée 24 h (10 000 au plus) et renvoyée telle quelle "
+         "avec l'en-tête X-Idempotent-Replay: 1. Mémoire du processus, aucune écriture en base ; routes d'authentification, d'installation, "
+         "d'invité, de synchronisation et de partage exclues.", "INT-08, INT-10 ; intranet_fiabilite.py REL-02"],
+        ["Modifications simultanées", "<code>crud.update_obj</code> : UPDATE … SET version = version WHERE id = … AND version = attendue, puis "
+         "contrôle du nombre de lignes ; sinon annulation et 409 avec l'état actuel (champ <code>current</code>).", "INT-07, INT-11 ; REL-03"],
+        ["Installateur", "desktop/installer/installer.nsh : macros customUnInstallCheck / customUnInstallCheckCurrentUser — un ancien désinstalleur "
+         "absent ou en échec n'interrompt plus la mise à jour ; les données de %APPDATA% ne sont pas touchées.", "Compilé dans l'installateur ; non exécuté sous Windows"],
+    ], [18, 60, 22])
+    d.p("Tests ajoutés : tests/backend/test_intranet17.py ; tests/integration/intranet_fiabilite.py (serveur réel : réseau local, 25 "
+        "utilisateurs, modifications simultanées, arrêt brutal, redémarrage) ; tests/e2e/ergonomie.cjs, parcours.cjs (mesure des parcours "
+        "avant/après), captures17.cjs (captures vérifiées de la navigation).")
 
     d.part("Tests et résultats")
     rows = []

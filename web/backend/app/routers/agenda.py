@@ -19,7 +19,12 @@ router = APIRouter(prefix="/api/events", tags=["agenda"])
 
 
 def _dt(v: str) -> datetime:
-    d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    if not isinstance(v, str) or not v.strip():
+        raise HTTPException(422, "Date et heure obligatoires (début et fin).")
+    try:
+        d = datetime.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(422, f"Date et heure invalides : {v[:40]}") from None
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
@@ -118,7 +123,7 @@ def deadlines(db: Session, user: User, start, end, project_id=None, participant=
 
 @router.post("/check")
 def check(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
-    return find_conflicts(db, user, _dt(payload["start"]), _dt(payload["end"]), payload.get("participants") or [],
+    return find_conflicts(db, user, _dt(payload.get("start")), _dt(payload.get("end")), payload.get("participants") or [],
                           payload.get("organizer_id"), payload.get("exclude_id"))
 
 

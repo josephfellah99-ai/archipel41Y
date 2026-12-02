@@ -152,7 +152,7 @@ def _weather_for(db: Session, user: User, project: Project) -> dict:
             fc = wx.forecast(lat, lon, cfg["base_url"], c)
     except httpx.HTTPError as exc:
         raise HTTPException(503, f"Service météo injoignable ({type(exc).__name__}). Vérifiez la connexion Internet "
-                                 "ou activez le mode démonstration dans Paramètres › Météo.")
+                                 "ou activez le mode démonstration dans Administration › Réglages des modules › Météo.")
     return {"forecast": fc, "location": {"label": label, "latitude": lat, "longitude": lon}}
 
 

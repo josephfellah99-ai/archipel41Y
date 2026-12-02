@@ -1,0 +1,7 @@
+{
+ "methode": "Les tests INT-10 et INT-11 de la 1.7 exécutés contre le code de la version 1.6 (dépôt git, commit 8374724), copie temporaire supprimée ensuite ; dépôt non modifié.",
+ "INT-10": {"version_1_6": "échec : la même tâche renvoyée avec le même X-Client-Id a reçu deux identifiants différents (doublon créé)", "version_1_7": "réussi"},
+ "INT-11": {"version_1_6": "échec : la seconde modification simultanée a été acceptée (« DID NOT RAISE » 409) et a écrasé la première", "version_1_7": "réussi"},
+ "REL-03": {"version_1_7_avant_correction": "10 modifications simultanées sur la même version : 10 acceptées, 0 conflit", "version_1_7_apres_correction": "1 acceptée, 9 conflits 409"},
+ "INT-04_INT-05": {"version_1_6": "échec : la fonction n'existait pas (champ must_change_password refusé), alors que le formulaire de création annonçait déjà « à changer par la personne à sa première connexion »"}
+}

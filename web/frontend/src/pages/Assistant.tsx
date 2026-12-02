@@ -64,7 +64,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
           {s && <span className={`chip ${s.available ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>{s.available ? `${s.provider === "anthropic" ? "Claude" : "Modèle"} ${s.model || ""}${s.external ? " · externe" : " · local"}` : "Mode sans IA générative (recherche documentaire)"}</span>}
           {s?.available && s.external && !s.allow_confidential && <span className="chip bg-sunken text-muted" title="Les documents et projets confidentiels ne sont pas transmis"><ShieldCheck size={12} /> confidentiels protégés</span>}
         </div>
-        {s && !s.available && msgs.length === 0 && <div className="mb-3"><Notice>Aucun fournisseur d'IA n'est configuré : l'assistant répond en citant les passages les plus pertinents de vos documents (recherche RAG locale). Un administrateur peut connecter Claude, Mistral, OpenAI ou un modèle local (Ollama) dans Paramètres › Intelligence artificielle.</Notice></div>}
+        {s && !s.available && msgs.length === 0 && <div className="mb-3"><Notice>Aucun fournisseur d'IA n'est configuré : l'assistant répond en citant les passages les plus pertinents de vos documents (recherche RAG locale). Un administrateur peut connecter Claude, Mistral, OpenAI ou un modèle local (Ollama) dans Administration › Intelligence artificielle.</Notice></div>}
         <div className={`flex-1 overflow-y-auto scrollbar-thin space-y-4 ${compact ? "" : "card p-4 min-h-[50vh]"}`}>
           {msgs.length === 0 && (
             <div className="grid sm:grid-cols-2 gap-2">{SUGGESTIONS.map((x) => <button key={x} onClick={() => ask(x)} className="text-left text-sm rounded-lg border border-line p-3 hover:border-sage">{x}</button>)}</div>
@@ -99,7 +99,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
 export function AssistantPage() {
   return (
     <div>
-      <PageHeader title="Assistant IA" icon={<Sparkles size={22} />} subtitle="Interrogez vos documents (RAG), vos projets et vos archives. Les réponses citent leurs sources." />
+      <PageHeader title="Assistant IA" icon={<Sparkles size={22} />} subtitle="Réponses tirées de vos documents et projets, avec leurs sources." />
       <Chat />
     </div>
   );

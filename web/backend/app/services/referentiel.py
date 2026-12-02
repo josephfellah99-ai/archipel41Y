@@ -5,6 +5,9 @@ Principes (validés par l'agence le 27/11/2026) :
 - chaque suggestion cite la règle ou la note « Classer ici » qui la justifie, avec un niveau de certitude ;
 - le contrôle de nommage (R50 / R51) conseille, il ne renomme jamais : le nom de fichier d'origine reste conservé
   dans les versions (R52).
+
+Réponses de l'agence du 02/12/2026 (modèles v5) : dates au format AAMMJJ (261202), composantes séparées par « _ » ; « MO » ou « MOA » au choix, selon
+l'usage le plus courant ; le CCTC est appelé CCAP ; PCG (Plans de Conception Générale) est le nom du PRO à l'agence.
 """
 from __future__ import annotations
 
@@ -63,7 +66,9 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"situation de travaux|proposition de paiement|compte prorata|travaux modificatifs|\bftm\b", "5-Réalisation/03_Gestion Financière", "Note « Classer ici » de 03_Gestion Financière", "Probable"),
     (r"analyse des offres|rapport d analyse|negociation", "4-Economie - Appel Offres/06_Analyse/02_Analyse Offres", "Note « Classer ici » de 02_Analyse Offres", "Probable"),
     (r"designation|notification|lettre de refus", "4-Economie - Appel Offres/06_Analyse/03_Designation entreprises", "Note « Classer ici » de 03_Designation entreprises", "À confirmer"),
-    (r"\bcctp\b|\bcctc\b|clauses techniques", "4-Economie - Appel Offres/03_CCTP", "Dossier 03_CCTP (CCTC avec les CCTP, réponse de l'agence)", "Probable"),
+    (r"guide pedagogique", "4-Economie - Appel Offres/02_CCAG-CCAP", "Réponse de l'agence (02/12/2026) : guide pédagogique du CCTC / CCAP, document support", "À confirmer"),
+    (r"\bcctc\b", "4-Economie - Appel Offres/02_CCAG-CCAP", "Réponse de l'agence (02/12/2026) : le CCTC est appelé CCAP", "Probable"),
+    (r"\bcctp\b|clauses techniques", "4-Economie - Appel Offres/03_CCTP", "Dossier 03_CCTP", "Probable"),
     (r"\bdpgf\b|decomposition du prix|\bbpu\b|\bdqe\b", "4-Economie - Appel Offres/04_DPGF", "Dossier 04_DPGF", "Probable"),
     (r"\bccap\b|\bccag\b|clauses administratives", "4-Economie - Appel Offres/02_CCAG-CCAP", "Dossier 02_CCAG-CCAP", "Probable"),
     (r"estimati|\bestimation\b", "4-Economie - Appel Offres/01_Estimatif", "Dossier 01_Estimatif", "Probable"),
@@ -81,14 +86,16 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"\bhqe\b|breeam|\bleed\b|developpement durable|\bre2020\b", "2-Conception/02_Etudes/03_Sujets specifiques/21_Developt - Durable", "Note « Classer ici » de 21_Developt - Durable", "Probable"),
     (r"acousti", "2-Conception/02_Etudes/03_Sujets specifiques/60_Acoustique", "Dossier 60_Acoustique", "À confirmer"),
     (r"presentation", "2-Conception/02_Etudes/04_Presentations", "Dossier 04_Presentations", "À confirmer"),
-    (r"facture|honoraires", "1-Administration/10_General/1_Contrat - Factures/Factures", "R48 — factures émises et reçues", "Probable"),
+    (r"facture|honoraires", "1-Administration/10_General/1_Contrat - Factures/Factures", "Factures envoyées par l'agence (réponse de l'agence du 02/12/2026)", "Probable"),
     (r"contrat de maitrise|lettre de commande|\bcontrat\b", "1-Administration/10_General/1_Contrat - Factures/Contrat", "Dossier Contrat (contrat de maîtrise d'œuvre)", "Probable"),
     (r"faits marquants|synoptique|planning general|planification", "1-Administration/10_General/2_Planification", "Liste Démarrage — planning et tableau des faits marquants", "Probable"),
     (r"annuaire", "", "Liste Démarrage — l'annuaire est à la racine du dossier projet", "Probable"),
+    (r"\blrar\b|recommande avec|accuse de reception", "1-Administration/11_Correspondances/Courrier", "Réponse de l'agence (02/12/2026) : copie des courriers LRAR dans Courrier", "Probable"),
     (r"courrier|\blettre\b|correspondance", "1-Administration/11_Correspondances", "R45 — correspondance par interlocuteur", "À confirmer"),
     (r"publication|communique|presse", "1-Administration/15_Communication", "Note « Classer ici » de 15_Communication", "À confirmer"),
 ]
-PHASES = {"esq": "02_ESQ", "aps": "03_APS", "apd": "04_APD", "pcg": "05_PCG", "pro": "06_PRO", "dce": "07_DCE", "diag": "01_DIAG"}
+# PRO : à l'agence, cette phase s'appelle PCG (Plans de Conception Générale) ; 06_PRO n'est plus utilisé.
+PHASES = {"esq": "02_ESQ", "aps": "03_APS", "apd": "04_APD", "pcg": "05_PCG", "pro": "05_PCG", "dce": "07_DCE", "diag": "01_DIAG"}
 # repli par catégorie lorsque aucun mot-clé ne s'applique
 CATEGORY_FALLBACK = {
     "cctp": ("4-Economie - Appel Offres/03_CCTP", "catégorie « CCTP »"), "dpgf": ("4-Economie - Appel Offres/04_DPGF", "catégorie « DPGF »"),
@@ -110,7 +117,10 @@ def suggest_folder(name: str, description: str | None = None, text: str | None =
     # livrable de phase : « …-APS-… » ou « … APD indice B » dans le nom
     m = re.search(r"\b(esq|aps|apd|pcg|pro|dce|diag)\b", title)
     if m and re.search(r"\bind(ice)?\b|\blivrable|\bdossier\b|\bplans?\b", title):
-        return {"folder": f"2-Conception/03_Livrables/{PHASES[m.group(1)]}", "reason": f"Livrable de la phase {m.group(1).upper()} (nom du fichier)",
+        why = f"Livrable de la phase {m.group(1).upper()} (nom du fichier)"
+        if m.group(1) == "pro":
+            why += " : à l'agence, le PRO s'appelle PCG"
+        return {"folder": f"2-Conception/03_Livrables/{PHASES[m.group(1)]}", "reason": why,
                 "source": "R20 — chaque émission de livrable dans 03_Livrables", "certitude": "Probable"}
     for pat, folder, source, cert in RULES:
         # les mots-clés du titre comptent davantage que ceux du contenu
@@ -124,6 +134,9 @@ def suggest_folder(name: str, description: str | None = None, text: str | None =
     if (extension or "").lower() in ("jpg", "jpeg", "png", "heic", "webp") or category == "photo":
         f = "5-Réalisation/10_Photos" if project_status in ("chantier", "reception") else "2-Conception/01_Données d'entrée/Contexte-Existant/Photos"
         return {"folder": f, "reason": "Photographie, selon l'avancement du projet", "source": "Dossiers Photos (existant / chantier)", "certitude": "À confirmer"}
+    if (extension or "").lower() in ("eml", "msg"):
+        return {"folder": "1-Administration/11_Correspondances/Courrier", "reason": "Message électronique enregistré",
+                "source": "Réponse de l'agence (02/12/2026) : archivage des mails importants dans Courrier", "certitude": "À confirmer"}
     if category in CATEGORY_FALLBACK:
         f, why = CATEGORY_FALLBACK[category]
         return {"folder": f, "reason": f"Déduit de la {why}", "source": "Catégorie du document", "certitude": "À confirmer"}
@@ -131,25 +144,26 @@ def suggest_folder(name: str, description: str | None = None, text: str | None =
 
 
 def check_name(name: str) -> dict:
-    """Contrôle de nommage (conventions validées R50 / R51). Conseil uniquement : rien n'est renommé automatiquement."""
+    """Contrôle de nommage (conventions de l'agence, réponses du 02/12/2026). Conseil uniquement : rien n'est renommé.
+
+    Dates au format AAMMJJ (261202) ; composantes codifiées séparées par « _ ». « MO » et « MOA » sont acceptés tous les deux.
+    Seul le début codifié du nom (jusqu'au premier espace) est examiné : « sous-sol », « Lot 6 - Platrerie » restent intacts."""
     stem, dot, ext = name.rpartition(".")
     if not dot:
         stem, ext = name, ""
     issues, fixed = [], stem
-    m = re.match(r"^(\d{2})(\d{2})(\d{2})(?=[-_ ])", fixed)
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?=[-_ ]|$)", fixed)
     if m and 1 <= int(m.group(2)) <= 12 and 1 <= int(m.group(3)) <= 31:
-        issues.append("Date au format AAMMJJ : la convention est AAAA-MM-JJ (R50).")
-        fixed = f"20{m.group(1)}-{m.group(2)}-{m.group(3)}" + fixed[6:]
-    m = re.match(r"^(\d{2})[./](\d{2})[./](\d{4})(?=[-_ ])", fixed)
-    if m:
-        issues.append("Date au format JJ.MM.AAAA : la convention est AAAA-MM-JJ (R50).")
-        fixed = f"{m.group(3)}-{m.group(2)}-{m.group(1)}" + fixed[10:]
-    if re.search(r"(?<=[A-Za-z0-9])_(?=[A-Za-z0-9])", fixed) and re.match(r"^(\d{4}-\d{2}-\d{2}|A41)", fixed):
-        issues.append("Séparateur « _ » entre composantes : la convention est « - » (R50).")
-        fixed = re.sub(r"(?<=[A-Za-z0-9])_(?=[A-Za-z0-9])", "-", fixed)
-    if re.search(r"(^|-)MO(-|$)", fixed):
-        issues.append("« MO » : la convention pour la maîtrise d'ouvrage est « MOA » (R51).")
-        fixed = re.sub(r"(^|-)MO(?=-|$)", r"\1MOA", fixed)
+        issues.append("Date au format AAAA-MM-JJ : la convention de l'agence est AAMMJJ (ex. 261202).")
+        fixed = f"{m.group(1)[2:]}{m.group(2)}{m.group(3)}" + fixed[10:]
+    m = re.match(r"^(\d{2})[./](\d{2})[./](\d{4})(?=[-_ ]|$)", fixed)
+    if m and 1 <= int(m.group(2)) <= 12 and 1 <= int(m.group(1)) <= 31:
+        issues.append("Date au format JJ.MM.AAAA : la convention de l'agence est AAMMJJ (ex. 261202).")
+        fixed = f"{m.group(3)[2:]}{m.group(2)}{m.group(1)}" + fixed[10:]
+    head, sp, tail = fixed.partition(" ")
+    if re.match(r"^(\d{6}(?=[-_]|$)|A41)", head) and re.search(r"(?<=[A-Za-z0-9])-(?=[A-Za-z0-9])", head):
+        issues.append("Séparateur « - » entre composantes : la convention de l'agence est « _ » (réponse du 02/12/2026).")
+        fixed = re.sub(r"(?<=[A-Za-z0-9])-(?=[A-Za-z0-9])", "_", head) + sp + tail
     proposal = fixed + (f".{ext}" if ext else "")
     return {"conforme": not issues, "issues": issues, "proposition": proposal if issues else None,
             "note": "Conseil uniquement : le nom d'origine reste conservé dans l'historique des versions (R52)."}

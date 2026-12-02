@@ -279,7 +279,7 @@ def test_errors_are_logged_and_internal_agenda_unaffected(client, fake):
 def test_not_configured_and_oauth_errors(client):
     ag = new_agency(("admin",))
     r = client.post("/api/calendar/connect/google", headers=ag["admin"])
-    assert r.status_code == 409 and "Paramètres" in r.json()["detail"]
+    assert r.status_code == 409 and "Agendas externes" in r.json()["detail"]
     assert client.get("/api/calendar/oauth/callback?state=inconnu&code=x").status_code == 400
     assert "annulée" in client.get("/api/calendar/oauth/callback?error=access_denied").text
     assert client.put("/api/calendar/settings", json={"google_client_id": "x"}, headers=new_agency(("member",))["member"]).status_code == 403

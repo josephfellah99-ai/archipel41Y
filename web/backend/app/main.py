@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
 
-from .routers import agenda, assistant, auth, calendar, collab, documents, entities, geo, guest, history, insights, planning, quotes, reports, system, urbanisme  # noqa: E402
+from .routers import agenda, assistant, auth, calendar, collab, commercial, coordination, documents, economics, entities, fees, geo, guest, history, insights, mission, planning, quotes, reports, system, timesheets, urbanisme  # noqa: E402
 
 log = logging.getLogger("archipel41")
 
@@ -38,6 +38,61 @@ def setup_logging() -> None:
         sh = logging.StreamHandler()
         sh.setFormatter(fmt)
         root.addHandler(sh)
+
+
+class Idempotency(BaseHTTPMiddleware):
+    """Rejeu sans doublon des créations (POST) portant un identifiant client X-Client-Id : si la même personne renvoie la
+    même création (coupure réseau, file hors connexion), la réponse déjà obtenue est renvoyée et rien n'est recréé.
+    Couvre toutes les routes de création, pas seulement les routes génériques (audit 1.7).
+    Mémoire du processus (24 h, 10 000 réponses au plus) : aucune écriture concurrente en base — une première version
+    qui écrivait en base a bloqué le serveur sous charge (test REL-02). Limite : la mémoire est vidée au redémarrage."""
+
+    SKIP = ("/api/auth/", "/api/setup", "/api/guest/", "/api/sync/", "/api/demo", "/api/share/")
+    TTL, MAX = 24 * 3600, 10_000
+
+    def __init__(self, app):
+        super().__init__(app)
+        import threading
+        from collections import OrderedDict
+
+        self._cache: OrderedDict = OrderedDict()
+        self._lock = threading.Lock()
+
+    async def dispatch(self, request: Request, call_next):
+        cid = request.headers.get("x-client-id", "")
+        path = request.url.path
+        if request.method != "POST" or len(cid) != 36 or not path.startswith("/api/") or path.startswith(self.SKIP):
+            return await call_next(request)
+        import hashlib
+
+        from starlette.responses import Response
+
+        from .security import decode_token
+
+        auth = request.headers.get("authorization", "")
+        try:
+            sub = decode_token(auth.split(" ", 1)[1]).get("sub") if auth.lower().startswith("bearer ") else None
+        except Exception:  # noqa: BLE001 — jeton invalide : la route le refusera elle-même
+            sub = None
+        if not sub:
+            return await call_next(request)
+        key = hashlib.sha256(f"{sub}|{cid}|{path}".encode()).hexdigest()
+        now = time.time()
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and now - hit[0] < self.TTL:
+                return Response(content=hit[2], status_code=hit[1], media_type="application/json", headers={"X-Idempotent-Replay": "1"})
+        response = await call_next(request)
+        if 200 <= response.status_code < 300 and (response.headers.get("content-type") or "").startswith("application/json"):
+            body = b"".join([chunk async for chunk in response.body_iterator])
+            if len(body) < 2_000_000:
+                with self._lock:
+                    self._cache[key] = (now, response.status_code, body)
+                    while len(self._cache) > self.MAX:
+                        self._cache.popitem(last=False)
+            headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+            return Response(content=body, status_code=response.status_code, headers=headers, media_type=response.media_type)
+        return response
 
 
 class SecurityHeaders(BaseHTTPMiddleware):
@@ -70,7 +125,62 @@ def run_migrations() -> None:
     cfg = Config(str(ROOT_DIR / "database" / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT_DIR / "database" / "migrations"))
     cfg.set_main_option("sqlalchemy.url", get_settings().resolved_database_url().replace("%", "%%"))
+    backup_before_migration(cfg)
     command.upgrade(cfg, "head")
+
+
+def backup_before_migration(cfg) -> str | None:
+    """Sauvegarde de la base avant toute migration de schéma (base existante seulement).
+    SQLite : copie cohérente du fichier ; PostgreSQL : pg_dump si l'outil est disponible (image Docker du serveur).
+    Retourne le chemin de la sauvegarde, ou None si aucune migration n'est en attente."""
+    import shutil
+    import sqlite3
+    import subprocess
+    from datetime import datetime
+
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import create_engine
+
+    s = get_settings()
+    url = s.resolved_database_url()
+    head = ScriptDirectory.from_config(cfg).get_current_head()
+    eng = create_engine(url)
+    try:
+        with eng.connect() as conn:
+            current = MigrationContext.configure(conn).get_current_revision()
+    finally:
+        eng.dispose()
+    if current is None or current == head:
+        return None  # base neuve ou déjà à jour
+    target = s.backups_dir / "_avant_migration"
+    target.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    if s.is_sqlite:
+        src = url.split("sqlite:///", 1)[1]
+        out = target / f"base_{current}_vers_{head}_{stamp}.db"
+        with sqlite3.connect(src) as a, sqlite3.connect(out) as b:
+            a.backup(b)
+        log.info("Sauvegarde avant migration %s → %s : %s", current, head, out)
+        return str(out)
+    if shutil.which("pg_dump"):
+        out = target / f"base_{current}_vers_{head}_{stamp}.dump"
+        import os
+
+        from sqlalchemy.engine import make_url
+
+        u = make_url(url)
+        env = {**os.environ, "PGPASSWORD": u.password or ""}  # jamais en ligne de commande ni dans un journal
+        args = ["pg_dump", "-Fc", "-f", str(out), "-h", u.host or "localhost", "-p", str(u.port or 5432),
+                "-U", u.username or "", u.database or ""]
+        r = subprocess.run(args, capture_output=True, timeout=3600, env=env)
+        if r.returncode == 0:
+            log.info("Sauvegarde avant migration %s → %s : %s", current, head, out)
+            return str(out)
+        log.error("Sauvegarde avant migration impossible (pg_dump, code %s) : migration interrompue.", r.returncode)
+        raise RuntimeError("Sauvegarde avant migration impossible : la base n'a pas été modifiée.")
+    log.warning("pg_dump introuvable : sauvegardez la base PostgreSQL avant la mise à jour (guide d'hébergement).")
+    return None
 
 
 def create_app(migrate: bool = True) -> FastAPI:
@@ -80,7 +190,9 @@ def create_app(migrate: bool = True) -> FastAPI:
         run_migrations()
     app = FastAPI(title="Archipel41 API", version=APP_VERSION,
                   description="API REST d'Archipel41 – gestion intelligente d'une agence d'architecture.",
-                  docs_url="/api/docs", redoc_url="/api/redoc", openapi_url="/api/openapi.json")
+                  docs_url="/api/docs" if s.api_docs else None, redoc_url="/api/redoc" if s.api_docs else None,
+                  openapi_url="/api/openapi.json" if s.api_docs else None)
+    app.add_middleware(Idempotency)
     app.add_middleware(SecurityHeaders)
     if s.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in s.cors_origins.split(",")],
@@ -117,6 +229,12 @@ def create_app(migrate: bool = True) -> FastAPI:
         _log_validation(request, exc.errors())
         return _validation_response(exc.errors())
 
+    from .services.exports import UnsupportedFormat
+
+    @app.exception_handler(UnsupportedFormat)
+    async def export_format_handler(request: Request, exc: UnsupportedFormat):
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
     @app.exception_handler(Exception)
     async def crash_handler(request: Request, exc: Exception):
         log.exception("Erreur non gérée sur %s %s", request.method, request.url.path)
@@ -126,10 +244,17 @@ def create_app(migrate: bool = True) -> FastAPI:
         from .services.journal import log_error_isolated
 
         user = getattr(request.state, "user", None)
+
+        def _attr(name):  # l'utilisateur peut être détaché de sa session après une erreur de base : ne jamais relancer d'erreur ici
+            try:
+                return getattr(user, name, None)
+            except Exception:  # noqa: BLE001
+                return None
+        uid, aid = _attr("id"), _attr("agency_id")
         source = "base" if isinstance(exc, SQLAlchemyError) else "python"
         ref = log_error_isolated(source=source, severity="critique" if source == "base" else "erreur", module=module_for_path(request.url.path),
-                                 message=f"{type(exc).__name__} : {exc}", path=f"{request.method} {request.url.path}",
-                                 agency_id=getattr(user, "agency_id", None), user_id=None if str(getattr(user, "id", "")).startswith("guest:") else getattr(user, "id", None),
+                                 message=f"{type(exc).__name__} : {str(exc)[:2000]}", path=f"{request.method} {request.url.path}",
+                                 agency_id=aid, user_id=None if str(uid or "").startswith("guest:") else uid,
                                  context={"exception": type(exc).__name__, "trace": "".join(__import__("traceback").format_exception(exc))[-3500:]})
         msg = "Erreur interne : l'incident a été consigné dans le journal" + (f" (référence {ref})." if ref else ".")
         return JSONResponse(status_code=500, content={"detail": msg, "ref": ref})
@@ -140,7 +265,7 @@ def create_app(migrate: bool = True) -> FastAPI:
 
     # Les routes spécifiques précèdent les routes CRUD génériques (/{id})
     for r in (auth.router, guest.router, collab.router, history.router, calendar.router, geo.router, documents.router, quotes.router, agenda.router, planning.router, urbanisme.router,
-              assistant.router, insights.router, reports.router, system.router, entities.extra, *entities.routers):
+              assistant.router, insights.router, reports.router, system.router, coordination.router, coordination.public, mission.router, fees.router, timesheets.router, economics.router, commercial.router, entities.extra, *entities.routers):
         app.include_router(r)
 
     dist = Path(s.frontend_dist)

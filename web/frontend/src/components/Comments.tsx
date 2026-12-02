@@ -7,18 +7,20 @@ import { AsyncButton, Empty, Spinner } from "./ui";
 
 /** Fil d'échanges rattaché à un élément (projet, document, tâche, rendez-vous).
  *  Mentionnez un collaborateur avec « @Prénom » ou « @Prénom Nom » : il reçoit une notification. */
-export function Comments({ entity, entityId, guest = false, canWrite }: { entity: string; entityId: string; guest?: boolean; canWrite?: boolean }) {
+export function Comments({ entity, entityId, guest = false, canWrite, allowExternal = false }: { entity: string; entityId: string; guest?: boolean; canWrite?: boolean; allowExternal?: boolean }) {
   const { perms, toastError, user } = useApp();
   const url = guest ? `/api/guest/comments?entity=${entity}&entity_id=${entityId}` : `/api/comments?entity=${entity}&entity_id=${entityId}`;
   const list = useApi<any[]>(url);
   const users = useApi<any[]>(guest ? null : "/api/users");
   const [body, setBody] = useState("");
+  const [external, setExternal] = useState(false);
   const [edit, setEdit] = useState<{ id: string; body: string } | null>(null);
   const writable = canWrite ?? perms.write;
   const send = async () => {
     try {
-      await api.call("POST", guest ? "/api/guest/comments" : "/api/comments", { entity, entity_id: entityId, body });
+      await api.call("POST", guest ? "/api/guest/comments" : "/api/comments", { entity, entity_id: entityId, body, ...(allowExternal && external ? { visibility: "externe" } : {}) });
       setBody("");
+      setExternal(false);
       list.reload();
     } catch (e) { toastError(e); }
   };
@@ -43,7 +45,8 @@ export function Comments({ entity, entityId, guest = false, canWrite }: { entity
             <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-[11px] font-semibold text-white ${c.guest ? "bg-muted" : "bg-sage"}`}>
               {c.author_name.split(" ").map((s: string) => s[0]).slice(0, 2).join("")}</div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs text-muted"><b className="text-ink font-medium">{c.author_name}</b> · {dateTimeFr(c.created_at)}{c.edited && " · modifié"}</div>
+              <div className="text-xs text-muted"><b className="text-ink font-medium">{c.author_name}</b> · {dateTimeFr(c.created_at)}{c.edited && " · modifié"}
+                {allowExternal && (c.visibility === "externe" ? <span className="chip bg-warn/15 text-warn ml-2">Visible des intervenants externes</span> : <span className="chip bg-sunken ml-2">Interne à l'agence</span>)}</div>
               {edit?.id === c.id ? (
                 <div className="mt-1 space-y-2"><textarea className="input min-h-[70px]" value={edit?.body ?? ""} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} />
                   <div className="flex gap-2"><AsyncButton className="btn-primary py-1" onClick={save} disabled={!edit?.body.trim()}>Enregistrer</AsyncButton>
@@ -66,7 +69,10 @@ export function Comments({ entity, entityId, guest = false, canWrite }: { entity
               {suggestions.map((u) => <button key={u.id} type="button" className="block w-full text-left px-3 py-1.5 hover:bg-sunken"
                 onClick={() => setBody(body.replace(/@([\p{L}.-]*)$/u, `@${u.full_name} `))}>{u.full_name}{u.id === user?.id ? " (vous)" : ""}</button>)}
             </div>)}
-          <div className="flex justify-end mt-2"><AsyncButton onClick={send} disabled={!body.trim()}>Publier</AsyncButton></div>
+          <div className="flex justify-end items-center gap-3 mt-2">
+            {allowExternal && <label className="text-xs flex items-center gap-1.5 mr-auto"><input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />
+              Visible des intervenants externes (sinon : interne à l'agence)</label>}
+            <AsyncButton onClick={send} disabled={!body.trim()}>Publier</AsyncButton></div>
         </div>
       )}
     </div>

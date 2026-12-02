@@ -1,6 +1,10 @@
+import { CoordinationPanel } from "./Coordination";
+import { MissionPhases, PartiesPanel } from "./Mission";
+import { EconomicsPanel, FeesPanel, ProductionPanel } from "./Erp";
+import { canModule } from "../lib/app";
 import { FolderKanban, Plus, Trash2, Save, AlertTriangle, Lock, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, toNum } from "../lib/format";
@@ -68,26 +72,26 @@ export function ProjectsList() {
   const clientName = useMemo(() => Object.fromEntries((clients.data || []).map((c) => [c.id, c.name])), [clients.data]);
   return (
     <div>
-      <PageHeader title="Projets et chantiers" icon={<FolderKanban size={22} />} subtitle="Toutes les opérations de l'agence, de l'esquisse à la réception."
-        actions={perms.write && <button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> Nouveau projet</button>} />
+      <PageHeader title="Opérations" icon={<FolderKanban size={22} />} subtitle="Toutes les opérations de l'agence, de l'esquisse à la réception."
+        actions={perms.write && <button className="btn-primary" onClick={() => setOpen(true)}><Plus size={16} /> Nouvelle opération</button>} />
       <div className="flex flex-wrap gap-2 mb-4">
         <input className="input w-64" placeholder="Filtrer par nom, code, commune…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select className="w-48" value={status} onChange={setStatus} placeholder="Tous les statuts" options={Object.entries(STATUS_PROJECT).map(([v, l]) => ({ value: v, label: l }))} />
       </div>
       <ErrorBox error={error} />
-      {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucun projet">Créez votre premier projet avec le bouton « Nouveau projet ».</Empty> : (
-        <div className="card overflow-x-auto"><table className="table">
+      {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucune opération">Créez votre première opération avec le bouton « Nouvelle opération ».</Empty> : (
+        <div className="card overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Code</th><th>Projet</th><th>Maître d'ouvrage</th><th>Commune</th><th>Statut</th><th>Phase</th><th className="w-40">Avancement</th><th className="text-right">Budget HT</th></tr></thead>
           <tbody>{data.map((p) => (
             <tr key={p.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/projets/${p.id}`)}>
-              <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#718578" }} />{p.code}</td>
+              <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#58675D" }} />{p.code}</td>
               <td>{p.name} {p.confidential && <Lock size={12} className="inline text-muted" />}</td><td className="text-muted">{clientName[p.client_id] || "—"}</td>
               <td className="text-muted">{p.city || "—"}</td><td><span className="chip bg-sunken">{STATUS_PROJECT[p.status]}</span></td><td>{p.current_phase || "—"}</td>
               <td><div className="flex items-center gap-2"><Progress value={p.progress} /><span className="text-xs text-muted w-9">{p.progress} %</span></div></td>
               <td className="text-right tabular-nums">{eur(p.budget_initial, 0)}</td></tr>))}</tbody>
         </table></div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="Nouveau projet" wide
+      <Modal open={open} onClose={() => setOpen(false)} title="Nouvelle opération" wide
         footer={<><button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button><AsyncButton onClick={create} disabled={!form.code?.trim() || !form.name?.trim()}>Créer le projet</AsyncButton></>}>
         <ProjectForm value={form} onChange={setForm} clients={clients.data || []} />
         <p className="text-xs text-muted mt-3">Les phases ESQ, APS, APD, PC, PRO, DCE, ACT, EXE/VISA, DET et AOR sont créées automatiquement ; vous pourrez les adapter à la mission.</p>
@@ -102,35 +106,6 @@ export function StaleNotice({ stale, onDiscard }: { stale: boolean; onDiscard: (
     enregistrez-la ou <button className="underline" onClick={onDiscard}>chargez la version la plus récente</button> (vos modifications non enregistrées seront abandonnées).</Notice></div>;
 }
 
-function Phases({ project, onSave, canEdit }: { project: any; onSave: (patch: any) => Promise<boolean>; canEdit: boolean }) {
-  const ed = useEditable(project, (p: any) => ({ phases: (p.phases || []) as any[], current: (p.current_phase || "") as string }));
-  const phases = ed.value!.phases;
-  const current = ed.value!.current;
-  const setCurrent = (c: string) => ed.setValue((prev) => ({ ...prev, current: c }));
-  const upd = (i: number, k: string, v: any) => ed.setValue((prev) => ({ ...prev, phases: prev.phases.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
-  return (
-    <Card title="Phases de la mission" actions={canEdit && <AsyncButton onClick={async () => {
-      let ph;
-      try { ph = phases.map((p) => ({ ...p, progress: toNum(p.progress, `Avancement ${p.code}`) ?? 0 })); } catch (e: any) { alert(e.message); return; }
-      if (await onSave({ phases: ph, current_phase: current || null })) ed.markSaved();
-    }}><Save size={15} /> Enregistrer</AsyncButton>}>
-      <StaleNotice stale={ed.stale} onDiscard={ed.discard} />
-      <div className="overflow-x-auto"><table className="table">
-        <thead><tr><th>Active</th><th>Phase</th><th>Intitulé</th><th>Début</th><th>Fin</th><th>Statut</th><th>Avancement</th><th>En cours</th></tr></thead>
-        <tbody>{phases.map((p, i) => (
-          <tr key={p.code} className={p.enabled ? "" : "opacity-50"}>
-            <td><input type="checkbox" checked={p.enabled} disabled={!canEdit} onChange={(e) => upd(i, "enabled", e.target.checked)} aria-label={`Activer ${p.code}`} /></td>
-            <td className="font-medium">{p.code}</td><td className="text-muted min-w-[220px]">{p.label}</td>
-            <td><input type="date" className="input py-1" disabled={!canEdit} value={p.start || ""} onChange={(e) => upd(i, "start", e.target.value || null)} /></td>
-            <td><input type="date" className="input py-1" disabled={!canEdit} value={p.end || ""} onChange={(e) => upd(i, "end", e.target.value || null)} /></td>
-            <td><Select className="py-1" disabled={!canEdit} value={p.status} onChange={(v) => upd(i, "status", v)} options={[{ value: "a_venir", label: "À venir" }, { value: "en_cours", label: "En cours" }, { value: "terminee", label: "Terminée" }]} /></td>
-            <td className="w-24"><NumberInput integer min={0} max={100} className="py-1" disabled={!canEdit} value={p.progress} onChange={(v) => upd(i, "progress", v)} aria-label={`Avancement ${p.code}`} /></td>
-            <td><input type="radio" name="current" disabled={!canEdit || !p.enabled} checked={current === p.code} onChange={() => setCurrent(p.code)} aria-label={`Phase en cours ${p.code}`} /></td>
-          </tr>))}</tbody>
-      </table></div>
-    </Card>
-  );
-}
 
 function Lots({ projectId, companies }: { projectId: string; companies: any[] }) {
   const { perms, toastError, toast } = useApp();
@@ -148,7 +123,7 @@ function Lots({ projectId, companies }: { projectId: string; companies: any[] })
   return (
     <Card title="Lots et entreprises" actions={perms.write && <button className="btn-secondary" onClick={() => setEdit({ code: "", name: "", budget: "", status: "a_consulter", company_id: "", progress: 0, contract_amount: "" })}><Plus size={15} /> Ajouter un lot</button>}>
       {!data?.length ? <Empty title="Aucun lot">Créez les lots de travaux (Gros œuvre, Charpente, Menuiseries…).</Empty> : (
-        <div className="overflow-x-auto"><table className="table">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
           <thead><tr><th>Lot</th><th>Désignation</th><th>Entreprise</th><th>Statut</th><th className="text-right">Budget HT</th><th className="text-right">Marché HT</th><th>Avancement</th></tr></thead>
           <tbody>{data.map((l) => (
             <tr key={l.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => perms.write && setEdit({ ...l, budget: l.budget ?? "", contract_amount: l.contract_amount ?? "", company_id: l.company_id || "" })}>
@@ -220,7 +195,7 @@ function Team({ project, users, onSave, canEdit }: { project: any; users: any[];
       <StaleNotice stale={ed.stale} onDiscard={ed.discard} />
       <ul className="divide-y divide-line">{team.map((m, i) => (
         <li key={m.user_id} className="py-2 flex items-center gap-3">
-          <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#718578" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
+          <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#58675D" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
           <div className="flex-1"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
           <input className="input w-56" placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
           {canEdit && <button className="btn-ghost p-1.5 text-danger" onClick={() => setTeam(team.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={15} /></button>}
@@ -253,6 +228,44 @@ function Terrain({ project, onSave, canEdit }: { project: any; onSave: (p: any) 
   );
 }
 
+/** Vue d'ensemble d'une opération : lots, offres, marchés, avenants, facturé, réglé, documents récents, alertes, actions en attente. */
+function OperationSummary({ projectId }: { projectId: string }) {
+  const { data, loading, error } = useApi<any>(`/api/projects/${projectId}/operation-summary`);
+  if (loading && !data) return <Spinner />;
+  if (error || !data) return <ErrorBox error={error} />;
+  const LEVEL: Record<string, string> = { haute: "bg-danger/15 text-danger", moyenne: "bg-warn/15 text-warn", info: "bg-info/15 text-info" };
+  return (
+    <div className="space-y-6">
+      <div className="grid lg:grid-cols-2 gap-6">
+        <Card title={`Actions en attente (${data.actions.length})`}>
+          {!data.actions.length ? <div className="text-sm text-ok">Rien en attente.</div> : <ul className="space-y-1.5 text-sm">{data.actions.map((a: any) => (
+            <li key={a.kind}><Link className="hover:text-sage" to={a.link}>{a.label} →</Link></li>))}</ul>}
+        </Card>
+        <Card title="Documents récents">
+          {!data.visible.documents ? <div className="text-sm text-muted">Module non autorisé.</div> : !data.recent_documents.length ? <Empty title="Aucun document" /> : (
+            <ul className="space-y-1 text-sm">{data.recent_documents.map((d: any) => <li key={d.id} className="flex gap-2">
+              <Link className="hover:text-sage truncate" to={`/documents?doc=${d.id}`}>{d.name}</Link><span className="text-xs text-muted ml-auto whitespace-nowrap">{dateFr(d.updated_at)}</span></li>)}</ul>)}
+        </Card>
+      </div>
+      <Card title="Par lot : offres, marché, facturation" pad={false}>
+        {!data.lots.length ? <Empty title="Aucun lot ni aucune pièce" /> : <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+          <thead><tr><th>Lot</th>{data.visible.devis && <><th className="text-right">Offres</th><th>Comparaison</th></>}
+            {data.visible.finances && <><th className="text-right">Marché initial HT</th><th className="text-right">Avenants HT</th><th className="text-right">Demandé net HT</th><th className="text-right">Réglé TTC</th><th className="text-right">Reste à payer TTC</th></>}</tr></thead>
+          <tbody>{data.lots.map((l: any) => <tr key={l.lot_id || "none"}>
+            <td>{l.lot}<div className="text-muted">{l.company || "non attribué"}</div></td>
+            {data.visible.devis && <><td className="text-right tabular-nums">{l.offers}{l.offers_to_check ? <div className="text-warn">{l.offers_to_check} à vérifier</div> : null}</td>
+              <td>{l.comparison ? <Link className="hover:text-sage" to={`/comparatifs/${l.comparison.id}`}>{l.comparison.status === "valide" ? <span className="chip bg-ok/15 text-ok">Validée</span> : <span className="chip bg-warn/15 text-warn">Provisoire</span>}</Link> : "—"}</td></>}
+            {data.visible.finances && <><td className="text-right tabular-nums">{eur(l.contract_initial_ht, 0)}</td><td className="text-right tabular-nums">{eur(l.avenants_ht, 0)}</td>
+              <td className="text-right tabular-nums">{eur(l.net_demande_ht, 0)}</td><td className="text-right tabular-nums">{eur(l.regle_ttc, 0)}</td><td className="text-right tabular-nums">{eur(l.reste_a_payer_ttc, 0)}</td></>}
+          </tr>)}</tbody></table></div>}
+      </Card>
+      {data.alerts.length > 0 && <Card title="Alertes financières" pad={false}><table className="table text-xs"><tbody>{data.alerts.map((a: any, i: number) => <tr key={i}>
+        <td><span className={`chip ${LEVEL[a.level] || "bg-sunken"}`}>{a.level === "haute" ? "Haute" : a.level === "moyenne" ? "Moyenne" : "Info"}</span></td><td>{a.message}</td><td className="text-muted">{a.action}</td></tr>)}</tbody></table>
+        <div className="p-3 text-xs"><Link className="text-sage" to="/finances">Voir le contrôle financier complet →</Link></div></Card>}
+    </div>
+  );
+}
+
 export function ProjectDetail() {
   const { id } = useParams();
   const { perms, toast, toastError, reloadProjects, setProjectId } = useApp();
@@ -260,7 +273,8 @@ export function ProjectDetail() {
   const clients = useApi<any[]>("/api/clients");
   const companies = useApi<any[]>("/api/companies");
   const users = useApi<any[]>("/api/users");
-  const [tab, setTab] = useState("synthese");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("onglet") || "ensemble");
   const fe = useEditable(data?.project, (p: any) => ({ ...emptyProject, ...p }));
   const form = fe.value;
   const setForm = fe.setValue;
@@ -283,24 +297,38 @@ export function ProjectDetail() {
   if (loading && !data) return <Spinner />;
   if (error || !data) return <ErrorBox error={error} />;
   const p = data.project;
+  // 14 onglets regroupés en 5 rubriques (1.7) ; les identifiants d'onglet (liens ?onglet=…) sont inchangés
+  const groups = [
+    { id: "synthese", label: "Synthèse", subs: [{ id: "ensemble", label: "Vue d'ensemble" }, { id: "synthese", label: "Fiche" }] },
+    { id: "mission", label: "Mission", subs: [{ id: "mission", label: "Phases" }, { id: "intervenants", label: "Intervenants" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "lots", label: `Lots (${data.lots.length})` }] },
+    { id: "economie", label: "Économie", subs: [...(canModule(perms, "honoraires") ? [{ id: "honoraires", label: "Honoraires" }] : []), ...(canModule(perms, "temps") ? [{ id: "temps", label: "Temps" }] : []), { id: "economie", label: "Coûts et marge" }] },
+    { id: "chantier", label: "Chantier", subs: [{ id: "terrain", label: "Terrain" }, { id: "incidents", label: `Incidents (${data.incidents.length})` }, { id: "coordination", label: "Coordination" }] },
+    { id: "documents", label: "Documents", subs: [{ id: "documents", label: `Documents (${data.counts.documents})` }, { id: "echanges", label: "Échanges" }] },
+  ];
+  const group = groups.find((g) => g.subs.some((x) => x.id === tab)) || groups[0];
   return (
     <div>
       <PageHeader title={p.name} subtitle={<span>{p.code} · {STATUS_PROJECT[p.status]} · phase {p.current_phase || "—"} {p.confidential && <span className="chip bg-sunken ml-1"><Lock size={11} /> confidentiel</span>}</span>}
         actions={<>
           <Link className="btn-secondary" to="/devis">Devis ({data.counts.quotes})</Link>
           <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
-          {perms.delete && <button className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
+          {perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
         </>} />
+      <div className="flex gap-1 border-b border-line mb-5 overflow-x-auto scrollbar-thin" role="tablist" aria-label="Rubriques de l'opération">
+        {groups.map((g) => (
+          <button key={g.id} role="tab" aria-selected={group.id === g.id} onClick={() => setTab(g.subs[0].id)}
+            className={`px-3.5 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition ${group.id === g.id ? "border-forest text-forest font-medium" : "border-transparent text-muted hover:text-ink"}`}>{g.label}</button>
+        ))}
+      </div>
+      {group.subs.length > 1 && <Tabs value={tab} onChange={setTab} tabs={group.subs} />}
+      {group.id === "synthese" && (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         <div className="card p-4"><div className="text-xs text-muted">Avancement</div><div className="text-xl font-semibold">{p.progress} %</div><Progress value={p.progress} /></div>
         <div className="card p-4"><div className="text-xs text-muted">Budget initial</div><div className="text-xl font-semibold">{eur(p.budget_initial, 0)}</div></div>
         <div className="card p-4"><div className="text-xs text-muted">Maître d'ouvrage</div><div className="text-sm font-medium mt-1">{data.client ? <Link className="hover:text-sage" to={`/annuaire/clients/${data.client.id}`}>{data.client.name}</Link> : "—"}</div></div>
         <div className="card p-4"><div className="text-xs text-muted">Échéance</div><div className="text-sm font-medium mt-1">{dateFr(p.start_date)} → {dateFr(p.end_date)}</div></div>
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[
-        { id: "synthese", label: "Fiche projet" }, { id: "phases", label: "Phases" }, { id: "lots", label: `Lots (${data.lots.length})` },
-        { id: "terrain", label: "Terrain" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "incidents", label: `Incidents (${data.incidents.length})` },
-        { id: "documents", label: `Documents (${data.counts.documents})` }, { id: "echanges", label: "Échanges" }]} />
+      )}
       {tab === "synthese" && form && (
         <Card title="Fiche projet" actions={perms.write && <AsyncButton onClick={async () => { if (await save(form)) fe.markSaved(); }} disabled={!form.code?.trim() || !form.name?.trim()}><Save size={15} /> Enregistrer</AsyncButton>}>
           <StaleNotice stale={fe.stale} onDiscard={fe.discard} />
@@ -309,7 +337,14 @@ export function ProjectDetail() {
           {data.companies.length > 0 && <div className="mt-4 text-sm"><span className="text-muted">Entreprises suivies : </span>{data.companies.join(" · ")}</div>}
         </Card>
       )}
-      {tab === "phases" && <Phases project={p} onSave={save} canEdit={perms.write} />}
+      {tab === "ensemble" && <OperationSummary projectId={p.id} />}
+      {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link><Link className="text-sage" to="/transmissions">Transmissions</Link>
+        <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
+      {tab === "mission" && <MissionPhases projectId={p.id} />}
+      {tab === "intervenants" && <PartiesPanel projectId={p.id} />}
+      {tab === "honoraires" && <FeesPanel projectId={p.id} />}
+      {tab === "temps" && <ProductionPanel projectId={p.id} />}
+      {tab === "economie" && <EconomicsPanel projectId={p.id} />}
       {tab === "lots" && <Lots projectId={p.id} companies={companies.data || []} />}
       {tab === "terrain" && <Terrain project={p} onSave={save} canEdit={perms.write} />}
       {tab === "equipe" && <Team project={p} users={users.data || []} onSave={save} canEdit={perms.write} />}

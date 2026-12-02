@@ -1,0 +1,41 @@
+{
+ "avant (0009)": [
+  "0009",
+  "absente",
+  "26",
+  "8 000",
+  "—"
+ ],
+ "montée (0010), après sauvegarde automatique": [
+  "0010",
+  "présente",
+  "26",
+  "8 000",
+  "0"
+ ],
+ "retour arrière (0009)": [
+  "0009",
+  "absente",
+  "26",
+  "8 000",
+  "—"
+ ],
+ "nouvelle montée (0010)": [
+  "0010",
+  "présente",
+  "26",
+  "8 000",
+  "0"
+ ],
+ "_colonnes": [
+  "révision",
+  "colonne must_change_password",
+  "utilisateurs",
+  "tâches",
+  "comptes à qui un changement est exigé"
+ ],
+ "_ecarts_modele_base": 0,
+ "_ecarts_connus_hors_modele": 0,
+ "_sauvegarde_avant_migration": true,
+ "_base": "copie de la base de charge fictive (SQLite)"
+}

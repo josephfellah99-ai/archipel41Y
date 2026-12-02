@@ -47,7 +47,7 @@ export default function Reports() {
   };
   return (
     <div>
-      <PageHeader title="Rapports" icon={<FileText size={22} />} subtitle="Génération de rapports professionnels en PDF, XLSX, DOCX et CSV, aux couleurs de l'agence." />
+      <PageHeader title="Rapports" icon={<FileText size={22} />} subtitle="Rapports PDF, XLSX, DOCX et CSV aux couleurs de l'agence." />
       <div className="grid lg:grid-cols-[1fr_380px] gap-6">
         <div className="grid sm:grid-cols-2 gap-3">{KINDS.map((x) => (
           <button key={x.code} onClick={() => { setKind(x.code); setTarget(""); }} className={`card p-4 text-left transition ${kind === x.code ? "ring-2 ring-sage" : "hover:border-sage"}`}>

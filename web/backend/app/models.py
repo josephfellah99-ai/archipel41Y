@@ -24,6 +24,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.expression import false as sql_false
 
 from .db import Base, Embedding, JSONType, UTCDateTime, new_id, utcnow
 
@@ -71,6 +72,32 @@ class User(SyncMixin, Base):
     # Autorisations fines : {"modules": {module: none|read|write|full}, "projects": {project_id: none|read|write},
     #                        "assigned_only": bool}  — appliquées côté serveur (security.effective_level)
     permissions: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # Double authentification (TOTP, RFC 6238) : secret chiffré, jamais renvoyé ni journalisé
+    totp_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # mot de passe fixé par un administrateur (création ou réinitialisation) : à changer à la prochaine connexion (1.7)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sql_false())
+    # Profil professionnel (information métier, SANS effet sur les droits informatiques — ceux-ci restent `role` + `permissions`)
+    position: Mapped[str | None] = mapped_column(String(30), nullable=True)  # direction|associe|chef_projet|architecte|assistant|raf|externe|autre
+    skills: Mapped[list] = mapped_column(JSONType, default=list)
+    weekly_hours: Mapped[float | None] = mapped_column(Float, nullable=True)  # capacité hebdomadaire (heures)
+
+
+class UserSession(Base):
+    """Session de connexion d'un utilisateur : révocable (déconnexion, changement de mot de passe, désactivation,
+    révocation par l'administrateur) et expirée après une période d'inactivité. Aucun jeton n'est stocké."""
+
+    __tablename__ = "user_sessions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    agency_id: Mapped[str] = mapped_column(String(36), index=True)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 # --------------------------------------------------------------------------- Clients & entreprises
@@ -87,6 +114,7 @@ class Client(SyncMixin, Base):
     contacts: Mapped[list] = mapped_column(JSONType, default=list)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     history: Mapped[list] = mapped_column(JSONType, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="client", server_default="client")  # client|prospect (même annuaire)
 
 
 class Company(SyncMixin, Base):
@@ -104,6 +132,8 @@ class Company(SyncMixin, Base):
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     history: Mapped[list] = mapped_column(JSONType, default=list)
+    # entreprise|architecte|bet|economiste|controle|sps|opc|geometre|fournisseur|autre
+    category: Mapped[str] = mapped_column(String(30), default="entreprise", server_default="entreprise")
 
 
 # --------------------------------------------------------------------------- Projets
@@ -179,6 +209,7 @@ class Task(SyncMixin, Base):
     baseline_start: Mapped[date | None] = mapped_column(Date, nullable=True)
     baseline_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    phase_code: Mapped[str | None] = mapped_column(String(20), nullable=True)  # phase de mission (1.5)
 
 
 class Proposal(SyncMixin, Base):
@@ -236,6 +267,16 @@ class Document(SyncMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="travail")  # travail|valide|archive
     related_ids: Mapped[list] = mapped_column(JSONType, default=list)  # liens entre documents
     folder: Mapped[str | None] = mapped_column(String(300), nullable=True)  # dossier de l'arborescence du projet
+    # Nature documentaire (devis, facture, avoir, situation, marché, avenant…) : proposée par l'analyse, confirmée par un humain
+    doc_kind: Mapped[str | None] = mapped_column(String(30), nullable=True, index=True)
+    doc_kind_status: Mapped[str | None] = mapped_column(String(20), nullable=True)  # propose|a_valider|valide
+    classification: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # Suppression définitive (procédure autorisée) : le contenu est effacé, la fiche et son historique restent
+    purged_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    purge_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Indice de révision (plans, pièces écrites : A, B, C…) et document qui le remplace (le rend obsolète)
+    revision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    replaced_by_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class DocumentVersion(SyncMixin, Base):
@@ -244,11 +285,13 @@ class DocumentVersion(SyncMixin, Base):
     number: Mapped[int] = mapped_column(Integer)
     filename: Mapped[str] = mapped_column(String(300))
     storage_key: Mapped[str] = mapped_column(String(300))
-    sha256: Mapped[str] = mapped_column(String(64))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
     size: Mapped[int] = mapped_column(Integer)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
     file_synced: Mapped[bool] = mapped_column(Boolean, default=True)
+    revision: Mapped[str | None] = mapped_column(String(20), nullable=True)  # indice de cette version
+    change_summary: Mapped[str | None] = mapped_column(Text, nullable=True)  # changements détectés vs version précédente
 
 
 class DocumentAnnotation(SyncMixin, Base):
@@ -313,6 +356,10 @@ class Quote(SyncMixin, Base):
     validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Nature de la pièce (devis | devis_rectificatif | devis_signe | a_classer) et chaîne des versions
+    doc_kind: Mapped[str] = mapped_column(String(30), default="devis")
+    classification: Mapped[dict] = mapped_column(JSONType, default=dict)
+    supersedes_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
 
 class QuoteLine(SyncMixin, Base):
@@ -371,6 +418,10 @@ class Comparison(SyncMixin, Base):
     result: Mapped[dict] = mapped_column(JSONType, default=dict)
     conclusion: Mapped[str | None] = mapped_column(Text, nullable=True)
     conclusion_source: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # brouillon | valide : la validation fige l'analyse ; les versions des devis utilisés sont conservées dans result.sources
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 # --------------------------------------------------------------------------- Finances
@@ -390,7 +441,8 @@ class FinanceEntry(SyncMixin, Base):
     lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     quote_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    kind: Mapped[str] = mapped_column(String(30))  # marche|travaux_supp|facture|acompte|situation|paiement|depense|honoraires
+    # marche|bon_commande|avenant|travaux_supp|situation|facture|acompte|avoir|decompte|retenue|paiement|depense|honoraires
+    kind: Mapped[str] = mapped_column(String(30))
     label: Mapped[str] = mapped_column(String(200))
     reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     entry_date: Mapped[date] = mapped_column(Date)
@@ -402,6 +454,9 @@ class FinanceEntry(SyncMixin, Base):
     situation_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     progress_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Rattachement : marché ou bon de commande dont relève la pièce (avenant, situation, facture, avoir, paiement…)
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 # --------------------------------------------------------------------------- Urbanisme
@@ -454,6 +509,7 @@ class Comment(SyncMixin, Base):
     author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     author_name: Mapped[str] = mapped_column(String(200))
     guest: Mapped[bool] = mapped_column(Boolean, default=False)
+    visibility: Mapped[str] = mapped_column(String(10), default="interne")  # interne | externe (visible des intervenants)
     body: Mapped[str] = mapped_column(Text)
     mentions: Mapped[list] = mapped_column(JSONType, default=list)  # user_ids
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -469,6 +525,7 @@ class Notification(SyncMixin, Base):
     project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    level: Mapped[str] = mapped_column(String(12), default="info")  # info | action | urgent | systeme
 
 
 class GeoLayer(SyncMixin, Base):
@@ -629,7 +686,7 @@ class AuditLog(Base):
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     action: Mapped[str] = mapped_column(String(40))
     entity: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     ip: Mapped[str | None] = mapped_column(String(60), nullable=True)
     module: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
@@ -641,6 +698,7 @@ class AuditLog(Base):
     hash: Mapped[str | None] = mapped_column(String(64), nullable=True)     # chaînage : toute altération est détectable
 
 
+
 class ChangeLog(Base):
     """Journal des modifications (historique + curseur de synchronisation)."""
 
@@ -648,7 +706,7 @@ class ChangeLog(Base):
     seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     agency_id: Mapped[str] = mapped_column(String(36), index=True)
     entity: Mapped[str] = mapped_column(String(40))
-    entity_id: Mapped[str] = mapped_column(String(36))
+    entity_id: Mapped[str] = mapped_column(String(36), index=True)
     version: Mapped[int] = mapped_column(Integer)
     op: Mapped[str] = mapped_column(String(10))  # create|update|delete
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -678,6 +736,443 @@ class SyncConflict(Base):
 
 
 # Entités synchronisées, dans l'ordre de dépendance (clés étrangères).
+
+# --------------------------------------------------------------------------- Coordination : actions, transmissions, réserves, réunions
+class Action(SyncMixin, Base):
+    """Tâche du gestionnaire d'actions (distincte des tâches du planning de chantier) : un responsable, un objectif,
+    une échéance, un résultat attendu ; reliée à son origine (document, transmission, réserve, point de réunion…)."""
+
+    __tablename__ = "actions"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expected_result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # entreprise destinataire / concernée
+    recipient: Mapped[str | None] = mapped_column(String(200), nullable=True)  # destinataire de l'information (texte)
+    creator_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    assignees: Mapped[list] = mapped_column(JSONType, default=list)  # collaborateurs associés
+    validator_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    priority: Mapped[str] = mapped_column(String(10), default="normale")  # basse|normale|haute|urgente
+    status: Mapped[str] = mapped_column(String(30), default="a_faire", index=True)
+    blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    depends_on: Mapped[list] = mapped_column(JSONType, default=list)
+    source_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)  # document|transmission|reserve|reunion|commentaire|validation
+    source_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    source_label: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    document_ids: Mapped[list] = mapped_column(JSONType, default=list)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    phase_code: Mapped[str | None] = mapped_column(String(20), nullable=True)  # phase de mission (1.5)
+
+
+class Transmittal(SyncMixin, Base):
+    """Bordereau de transmission : un envoi groupé de documents (versions figées), interne ou externe."""
+
+    __tablename__ = "transmittals"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    number: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(10), default="interne")  # interne | externe
+    sender_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    subject: Mapped[str] = mapped_column(String(300))
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")  # brouillon|emis|en_cours|repondu|clos|annule
+    issued_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class TransmittalItem(SyncMixin, Base):
+    __tablename__ = "transmittal_items"
+    transmittal_id: Mapped[str] = mapped_column(String(36), index=True)
+    document_id: Mapped[str] = mapped_column(String(36), index=True)
+    version_number: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    doc_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    purpose: Mapped[str] = mapped_column(String(20), default="information")  # information|verification|correction|validation|execution
+    observation: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class TransmittalRecipient(SyncMixin, Base):
+    """Destinataire d'un bordereau : collaborateur (user_id) ou intervenant externe (lien de partage)."""
+
+    __tablename__ = "transmittal_recipients"
+    transmittal_id: Mapped[str] = mapped_column(String(36), index=True)
+    user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    organisation: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    role: Mapped[str] = mapped_column(String(20), default="destinataire")  # destinataire | copie
+    state: Mapped[str] = mapped_column(String(30), default="envoye")  # envoye|recu|en_traitement|precision|refuse|corrige|termine
+    ack_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    response: Mapped[str | None] = mapped_column(Text, nullable=True)
+    responded_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    share_link_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class ShareLink(SyncMixin, Base):
+    """Accès externe limité : un jeton (stocké haché), une portée précise, une expiration, une révocation."""
+
+    __tablename__ = "share_links"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # transmission | reserves
+    target_id: Mapped[str] = mapped_column(String(36))  # destinataire de bordereau, ou entreprise (réserves)
+    label: Mapped[str] = mapped_column(String(300))
+    token_hash: Mapped[str] = mapped_column(String(64), index=True)
+    permissions: Mapped[dict] = mapped_column(JSONType, default=dict)  # {download, respond, declare}
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    last_access_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    access_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Observation(SyncMixin, Base):
+    """Observation de chantier, anomalie, non-conformité, réserve… : qualification maîtrisée par l'utilisateur,
+    localisation (texte et repère sur plan), entreprise responsable, preuves, cycle de vie et clôture vérifiée."""
+
+    __tablename__ = "observations"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(30), default="observation")
+    title: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    building: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    zone: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    level: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    room: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    location_text: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    observed_at: Mapped[date] = mapped_column(Date)
+    author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True)  # suivi côté agence
+    priority: Mapped[str] = mapped_column(String(10), default="normale")
+    status: Mapped[str] = mapped_column(String(30), default="constatee", index=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    anchor: Mapped[dict] = mapped_column(JSONType, default=dict)  # {document_id, version_number, page, x, y}
+    reception: Mapped[dict] = mapped_column(JSONType, default=dict)  # {pv_reference, reception_date}
+    verified_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    verification_result: Mapped[str | None] = mapped_column(String(20), nullable=True)  # acceptee | refusee
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    source_kind: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    source_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class ObservationEvent(SyncMixin, Base):
+    """Historique d'une observation / réserve (jamais réécrit) : qualification, attribution, déclaration, vérification…"""
+
+    __tablename__ = "observation_events"
+    observation_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    actor_label: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(30))
+    from_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_ids: Mapped[list] = mapped_column(JSONType, default=list)
+    external: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ObservationPhoto(SyncMixin, Base):
+    __tablename__ = "observation_photos"
+    observation_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    document_id: Mapped[str] = mapped_column(String(36))
+    caption: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    taken_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)  # date de prise de vue (EXIF) si disponible
+    phase: Mapped[str] = mapped_column(String(20), default="constat")  # constat | correction | verification
+    uploaded_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class MeetingPoint(SyncMixin, Base):
+    """Point d'un compte rendu de réunion. Un point non résolu est reporté à la réunion suivante (même origine,
+    jamais dupliqué) ; il peut être transformé en tâche, observation, réserve, demande de précision ou décision."""
+
+    __tablename__ = "meeting_points"
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    event_id: Mapped[str] = mapped_column(String(36), index=True)
+    origin_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    carried_from_event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    number: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(20), default="information")  # information|decision|action|observation|precision|suivi
+    status: Mapped[str] = mapped_column(String(20), default="ouvert")  # ouvert | resolu | reporte
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    action_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    observation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+# --------------------------------------------------------------------------- ERP : socle de l'opération (1.5)
+class ProjectParty(SyncMixin, Base):
+    """Intervenant d'une opération : maître d'ouvrage, mandataire, cotraitant, BET, contrôleur, SPS, entreprise…
+    Il renvoie à l'annuaire existant (client ou entreprise) : aucune fiche n'est dupliquée."""
+
+    __tablename__ = "project_parties"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    org_kind: Mapped[str] = mapped_column(String(20), default="company")  # client|company|libre
+    org_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str] = mapped_column(String(200))  # nom affiché (repris de l'annuaire ou saisi)
+    role: Mapped[str] = mapped_column(String(40))
+    is_mandataire: Mapped[bool] = mapped_column(Boolean, default=False)
+    mission: Mapped[str | None] = mapped_column(Text, nullable=True)
+    share_percent: Mapped[float | None] = mapped_column(Float, nullable=True)  # part des honoraires (cotraitance)
+    contact_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    contact_email: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class MissionPhase(SyncMixin, Base):
+    """Phase de la mission d'une opération (DIAG, ESQ, APS…). Remplace progressivement la liste `projects.phases`,
+    tenue à jour en parallèle pour la compatibilité (postes synchronisés en version antérieure)."""
+
+    __tablename__ = "mission_phases"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    code: Mapped[str] = mapped_column(String(20))
+    label: Mapped[str] = mapped_column(String(200))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    folder: Mapped[str | None] = mapped_column(String(300), nullable=True)  # dossier des livrables dans l'arborescence
+    responsible_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    members: Mapped[list] = mapped_column(JSONType, default=list)  # [{user_id, planned_hours}]
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    milestones: Mapped[list] = mapped_column(JSONType, default=list)  # [{label, date, done}]
+    deliverables: Mapped[list] = mapped_column(JSONType, default=list)  # [{label, due_date, document_ids, done}]
+    services: Mapped[str | None] = mapped_column(Text, nullable=True)  # prestations attendues
+    planned_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
+    budget_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)  # honoraires prévus pour la phase
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="a_venir")  # a_venir|en_cours|terminee|validee
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+# --------------------------------------------------------------------------- ERP : honoraires et facturation de l'agence (1.5)
+# Registre propre aux recettes de l'agence : distinct de `finance_entries` (argent des travaux, MOA → entreprises).
+class FeeContract(SyncMixin, Base):
+    """Contrat d'honoraires (convention de maîtrise d'œuvre). Le montant initial est figé à la signature : toute
+    évolution passe par un avenant ; le montant actuel est CALCULÉ (initial + avenants signés), jamais enregistré."""
+
+    __tablename__ = "fee_contracts"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    title: Mapped[str] = mapped_column(String(300))
+    mode: Mapped[str] = mapped_column(String(20), default="forfait")  # forfait|pourcentage|regie|mixte
+    works_amount_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)  # base travaux (pourcentage)
+    rate_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hourly_rate: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)  # régie
+    vat_rate: Mapped[float] = mapped_column(Numeric(5, 2), default=20)
+    payment_days: Mapped[int] = mapped_column(Integer, default=30)
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")  # brouillon|signe|resilie|solde
+    signed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    signed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)  # utilisateur qui a enregistré la signature
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    opportunity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class FeeContractLine(SyncMixin, Base):
+    """Ventilation du montant initial : phase × intervenant (party_id vide = notre agence). Figée à la signature."""
+
+    __tablename__ = "fee_contract_lines"
+    contract_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    phase_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    party_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), default="base")  # base|complementaire
+    label: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    amount_ht: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class FeeAmendment(SyncMixin, Base):
+    """Avenant au contrat d'honoraires : variations par phase et par intervenant ; ne modifie jamais l'initial."""
+
+    __tablename__ = "fee_amendments"
+    contract_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    number: Mapped[int] = mapped_column(Integer, default=1)
+    title: Mapped[str] = mapped_column(String(300))
+    kind: Mapped[str] = mapped_column(String(30), default="avenant")  # avenant|prestation_supplementaire|revision
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lines: Mapped[list] = mapped_column(JSONType, default=list)  # [{phase_code, party_id, label, amount_ht (variation)}]
+    amount_ht: Mapped[float] = mapped_column(Numeric(14, 2), default=0)  # total des variations
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")  # brouillon|signe|annule
+    signed_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    signed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class FeeBillingItem(SyncMixin, Base):
+    """Échéancier prévisionnel de facturation."""
+
+    __tablename__ = "fee_billing_items"
+    contract_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    phase_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    label: Mapped[str] = mapped_column(String(300))
+    planned_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    amount_ht: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    invoice_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class FeeInvoice(SyncMixin, Base):
+    """Facture (ou avoir) d'honoraires émise par l'agence. Numéro attribué à l'émission (série continue) ; une pièce
+    émise n'est plus modifiable : on l'annule par un avoir."""
+
+    __tablename__ = "fee_invoices"
+    __table_args__ = (UniqueConstraint("agency_id", "number", name="uq_fee_invoices_number"),)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    contract_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="facture")  # facture|avoir
+    number: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    credited_invoice_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    issue_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    lines: Mapped[list] = mapped_column(JSONType, default=list)  # [{phase_code, label, amount_ht}]
+    amount_ht: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    vat_rate: Mapped[float] = mapped_column(Numeric(5, 2), default=20)
+    vat_amount: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    amount_ttc: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")  # brouillon|emise|payee_partiellement|payee|annulee
+    customer: Mapped[dict] = mapped_column(JSONType, default=dict)  # destinataire figé à l'émission
+    issuer: Mapped[dict] = mapped_column(JSONType, default=dict)  # mentions de l'agence figées à l'émission
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    issued_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    issued_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class FeePayment(SyncMixin, Base):
+    __tablename__ = "fee_payments"
+    invoice_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    paid_on: Mapped[date] = mapped_column(Date)
+    amount_ttc: Mapped[float] = mapped_column(Numeric(14, 2))
+    method: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
+class CostRate(SyncMixin, Base):
+    """Coût horaire interne d'un collaborateur (donnée confidentielle : module « Coûts et rentabilité »)."""
+
+    __tablename__ = "cost_rates"
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    hourly_cost: Mapped[float] = mapped_column(Numeric(10, 2))
+    valid_from: Mapped[date] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ExternalCost(SyncMixin, Base):
+    """Coût externe de l'agence sur une opération (sous-traitance, frais, reprographie…)."""
+
+    __tablename__ = "external_costs"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    phase_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    kind: Mapped[str] = mapped_column(String(30), default="sous_traitance")  # sous_traitance|frais|deplacement|reprographie|autre
+    label: Mapped[str] = mapped_column(String(300))
+    amount_ht: Mapped[float] = mapped_column(Numeric(14, 2))
+    cost_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="prevu")  # prevu|engage|facture|paye
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+# --------------------------------------------------------------------------- ERP : temps passés, absences (1.5)
+class TimeEntry(SyncMixin, Base):
+    """Temps passé : une personne, une date, une durée ; rattaché à une opération, une phase, une tâche (facultatif).
+    Alimente directement le réel des phases, la charge et le tableau économique (aucune recopie)."""
+
+    __tablename__ = "time_entries"
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    phase_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    action_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    task_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    category: Mapped[str] = mapped_column(String(30), default="production")  # production|interne|commercial|formation|autre
+    work_date: Mapped[date] = mapped_column(Date, index=True)
+    minutes: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="saisi")  # saisi|soumis|valide|refuse
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    refusal_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Absence(SyncMixin, Base):
+    """Congé ou absence : réduit la capacité prise en compte dans la charge."""
+
+    __tablename__ = "absences"
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="conges")  # conges|maladie|formation|recuperation|autre
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    half_day: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default="demandee")  # demandee|validee|refusee|annulee
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+# --------------------------------------------------------------------------- ERP : commercial (1.5)
+class Opportunity(SyncMixin, Base):
+    """Opportunité commerciale : prospect ou client de l'annuaire ; transformée une seule fois en opération."""
+
+    __tablename__ = "opportunities"
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    source: Mapped[str | None] = mapped_column(String(40), nullable=True)  # consultation|appel_offres|recommandation|client|concours|autre
+    stage: Mapped[str] = mapped_column(String(20), default="demande")  # demande|etude|offre|negociation|gagnee|perdue|abandonnee
+    owner_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    program: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    estimated_works_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    estimated_fees_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    probability: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    response_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    project_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    outcome_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class FeeProposal(SyncMixin, Base):
+    """Proposition d'honoraires (offre) versionnée, décomposée par phase."""
+
+    __tablename__ = "fee_proposals"
+    opportunity_id: Mapped[str] = mapped_column(String(36), index=True)
+    version_number: Mapped[int] = mapped_column(Integer, default=1)
+    title: Mapped[str] = mapped_column(String(300))
+    mode: Mapped[str] = mapped_column(String(20), default="forfait")
+    works_amount_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    rate_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lines: Mapped[list] = mapped_column(JSONType, default=list)  # [{phase_code, label, amount_ht}]
+    total_ht: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
+    status: Mapped[str] = mapped_column(String(20), default="brouillon")  # brouillon|envoyee|acceptee|refusee|remplacee
+    sent_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 SYNC_MODELS: dict[str, type] = {
     "users": User,
     "comments": Comment,
@@ -704,4 +1199,27 @@ SYNC_MODELS: dict[str, type] = {
     "parcel_analyses": ParcelAnalysis,
     "reports": Report,
     "conversations": Conversation,
+    "actions": Action,
+    "transmittals": Transmittal,
+    "transmittal_items": TransmittalItem,
+    "transmittal_recipients": TransmittalRecipient,
+    "share_links": ShareLink,
+    "observations": Observation,
+    "observation_events": ObservationEvent,
+    "observation_photos": ObservationPhoto,
+    "meeting_points": MeetingPoint,
+    "project_parties": ProjectParty,
+    "mission_phases": MissionPhase,
+    "fee_contracts": FeeContract,
+    "fee_contract_lines": FeeContractLine,
+    "fee_amendments": FeeAmendment,
+    "fee_billing_items": FeeBillingItem,
+    "fee_invoices": FeeInvoice,
+    "fee_payments": FeePayment,
+    "cost_rates": CostRate,
+    "external_costs": ExternalCost,
+    "time_entries": TimeEntry,
+    "absences": Absence,
+    "opportunities": Opportunity,
+    "fee_proposals": FeeProposal,
 }

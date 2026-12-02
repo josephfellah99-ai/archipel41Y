@@ -1,0 +1,32 @@
+{
+ "doublon (sha256)": {
+  "sans index (0008)": {
+   "ms": 1.315,
+   "plan": "SCAN document_versions"
+  },
+  "avec index (0009)": {
+   "ms": 0.002,
+   "plan": "SEARCH document_versions USING INDEX ix_document_versions_sha256 (sha256=?)"
+  }
+ },
+ "historique d'un élément (change_log)": {
+  "sans index (0008)": {
+   "ms": 0.095,
+   "plan": "SCAN change_log"
+  },
+  "avec index (0009)": {
+   "ms": 0.003,
+   "plan": "SEARCH change_log USING INDEX ix_change_log_entity_id (entity_id=?)"
+  }
+ },
+ "historique d'un élément (audit_logs)": {
+  "sans index (0008)": {
+   "ms": 6.319,
+   "plan": "SCAN audit_logs"
+  },
+  "avec index (0009)": {
+   "ms": 0.004,
+   "plan": "SEARCH audit_logs USING INDEX ix_audit_logs_entity_id (entity_id=?)"
+  }
+ }
+}

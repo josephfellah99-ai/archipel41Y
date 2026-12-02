@@ -121,7 +121,7 @@ def build() -> Doc:
     d.steps("Cliquez sur <b>Paramètres</b> (en bas à gauche) puis sur l'onglet <b>Utilisateurs et permissions</b>.",
             "Cliquez sur <b>+ Utilisateur</b>.",
             "Renseignez le nom, l'e-mail, le <b>rôle</b> et un mot de passe initial, puis <b>Enregistrer</b>.",
-            "Communiquez oralement le mot de passe initial au collaborateur ; il pourra le changer dans <b>Paramètres › Mon compte</b>.")
+            "Communiquez oralement le mot de passe initial au collaborateur ; il pourra le changer dans <b>menu personnel › Mon compte et sécurité</b>.")
     d.img("04_ajout_utilisateur", "Ajout d'un utilisateur avec le rôle « Chef de projet ».")
     d.table(["Rôle", "Peut…"], [
         ["Administrateur", "tout faire, y compris gérer les utilisateurs, les paramètres, les sauvegardes et le journal d'audit"],
@@ -145,7 +145,7 @@ def build() -> Doc:
         ["OpenAI", "platform.openai.com › API keys", "Oui (fournisseur externe)"],
         ["Ollama (modèle local)", "Aucune clé : installez Ollama (ollama.com) sur un poste ou un serveur de l'agence", "Non"],
     ], [26, 50, 24])
-    d.steps("Ouvrez <b>Paramètres › Intelligence artificielle</b> (compte administrateur).",
+    d.steps("Ouvrez <b>Administration › Intelligence artificielle</b> (compte administrateur).",
             "Choisissez le <b>fournisseur</b>. Pour Mistral, OpenAI ou Ollama, choisissez « Compatible OpenAI » puis le <b>préréglage</b> correspondant.",
             "Collez la <b>clé API</b> dans le champ prévu. Elle est chiffrée avant d'être enregistrée et n'est plus jamais affichée en clair.",
             "Réglez la <b>confidentialité</b> : par défaut, les extraits de documents non confidentiels peuvent être transmis ; les documents et projets marqués <b>confidentiels</b> ne sont jamais transmis à un fournisseur externe tant que vous ne cochez pas l'autorisation correspondante.",
@@ -156,7 +156,7 @@ def build() -> Doc:
     d.sec("Météo")
     d.p("La météo des chantiers utilise <b>Open-Meteo</b> (données Météo-France et ECMWF) et la <b>Base Adresse Nationale</b> pour situer le chantier : "
         "<b>aucune clé n'est nécessaire</b>. Il suffit que l'adresse du chantier soit renseignée dans la fiche projet et que le poste ait accès à Internet.")
-    d.steps("Ouvrez <b>Paramètres › Météo</b>.", "Laissez les adresses des services proposées par défaut.",
+    d.steps("Ouvrez <b>Administration › Réglages des modules › Météo</b>.", "Laissez les adresses des services proposées par défaut.",
             "Cliquez sur <b>Tester la connexion</b> : chaque service doit afficher ✓.",
             "Le <b>mode démonstration</b> affiche des prévisions simulées, signalées comme telles : ne l'activez pas pour un usage réel.")
     d.img("37_parametres_meteo", "Paramètres de la météo.")
@@ -166,7 +166,7 @@ def build() -> Doc:
     d.steps("Créez un compte sur <b>piste.gouv.fr</b>.",
             "Dans « Applications », créez une application et abonnez-la à l'API <b>Légifrance</b> ; acceptez les conditions générales d'utilisation.",
             "Copiez l'<b>identifiant client</b> (client_id) et le <b>secret client</b> (client_secret) de l'application.",
-            "Dans Archipel41, ouvrez <b>Paramètres › Urbanisme</b>, collez ces deux valeurs et cliquez sur <b>Enregistrer</b>.")
+            "Dans Archipel41, ouvrez <b>Administration › Réglages des modules › Urbanisme</b>, collez ces deux valeurs et cliquez sur <b>Enregistrer</b>.")
     d.img("38_parametres_urbanisme", "Paramètres des services urbanistiques.")
 
     d.part("Synchronisation et serveur central")
@@ -177,7 +177,7 @@ def build() -> Doc:
         "Les navigateurs (ordinateur, tablette, smartphone) se connectent directement au serveur central ; hors connexion, ils conservent les pages déjà consultées "
         "et mettent les modifications en file d'attente.")
     d.p("Si un même élément est modifié à deux endroits entre deux synchronisations, Archipel41 <b>ne choisit jamais à votre place</b> : un conflit est créé "
-        "et vous décidez de garder votre version ou celle du serveur (<b>Paramètres › Synchronisation</b>).")
+        "et vous décidez de garder votre version ou celle du serveur (<b>menu personnel › Synchronisation du poste</b>).")
     d.sec("Installer le serveur central")
     d.p("Cette opération est généralement confiée à votre prestataire informatique. Elle nécessite un ordinateur ou un serveur Linux (ou un hébergement) "
         "avec Docker, accessible par les postes de l'agence, et de préférence un nom de domaine.")
@@ -187,8 +187,8 @@ def build() -> Doc:
             "Créez les comptes des collaborateurs sur le serveur.")
     d.pre("cp .env.example .env      # puis modifier mots de passe et domaine\ndocker compose up -d --build")
     d.sec("Raccorder un poste Windows au serveur")
-    d.steps("Sur le poste, ouvrez <b>Paramètres › Synchronisation</b> (compte administrateur du poste).",
-            "Saisissez l'<b>adresse du serveur</b> (ex. <code>https://archipel41.monagence.fr</code>), l'<b>e-mail</b> et le <b>mot de passe</b> de votre compte sur le serveur, et l'intervalle de synchronisation.",
+    d.steps("Sur le poste, ouvrez <b>menu personnel › Synchronisation du poste</b> (compte administrateur du poste).",
+            "Saisissez l'<b>adresse du serveur</b> (ex. <code>https://archipel41.monagence.fr</code>), l'<b>e-mail</b> et le <b>mot de passe</b> d'un compte <b>administrateur</b> du serveur (exigé depuis la 1.6 : la synchronisation échange toutes les données de l'agence), et l'intervalle de synchronisation.",
             "Cliquez sur <b>Raccorder ce poste</b>. Le poste adopte l'agence du serveur ; ses données locales existantes lui seront envoyées. Reconnectez-vous si l'application le demande.",
             "Cliquez sur <b>Synchroniser maintenant</b> : l'état indique le nombre d'éléments envoyés et reçus.")
     d.img("39_parametres_synchronisation", "Écran de synchronisation : état, raccordement, conflits et file d'attente hors connexion.", maxh=160)
@@ -197,7 +197,7 @@ def build() -> Doc:
 
     d.part("Sauvegarde et restauration")
     d.sec("Créer une sauvegarde")
-    d.steps("Ouvrez <b>Paramètres › Sauvegardes</b> (administrateur).",
+    d.steps("Ouvrez <b>Administration › Sauvegardes</b> (administrateur).",
             "Cliquez sur <b>Sauvegarder maintenant</b>.",
             "Enregistrez l'archive ZIP proposée sur un support externe (disque USB, NAS, espace de stockage de l'agence).")
     d.img("40_sauvegardes", "Création et liste des sauvegardes.")
@@ -207,7 +207,7 @@ def build() -> Doc:
     d.tip("Sauvegardez au moins une fois par semaine sur un support externe, et toujours avant une mise à jour. "
           "Sur le serveur central, planifiez <code>scripts/backup/backup_server.sh</code> chaque nuit (sauvegarde PostgreSQL + fichiers, conservation 30 jours).", "Rythme recommandé")
     d.sec("Restaurer une sauvegarde")
-    d.steps("Ouvrez <b>Paramètres › Sauvegardes</b>, rubrique <b>Restaurer une sauvegarde</b>.",
+    d.steps("Ouvrez <b>Administration › Sauvegardes</b>, rubrique <b>Restaurer une sauvegarde</b>.",
             "Cliquez sur <b>Choisir une archive…</b> et sélectionnez le fichier ZIP. Archipel41 vérifie son intégrité et affiche son contenu (agence, date, nombre d'enregistrements et de fichiers).",
             "Tapez <b>RESTAURER</b> dans le champ de confirmation, puis cliquez sur <b>Restaurer</b>.",
             "Reconnectez-vous lorsque l'application le demande.")
@@ -222,22 +222,30 @@ def build() -> Doc:
             "Lancez le nouvel installateur <b>Archipel41-Setup-<i>version</i>-x64.exe</b> et suivez les mêmes étapes que pour la première installation.",
             "Relancez Archipel41 : la base de données est mise à niveau automatiquement au démarrage. Vos données et paramètres sont conservés.")
     d.p("Serveur central : <code>docker compose up -d --build</code> après remplacement des fichiers ; les migrations de la base s'appliquent automatiquement.")
-    d.note("Archipel41 ne se met pas à jour tout seul : chaque mise à jour est une décision de l'agence. La version installée est indiquée dans <b>Paramètres › Système</b>.")
+    d.note("Archipel41 ne se met pas à jour tout seul : chaque mise à jour est une décision de l'agence. La version installée est indiquée dans <b>Administration › Système</b>.")
 
     d.part("Résolution des problèmes courants")
     d.table(["Symptôme", "Cause probable", "Solution"], [
         ["« Windows a protégé votre ordinateur »", "Installateur non signé", "Informations complémentaires › Exécuter quand même (chapitre 3)."],
         ["Message « Impossible de démarrer le moteur local »", "Antivirus bloquant <code>python.exe</code>, dossier d'installation incomplet", "Autorisez Archipel41 dans l'antivirus ; réinstallez. Consultez le journal (Fichier › Ouvrir le dossier des journaux : <code>desktop.log</code>, <code>backend-console.log</code>, <code>archipel41.log</code>)."],
         ["Fenêtre blanche", "Affichage interrompu", "Menu <b>Affichage › Recharger</b> (Ctrl+R)."],
+        ["« Windows ne parvient pas à accéder au périphérique… Uninstall Archipel41.exe »", "Le programme de désinstallation de l'ancienne version a disparu (antivirus, installation interrompue)",
+         "Depuis la 1.7, l'installateur poursuit l'installation dans ce cas. Pour une version plus ancienne, dans PowerShell (sans droits d'administrateur) : "
+         "<code>Remove-Item \"HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\c91983f2-4a32-5f7d-86c4-9ea9fd28e653\" -Recurse</code>, "
+         "<code>Remove-Item \"HKCU:\\Software\\c91983f2-4a32-5f7d-86c4-9ea9fd28e653\" -Recurse</code> et "
+         "<code>Remove-Item \"$env:LOCALAPPDATA\\Programs\\Archipel41\" -Recurse -Force</code>, puis relancez l'installateur. "
+         "Vos données (<code>%APPDATA%\\Archipel41</code>) ne sont pas concernées."],
+        ["« Choisissez votre mot de passe » à la connexion", "Mot de passe fixé par un administrateur (création du compte ou réinitialisation)",
+         "Saisissez le mot de passe reçu puis le vôtre : rien d'autre n'est accessible tant que ce n'est pas fait (contrôle du serveur)."],
         ["« Identifiants incorrects »", "Erreur de saisie, majuscules", "Vérifiez la touche Verr. Maj. Après 5 échecs, la connexion est bloquée 5 minutes."],
         ["Mot de passe administrateur oublié", "—", "Fermez Archipel41, puis double-cliquez sur <code>resources\\backend\\scripts\\install\\reinitialiser_mot_de_passe.bat</code> (dans le dossier d'installation) et suivez les instructions."],
         ["Un devis scanné n'est pas lu", "Scan de mauvaise qualité", "Scannez en 300 ppp, bien droit ; à défaut, saisissez ou corrigez les lignes dans l'écran de vérification."],
         ["« Format Word 97-2003 (.doc) »", "LibreOffice absent", "Installez LibreOffice ou enregistrez le fichier en .docx."],
-        ["« Service météo injoignable »", "Pas d'accès Internet ou pare-feu", "Vérifiez la connexion ; autorisez api.open-meteo.com et api-adresse.data.gouv.fr ; testez dans Paramètres › Météo."],
+        ["« Service météo injoignable »", "Pas d'accès Internet ou pare-feu", "Vérifiez la connexion ; autorisez api.open-meteo.com et api-adresse.data.gouv.fr ; testez dans Administration › Réglages des modules › Météo."],
         ["Urbanisme : « Données indisponibles »", "Service public momentanément indisponible ou commune sans document numérisé", "Réessayez plus tard ; vérifiez sur le Géoportail de l'Urbanisme ; les informations manquantes sont toujours listées, jamais inventées."],
-        ["« Clé API refusée »", "Clé erronée ou expirée", "Créez une nouvelle clé chez le fournisseur et saisissez-la dans Paramètres › Intelligence artificielle."],
+        ["« Clé API refusée »", "Clé erronée ou expirée", "Créez une nouvelle clé chez le fournisseur et saisissez-la dans Administration › Intelligence artificielle."],
         ["« Serveur injoignable » (synchronisation)", "Réseau ou serveur arrêté", "Continuez à travailler : les modifications sont conservées et envoyées au retour du réseau."],
-        ["« Conflit de modification »", "Élément modifié par un collègue en même temps", "Rechargez la page ; pour la synchronisation, choisissez la version à conserver dans Paramètres › Synchronisation."],
+        ["« Conflit de modification »", "Élément modifié par un collègue en même temps", "Rechargez la page ; pour la synchronisation, choisissez la version à conserver dans menu personnel › Synchronisation du poste."],
     ], [26, 28, 46])
 
     d.part("Désinstallation")

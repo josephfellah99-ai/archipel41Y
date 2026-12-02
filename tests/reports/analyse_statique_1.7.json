@@ -1,0 +1,7 @@
+{"date": "2026-12-01",
+ "ruff (erreurs F : noms inconnus, imports inutilisés…)": "0 — aucune",
+ "ruff (règles de style étendues)": "profil identique à la 1.6 (lignes longues, noms courts) ; aucune nouvelle catégorie",
+ "bandit (gravité moyenne ou haute)": "0",
+ "pip-audit (dépendances Python du serveur)": "aucune vulnérabilité connue",
+ "npm audit (dépendances de l'interface livrées)": "2 alertes modérées : react-router 6 (redirection ouverte par barre oblique inverse dans <Link> ; hydratation côté serveur non utilisée). Correctif = passage à React Router 7, changement majeur reporté (déjà signalé en 1.6). Les liens de l'application sont des chemins internes constants ; aucune adresse fournie par l'utilisateur n'est passée à la navigation.",
+ "TypeScript (tsc --noEmit)": "0 erreur"}

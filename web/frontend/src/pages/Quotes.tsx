@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, blobUrl, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
-import { CMP_STATUS, dateFr, eur, LINE_STATUS, num, parseNum, QUOTE_STATUS, toNum } from "../lib/format";
+import { CMP_STATUS, dateFr, DOC_KINDS, eur, LINE_STATUS, num, OFFER_KINDS, parseNum, QUOTE_STATUS, toNum } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { PdfPages } from "./Documents";
 
@@ -81,7 +81,7 @@ function Specs({ projectId, lotId, lots }: { projectId: string; lotId: string; l
       <Card title={`DPGF ${lotName ? `– Lot ${lotName.code}` : "(tous lots)"}`} actions={<span className="text-xs text-muted">{dp.data?.length || 0} ligne(s)</span>}>
         {perms.write && <div className="mb-3"><Dropzone label={busy ? "Import en cours…" : "Importer la DPGF (Excel, CSV ou PDF)"} onFiles={(f) => upload("dpgf", f)} /></div>}
         {!dp.data?.length ? <Empty title="Aucune DPGF">La DPGF sert de référence au comparateur (quantités, unités, prix estimés).</Empty> : (
-          <div className="overflow-x-auto max-h-96 scrollbar-thin"><table className="table">
+          <div className="overflow-x-auto max-h-96 scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th>N°</th><th>Désignation</th><th>U</th><th className="text-right">Qté</th><th className="text-right">PU estimé</th><th>CCTP</th></tr></thead>
             <tbody>{dp.data.map((d) => <tr key={d.id}><td>{d.code}</td><td>{d.designation}</td><td>{d.unit}</td><td className="text-right tabular-nums">{num(d.quantity)}</td>
               <td className="text-right tabular-nums">{eur(d.estimated_unit_price)}</td><td className="text-muted">{d.cctp_ref}</td></tr>)}</tbody>
@@ -94,6 +94,68 @@ function Specs({ projectId, lotId, lots }: { projectId: string; lotId: string; l
             <li key={r.id} className="py-2"><div className="text-sm font-medium">Art. {r.article} – {r.title}</div>
               <div className="flex flex-wrap gap-1 mt-1">{(r.keywords || []).map((k: string) => <span key={k} className="chip bg-sunken text-muted">{k}</span>)}</div></li>))}</ul>)}
       </Card>
+    </div>
+  );
+}
+
+/** Signaler une mauvaise extraction, une nature erronée ou une analyse incorrecte (tracé, transmis aux responsables). */
+function FeedbackButton({ entity, id }: { entity: "quotes" | "comparisons"; id: string }) {
+  const { toast, toastError } = useApp();
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState(entity === "quotes" ? "extraction" : "analyse");
+  const [msg, setMsg] = useState("");
+  return (<>
+    <button className="btn-secondary" onClick={() => setOpen(true)}><AlertTriangle size={15} /> Signaler une erreur</button>
+    <Modal open={open} onClose={() => setOpen(false)} title="Signaler une erreur" footer={<>
+      <button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button>
+      <button className="btn-primary" disabled={msg.trim().length < 5} onClick={async () => {
+        try { const r = await api.call("POST", "/api/quotes/feedback", { entity, entity_id: id, kind, message: msg }); toast(r.message); setOpen(false); setMsg(""); } catch (e) { toastError(e); }
+      }}>Envoyer</button></>}>
+      <div className="space-y-3">
+        <Field label="Nature du problème"><Select value={kind} onChange={setKind} options={[{ value: "extraction", label: "Erreur d'extraction (montant, quantité, ligne…)" },
+          { value: "classement", label: "Nature de pièce erronée" }, { value: "analyse", label: "Analyse ou recommandation incorrecte" }]} /></Field>
+        <Field label="Description"><textarea className="input" rows={4} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex. ligne 12 : quantité lue 42 au lieu de 24 (page 2)" /></Field>
+        <p className="text-xs text-muted">Le signalement est enregistré dans l'historique et transmis aux responsables. Rien n'est modifié automatiquement.</p>
+      </div>
+    </Modal>
+  </>);
+}
+
+/** Écriture financière proposée pour une pièce non-offre : transmise au module Finances, jamais enregistrée sans validation. */
+export function openFinanceProposal(nav: (to: string) => void, proposal: any) {
+  try { sessionStorage.setItem("a41.finance-proposal", JSON.stringify(proposal)); } catch { /* stockage indisponible */ }
+  nav("/finances?proposition=1");
+}
+
+function KindChip({ q }: { q: any }) {
+  const pending = q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by);
+  return <span className={`chip ${pending ? "bg-warn/15 text-warn" : q.doc_kind === "devis" ? "bg-sunken" : "bg-info/15 text-info"}`}
+    title={pending ? "Nature à confirmer : la pièce est exclue des comparaisons" : ""}>{pending ? "À classer" : DOC_KINDS[q.doc_kind] || "Devis"}</span>;
+}
+
+/** Décision humaine sur la nature d'une pièce (devis, facture, avoir…) – tracée dans l'historique. */
+function KindDecision({ q, onDone }: { q: any; onDone: (r: any) => void }) {
+  const { toast, toastError } = useApp();
+  const [kind, setKind] = useState(q.doc_kind && q.doc_kind !== "a_classer" ? q.doc_kind : "");
+  const [reason, setReason] = useState("");
+  const clues = (q.classification?.reasons || []).slice(0, 4);
+  return (
+    <div className="space-y-2 text-sm">
+      {clues.length > 0 && <ul className="text-xs text-muted list-disc pl-4">{clues.map((c: any, i: number) => (
+        <li key={i}>{DOC_KINDS[c.kind] || c.kind} : {c.motif} ({c.zone}{c.page ? `, p. ${c.page}` : ""}) – « {c.extrait} »</li>))}</ul>}
+      {(q.classification?.notes || []).map((n: string, i: number) => <div key={i} className="text-xs text-warn">{n}</div>)}
+      <div className="grid sm:grid-cols-[minmax(0,14rem)_1fr_auto] gap-2 items-end">
+        <Field label="Nature de la pièce"><Select value={kind} onChange={setKind} placeholder="— Choisir —" options={Object.entries(DOC_KINDS).filter(([k]) => k !== "a_classer").map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label="Motif (facultatif)"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex. devis manuscrit, titre illisible" /></Field>
+        <button className="btn-primary" disabled={!kind} onClick={async () => {
+          try {
+            const r = await api.call("POST", `/api/quotes/${q.id}/classify`, { doc_kind: kind, reason: reason || null });
+            toast(r.message || "Nature confirmée.");
+            onDone(r);
+          } catch (e) { toastError(e); }
+        }}>Confirmer la nature</button>
+      </div>
+      {kind && !OFFER_KINDS.includes(kind) && <div className="text-xs text-muted">Une pièce qui n'est pas une offre est retirée du comparateur (le document est conservé) et une écriture vous est proposée dans le suivi financier.</div>}
     </div>
   );
 }
@@ -114,7 +176,7 @@ export function QuotesPage() {
   const [useAi, setUseAi] = useState(false);
   const nav = useNavigate();
   useEffect(() => { setImportLot(lotId); }, [lotId]);
-  if (!projectId) return <><PageHeader title="Devis et comparateur intelligent" icon={<FileSpreadsheet size={22} />} /><NeedProject what="L'analyse des devis" /></>;
+  if (!projectId) return <><PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />} /><NeedProject what="L'analyse des devis" /></>;
   const lotMap = Object.fromEntries((lots.data || []).map((l) => [l.id, l]));
   const doImport = async (files: File[]) => {
     if (!files.length) return;
@@ -127,7 +189,8 @@ export function QuotesPage() {
     try {
       const r = await api.upload<any[]>("/api/quotes/import", fd);
       setReport(r);
-      toast(`${r.length} devis importé(s) – vérifiez et corrigez les données extraites avant validation.`);
+      const nq = r.filter((x) => x.quote).length, nf = r.filter((x) => x.redirected).length;
+      toast(`${nq} devis importé(s)${nf ? `, ${nf} pièce(s) financière(s) orientée(s) vers le suivi financier` : ""} – vérifiez les données extraites avant validation.`);
       quotes.reload();
     } catch (e) { toastError(e); } finally { setBusy(null); }
   };
@@ -141,7 +204,7 @@ export function QuotesPage() {
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
     <div>
-      <PageHeader title="Devis et comparateur intelligent" icon={<FileSpreadsheet size={22} />}
+      <PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />}
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={<Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />
@@ -156,13 +219,23 @@ export function QuotesPage() {
                   <Select value={method} onChange={setMethod} options={[{ value: "regles", label: "Moteur de règles (local)" }, ...(ai.data?.available ? [{ value: "ia", label: "Assistant IA (" + ai.data.provider + ")" }] : [])]} /></Field>
               </div>
               <Dropzone label="Déposer un ou plusieurs devis" onFiles={doImport} />
-              {report && <div className="mt-4 space-y-1.5">{report.map((r) => (
-                <div key={r.quote.id} className="text-sm flex flex-wrap items-center gap-2">
-                  <CheckCircle2 size={15} className="text-ok" /><span className="font-medium">{r.extraction.filename}</span>
-                  <span className="text-muted">· {r.extraction.method} · {r.quote.lines.length} ligne(s) · {eur(r.quote.computed.total_ht)} HT</span>
-                  {r.extraction.ocr_used && <span className="chip bg-warn/15 text-warn">OCR</span>}
-                  {r.quote.anomalies.length > 0 && <span className="chip bg-danger/15 text-danger">{r.quote.anomalies.length} anomalie(s)</span>}
-                  <Link className="text-sage text-xs" to={`/devis/${r.quote.id}`}>Vérifier →</Link>
+              {report && <div className="mt-4 space-y-2">{report.map((r, i) => r.redirected ? (
+                <Notice key={i} tone="warn"><div className="flex flex-wrap items-center gap-2">
+                  <span><b>{r.document.name}</b> : {r.message}</span>
+                  {perms.write && r.finance_proposal?.kind && <button className="btn-secondary py-1" onClick={() => openFinanceProposal(nav, { ...r.finance_proposal, project_id: projectId })}>Préparer l'écriture financière →</button>}
+                </div></Notice>
+              ) : (
+                <div key={r.quote.id} className="text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {r.pending_classification ? <AlertTriangle size={15} className="text-warn" /> : <CheckCircle2 size={15} className="text-ok" />}
+                    <span className="font-medium">{r.extraction.filename}</span><KindChip q={r.quote} />
+                    <span className="text-muted">· {r.extraction.method} · {r.quote.lines.length} ligne(s) · {eur(r.quote.computed.total_ht)} HT</span>
+                    {r.extraction.ocr_used && <span className="chip bg-warn/15 text-warn">OCR</span>}
+                    {r.quote.anomalies.length > 0 && <span className="chip bg-danger/15 text-danger">{r.quote.anomalies.length} anomalie(s)</span>}
+                    <Link className="text-sage text-xs" to={`/devis/${r.quote.id}`}>Vérifier →</Link>
+                  </div>
+                  {r.pending_classification && <div className="ml-6 mt-1 text-xs text-warn">Nature incertaine : la pièce est exclue des comparaisons tant qu'elle n'est pas confirmée (ouvrez-la pour décider).</div>}
+                  {r.notice && <div className="ml-6 mt-1 text-xs text-info">{r.notice}</div>}
                 </div>))}</div>}
             </Card>
           )}
@@ -173,14 +246,19 @@ export function QuotesPage() {
               <button className="btn-primary" onClick={compareNow}><Scale size={15} /> Comparer {sel.size} offres</button>
             </div>)} pad={false}>
             {quotes.loading && !quotes.data ? <Spinner /> : !quotes.data?.length ? <Empty title="Aucun devis importé">Déposez vos devis ci-dessus pour lancer l'extraction automatique.</Empty> : (
-              <div className="overflow-x-auto"><table className="table">
-                <thead><tr><th className="w-8"></th><th>Entreprise</th><th>Référence</th><th>Date</th><th>Lot</th><th className="text-right">Total HT recalculé</th><th>Contrôle</th><th>Fiabilité</th><th>Statut</th></tr></thead>
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
+                <thead><tr><th className="w-8"></th><th>Entreprise</th><th>Nature</th><th>Référence</th><th>Date</th><th>Lot</th><th className="text-right">Total HT recalculé</th><th>Contrôle</th><th>Fiabilité</th><th>Statut</th></tr></thead>
                 <tbody>{quotes.data.map((q) => {
                   const high = (q.anomalies || []).filter((a: any) => a.severity === "haute").length;
+                  const pending = q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by);
+                  const replacedBy = quotes.data!.find((x) => x.supersedes_id === q.id);
                   return (
-                    <tr key={q.id} className="hover:bg-sunken/50">
-                      <td><input type="checkbox" checked={sel.has(q.id)} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison" /></td>
-                      <td><Link className="font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link></td>
+                    <tr key={q.id} className={`hover:bg-sunken/50 ${replacedBy ? "opacity-60" : ""}`}>
+                      <td><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
+                        title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></td>
+                      <td><Link className="font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link>
+                        {replacedBy && <div className="text-[11px] text-muted">Remplacé par le devis {replacedBy.reference || "rectificatif"}</div>}</td>
+                      <td><KindChip q={q} /></td>
                       <td className="text-muted">{q.reference || "—"}</td><td className="text-muted">{dateFr(q.quote_date)}</td>
                       <td>{q.lot_id ? `Lot ${lotMap[q.lot_id]?.code || ""}` : "—"}</td>
                       <td className="text-right tabular-nums font-medium">{eur(q.computed?.total_ht)}</td>
@@ -197,9 +275,10 @@ export function QuotesPage() {
       {tab === "cmp" && (
         <Card title="Comparatifs enregistrés" pad={false}>
           {!cmps.data?.length ? <Empty title="Aucun comparatif">Sélectionnez au moins deux devis dans l'onglet « Devis » puis cliquez sur « Comparer ».</Empty> : (
-            <table className="table"><thead><tr><th>Titre</th><th>Entreprises</th><th>Date</th><th>Conclusion</th></tr></thead>
+            <table className="table"><thead><tr><th>Titre</th><th>Entreprises</th><th>Date</th><th>Statut</th><th>Conclusion</th></tr></thead>
               <tbody>{cmps.data.map((c) => <tr key={c.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/comparatifs/${c.id}`)}>
                 <td className="font-medium">{c.title}</td><td className="text-muted">{c.companies.join(", ")}</td><td>{dateFr(c.created_at)}</td>
+                <td>{c.status === "valide" ? <span className="chip bg-ok/15 text-ok">Validée</span> : <span className="chip bg-warn/15 text-warn">Provisoire</span>}</td>
                 <td>{c.conclusion_source === "moteur_regles" ? "Moteur de règles" : "IA + moteur de règles"}</td></tr>)}</tbody></table>)}
         </Card>
       )}
@@ -218,13 +297,14 @@ function ListEditor({ label, items, onChange, disabled }: { label: string; items
         {!items.length && <li className="text-xs text-muted">Aucun élément détecté.</li>}</ul>
       {!disabled && <div className="flex gap-2 mt-1.5"><input className="input py-1" value={v} onChange={(e) => setV(e.target.value)} placeholder="Ajouter…"
         onKeyDown={(e) => { if (e.key === "Enter" && v.trim()) { onChange([...items, v.trim()]); setV(""); } }} />
-        <button className="btn-secondary py-1" onClick={() => { if (v.trim()) { onChange([...items, v.trim()]); setV(""); } }}><Plus size={14} /></button></div>}
+        <button aria-label="Ajouter" className="btn-secondary py-1" onClick={() => { if (v.trim()) { onChange([...items, v.trim()]); setV(""); } }}><Plus size={14} /></button></div>}
     </div>
   );
 }
 
 export function QuoteReview() {
   const { id } = useParams();
+  const nav = useNavigate();
   const { perms, toast, toastError } = useApp();
   const { data: q, loading, error, reload, setData } = useApi<any>(`/api/quotes/${id}`);
   const companies = useApi<any[]>("/api/companies");
@@ -299,15 +379,32 @@ export function QuoteReview() {
   return (
     <div>
       <PageHeader title={q.company_name || "Devis – entreprise non identifiée"} icon={<FileSpreadsheet size={22} />}
-        subtitle={<>Devis {q.reference || "sans référence"} · {dateFr(q.quote_date)} · extraction « {q.extraction?.method} » · fiabilité {Math.round((q.extraction?.confidence || 0) * 100)} %</>}
+        subtitle={<>{DOC_KINDS[q.doc_kind] || "Devis"} {q.reference || "sans référence"} · {dateFr(q.quote_date)} · extraction « {q.extraction?.method} » · fiabilité {Math.round((q.extraction?.confidence || 0) * 100)} %</>}
         actions={<>
           <Link className="btn-secondary" to="/devis">← Devis du projet</Link>
+          <FeedbackButton entity="quotes" id={q.id} />
           {q.document_id && <button className="btn-secondary" onClick={() => setShowDoc(!showDoc)}><Eye size={15} /> {showDoc ? "Masquer" : "Afficher"} le document</button>}
           {canEdit && <button className="btn-secondary" disabled={busy} onClick={() => action(`/api/quotes/${id}/reextract?method=regles`, "Extraction relancée (moteur de règles).")}><RefreshCw size={15} /> Ré-extraire</button>}
           {canEdit && ai.data?.available && <button className="btn-secondary" disabled={busy} onClick={() => action(`/api/quotes/${id}/reextract?method=ia`, "Extraction relancée par l'IA – vérifiez chaque ligne.")}><Sparkles size={15} /> Extraire avec l'IA</button>}
           {canEdit && <button className="btn-primary" disabled={busy || !dirty} onClick={saveAll}><Save size={15} /> Enregistrer les corrections</button>}
-          {perms.validate && <button className="btn-primary" disabled={busy || dirty} title={dirty ? "Enregistrez d'abord vos corrections" : ""} onClick={() => action(`/api/quotes/${id}/validate`, "Devis validé.")}><CheckCircle2 size={15} /> Valider</button>}
+          {perms.validate && <button className="btn-primary" disabled={busy || dirty || q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by)}
+            title={dirty ? "Enregistrez d'abord vos corrections" : q.doc_kind === "a_classer" ? "Confirmez d'abord la nature de la pièce" : ""} onClick={() => action(`/api/quotes/${id}/validate`, "Devis validé.")}><CheckCircle2 size={15} /> Valider</button>}
         </>} />
+      {(q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by)) && canEdit && (
+        <div className="mb-4"><Card title="Nature de la pièce à confirmer">
+          <p className="text-sm text-muted mb-2">L'analyse n'a pas pu établir avec certitude s'il s'agit d'un devis, d'une facture ou d'une autre pièce. Tant que la nature n'est pas confirmée, la pièce n'entre dans aucune comparaison.</p>
+          <KindDecision q={q} onDone={(r) => { if (r.redirected) openFinanceProposal(nav, { ...r.finance_proposal, project_id: q.project_id }); else reload(); }} />
+        </Card></div>)}
+      {(q.classification?.previous_candidates || []).length > 0 && !q.supersedes_id && canEdit && (
+        <div className="mb-4"><Notice tone="info"><div className="flex flex-wrap items-center gap-2">
+          <span>Une offre antérieure de la même entreprise existe pour ce lot. Ce devis la remplace-t-il ?</span>
+          {q.classification.previous_candidates.map((c: any) => <button key={c.id} className="btn-secondary py-1" onClick={async () => {
+            try { setData(await api.call("PUT", `/api/quotes/${id}`, { supersedes_id: c.id, version: q.version })); toast("Lien enregistré : l'offre antérieure n'est plus comparée par défaut."); } catch (e) { toastError(e); }
+          }}>Oui, il remplace {c.reference || "l'offre"}{c.date ? ` du ${dateFr(c.date)}` : ""}</button>)}
+          <span className="text-xs text-muted">Sinon, laissez les deux offres (variante distincte).</span>
+        </div></Notice></div>)}
+      {q.supersedes_id && <div className="mb-4"><Notice tone="info">Ce devis remplace une offre antérieure, conservée et consultable mais exclue des comparaisons par défaut.
+        {canEdit && <button className="underline ml-2" onClick={async () => { try { setData(await api.call("PUT", `/api/quotes/${id}`, { supersedes_id: null, version: q.version })); toast("Lien supprimé."); } catch (e) { toastError(e); } }}>Défaire ce lien</button>}</Notice></div>}
       {newer && <div className="mb-4"><Notice tone="warn">Ce devis a été modifié entre-temps. Votre saisie est conservée ; enregistrez-la ou <button className="underline" onClick={() => { dirtyRef.current = false; setDirty(false); loadedVersion.current = null; reload(); }}>chargez la version la plus récente</button>.</Notice></div>}
       {(q.extraction?.warnings || []).length > 0 && <div className="mb-4"><Notice tone="warn"><ul className="list-disc pl-4">{q.extraction.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}</ul></Notice></div>}
       <div className={`grid gap-6 ${showDoc && preview ? "xl:grid-cols-[1fr_minmax(380px,40%)]" : ""}`}>
@@ -345,7 +442,7 @@ export function QuoteReview() {
             </div>
           </Card>
           <Card title={`Lignes extraites (${lines.length})`} pad={false} actions={canEdit && <button className="btn-secondary" onClick={() => { setLines([...lines, { designation: "", status: "inclus", quantity: "", unit: "", unit_price: "", total_ht: "", vat_rate: q.computed?.by_rate?.[0]?.rate ?? 20 }]); setDirty(true); }}><Plus size={15} /> Ligne</button>}>
-            <div className="overflow-x-auto scrollbar-thin"><table className="table text-xs">
+            <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
               <thead><tr><th>N°</th><th className="min-w-[260px]">Désignation</th><th>Qté</th><th>U</th><th>PU HT</th><th>Montant HT</th><th>TVA %</th><th>Statut</th><th>DPGF</th><th>Fiab.</th><th></th></tr></thead>
               <tbody>{lines.map((l, i) => {
                 const qn = parseNum(String(l.quantity ?? "")), pu = parseNum(String(l.unit_price ?? "")), t = parseNum(String(l.total_ht ?? ""));
@@ -389,8 +486,10 @@ export function QuoteReview() {
 export function ComparisonView() {
   const { id } = useParams();
   const { toast, toastError, perms } = useApp();
-  const { data: c, loading, error } = useApi<any>(`/api/comparisons/${id}`);
+  const { data: c, loading, error, reload } = useApi<any>(`/api/comparisons/${id}`);
   const [filter, setFilter] = useState("tous");
+  const [validating, setValidating] = useState(false);
+  const [vComment, setVComment] = useState("");
   const [showPU, setShowPU] = useState(false);
   const [tab, setTab] = useState("tableau");
   const nav = useNavigate();
@@ -412,14 +511,29 @@ export function ComparisonView() {
   };
   return (
     <div>
-      <PageHeader title={c.title} icon={<Scale size={22} />} subtitle={`${S.length} offres · ${r.has_reference ? "référence : DPGF du projet" : "référence : offre la plus détaillée (pas de DPGF)"} · ${dateFr(c.created_at)}`}
+      <PageHeader title={c.title} icon={<Scale size={22} />} subtitle={<>{S.length} offres · {r.has_reference ? "référence : DPGF du projet" : "référence : offre la plus détaillée (pas de DPGF)"} · {dateFr(c.created_at)}{c.created_by_name ? ` · ${c.created_by_name}` : ""}{" · "}
+          {c.status === "valide" ? <span className="chip bg-ok/15 text-ok">Validée par {c.validated_by_name || "—"} le {dateFr(c.validated_at)}</span> : <span className="chip bg-warn/15 text-warn">Provisoire</span>}</>}
         actions={<>
           <button className="btn-secondary" onClick={() => nav("/devis")}>← Devis</button>
+          <FeedbackButton entity="comparisons" id={c.id} />
+          {perms.validate && c.status !== "valide" && <button className="btn-primary" disabled={(c.stale || []).length > 0} title={(c.stale || []).length ? "Des devis ont changé : relancez la comparaison" : ""}
+            onClick={() => setValidating(true)}><CheckCircle2 size={15} /> Valider l'analyse</button>}
           <button className="btn-secondary" onClick={() => exp("xlsx")}><Download size={15} /> Excel</button>
           <button className="btn-secondary" onClick={() => exp("csv")}>CSV</button>
           <button className="btn-secondary" onClick={() => exp("docx")}>Word</button>
           {perms.write && <button className="btn-primary" onClick={report}><FileText size={15} /> Rapport PDF</button>}
         </>} />
+      <Modal open={validating} onClose={() => setValidating(false)} title="Valider l'analyse comparative" footer={<>
+        <button className="btn-secondary" onClick={() => setValidating(false)}>Annuler</button>
+        <button className="btn-primary" onClick={async () => { try { await api.call("POST", `/api/comparisons/${id}/validate`, { comment: vComment }); toast("Analyse validée : elle est figée avec les versions des devis utilisées."); setValidating(false); reload(); } catch (e) { toastError(e); } }}>Valider</button></>}>
+        <p className="text-sm mb-3">La validation atteste que l'analyse a été relue. Elle fige les versions des devis utilisées et votre nom. <b>Ce n'est pas l'attribution du marché</b> : le choix de l'entreprise reste une décision distincte de l'équipe.</p>
+        <Field label="Commentaire (facultatif)"><textarea className="input" value={vComment} onChange={(e) => setVComment(e.target.value)} /></Field>
+      </Modal>
+      {((r.warnings || []).length > 0 || (c.stale || []).length > 0) && <div className="mb-4 space-y-2">
+        {(c.stale || []).length > 0 && <Notice tone="danger"><b>Pièces modifiées depuis l'analyse :</b> {c.stale.join(" ")} Relancez la comparaison pour une analyse à jour.</Notice>}
+        {(r.warnings || []).length > 0 && <Notice tone="warn"><ul className="list-disc pl-4">{r.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}</ul></Notice>}
+      </div>}
+      <div className="text-xs text-muted mb-2">{r.disclaimer || "Aide à la décision : le classement ne retient aucune entreprise."}</div>
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
         {r.ranking.map((x: any) => {
           const s = S.find((y: any) => y.quote_id === x.quote_id);
@@ -427,6 +541,7 @@ export function ComparisonView() {
             <div key={x.quote_id} className={`card p-4 ${x.rank === 1 ? "ring-2 ring-sage" : ""}`}>
               <div className="flex items-center gap-2"><span className="chip bg-forest text-white dark:text-bg">#{x.rank}</span><Building2 size={14} className="text-muted" /><span className="text-sm font-medium truncate">{s.company}</span></div>
               <div className="text-2xl font-semibold mt-2 tabular-nums">{eur(s.total_ht, 0)} <span className="text-xs font-normal text-muted">HT</span></div>
+              <div className="text-xs text-muted">Recalculé · annoncé {s.declared_ht != null ? eur(s.declared_ht, 0) : "n.c."}{s.declared_gap_ht ? <span className="text-danger"> (écart {eur(s.declared_gap_ht)})</span> : null}</div>
               <div className="text-xs text-muted">Périmètre comparable : {eur(s.adjusted_ht, 0)} · délai {s.delay_days ? `${s.delay_days} j` : "n.c."}</div>
               <div className="flex flex-wrap gap-1 mt-2">
                 <span className="chip bg-ok/15 text-ok">{s.counts.inclus} inclus</span>
@@ -438,10 +553,21 @@ export function ComparisonView() {
             </div>);
         })}
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "tableau", label: "Tableau comparatif" }, { id: "optim", label: "Coût réel et économies" },
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "tableau", label: "Tableau comparatif" }, { id: "reco", label: `Points à éclaircir (${r.recommendations?.length ?? 0})` },
+        { id: "sources", label: "Documents analysés" }, { id: "optim", label: "Coût réel et économies" },
         { id: "remarques", label: `Remarques techniques (${r.optimization?.remarks?.length ?? 0})` }, { id: "conclusion", label: "Conclusion argumentée" },
         { id: "cctp", label: `Contrôle CCTP (${r.cctp.length})` }, { id: "offres", label: "Conditions des offres" }]} />
       {(tab === "optim" || tab === "remarques") && !r.optimization && <Card><Notice tone="warn">Ce comparatif a été créé avant l'analyse technique et économique : relancez la comparaison depuis la liste des devis pour l'obtenir.</Notice></Card>}
+      {tab === "reco" && <Recommendations recs={r.recommendations} />}
+      {tab === "sources" && <Card title="Documents et versions ayant servi à l'analyse" pad={false}>
+        {!r.sources ? <div className="p-4"><Notice tone="warn">Comparatif antérieur au suivi des versions : relancez la comparaison pour l'obtenir.</Notice></div> : (
+          <table className="table"><thead><tr><th>Entreprise</th><th>Référence</th><th>Document</th><th>Version du document</th><th>Version du devis</th><th>Nature</th><th>Statut</th><th className="text-right">HT annoncé</th><th className="text-right">HT recalculé</th></tr></thead>
+            <tbody>{r.sources.map((x: any) => <tr key={x.quote_id}>
+              <td><Link className="hover:text-sage" to={`/devis/${x.quote_id}`}>{x.company}</Link></td><td className="text-muted">{x.reference || "—"}</td>
+              <td>{x.document_id ? <Link className="hover:text-sage" to={`/documents?doc=${x.document_id}`}>{x.document_name}</Link> : "—"}</td>
+              <td>v{x.document_version ?? "—"}</td><td>{x.quote_version}</td><td>{DOC_KINDS[x.doc_kind] || x.doc_kind}</td><td>{QUOTE_STATUS[x.status] || x.status}</td>
+              <td className="text-right tabular-nums">{eur(x.declared_ht)}</td><td className="text-right tabular-nums">{eur(x.computed_ht)}</td></tr>)}</tbody></table>)}
+      </Card>}
       {tab === "optim" && r.optimization && <Optimization opt={r.optimization} />}
       {tab === "remarques" && r.optimization && <Remarks remarks={r.optimization.remarks} />}
       {tab === "tableau" && (
@@ -450,7 +576,7 @@ export function ComparisonView() {
             <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={showPU} onChange={(e) => setShowPU(e.target.checked)} /> Prix unitaires</label>
             <Select className="py-1 w-56" value={filter} onChange={setFilter} options={[{ value: "tous", label: "Toutes les prestations" }, { value: "ecarts", label: "Écarts et divergences" }, { value: "manquants", label: "Non renseignés / exclus" }, { value: "verifier", label: "À vérifier / non comparables" }]} />
           </div>}>
-          <div className="overflow-x-auto scrollbar-thin"><table className="table text-xs">
+          <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
             <thead><tr><th>N°</th><th className="min-w-[240px]">Prestation</th><th>U</th><th className="text-right">Qté réf.</th>
               {S.map((s: any) => <th key={s.quote_id} className="text-right min-w-[150px]">{s.company}</th>)}<th className="text-right">Médiane</th></tr></thead>
             <tbody>{rows.map((row: any) => (
@@ -489,7 +615,7 @@ export function ComparisonView() {
       {tab === "conclusion" && <Card><Markdown text={c.conclusion || ""} /><div className="text-xs text-muted mt-3">Source : {c.conclusion_source === "moteur_regles" ? "moteur de règles d'Archipel41 (calculs déterministes)" : "assistant IA à partir des faits calculés, suivi de la conclusion du moteur de règles"}.</div></Card>}
       {tab === "cctp" && (
         <Card pad={false}>{!r.cctp.length ? <Empty title="Aucun CCTP importé">Importez le CCTP dans l'onglet « DPGF et CCTP » pour contrôler la mention des exigences techniques.</Empty> : (
-          <div className="overflow-x-auto"><table className="table text-xs"><thead><tr><th>Article</th><th>Exigences repérées</th>{S.map((s: any) => <th key={s.quote_id}>{s.company}</th>)}</tr></thead>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs"><thead><tr><th>Article</th><th>Exigences repérées</th>{S.map((s: any) => <th key={s.quote_id}>{s.company}</th>)}</tr></thead>
             <tbody>{r.cctp.map((x: any) => <tr key={x.article}><td className="font-medium">{x.article} {x.title}</td><td className="text-muted">{[...x.specs, ...x.references].join(", ") || "—"}</td>
               {S.map((s: any) => { const v = x.quotes[s.quote_id]; return <td key={s.quote_id}><span className={`chip ${v.status === "mentionne" ? "bg-ok/15 text-ok" : v.status === "absent" ? "bg-danger/15 text-danger" : "bg-warn/15 text-warn"}`}>{v.status === "mentionne" ? "Mentionné" : v.status === "absent" ? "Ouvrage absent" : "À vérifier"}</span>
                 {v.missing.length > 0 && <div className="text-[10px] text-muted mt-0.5">Non cité : {v.missing.join(", ")}</div>}</td>; })}</tr>)}</tbody></table></div>)}
@@ -512,6 +638,34 @@ export function ComparisonView() {
   );
 }
 
+function Recommendations({ recs }: { recs: any[] | undefined }) {
+  const [theme, setTheme] = useState("");
+  if (!recs) return <Card><Notice tone="warn">Comparatif antérieur aux recommandations argumentées : relancez la comparaison pour les obtenir.</Notice></Card>;
+  const themes: Record<string, string> = { synthese: "Synthèse", calcul: "Calculs", tva: "TVA", perimetre: "Périmètre", quantites: "Quantités", prix: "Prix unitaires",
+    reserves: "Réserves", delai: "Délais", validite: "Validité", correspondance: "Correspondance des postes", variantes: "Variantes" };
+  const list = recs.filter((x) => !theme || x.theme === theme);
+  return (
+    <Card pad={false} title={`${list.length} point(s)`} actions={<Select className="py-1 w-56" value={theme} onChange={setTheme} placeholder="Tous les thèmes"
+      options={[...new Set(recs.map((x) => x.theme))].map((t) => ({ value: t, label: themes[t] || t }))} />}>
+      {!list.length ? <Empty title="Aucun point à éclaircir" /> : (
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+          <thead><tr><th>N°</th><th>Gravité</th><th className="min-w-[260px]">Constat</th><th>Source</th><th className="min-w-[180px]">Incidence possible</th><th className="min-w-[200px]">Action recommandée</th><th>Confiance</th></tr></thead>
+          <tbody>{list.map((x) => (
+            <tr key={x.id}>
+              <td className="text-muted">{x.id}</td>
+              <td><span className={`chip ${SEVERITY[x.gravite]?.cls || "bg-sunken"}`}>{SEVERITY[x.gravite]?.label || x.gravite}</span></td>
+              <td>{x.constat}</td>
+              <td className="text-muted">{[x.source?.entreprise, x.source?.poste].filter(Boolean).join(" · ")}{x.source?.page ? ` · p. ${x.source.page}` : ""}
+                {x.source?.quote_id && <> · <Link className="text-sage" to={`/devis/${x.source.quote_id}`}>devis</Link></>}</td>
+              <td>{x.risque}</td><td className="font-medium">{x.action}</td>
+              <td className="whitespace-nowrap">{x.confiance}{x.nature === "interprétation" ? <div className="text-[10px] text-muted">interprétation</div> : null}</td>
+            </tr>))}</tbody>
+        </table></div>)}
+      <div className="p-3 text-[11px] text-muted">Chaque point s'appuie sur les données extraites des devis (constat et source). Les recommandations éclairent la décision ; elles ne désignent aucune entreprise.</div>
+    </Card>
+  );
+}
+
 const SEVERITY: Record<string, { label: string; cls: string; dot: string }> = {
   haute: { label: "Haute", cls: "bg-danger/15 text-danger", dot: "bg-danger" },
   moyenne: { label: "Moyenne", cls: "bg-warn/15 text-warn", dot: "bg-warn" },
@@ -527,7 +681,7 @@ function Optimization({ opt }: { opt: any }) {
         et les quantités sous-estimées. Les <b>économies négociables</b> visent la médiane des offres <b>conformes</b> : un prix anormalement bas ou une prestation
         de qualité inférieure ne sert jamais de cible.</Notice>
       <Card title="Coût réel probable par offre" pad={false}>
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>Entreprise</th><th className="text-right">Annoncé HT</th><th className="text-right">+ Coûts cachés</th><th className="text-right">= Coût réel probable</th>
             <th className="text-right">− Négociable</th><th className="text-right">Objectif HT</th><th>Qualité</th></tr></thead>
           <tbody>{opt.offers.map((o: any) => (

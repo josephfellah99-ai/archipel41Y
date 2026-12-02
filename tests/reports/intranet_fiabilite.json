@@ -1,0 +1,36 @@
+{
+ "REL-01": {
+  "ip": "192.0.2.2",
+  "statut": "réussi",
+  "observation": "serveur sur 0.0.0.0 joint par l'adresse de la machine"
+ },
+ "REL-02": {
+  "utilisateurs": 25,
+  "creations_confirmees": 200,
+  "requetes": 400,
+  "erreurs_serveur": 0,
+  "ecritures_perdues": 0,
+  "doublons": 0,
+  "duree_s": 6.2,
+  "statut": "réussi"
+ },
+ "REL-03": {
+  "tentatives": 10,
+  "reussies": 1,
+  "conflits_409": 9,
+  "autres": [],
+  "statut": "réussi"
+ },
+ "REL-04": {
+  "ecritures_confirmees_avant_arret": 552,
+  "perdues": 0,
+  "integrity_check": "ok",
+  "journal_intact": true,
+  "statut": "réussi"
+ },
+ "REL-05": {
+  "jeton_valide_apres_redemarrage": true,
+  "donnees_presentes": true,
+  "statut": "réussi"
+ }
+}

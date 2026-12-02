@@ -1,34 +1,16 @@
 import {
-  LayoutDashboard, FolderKanban, CalendarDays, GanttChartSquare, Map, Sparkles, Files, Users, Wallet, FileText,
-  Settings, Search, Moon, Sun, LogOut, Menu, X, Wifi, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, HardHat, Scale, History,
-  Contact, CheckCheck, HelpCircle, BookOpen,
+  Search, Moon, Sun, LogOut, Menu, X, Wifi, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, CheckCheck, HelpCircle, BookOpen,
+  Sparkles, PanelLeftClose, PanelLeftOpen, UserCircle, CalendarDays, RefreshCcw, ArrowRight, CornerDownLeft,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, blobUrl, conflictItems, flushOutbox, offline, onSyncChange, outboxItems } from "../lib/api";
 import { helpFor } from "../lib/help";
-import { canModule, useApp, type Perms } from "../lib/app";
+import { canModule, useApp } from "../lib/app";
+import { ACCOUNT_TABS, MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
 import { dateTimeFr } from "../lib/format";
 import logo from "../logo.svg";
 import { AssistantDrawer } from "../pages/Assistant";
-
-type NavItem = { to: string; label: string; icon: any; n?: string; module?: string; admin?: boolean; sub?: NavItem[] };
-/** Navigation principale : 12 entrées, sous-entrées pour les outils rattachés. Affichage selon les autorisations
- *  (le serveur applique de toute façon les mêmes contrôles). */
-export const NAV: NavItem[] = [
-  { to: "/", label: "Tableau de bord", icon: LayoutDashboard, n: "01" },
-  { to: "/projets", label: "Projets", icon: FolderKanban, n: "02", module: "projets", sub: [{ to: "/annuaire", label: "Clients et entreprises", icon: Contact, module: "annuaire" }] },
-  { to: "/chantiers", label: "Chantiers", icon: HardHat, n: "03", module: "projets", sub: [{ to: "/planning", label: "Planning et météo", icon: GanttChartSquare, module: "planning" }] },
-  { to: "/devis", label: "Comparateur", icon: Scale, n: "04", module: "devis" },
-  { to: "/documents", label: "Documents", icon: Files, n: "05", module: "documents", sub: [{ to: "/rapports", label: "Rapports", icon: FileText, module: "rapports" }] },
-  { to: "/terrain", label: "Terrain et cartographie", icon: Map, n: "06", module: "terrain" },
-  { to: "/agenda", label: "Agenda", icon: CalendarDays, n: "07", module: "agenda" },
-  { to: "/equipe", label: "Équipe", icon: Users, n: "08", module: "equipe" },
-  { to: "/finances", label: "Finances", icon: Wallet, n: "09", module: "finances" },
-  { to: "/assistant", label: "Assistant IA", icon: Sparkles, n: "10", module: "assistant" },
-  { to: "/historique", label: "Historique et activité", icon: History, n: "11" },
-];
-const visible = (n: NavItem, p: Perms) => (!n.module || canModule(p, n.module)) && (!n.admin || p.admin);
 
 function ConnectionBadge() {
   const { mode, toast } = useApp();
@@ -92,17 +74,21 @@ function ProjectPicker() {
   );
 }
 
-/** Centre de notifications : activité qui vous concerne + rappels de rendez-vous. */
+const LEVEL_BADGE: Record<string, { label: string; cls: string }> = {
+  urgent: { label: "Urgent", cls: "bg-danger/15 text-danger" }, action: { label: "Action", cls: "bg-warn/15 text-warn" }, systeme: { label: "Système", cls: "bg-sunken text-muted" },
+};
+/** Centre de notifications : informations, actions requises, urgences, messages système ; rappels de rendez-vous. */
 function Notifications() {
   const { user } = useApp();
   const [data, setData] = useState<{ unread: number; items: any[] }>({ unread: 0, items: [] });
   const [reminders, setReminders] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
+  const [level, setLevel] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const nav = useNavigate();
   const load = useCallback(async () => {
-    try { setData(await api.get("/api/notifications?limit=30")); } catch { /* hors ligne */ }
-  }, []);
+    try { setData(await api.get(`/api/notifications?limit=30${level ? `&level=${level}` : ""}`)); } catch { /* hors ligne */ }
+  }, [level]);
   useEffect(() => {
     if (!user) return;
     const seen = new Set<string>(JSON.parse(sessionStorage.getItem("a41.reminded") || "[]"));
@@ -137,7 +123,7 @@ function Notifications() {
   const go = async (n: any) => {
     setOpen(false);
     if (!n.read_at) { try { await api.call("POST", "/api/notifications/read", { ids: [n.id] }); load(); } catch { /* */ } }
-    if (n.link) nav(n.link);
+    if (n.link && /^\/(?![\/\\])/.test(n.link)) nav(n.link); // chemin interne uniquement (jamais « // » ni « /\\ » : redirection ouverte)
   };
   const count = data.unread + reminders.length;
   return (
@@ -152,6 +138,10 @@ function Notifications() {
             <span className="text-sm font-semibold">Notifications</span>
             {data.unread > 0 && <button className="text-xs text-sage flex items-center gap-1" onClick={markAll}><CheckCheck size={13} /> Tout marquer comme lu</button>}
           </div>
+          <div className="flex gap-1 px-3 py-1.5 border-b border-line text-[11px]" role="tablist" aria-label="Type de notification">
+            {[["", "Toutes"], ["urgent", "Urgentes"], ["action", "Action requise"], ["info", "Informations"], ["systeme", "Système"]].map(([v, l]) =>
+              <button key={v} role="tab" aria-selected={level === v} className={`px-2 py-0.5 rounded ${level === v ? "bg-sage/15 text-sage font-medium" : "text-muted hover:bg-sunken"}`} onClick={() => setLevel(v)}>{l}</button>)}
+          </div>
           <div className="max-h-[60vh] overflow-y-auto scrollbar-thin">
             {reminders.map((r) => (
               <button key={r.reminder_key} onClick={() => { setOpen(false); nav("/agenda"); }} className="w-full text-left px-4 py-2.5 border-b border-line hover:bg-sunken/60 flex gap-2">
@@ -162,7 +152,7 @@ function Notifications() {
             {data.items.map((n) => (
               <button key={n.id} onClick={() => go(n)} className={`w-full text-left px-4 py-2.5 border-b border-line hover:bg-sunken/60 flex gap-2 ${n.read_at ? "opacity-70" : ""}`}>
                 <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.read_at ? "bg-transparent" : "bg-sage"}`} />
-                <span className="min-w-0"><span className="block text-sm font-medium truncate">{n.title}</span>
+                <span className="min-w-0"><span className="block text-sm font-medium truncate">{LEVEL_BADGE[n.level] && <span className={`chip mr-1 text-[10px] ${LEVEL_BADGE[n.level].cls}`}>{LEVEL_BADGE[n.level].label}</span>}{n.title}</span>
                   {n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}
                   <span className="block text-[11px] text-muted mt-0.5">{dateTimeFr(n.created_at)}</span></span>
               </button>))}
@@ -174,11 +164,13 @@ function Notifications() {
 
 /** Aide contextuelle de l'écran affiché, avec accès au guide pratique embarqué. */
 function HelpPanel() {
-  const { toastError } = useApp();
+  const { toastError, perms } = useApp();
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const h = helpFor(loc.pathname);
+  // rubrique de la navigation 1.7 (remplace l'ancien numéro de module « 01 » à « 11 »)
+  const rubrique = locate(loc.pathname, loc.search, perms).section?.label;
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -201,7 +193,7 @@ function HelpPanel() {
       {open && (
         <div role="dialog" aria-label={`Aide — ${h.title}`} className="absolute right-0 top-10 z-[60] w-[min(92vw,400px)] card shadow-xl">
           <div className="px-4 pt-3 pb-2 border-b border-line">
-            <div className="text-[10px] uppercase tracking-[0.14em] text-muted">Aide{h.n ? ` · ${h.n}` : ""}</div>
+            <div className="text-[10px] uppercase tracking-[0.14em] text-muted">Aide{rubrique ? ` · ${rubrique}` : ""}</div>
             <div className="text-base font-semibold">{h.title}</div>
             <div className="text-sm text-muted mt-0.5">{h.but}</div>
           </div>
@@ -217,62 +209,163 @@ function HelpPanel() {
   );
 }
 
-export function Layout({ children }: { children: ReactNode }) {
-  const { user, agency, logout, theme, toggleTheme, setAssistantOpen, perms } = useApp();
-  const [mobile, setMobile] = useState(false);
-  const [q, setQ] = useState("");
+/** Entrées de la palette Ctrl K : sous-pages visibles, réglages accessibles, compte. */
+function paletteEntries(perms: any) {
+  const out: { label: string; hint: string; to: string; words: string }[] = [];
+  for (const s of visibleSections(perms)) for (const x of s.subs) out.push({ label: x.label, hint: s.label, to: x.to, words: `${x.label} ${s.label} ${x.keywords || ""}` });
+  for (const [sid, list] of Object.entries(MODULE_SETTINGS)) for (const m of list) {
+    if ((m.admin && !perms.admin) || (m.module && !canModule(perms, m.module))) continue;
+    out.push({ label: `Réglages : ${m.label}`, hint: SECTIONS.find((x) => x.id === sid)?.label || "", to: `/parametres?onglet=${m.tab}`, words: `réglages paramètres ${m.label}` });
+  }
+  for (const [tab, label] of [["compte", "Mon compte, mot de passe et sessions"], ["agendas", "Agendas externes"], ["sync", "Synchronisation du poste"]] as const)
+    out.push({ label, hint: "Compte", to: `/parametres?onglet=${tab}`, words: `${label} compte personnel` });
+  return out;
+}
+const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function CommandPalette({ onClose }: { onClose: () => void }) {
+  const { perms } = useApp();
   const nav = useNavigate();
-  const side = (
-    <nav className="flex flex-col h-full">
-      <div className="flex items-center gap-2.5 px-5 h-16 shrink-0">
-        <img src={logo} alt="" className="h-8 w-8" />
-        <div className="leading-tight">
-          <div className="font-semibold tracking-[0.18em] text-sm text-forest">ARCHIPEL41</div>
-          <div className="text-[10.5px] text-muted truncate max-w-[150px]">{agency?.name}</div>
+  const [q, setQ] = useState("");
+  const [i, setI] = useState(0);
+  const entries = paletteEntries(perms);
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const hits = (words.length ? entries.filter((e) => words.every((w) => norm(e.words).includes(w))) : entries).slice(0, 9);
+  const rows = [...hits.map((h) => ({ ...h, search: false })), ...(q.trim() ? [{ label: `Rechercher « ${q.trim()} » dans l'agence`, hint: "Projets, documents, personnes…", to: `/recherche?q=${encodeURIComponent(q.trim())}`, words: "", search: true }] : [])];
+  const go = (to: string) => { onClose(); nav(to); };
+  useEffect(() => setI(0), [q]);
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/30 flex items-start justify-center pt-[12vh] px-4" onMouseDown={onClose}>
+      <div className="w-full max-w-xl card shadow-soft overflow-hidden" role="dialog" aria-label="Aller à une fonction ou rechercher" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 px-4 border-b border-line">
+          <Search size={16} className="text-muted" />
+          <input autoFocus className="flex-1 h-12 bg-transparent outline-none text-[15px]" placeholder="Aller à… ou rechercher un projet, un document, une personne"
+            aria-label="Aller à une fonction ou rechercher" value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              else if (e.key === "ArrowDown") { e.preventDefault(); setI((v) => Math.min(v + 1, rows.length - 1)); }
+              else if (e.key === "ArrowUp") { e.preventDefault(); setI((v) => Math.max(v - 1, 0)); }
+              else if (e.key === "Enter" && rows[i]) go(rows[i].to);
+            }} />
+          <kbd className="text-[11px] text-muted border border-line rounded px-1.5">Échap</kbd>
         </div>
+        <ul className="max-h-[50vh] overflow-y-auto py-1" role="listbox" aria-label="Résultats">
+          {rows.map((r, k) => (
+            <li key={r.to + k} role="option" aria-selected={k === i}>
+              <button className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm ${k === i ? "bg-sunken" : ""}`} onMouseEnter={() => setI(k)} onClick={() => go(r.to)}>
+                {r.search ? <Search size={15} className="text-muted" /> : <ArrowRight size={15} className="text-muted" />}
+                <span className="flex-1">{r.label}</span><span className="text-xs text-muted">{r.hint}</span>
+                {k === i && <CornerDownLeft size={13} className="text-muted" />}
+              </button>
+            </li>
+          ))}
+          {!rows.length && <li className="px-4 py-6 text-sm text-muted">Tapez le nom d'une fonction (ex. « factures », « congés », « sauvegardes ») ou d'un projet.</li>}
+        </ul>
       </div>
-      <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-2 space-y-0.5">
-        {NAV.filter((n) => visible(n, perms)).map((n) => (
-          <div key={n.to}>
-            <NavLink to={n.to} end={n.to === "/"} onClick={() => setMobile(false)}
-              className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
-              <n.icon size={17} strokeWidth={1.8} />
-              <span className="flex-1 truncate">{n.label}</span>
-              <span className="text-[10px] opacity-50 tabular-nums">{n.n}</span>
-            </NavLink>
-            {n.sub?.filter((x) => visible(x, perms)).map((x) => (
-              <NavLink key={x.to} to={x.to} onClick={() => setMobile(false)}
-                className={({ isActive }) => `flex items-center gap-2.5 rounded-lg pl-9 pr-3 py-1.5 text-[13px] transition ${isActive ? "text-forest font-medium bg-forest/10" : "text-muted hover:text-ink hover:bg-sunken"}`}>
-                <x.icon size={14} strokeWidth={1.8} /><span className="truncate">{x.label}</span>
-              </NavLink>))}
-          </div>
-        ))}
-      </div>
-      <div className="p-3 border-t border-line space-y-0.5">
-        <NavLink to="/parametres" onClick={() => setMobile(false)}
-          className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${isActive ? "bg-forest text-white dark:text-bg" : "text-ink/80 hover:bg-sunken"}`}>
-          <Settings size={17} strokeWidth={1.8} /> <span className="flex-1">Paramètres</span><span className="text-[10px] opacity-50 tabular-nums">12</span>
-        </NavLink>
-        <div className="flex items-center gap-2.5 px-3 py-2">
-          <div className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#718578" }}>
-            {user?.full_name.split(" ").map((s) => s[0]).slice(0, 2).join("")}
-          </div>
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="text-sm truncate">{user?.full_name}</div>
-            <div className="text-[11px] text-muted">{user?.role_label}</div>
-          </div>
-          <button className="btn-ghost p-1.5" title="Se déconnecter" onClick={logout}><LogOut size={16} /></button>
-        </div>
-      </div>
-    </nav>
+    </div>
   );
+}
+
+function UserMenu({ mini, onNavigate }: { mini: boolean; onNavigate: () => void }) {
+  const { user, logout, theme, toggleTheme, mode } = useApp();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  const initials = (user?.full_name || "").split(" ").map((s) => s[0]).slice(0, 2).join("");
+  const item = "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-sunken text-left";
+  const go = () => { setOpen(false); onNavigate(); };
+  return (
+    <div className="relative" ref={ref}>
+      <button className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-sunken ${mini ? "justify-center" : ""}`} aria-haspopup="menu" aria-expanded={open}
+        aria-label={mini ? `Menu personnel : ${user?.full_name || ""}` : undefined} title={mini ? user?.full_name : undefined} onClick={() => setOpen(!open)}>
+        <span className="h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#58675D" }}>{initials}</span>
+        {!mini && <span className="min-w-0 flex-1 leading-tight text-left"><span className="block text-sm truncate">{user?.full_name}</span><span className="block text-[11px] text-muted">{user?.role_label}</span></span>}
+      </button>
+      {open && (
+        <div className={`absolute bottom-12 z-40 w-60 card p-1.5 shadow-soft ${mini ? "left-1" : "left-0"}`} role="menu">
+          <Link role="menuitem" className={item} to="/parametres?onglet=compte" onClick={go}><UserCircle size={16} /> Mon compte et sécurité</Link>
+          <Link role="menuitem" className={item} to="/parametres?onglet=agendas" onClick={go}><CalendarDays size={16} /> Agendas externes</Link>
+          {mode === "desktop" && <Link role="menuitem" className={item} to="/parametres?onglet=sync" onClick={go}><RefreshCcw size={16} /> Synchronisation du poste</Link>}
+          <button role="menuitem" className={item} onClick={() => { toggleTheme(); setOpen(false); }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />} {theme === "dark" ? "Thème clair" : "Thème sombre"}</button>
+          <div className="my-1 border-t border-line" />
+          <button role="menuitem" className={item} onClick={logout}><LogOut size={16} /> Se déconnecter</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function NotFound() {
+  const loc = useLocation();
+  return (
+    <div className="max-w-xl py-16">
+      <h1 className="text-[28px] font-semibold tracking-tight">Page introuvable</h1>
+      <p className="text-muted mt-2">L'adresse <code className="text-ink">{loc.pathname}</code> ne correspond à aucune page de l'application. Le lien est peut-être ancien ou incomplet.</p>
+      <div className="flex gap-2 mt-6"><Link className="btn-primary" to="/">Revenir à l'accueil</Link><button className="btn-secondary" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}>Chercher une fonction (Ctrl K)</button></div>
+    </div>
+  );
+}
+
+export function Layout({ children }: { children: ReactNode }) {
+  const { agency, setAssistantOpen, perms } = useApp();
+  const [mobile, setMobile] = useState(false);
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem("a41.nav.mini") === "1"; } catch { return false; } });
+  const [palette, setPalette] = useState(false);
+  const loc = useLocation();
+  const here = locate(loc.pathname, loc.search, perms);
+  const sections = visibleSections(perms);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette(true); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => setMobile(false), [loc.pathname, loc.search]);
+  const toggleMini = () => { const v = !mini; setMini(v); try { localStorage.setItem("a41.nav.mini", v ? "1" : "0"); } catch { /* préférence non mémorisée */ } };
+  const side = (compact: boolean) => {
+    const entry = (s: (typeof sections)[number]) => {
+      const active = here.section?.id === s.id;
+      const Icon = s.icon;
+      return (
+        <Link key={s.id} to={s.subs[0].to} aria-current={active ? "page" : undefined} title={compact ? s.label : undefined}
+          className={`relative flex items-center gap-3 rounded-lg h-10 text-sm transition-colors ${compact ? "justify-center px-0" : "px-3"} ${active ? "bg-forest/10 text-forest font-semibold" : "text-ink/85 hover:bg-sunken"}`}>
+          {active && <span aria-hidden="true" className="absolute -left-3 top-2 bottom-2 w-[3px] rounded-full bg-forest" />}
+          <Icon size={18} strokeWidth={1.8} className="shrink-0" />
+          {!compact && <span className="truncate">{s.label}</span>}
+        </Link>
+      );
+    };
+    return (
+      <nav className="flex flex-col h-full" aria-label="Navigation principale">
+        <div className={`flex items-center h-14 shrink-0 border-b border-line ${compact ? "justify-center" : "gap-2.5 px-4"}`}>
+          <img src={logo} alt="" className="h-7 w-7" />
+          {!compact && <div className="leading-tight min-w-0 flex-1">
+            <div className="font-semibold tracking-[0.16em] text-[13px] text-forest">ARCHIPEL41</div>
+            <div className="text-[11px] text-muted truncate">{agency?.name}</div>
+          </div>}
+        </div>
+        <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-3 space-y-1">{sections.filter((s) => !s.bottom).map(entry)}</div>
+        <div className="px-3 py-2 border-t border-line space-y-1">
+          {sections.filter((s) => s.bottom).map(entry)}
+          <UserMenu mini={compact} onNavigate={() => setMobile(false)} />
+          <button className={`hidden lg:flex w-full items-center gap-3 rounded-lg h-9 text-[13px] text-muted hover:bg-sunken hover:text-ink ${compact ? "justify-center" : "px-3"}`}
+            onClick={toggleMini} aria-label={compact ? "Déplier la barre latérale" : "Réduire la barre latérale"} title={compact ? "Déplier la barre latérale" : undefined}>
+            {compact ? <PanelLeftOpen size={17} /> : <><PanelLeftClose size={17} /> Réduire</>}
+          </button>
+        </div>
+      </nav>
+    );
+  };
   return (
     <div className="h-full flex">
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-line bg-surface no-print">{side}</aside>
+      <aside className={`hidden lg:block shrink-0 border-r border-line bg-surface no-print transition-[width] duration-200 motion-reduce:transition-none ${mini ? "w-[68px]" : "w-60"}`}>{side(mini)}</aside>
       {mobile && (
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setMobile(false)}>
           <div className="absolute inset-0 bg-black/40" />
-          <aside className="absolute left-0 top-0 bottom-0 w-72 bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>{side}</aside>
+          <aside className="absolute left-0 top-0 bottom-0 w-72 bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>{side(false)}</aside>
         </div>
       )}
       <div className="flex-1 min-w-0 flex flex-col">
@@ -284,32 +377,29 @@ export function Layout({ children }: { children: ReactNode }) {
         <header className="relative z-40 h-14 shrink-0 border-b border-line bg-surface/80 backdrop-blur flex items-center gap-2 px-3 sm:px-5 no-print">
           <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><Menu size={19} /></button>
           <ProjectPicker />
-          <form className="flex-1 max-w-md relative" onSubmit={(e) => { e.preventDefault(); if (q.trim()) nav(`/recherche?q=${encodeURIComponent(q.trim())}`); }}>
-            <Search size={15} className="absolute left-3 top-2.5 text-muted" />
-            <input className="input h-8 pl-9" placeholder="Rechercher dans l'agence…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Recherche globale" />
-          </form>
-          <div className="flex-1" />
+          <button className="min-w-0 flex-1 max-w-md h-8 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-sm text-muted hover:border-sage/60" onClick={() => setPalette(true)} aria-label="Rechercher ou aller à… Ctrl K" aria-keyshortcuts="Control+K">
+            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-[11px] border border-line rounded px-1.5">Ctrl K</kbd>
+          </button>
+          <div className="hidden sm:block flex-1" />
           <ConnectionBadge />
           <HelpPanel />
           <Notifications />
-          <button className="btn-ghost h-8 w-8 p-0" onClick={toggleTheme} title={theme === "dark" ? "Mode clair" : "Mode sombre"}>
-            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
           {perms.read && (
-            <button className="btn-primary h-8 px-3" onClick={() => setAssistantOpen(true)}>
+            <button className="btn-primary h-8 px-3" aria-label="Assistant" onClick={() => setAssistantOpen(true)}>
               <Sparkles size={15} /> <span className="hidden sm:inline">Assistant</span>
             </button>
           )}
         </header>
-        <main className="flex-1 overflow-y-auto scrollbar-thin">
+        <main className="flex-1 overflow-y-auto scrollbar-thin" tabIndex={0} id="contenu">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</div>
         </main>
       </div>
+      {palette && <CommandPalette onClose={() => setPalette(false)} />}
       <AssistantDrawer />
     </div>
   );
 }
 
 export function MobileClose({ onClick }: { onClick: () => void }) {
-  return <button className="btn-ghost p-1.5" onClick={onClick}><X size={18} /></button>;
+  return <button aria-label="Fermer" className="btn-ghost p-1.5" onClick={onClick}><X size={18} /></button>;
 }

@@ -1,5 +1,114 @@
 # Journal des versions
 
+## 1.7.0 – 01/12/2026
+Refonte ergonomique de la navigation et renforcement de l'intranet (aucune fonction retirée, aucune adresse modifiée, aucune donnée supprimée).
+Rapport complet : docs/RAPPORT_ARCHIPEL41_1.7.pdf (audit avant/après, sécurité et fiabilité, tableau des tests, risques résiduels).
+- Navigation : six rubriques (Accueil, Projets, Pilotage, Gestion, Équipe, Documents) et Administration, au lieu de 26 entrées ;
+  pages en onglets sous le titre ; fil d'Ariane ; barre réductible en colonne d'icônes ; Ctrl K pour aller à une fonction par
+  son nom ; page « introuvable » au lieu d'un renvoi silencieux à l'accueil ; titres harmonisés (menu = titre = aide).
+- Paramètres répartis : menu personnel (compte et sécurité, agendas, thème, déconnexion), Administration (agence, réglages des
+  modules, IA, sauvegardes, journal, système), icône ⚙ pour les réglages de chaque rubrique. Doublons supprimés (Assistant,
+  journal, onglet Utilisateurs) ; anciennes adresses redirigées.
+- Fiche d'une opération : cinq onglets (Synthèse, Mission, Économie, Chantier, Documents) au lieu de quatorze.
+- Intranet (élevé) : une création renvoyée après une coupure réseau n'est plus exécutée deux fois, sur toutes les routes.
+- Intranet (élevé) : deux modifications simultanées du même élément ne s'écrasent plus ; la seconde reçoit un conflit (409).
+- Sécurité : un mot de passe fixé ou réinitialisé par un administrateur doit être remplacé à la première connexion ; le serveur
+  refuse tout le reste tant que ce n'est pas fait. Migration 0010 (une colonne, réversible) ; comptes existants non concernés.
+- Poste Windows : la mise à jour n'est plus bloquée si l'ancien désinstalleur a disparu ; données conservées.
+- Écran de connexion : affiche la vraie version (restait « 1.1 »).
+- Tests : test_intranet17.py (INT-01 à 11), intranet_fiabilite.py sur serveur réel (réseau local, 25 utilisateurs, arrêt
+  brutal, redémarrage), mesure des parcours avant/après (parcours.cjs), captures vérifiées (captures17.cjs).
+
+## 1.6.0 – 30/11/2026
+Audit technique intégral, tests approfondis, corrections et fiabilisation (aucune fonctionnalité retirée, aucune donnée modifiée).
+Rapport complet : docs/RAPPORT_AUDIT_ARCHIPEL41_1.6.pdf (anomalies, causes, corrections, tests, mesures, risques résiduels).
+- Sécurité (critique) : la synchronisation poste ↔ serveur est réservée aux administrateurs ; avant correction, tout compte
+  connecté pouvait tirer les données de l'agence (empreintes de mots de passe comprises) et s'attribuer le rôle administrateur.
+  Pièces émises ou signées figées face à la synchronisation. Mettez à jour tout serveur sans attendre.
+- Sécurité (critique) : le journal d'activité ne montre plus les coûts horaires individuels ni la facturation aux personnes
+  sans accès ; références vers une autre agence refusées partout ; contrôle d'intégrité /api/system/integrity.
+- Dépendances : 238 signalements pip-audit → 0 ; npm : plus aucune vulnérabilité critique ou élevée (FastAPI 0.165,
+  Starlette 1.10, pypdf 6.21, Pillow 13, PyJWT 2.15, cryptography 50, defusedxml ; react-router 6.30.6, Vite 6).
+- Calculs : avoir partiel déduit du reste dû (statut, créances, retards) et plafonné au reste à créditer ; une heure sans
+  coût horaire rend coût interne et marge « inconnus » au lieu de zéro ; saisie « 1.250,50 » acceptée, saisies ambiguës refusées.
+- Fiabilité : plus aucune erreur serveur sur une saisie malformée (422 explicite) ni sur un format d'export inconnu ;
+  doublons signalés au dépôt ; fichier vide refusé ; XML durci ; OpenAPI désactivée par défaut (ARCHIPEL_API_DOCS=1).
+- Performance (agence fictive de 200 opérations, 60 000 temps saisis) : synthèse de coordination 4,5 s → 0,44 s
+  (1,6 Mo → 61 Ko), tableau de bord 2,2 s → 0,8 s, pilotage d'agence 3,0 s → 2,7 s ; résultats vérifiés identiques ;
+  compteurs exacts (« En retard » affichait au plus 100) ; 4 index (migration 0009, réversible).
+- Accessibilité (WCAG 2.1 AA) : noms accessibles des boutons à icône et des filtres, tableaux défilants accessibles au
+  clavier, contraste des textes (jetons sauge, alerte, gris légèrement assombris).
+- Construction : l'installateur reconstruit l'interpréteur Python embarqué dès que les dépendances changent (le cache
+  pouvait sinon embarquer d'anciennes versions) ; contenu de l'installateur vérifié avant livraison.
+- Tests : 4 nouvelles familles (sécurité, calculs, fichiers, traçabilité), suite ergonomie (31 routes × 3 largeurs, axe-core),
+  mesures de charge reproductibles (tests/perf), restauration réelle vérifiée dans un environnement distinct.
+
+## 1.5.0 – 30/11/2026
+ERP d'agence : mission, honoraires, facturation, temps, charge, pilotage économique, commercial — intégrés à l'existant.
+- Opération : phases de mission en table (catalogue de l'agence dans l'ordre de l'arborescence ARCHIPEL 41, modifiable ;
+  responsable, collaborateurs et heures prévues, dates, livrables reliés aux documents, budget, avancement, validation tracée) ;
+  intervenants reliés à l'annuaire (mandataire, cotraitants, BET, contrôle, SPS…) ; catégorie des organisations.
+- Honoraires : contrat (forfait, pourcentage, régie, mixte) ventilé par phase et intervenant, figé à la signature ; avenants
+  sans écrasement de l'initial ; échéancier ; factures et avoirs d'honoraires numérotés (série continue), PDF conservé,
+  encaissements ; coûts externes ; lecture d'un contrat en proposition sourcée.
+- Temps : saisie manuelle, feuille hebdomadaire ou depuis une tâche ; validation par le responsable de phase (jamais par
+  l'auteur) ; prévu / réel par phase ; charge par collaborateur avec capacité et absences validées.
+- Pilotage : tableau économique par opération et pour l'agence (honoraires, facturé, encaissé, coûts interne et externe,
+  marge), sept alertes sourcées, notification quotidienne regroupée ; synthèse économique proposée.
+- Commercial : prospects, opportunités, propositions d'honoraires versionnées, transformation unique en opération et contrat.
+- Collaborateurs : niveau de responsabilité, compétences, capacité (sans effet sur les droits) ; modules de droits Commercial,
+  Honoraires, Temps, Coûts et rentabilité ; coûts horaires datés et confidentiels.
+- Navigation par espaces (Opérations, Production, Collaborateurs, Commercial, Finances, Documents, Pilotage), adresses inchangées.
+- Migrations 0007 et 0008 (ajouts, sauvegarde préalable, réversibles), vérifiées sous SQLite et PostgreSQL.
+
+## 1.4.0 – 30/11/2026
+Flux documentaires, transmissions, tâches et suivi des réserves : un système relié, du document à la levée de réserve.
+- Circuit documentaire : 13 statuts (travail → archivé) distincts des statuts de tâche ; décisions (validé, refusé, diffusé,
+  archivé) réservées aux personnes habilitées, refus motivé ; chaque changement historisé.
+- Versions et indices : indice incrémenté à chaque nouvelle version (A → B, 01 → 02 ; jamais inventé), nature de la modification,
+  auteur, date, comparaison du texte de deux versions ; mentions « en vigueur », « remplacée », « à mettre à jour », « obsolète » ;
+  destinataires précédents prévenus ; onglet « Circulation » (versions, transmissions, tâches, réserves liées).
+- Bordereaux de transmission : numéro unique (BT-AAAA-NNNN), version et indice figés à l'envoi, motif par document, réponse
+  attendue, destinataires internes et externes, accusé de réception distinct de la validation, états de traitement, PDF.
+- Accès externe sans compte : lien sécurisé limité à un bordereau ou aux réserves d'une entreprise, permissions, expiration,
+  révocation et renouvellement, accès journalisés ; commentaires internes jamais visibles. Aucun courriel n'est envoyé :
+  l'agence transmet le lien elle-même.
+- Tâches : responsable unique, collaborateurs, validateur, destinataire, origine (document, transmission, réserve, point de
+  réunion) ; statuts personnalisables ; blocage et attente motivés ; échéance modifiée avec motif ; sous-tâches, dépendances ;
+  un commentaire ne termine jamais une tâche ; personne ne valide son propre résultat ; vues liste, tableau, calendrier,
+  chronologie, regroupements et filtres.
+- Observations et réserves : 9 catégories configurables, qualification en réserve ou non-conformité explicite et justifiée,
+  repère sur plan avec version du plan (repère périmé signalé), photos avec date de prise de vue, cycle de vie complet,
+  vérification et levée réservées à la maîtrise d'œuvre, réouverture avec historique, espace de suivi des entreprises,
+  exports PDF/Excel (liste générale, non levées par entreprise, rapport de levée).
+- Comptes rendus : points transformés en tâche, observation, réserve, demande de précision ou décision ; report des points non
+  résolus sans doublon ; propositions d'actions extraites du texte, jamais créées sans validation.
+- Notifications par niveau (information, action requise, urgent, système), filtre, préférences individuelles (« actions
+  seulement », types) ; rappel quotidien regroupé ; tableau de bord de coordination et page « Pilotage » de l'agence.
+- Migration 0006 : ajouts uniquement, sauvegarde automatique préalable, retour arrière vérifié (SQLite et PostgreSQL).
+
+## 1.3.0 – 30/11/2026
+Audit global : sécurité, traçabilité, nature des pièces, circuit financier, comparaison des offres.
+- Sessions révocables : déconnexion effective, fermeture après inactivité (4 h), fermeture des autres sessions au changement de
+  mot de passe, fermeture par l'administrateur, à la désactivation ; postes synchronisés en sessions d'appareil (30 jours).
+- Double authentification (code à 6 chiffres) sur le serveur, recommandée pour les administrateurs ; réinitialisation tracée.
+- Liens directs (images, aperçus) par jeton court en lecture seule : le jeton de session n'apparaît plus dans les adresses.
+- Nature des pièces : devis, devis rectificatif, facture, avoir, situation, décompte, bon de commande, marché, avenant, ordre de
+  service — identifiée avec ses indices, confirmée par un utilisateur ; une facture n'entre jamais dans une comparaison d'offres.
+- Devis rectificatifs : l'offre remplacée n'est plus comparée par défaut ; comparaisons limitées aux offres confirmées.
+- Comparaison : prix annoncé et prix recalculé côte à côte, « compris dans un autre poste », points à éclaircir argumentés
+  (constat, source, incidence, action, confiance), versions des devis analysés, validation de l'analyse tracée, analyse périmée signalée.
+- Circuit financier : marchés, bons de commande, avenants, situations, factures, avoirs, décomptes, paiements rattachés ;
+  montants initial / actualisé / demandé / réglé / reste à payer ; alertes (doublon, dépassement, sans marché, mauvais lot ou
+  entreprise, avoir non rapproché, situation incohérente, TTC incohérent) qui signalent sans bloquer ; TTC de la pièce conservé.
+- Documents : corbeille et restauration ; suppression définitive réservée aux administrateurs, motivée, confirmée, tracée (contenu
+  effacé, fiche et historique conservés ; pièces contractuelles protégées) ; téléchargements et exports journalisés.
+- Historique filtrable par criticité ; recherche transversale étendue (pièces financières, comparaisons, montants) ; vue
+  d'ensemble de l'opération (lots, offres, marchés, facturé, réglé, alertes, actions en attente).
+- Sauvegarde automatique de la base avant toute migration ; restauration vérifiée dans un environnement distinct (journal
+  vérifié puis re-scellé).
+- Correctifs : fichiers synchronisés d'un projet confidentiel servis hors équipe ; restauration d'un journal re-scellée.
+
 ## 1.2.0 – 27/11/2026
 Environnement collaboratif, terrain, bibliothèque documentaire de l'agence, aide et guides.
 - Formulaires fiables : nombres à la française validés par le serveur, modifications protégées des rechargements, double envoi impossible.

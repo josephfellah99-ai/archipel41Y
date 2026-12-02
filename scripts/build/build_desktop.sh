@@ -4,7 +4,12 @@
 # Résultats : desktop/build/dist/Archipel41-Setup-<version>-x64.exe et Archipel41-Portable-<version>-x64.exe
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-[ -d "$ROOT/desktop/build/python-win" ] || "$ROOT/scripts/build/prepare_python_win.sh"
+# Python Windows en cache : reconstruit si absent OU si les dépendances ont changé (empreinte de requirements-desktop.txt).
+# (Audit 1.6 : sans ce contrôle, un installateur pouvait embarquer d'anciennes versions des dépendances.)
+REQ_SHA="$(sha256sum "$ROOT/web/backend/requirements-desktop.txt" | cut -d' ' -f1)"
+if [ ! -d "$ROOT/desktop/build/python-win" ] || [ "$(cat "$ROOT/desktop/build/python-win/.requirements.sha256" 2>/dev/null)" != "$REQ_SHA" ]; then
+  "$ROOT/scripts/build/prepare_python_win.sh"
+fi
 [ -d "$ROOT/desktop/build/tesseract-win" ] || "$ROOT/scripts/build/prepare_tesseract_win.sh"
 "$ROOT/scripts/build/stage_backend.sh"
 cd "$ROOT/desktop/electron"

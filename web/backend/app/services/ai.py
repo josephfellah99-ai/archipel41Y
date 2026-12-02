@@ -6,11 +6,11 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from ai.llm.providers import AIError, NoProvider, Provider, build_provider
+from ai.llm.providers import AIError, Provider, build_provider
 from ai.prompts import load as load_prompt
 from ai.rag.engine import LOCAL_MODEL, hybrid_rank, local_embed
 
-from ..crud import scoped_query, to_dict
+from ..crud import scoped_query
 from ..models import (Agency, Company, Document, DocumentChunk, Event, Incident, Lot, Project, Quote, Task, User)
 from . import settings_store
 
@@ -48,7 +48,7 @@ def may_send(db: Session, agency_id: str, confidential: bool) -> tuple[bool, str
         return False, "L'envoi de documents à un fournisseur externe est désactivé dans les paramètres."
     if confidential and not cfg.get("allow_confidential", False):
         return False, ("Contenu confidentiel : l'envoi à un fournisseur d'IA externe n'est pas autorisé "
-                       "(Paramètres › Intelligence artificielle).")
+                       "(Administration › Intelligence artificielle).")
     return True, None
 
 

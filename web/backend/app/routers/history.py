@@ -15,11 +15,11 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
-from sqlalchemy import func, or_, text
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..crud import audit
+from ..crud import ENTITY_MODULES, audit
 from ..db import get_db, utcnow
 from ..models import AuditLog, ConnectionLog, ErrorLog, Project, User
 from ..security import MODULES, accessible_project_ids, get_current_user, module_level, require
@@ -35,6 +35,10 @@ ACTION_LABELS = {
     "invitation_revoquee": "Invitation révoquée", "consultation_invite": "Consultation invité", "invite_demo": "Accès démonstration",
     "validate": "Validation", "import": "Importation", "export": "Exportation", "restore": "Restauration", "backup": "Sauvegarde",
     "purge_journaux": "Purge des journaux", "parametre": "Paramètre modifié", "resolution_erreur": "Erreur résolue",
+    "download": "Téléchargement", "purge_document": "Suppression définitive", "classify": "Nature de pièce",
+    "sessions_revoked": "Sessions fermées", "role_change": "Changement de rôle", "totp_enabled": "Double authentification activée",
+    "totp_disabled": "Double authentification désactivée", "totp_reset": "Double authentification réinitialisée",
+    "new_version": "Nouvelle version", "sync_link": "Raccordement d'un poste", "signalement": "Signalement (extraction / analyse)",
 }
 MODULE_LABELS = {**MODULES, "parametres": "Paramètres", "invites": "Accès invités", "equipe": "Équipe et collaboration"}
 SEVERITIES = ("info", "avertissement", "erreur", "critique")
@@ -55,18 +59,36 @@ def _parse_date(v: str | None, end: bool = False) -> datetime | None:
 
 
 # ------------------------------------------------------------------ activité
+# Niveau de criticité d'une action (filtre de l'historique)
+SENSITIVE_ACTIONS = {"delete", "purge_document", "purge_journaux", "restore", "role_change", "sessions_revoked", "totp_disabled",
+                     "totp_reset", "password_change", "login_failed", "validate", "export", "download", "invitation_creee",
+                     "invitation_revoquee", "parametre", "backup", "classify"}
+
+
 def _activity_query(db: Session, user: User, user_id=None, project_id=None, module=None, action=None, entity=None,
-                    date_from=None, date_to=None, q=None, entity_id=None):
+                    date_from=None, date_to=None, q=None, entity_id=None, level=None):
     qy = db.query(AuditLog).filter(AuditLog.agency_id == user.agency_id)
+    if level == "sensible":
+        qy = qy.filter(AuditLog.action.in_(sorted(SENSITIVE_ACTIONS)))
+    elif level == "echec":
+        qy = qy.filter(AuditLog.result.isnot(None), AuditLog.result != "succes")
     if user.role != "admin":
         allowed = accessible_project_ids(db, user)
-        qy = qy.filter(AuditLog.action.in_(["create", "update", "delete", "commentaire", "validate", "import"]))
+        qy = qy.filter(AuditLog.action.in_(["create", "update", "delete", "commentaire", "validate", "import", "classify",
+                                            "restore", "new_version", "signalement"]))
         qy = qy.filter(~AuditLog.entity.in_(["users", "invitations", "settings", "agencies"]))
         if allowed is not None:
             qy = qy.filter(or_(AuditLog.project_id.is_(None), AuditLog.project_id.in_(allowed or [""])))
         hidden = [m for m in MODULES if module_level(user, m) == "none"]
         if hidden:
             qy = qy.filter(or_(AuditLog.module.is_(None), ~AuditLog.module.in_(hidden)))
+            # entrées antérieures à l'audit 1.6 enregistrées sans module : filtrées d'après l'entité (jamais réécrites :
+            # le module fait partie de l'empreinte chaînée de l'entrée)
+            hidden_entities = sorted(e for e, m in ENTITY_MODULES.items() if m in hidden)
+            qy = qy.filter(or_(AuditLog.entity.is_(None), ~AuditLog.entity.in_(hidden_entities)))
+        # coûts horaires individuels : jamais visibles sans accès au module « Coûts et rentabilité », quel que soit le module
+        if module_level(user, "couts") == "none":
+            qy = qy.filter(or_(AuditLog.entity.is_(None), AuditLog.entity != "cost_rates"))
     if user_id:
         qy = qy.filter(AuditLog.user_id == user_id)
     if project_id:
@@ -106,14 +128,16 @@ def _activity_row(a: AuditLog, users: dict, projects: dict) -> dict:
 @router.get("/activity")
 def activity(user_id: str | None = None, project_id: str | None = None, module: str | None = None, action: str | None = None,
              entity: str | None = None, entity_id: str | None = None, date_from: str | None = None, date_to: str | None = None,
-             q: str | None = None, page: int = 1, limit: int = 50, user: User = Depends(require("read")), db: Session = Depends(get_db)):
-    qy = _activity_query(db, user, user_id, project_id, module, action, entity, date_from, date_to, q, entity_id)
+             q: str | None = None, level: str | None = None, page: int = 1, limit: int = 50, user: User = Depends(require("read")),
+             db: Session = Depends(get_db)):
+    qy = _activity_query(db, user, user_id, project_id, module, action, entity, date_from, date_to, q, entity_id, level)
     total = qy.count()
     limit = max(1, min(limit, 200))
     rows = qy.order_by(AuditLog.at.desc(), AuditLog.id.desc()).offset((max(page, 1) - 1) * limit).limit(limit).all()
     users, projects = _names(db, user.agency_id)
     return {"total": total, "page": page, "limit": limit, "items": [_activity_row(a, users, projects) for a in rows],
-            "filters": {"actions": ACTION_LABELS, "modules": MODULE_LABELS}}
+            "filters": {"actions": ACTION_LABELS, "modules": MODULE_LABELS,
+                        "levels": {"sensible": "Actions sensibles", "echec": "Échecs"}}}
 
 
 def _fmt_changes(ch: dict | None) -> str:
@@ -153,8 +177,9 @@ def _export(rows: list[list], header: list[str], title: str, fmt: str, filename:
 @router.get("/activity/export")
 def activity_export(fmt: str = "csv", user_id: str | None = None, project_id: str | None = None, module: str | None = None,
                     action: str | None = None, entity: str | None = None, date_from: str | None = None, date_to: str | None = None,
-                    q: str | None = None, request: Request = None, user: User = Depends(require("read")), db: Session = Depends(get_db)):
-    qy = _activity_query(db, user, user_id, project_id, module, action, entity, date_from, date_to, q)
+                    q: str | None = None, level: str | None = None, request: Request = None, user: User = Depends(require("read")),
+                    db: Session = Depends(get_db)):
+    qy = _activity_query(db, user, user_id, project_id, module, action, entity, date_from, date_to, q, None, level)
     rows = qy.order_by(AuditLog.at.desc()).limit(20000).all()
     users, projects = _names(db, user.agency_id)
     out = [[aware(a.at).astimezone().strftime("%d/%m/%Y %H:%M:%S"), users.get(a.user_id) or a.actor_label or "Système",

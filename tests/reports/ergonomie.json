@@ -1,0 +1,24 @@
+{
+ "smartphone": {
+  "erreurs_js": [],
+  "debordement": [],
+  "sans_nom": [],
+  "axe": {}
+ },
+ "tablette": {
+  "erreurs_js": [],
+  "debordement": [],
+  "sans_nom": [],
+  "axe": {}
+ },
+ "bureau": {
+  "erreurs_js": [],
+  "debordement": [],
+  "sans_nom": [],
+  "axe": {}
+ },
+ "clavier": {
+  "elements_atteints": 25,
+  "sans_focus_visible": []
+ }
+}

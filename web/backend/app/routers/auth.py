@@ -10,11 +10,12 @@ from sqlalchemy.orm import Session
 from ..config import APP_VERSION, get_settings
 from ..crud import audit, create_obj, get_owned, record_change, to_dict, update_obj
 from ..db import get_db, utcnow
-from ..models import Agency, GuestSession, User
+from ..models import Agency, GuestSession, User, UserSession
 from ..schemas import LoginIn, SetupIn, UserCreate, UserUpdate
-from ..security import (LEVEL_LABELS, MODULES, PERMISSIONS, ROLE_DEFAULT_LEVEL, ROLE_LABELS, ROLES, create_access_token,
-                        effective_permissions, get_current_user, get_principal, hash_password, require,
-                        validate_password_strength, verify_password)
+from ..security import (LEVEL_LABELS, MODULES, PERMISSIONS, ROLE_DEFAULT_LEVEL, ROLE_LABELS, ROLES, _extract_token,
+                        create_access_token, create_media_token, decode_token, effective_permissions, get_current_user,
+                        get_principal, hash_password, require, revoke_sessions, validate_password_strength, verify_password)
+from ..services import crypto, totp
 from ..services.journal import log_connection
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -71,8 +72,9 @@ def setup(payload: SetupIn, request: Request, db: Session = Depends(get_db)):
     admin.last_login_at = utcnow()
     log_connection(db, kind="admin", success=True, request=request, agency_id=agency.id, user_id=admin.id, identity=admin.email,
                    reason="création de l'agence")
+    token = create_access_token(admin, db, request)
     db.commit()
-    return {"token": create_access_token(admin), "user": user_out(admin)}
+    return {"token": token, "user": user_out(admin)}
 
 
 @router.post("/auth/login")
@@ -107,14 +109,124 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
                        reason="accès administrateur demandé sans droits d'administration")
         db.commit()
         raise HTTPException(403, "Ce compte n'a pas les droits d'administration : utilisez l'accès « Collaborateur ».")
+    if totp_required(user):
+        if not payload.totp:
+            db.commit()
+            raise HTTPException(401, {"code": "totp_requis", "message": "Saisissez le code à 6 chiffres de votre application d'authentification."})
+        secret = crypto.decrypt(user.totp_secret or "")
+        if not secret or not totp.verify(secret, payload.totp, user.id):
+            _fail(key, ipkey)
+            log_connection(db, kind=kind, success=False, request=request, identity=email, agency_id=user.agency_id, user_id=user.id,
+                           reason="code de double authentification incorrect", security_event="echec_double_authentification")
+            db.commit()
+            raise HTTPException(401, {"code": "totp_invalide", "message": "Code de double authentification incorrect."})
     _FAILS.pop(key, None)
     user.last_login_at = utcnow()
-    audit(db, user, "login", "users", user.id, None, request)
+    audit(db, user, "login", "users", user.id, f"poste synchronisé : {payload.device}" if payload.device else None, request)
     log_connection(db, kind=kind, success=True, request=request, identity=email, agency_id=user.agency_id, user_id=user.id)
+    token = create_access_token(user, db, request, device=payload.device)
     db.commit()
     agency = db.get(Agency, user.agency_id)
-    return {"token": create_access_token(user), "user": user_out(user),
+    return {"token": token, "user": user_out(user),
             "agency": {"id": agency.id, "name": agency.name, "is_demo": agency.is_demo}}
+
+
+def totp_required(user: User) -> bool:
+    """La double authentification ne s'applique qu'au serveur central (le secret ne quitte jamais le serveur)."""
+    return bool(user.totp_enabled and user.totp_secret) and get_settings().mode == "server"
+
+
+def _current_sid(request: Request) -> str | None:
+    t = _extract_token(request)
+    try:
+        return decode_token(t).get("sid") if t else None
+    except HTTPException:
+        return None
+
+
+@router.post("/auth/media-token")
+def media_token(request: Request, user: User = Depends(get_current_user)):
+    """Jeton court, lecture seule, pour les images et aperçus affichés par le navigateur (balises <img>)."""
+    payload = decode_token(_extract_token(request))
+    return {"token": create_media_token(payload), "expires_in": get_settings().media_token_minutes * 60}
+
+
+@router.get("/auth/sessions")
+def my_sessions(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _sessions_out(db, user.id, _current_sid(request))
+
+
+def _sessions_out(db: Session, user_id: str, current: str | None = None) -> list[dict]:
+    rows = db.query(UserSession).filter(UserSession.user_id == user_id).order_by(UserSession.created_at.desc()).limit(50)
+    return [{"id": r.id, "created_at": r.created_at.isoformat(), "last_seen_at": r.last_seen_at.isoformat(),
+             "expires_at": r.expires_at.isoformat(), "revoked_at": r.revoked_at.isoformat() if r.revoked_at else None,
+             "revoked_reason": r.revoked_reason, "ip": r.ip, "user_agent": r.user_agent, "current": r.id == current}
+            for r in rows]
+
+
+@router.get("/users/{user_id}/sessions")
+def user_sessions(user_id: str, admin: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    target = get_owned(db, User, user_id, admin)
+    return _sessions_out(db, target.id)
+
+
+@router.post("/users/{user_id}/sessions/revoke")
+def revoke_user_sessions(user_id: str, request: Request, admin: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Ferme immédiatement toutes les sessions d'un collaborateur (postes synchronisés compris)."""
+    target = get_owned(db, User, user_id, admin)
+    n = revoke_sessions(db, target.id, "revoquee_par_admin", except_session=_current_sid(request) if target.id == admin.id else None)
+    audit(db, admin, "sessions_revoked", "users", target.id, f"{n} session(s) fermée(s) – {target.full_name}", request)
+    db.commit()
+    return {"ok": True, "revoked": n}
+
+
+# ------------------------------------------------------------------ double authentification (TOTP)
+@router.post("/auth/totp/setup")
+def totp_setup(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Prépare l'activation : le secret n'est actif qu'après confirmation par un code valide."""
+    if get_settings().mode != "server":
+        raise HTTPException(409, "La double authentification se règle sur le serveur central.")
+    if user.totp_enabled:
+        raise HTTPException(409, "La double authentification est déjà active.")
+    secret = totp.new_secret()
+    user.totp_secret = crypto.encrypt(secret)
+    db.commit()
+    return {"secret": secret, "uri": totp.provisioning_uri(secret, user.email)}
+
+
+@router.post("/auth/totp/enable")
+def totp_enable(payload: dict, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    secret = crypto.decrypt(user.totp_secret or "")
+    if not secret or not totp.verify(secret, str(payload.get("code", "")), user.id):
+        raise HTTPException(422, "Code incorrect : vérifiez l'heure de votre téléphone et saisissez le code affiché.")
+    user.totp_enabled = True
+    audit(db, user, "totp_enabled", "users", user.id, "Double authentification activée", request)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/auth/totp/disable")
+def totp_disable(payload: dict, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not verify_password(str(payload.get("password", "")), user.password_hash):
+        raise HTTPException(403, "Mot de passe incorrect.")
+    secret = crypto.decrypt(user.totp_secret or "")
+    if user.totp_enabled and (not secret or not totp.verify(secret, str(payload.get("code", "")), user.id)):
+        raise HTTPException(403, "Code de double authentification incorrect.")
+    user.totp_enabled, user.totp_secret = False, None
+    audit(db, user, "totp_disabled", "users", user.id, "Double authentification désactivée", request)
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/totp/reset")
+def totp_reset(user_id: str, request: Request, admin: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Téléphone perdu : un administrateur désactive la double authentification d'un compte (tracé)."""
+    target = get_owned(db, User, user_id, admin)
+    target.totp_enabled, target.totp_secret = False, None
+    revoke_sessions(db, target.id, "totp_reinitialise")
+    audit(db, admin, "totp_reset", "users", target.id, f"Double authentification réinitialisée – {target.full_name}", request)
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/auth/me")
@@ -130,7 +242,9 @@ def me(principal=Depends(get_principal), db: Session = Depends(get_db)):
                 "agency": {"id": agency.id, "name": agency.name, "is_demo": agency.is_demo},
                 "permissions": {"read": False, "write": False, "delete": False, "validate": False, "admin": False, "modules": {}},
                 "guest": guest_scope(db, principal), "mode": get_settings().mode}
-    return {"user": user_out(principal), "agency": ag, "permissions": effective_permissions(principal), "mode": get_settings().mode}
+    return {"user": user_out(principal) | {"totp_enabled": bool(principal.totp_enabled)}, "agency": ag,
+            "permissions": effective_permissions(principal), "mode": get_settings().mode,
+            "session_idle_minutes": get_settings().session_idle_minutes}
 
 
 @router.post("/auth/logout")
@@ -142,6 +256,10 @@ def logout(request: Request, principal=Depends(get_principal), db: Session = Dep
         log_connection(db, kind="deconnexion", success=True, request=request, agency_id=principal.agency_id,
                        identity=f"invité · {principal.invitation.label}", session_id=principal.session_id)
     else:
+        sid = _current_sid(request)
+        sess = db.get(UserSession, sid) if sid else None
+        if sess and not sess.revoked_at:
+            sess.revoked_at, sess.revoked_reason = utcnow(), "deconnexion"
         log_connection(db, kind="deconnexion", success=True, request=request, agency_id=principal.agency_id,
                        user_id=principal.id, identity=principal.email)
     db.commit()
@@ -154,9 +272,11 @@ def change_password(payload: dict, request: Request, user: User = Depends(get_cu
         raise HTTPException(403, "Mot de passe actuel incorrect.")
     validate_password_strength(payload.get("new_password", ""))
     user.password_hash = hash_password(payload["new_password"])
+    user.must_change_password = False
     user.version += 1
     record_change(db, user, "update", user, {"password": "modifié"})
-    audit(db, user, "password_change", "users", user.id, None, request)
+    n = revoke_sessions(db, user.id, "mot_de_passe_modifie", except_session=_current_sid(request))
+    audit(db, user, "password_change", "users", user.id, f"{n} autre(s) session(s) fermée(s)" if n else None, request)
     db.commit()
     return {"ok": True}
 
@@ -164,9 +284,11 @@ def change_password(payload: dict, request: Request, user: User = Depends(get_cu
 @router.put("/agency")
 def update_agency(payload: dict, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     a = db.get(Agency, user.agency_id)
-    for k in ("name", "siret", "address", "email", "phone"):
+    from ..validation import text
+
+    for k, n in (("name", 200), ("siret", 20), ("address", 300), ("email", 200), ("phone", 50)):
         if k in payload:
-            v = (payload[k] or "").strip() or None
+            v = text(payload[k], {"name": "Nom de l'agence", "siret": "SIRET", "address": "Adresse", "email": "E-mail", "phone": "Téléphone"}[k], max_len=n)
             if k == "name" and not v:
                 raise HTTPException(422, "Le nom de l'agence est obligatoire.")
             setattr(a, k, v)
@@ -225,6 +347,7 @@ def delete_user(user_id: str, request: Request, admin: User = Depends(require("a
     from ..crud import delete_obj
 
     target.active = False
+    revoke_sessions(db, target.id, "compte_supprime")
     old_email = target.email
     target.email = f"supprime-{target.id[:8]}-{old_email}"[:200]  # libère l'adresse pour un nouveau compte
     delete_obj(db, target, admin, request)
@@ -242,7 +365,7 @@ def update_user(user_id: str, payload: UserUpdate, request: Request, current: Us
     data = payload.model_dump(exclude_unset=True)
     version = data.pop("version", None)
     if not is_admin:
-        for forbidden in ("role", "active", "permissions"):
+        for forbidden in ("role", "active", "permissions", "position", "weekly_hours"):
             data.pop(forbidden, None)
     if target.id == current.id and (data.get("role") not in (None, "admin") or data.get("active") is False):
         admins = db.query(User).filter(User.agency_id == current.agency_id, User.role == "admin", User.active.is_(True),
@@ -250,11 +373,19 @@ def update_user(user_id: str, payload: UserUpdate, request: Request, current: Us
         if admins <= 1:
             raise HTTPException(409, "Impossible de retirer les droits du dernier administrateur.")
     pw = data.pop("password", None)
+    was_active, old_role = target.active, target.role
     update_obj(db, target, data, current, version, request)
     if pw:
         validate_password_strength(pw)
         target.password_hash = hash_password(pw)
+        if target.id != current.id:  # mot de passe connu de l'administrateur : la personne devra le changer
+            target.must_change_password = True
         target.version += 1
         record_change(db, target, "update", current, {"password": "modifié"})
+    if (was_active and not target.active) or (pw and target.id != current.id):
+        revoke_sessions(db, target.id, "compte_desactive" if not target.active else "mot_de_passe_reinitialise")
+    if old_role != target.role:
+        audit(db, current, "role_change", "users", target.id, f"{target.full_name} : {ROLE_LABELS.get(old_role, old_role)} → "
+              f"{ROLE_LABELS.get(target.role, target.role)}", request)
     db.commit()
     return user_out(target)

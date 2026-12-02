@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from ai.document_analysis import doc_kind as kinds
 from ai.document_analysis.extract import ExtractResult, extract_document
 from ai.rag.engine import LOCAL_MODEL, chunk_pages, local_embed
 
@@ -43,6 +44,8 @@ def check_upload(filename: str, data: bytes) -> None:
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(415, f"Type de fichier non autorisé : {ext or 'sans extension'}.")
+    if not data:
+        raise HTTPException(422, f"Fichier vide : « {filename} » (0 octet) n'a pas été enregistré.")
     max_mb = get_settings().max_upload_mb
     if len(data) > max_mb * 1024 * 1024:
         raise HTTPException(413, f"Fichier trop volumineux (maximum {max_mb} Mo).")
@@ -111,6 +114,7 @@ def add_document(db: Session, user: User, filename: str, data: bytes, *, project
     }, user)
     ex = run_extraction(storage.path_for(key), filename)
     ver.text = ex.text[:2_000_000] if ex.text else None
+    classify_document(doc, ex, filename, set_category=category is None and existing is None)
     doc.text_status = ex.status
     doc.page_count = len(ex.pages) or None
     from .ai import get_embedder
@@ -118,6 +122,28 @@ def add_document(db: Session, user: User, filename: str, data: bytes, *, project
     index_document(db, doc, ver, ex, get_embedder(db, user.agency_id))
     db.flush()
     return doc, ex
+
+
+CATEGORY_BY_KIND = {**{k: "devis" for k in kinds.OFFER_KINDS}, **{k: "facture" for k in kinds.FINANCIAL_KINDS},
+                    **{k: "contrat" for k in kinds.CONTRACT_KINDS}}
+
+
+def classify_document(doc: Document, ex: ExtractResult, filename: str, set_category: bool = False) -> kinds.Classification | None:
+    """Propose la nature de la pièce (devis, facture, avoir…). Une nature validée par un utilisateur n'est jamais remplacée."""
+    if doc.doc_kind_status == "valide":
+        return None
+    if ex.status not in ("ok", "ocr") or not ex.text.strip():
+        return None
+    c = kinds.classify([(p.number, p.text) for p in ex.pages], filename)
+    if c.kind == "a_classer" and not doc.doc_kind:
+        doc.classification = c.to_dict()
+        return c
+    doc.doc_kind = c.kind
+    doc.doc_kind_status = "a_valider" if c.needs_validation else "propose"
+    doc.classification = c.to_dict()
+    if set_category and c.kind in CATEGORY_BY_KIND and not c.needs_validation:
+        doc.category = CATEGORY_BY_KIND[c.kind]
+    return c
 
 
 def current_version(db: Session, doc: Document) -> DocumentVersion:

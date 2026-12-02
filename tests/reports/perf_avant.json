@@ -1,0 +1,147 @@
+{
+ "projets (liste)": {
+  "path": "/api/projects",
+  "status": 200,
+  "p50_ms": 57.6,
+  "p95_ms": 84.5,
+  "max_ms": 133.7,
+  "bytes": 538691
+ },
+ "projets (collaborateur)": {
+  "path": "/api/projects",
+  "status": 200,
+  "p50_ms": 59.2,
+  "p95_ms": 65.8,
+  "max_ms": 73.8,
+  "bytes": 538691
+ },
+ "tableau de bord": {
+  "path": "/api/dashboard",
+  "status": 200,
+  "p50_ms": 2190.4,
+  "p95_ms": 2258.0,
+  "max_ms": 2279.0,
+  "bytes": 87793
+ },
+ "pilotage économique agence": {
+  "path": "/api/economie/overview",
+  "status": 200,
+  "p50_ms": 2987.7,
+  "p95_ms": 3383.9,
+  "max_ms": 3442.9,
+  "bytes": 187118
+ },
+ "économie d'une opération": {
+  "path": "/api/projects/6958b220-9465-4530-8d93-0e5651d3dd34/economie",
+  "status": 200,
+  "p50_ms": 24.0,
+  "p95_ms": 24.6,
+  "max_ms": 24.7,
+  "bytes": 3692
+ },
+ "honoraires d'une opération": {
+  "path": "/api/projects/6958b220-9465-4530-8d93-0e5651d3dd34/fees",
+  "status": 200,
+  "p50_ms": 15.4,
+  "p95_ms": 17.0,
+  "max_ms": 34.8,
+  "bytes": 5519
+ },
+ "honoraires agence": {
+  "path": "/api/fees/overview",
+  "status": 200,
+  "p50_ms": 202.5,
+  "p95_ms": 207.2,
+  "max_ms": 207.2,
+  "bytes": 71420
+ },
+ "journal d'activité": {
+  "path": "/api/history/activity",
+  "status": 200,
+  "p50_ms": 40.1,
+  "p95_ms": 41.2,
+  "max_ms": 41.3,
+  "bytes": 40055
+ },
+ "journal (collaborateur)": {
+  "path": "/api/history/activity",
+  "status": 200,
+  "p50_ms": 98.3,
+  "p95_ms": 99.0,
+  "max_ms": 121.3,
+  "bytes": 38694
+ },
+ "documents d'une opération": {
+  "path": "/api/documents",
+  "status": 200,
+  "p50_ms": 19.9,
+  "p95_ms": 20.6,
+  "max_ms": 20.6,
+  "bytes": 61362
+ },
+ "documents (tous)": {
+  "path": "/api/documents",
+  "status": 200,
+  "p50_ms": 63.2,
+  "p95_ms": 65.2,
+  "max_ms": 85.5,
+  "bytes": 370001
+ },
+ "tâches d'une opération": {
+  "path": "/api/tasks",
+  "status": 200,
+  "p50_ms": 22.5,
+  "p95_ms": 29.9,
+  "max_ms": 53.8,
+  "bytes": 62706
+ },
+ "charge de l'équipe": {
+  "path": "/api/workload",
+  "status": 200,
+  "p50_ms": 323.1,
+  "p95_ms": 328.9,
+  "max_ms": 431.2,
+  "bytes": 5356
+ },
+ "feuille de temps semaine": {
+  "path": "/api/time-entries/week",
+  "status": 200,
+  "p50_ms": 27.5,
+  "p95_ms": 29.6,
+  "max_ms": 33.9,
+  "bytes": 1129
+ },
+ "coordination (synthèse)": {
+  "path": "/api/coordination/overview",
+  "status": 200,
+  "p50_ms": 4535.2,
+  "p95_ms": 4752.2,
+  "max_ms": 4962.9,
+  "bytes": 1689215
+ },
+ "notifications": {
+  "path": "/api/notifications",
+  "status": 200,
+  "p50_ms": 21.0,
+  "p95_ms": 26.2,
+  "max_ms": 27.3,
+  "bytes": 22024
+ },
+ "recherche transversale": {
+  "path": "/api/search",
+  "status": 200,
+  "p50_ms": 389.6,
+  "p95_ms": 437.5,
+  "max_ms": 464.6,
+  "bytes": 3763
+ },
+ "_concurrence": {
+  "utilisateurs": 16,
+  "requetes": 160,
+  "erreurs": 0,
+  "non_200": 16,
+  "debit_req_s": 14.0,
+  "p50_ms": 848.7,
+  "p95_ms": 2377.0
+ }
+}

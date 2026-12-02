@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.extract import find_libreoffice, find_tesseract
 from ai.llm.providers import AIError
 
 from ..config import APP_VERSION, get_settings
-from ..crud import audit, jsonable, scoped_query, to_dict
+from ..crud import audit, jsonable
 from ..db import get_db, utcnow
 from ..models import (Agency, AuditLog, Document, DocumentVersion, SYNC_MODELS, SyncConflict, User)
 from ..security import get_current_user, require
@@ -29,6 +29,7 @@ GUIDES = {
     "utilisation": ("GUIDE_UTILISATION_ARCHIPEL41.pdf", "Guide d'utilisation détaillé"),
     "installation": ("GUIDE_INSTALLATION_ARCHIPEL41.pdf", "Guide d'installation"),
     "technique": ("DOCUMENTATION_TECHNIQUE.pdf", "Documentation technique"),
+    "hebergement": ("GUIDE_HEBERGEMENT_ET_TEST_ARCHIPEL41.pdf", "Héberger et tester, pas à pas"),
 }
 
 
@@ -104,9 +105,17 @@ def test_ai(user: User = Depends(require("admin")), db: Session = Depends(get_db
 @router.post("/settings/{key}/test")
 def test_service(key: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     cfg = settings_store.get(db, user.agency_id, key)
-    targets = {"weather": [cfg.get("base_url"), cfg.get("geocoder")],
-               "urbanisme": [cfg.get("apicarto") + "/gpu/municipality?insee=44109", cfg.get("georisques") + "/gaspar/risques?code_insee=44109",
-                             cfg.get("geocoder") + "?q=nantes&limit=1"]}.get(key)
+    # construit uniquement pour le service demandé ; une adresse non configurée est signalée, jamais concaténée à None
+    if key == "weather":
+        targets = [cfg.get("base_url"), cfg.get("geocoder")]
+    elif key == "urbanisme":
+        targets = [(cfg.get("apicarto") or "") and cfg["apicarto"] + "/gpu/municipality?insee=44109",
+                   (cfg.get("georisques") or "") and cfg["georisques"] + "/gaspar/risques?code_insee=44109",
+                   (cfg.get("geocoder") or "") and cfg["geocoder"] + "?q=nantes&limit=1"]
+    else:
+        targets = None
+    if targets is not None and not all(targets):
+        raise HTTPException(422, "Adresse du service non configurée : complétez les paramètres puis relancez le test.")
     if not targets:
         raise HTTPException(404, "Aucun test pour ce service.")
     res = []
@@ -183,21 +192,29 @@ async def restore(request: Request, file: UploadFile = File(...), confirm: str =
         if v and storage.exists(v.storage_key):
             ex = docsvc.run_extraction(storage.path_for(v.storage_key), v.filename)
             docsvc.index_document(db, d, v, ex)
-    db.add(AuditLog(agency_id=user.agency_id, action="restore", summary=f"Restauration depuis {file.filename}"))
+    from ..crud import audit
+
+    j = res.get("journal") or {}
+    audit(db, user, "restore", "agencies", user.agency_id, f"Restauration depuis {file.filename} – journal de la sauvegarde : "
+          f"{j.get('entrees_verifiees', 0)} entrée(s), chaîne {'intacte' if j.get('chaine_sauvegarde_intacte', True) else 'ALTÉRÉE'}",
+          request, module="parametres")
     db.commit()
     return res
 
 
 # ------------------------------------------------------------------ synchronisation (serveur)
+# Réservée aux comptes ADMINISTRATEURS du serveur (audit 1.6) : la synchronisation échange des lignes complètes de toutes les
+# tables de l'agence (empreintes de mots de passe comprises, pour la connexion hors ligne) sans les filtres par opération et
+# par module des routes ordinaires. Un poste se raccorde donc toujours avec un compte administrateur.
 @router.post("/sync/push")
-def sync_push(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def sync_push(payload: dict, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     if get_settings().mode != "server":
         raise HTTPException(409, "Ce poste n'est pas un serveur de synchronisation.")
     return {"results": sync_svc.server_push(db, user, str(payload.get("device_id") or "")[:64], payload.get("changes") or [])}
 
 
 @router.get("/sync/pull")
-def sync_pull(since: int = 0, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def sync_pull(since: int = 0, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     if get_settings().mode != "server":
         raise HTTPException(409, "Ce poste n'est pas un serveur de synchronisation.")
     return sync_svc.server_pull(db, user, since)
@@ -208,6 +225,13 @@ def sync_file_get(version_id: str, user: User = Depends(require("read")), db: Se
     v = db.get(DocumentVersion, version_id)
     if not v or v.agency_id != user.agency_id:
         raise HTTPException(404, "Fichier introuvable.")
+    d = db.get(Document, v.document_id)
+    if d and d.project_id:
+        from ..security import accessible_project_ids
+
+        allowed = accessible_project_ids(db, user)
+        if allowed is not None and d.project_id not in allowed:
+            raise HTTPException(404, "Fichier introuvable.")
     key = f"{user.agency_id}/{v.sha256[:2]}/{v.sha256}"
     if not storage.exists(key):
         raise HTTPException(404, "Fichier non encore reçu par le serveur.")
@@ -248,7 +272,8 @@ def sync_configure(payload: dict, request: Request, user: User = Depends(require
     if not url.startswith(("https://", "http://")):
         raise HTTPException(422, "Adresse du serveur invalide (https://…).")
     try:
-        res = sync_svc.SyncClient(db, user.agency_id).link(url, payload.get("email", ""), payload.get("password", ""))
+        res = sync_svc.SyncClient(db, user.agency_id).link(url, payload.get("email", ""), payload.get("password", ""),
+                                                                payload.get("totp") or None)
     except ValueError as exc:
         raise HTTPException(401, str(exc))
     except httpx.HTTPError as exc:
@@ -338,7 +363,6 @@ def create_demo(payload: dict, db: Session = Depends(get_db)):
     pw = payload.get("password") or ""
     validate_password_strength(pw)
     import sys
-    from pathlib import Path
 
     from ..config import ROOT_DIR
 
@@ -348,3 +372,11 @@ def create_demo(payload: dict, db: Session = Depends(get_db)):
     info = seed_demo(db, pw)
     db.commit()
     return info
+
+
+@router.get("/system/integrity")
+def integrity_check(user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Contrôle d'intégrité des références (lecture seule) : orphelines, vers une autre agence, vers un élément supprimé."""
+    from ..services.integrity import check
+
+    return check(db, user.agency_id)

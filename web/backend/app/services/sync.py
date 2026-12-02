@@ -25,7 +25,7 @@ import httpx
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
-from ..crud import jsonable, record_change, to_dict
+from ..crud import jsonable, to_dict
 from ..db import SessionLocal, utcnow
 from ..models import (Agency, ChangeLog, Document, DocumentVersion, Event, Project, SYNC_MODELS, Setting, SyncConflict,
                       Task, User, Conversation)
@@ -64,6 +64,46 @@ def _coerce(model, data: dict) -> dict:
 
 
 # =========================================================================== côté SERVEUR
+# Pièces figées : une facture ou un avoir émis, un contrat ou un avenant signé ne changent jamais par synchronisation, sauf
+# les transitions de statut prévues par l'application (encaissement, solde, annulation par avoir).
+_META = {"updated_at", "updated_by", "dirty", "created_at", "created_by"}
+_FROZEN = {
+    "FeeInvoice": (lambda o: o.status != "brouillon", {"status": {"emise": {"payee_partiellement", "payee", "annulee"},
+                                                                   "payee_partiellement": {"payee", "annulee"}}}),
+    "FeeContract": (lambda o: o.status in ("signe", "solde", "resilie"), {"status": {"signe": {"solde", "resilie"}}, "notes": None}),
+    "FeeContractLine": (lambda o: _contract_signed(o.contract_id, o), {}),
+    "FeeAmendment": (lambda o: o.status in ("signe", "annule"), {}),
+    "FeePayment": (lambda o: True, {}),
+}
+
+
+def _contract_signed(contract_id, ref) -> bool:
+    from sqlalchemy.orm import object_session
+
+    from ..models import FeeContract
+
+    sess = object_session(ref)
+    c = sess.get(FeeContract, contract_id) if (sess and contract_id) else None
+    return bool(c and c.status in ("signe", "solde", "resilie"))
+
+
+def _frozen_violation(obj, data: dict) -> str | None:
+    rule = _FROZEN.get(type(obj).__name__)
+    if not rule or not rule[0](obj):
+        return None
+    allowed = rule[1]
+    for k, v in data.items():
+        if k in _META or k == "id":
+            continue
+        cur = getattr(obj, k, None)
+        if to_dict(obj).get(k, cur) == v or cur == v:
+            continue
+        if k in allowed and (allowed[k] is None or v in allowed[k].get(str(cur), set())):
+            continue
+        return f"Pièce émise ou signée : « {k} » n'est pas modifiable (synchronisation refusée, établissez un avoir ou un avenant)."
+    return None
+
+
 def server_push(db: Session, user: User, device_id: str, changes: list[dict]) -> list[dict]:
     results = []
     for ch in changes[:1000]:
@@ -85,6 +125,16 @@ def server_push(db: Session, user: User, device_id: str, changes: list[dict]) ->
         base = int(ch.get("base_version") or 0)
         if obj is not None and obj.agency_id != user.agency_id:
             results.append({"entity": entity, "id": oid, "status": "rejected", "reason": "Isolation des agences."})
+            continue
+        frozen = _frozen_violation(obj, data) if obj is not None else None
+        if obj is None and entity == "fee_contract_lines":
+            from ..models import FeeContract
+
+            parent = db.get(FeeContract, data.get("contract_id")) if data.get("contract_id") else None
+            if parent is not None and (parent.agency_id != user.agency_id or parent.status in ("signe", "solde", "resilie")):
+                frozen = "Contrat signé : ses lignes ne changent que par avenant (synchronisation refusée)."
+        if frozen:
+            results.append({"entity": entity, "id": oid, "status": "rejected", "reason": frozen})
             continue
         if obj is None:
             obj = model(**{**data, "id": oid})
@@ -148,14 +198,25 @@ class SyncClient:
         settings_store.put(self.db, self.agency_id, "sync", patch)
 
     # ------------------------------------------------------------- raccordement
-    def link(self, server_url: str, email: str, password: str) -> dict:
-        r = self.http.post(server_url.rstrip("/") + "/api/auth/login", json={"email": email, "password": password})
+    def link(self, server_url: str, email: str, password: str, totp: str | None = None) -> dict:
+        import platform
+
+        device_id = self.cfg.get("device_id") or str(uuid.uuid4())
+        body = {"email": email, "password": password, "device": f"{platform.node() or 'Poste'} ({device_id[:8]})"}
+        if totp:
+            body["totp"] = totp
+        r = self.http.post(server_url.rstrip("/") + "/api/auth/login", json=body)
         if r.status_code == 401:
+            detail = (r.json() or {}).get("detail") if r.headers.get("content-type", "").startswith("application/json") else None
+            if isinstance(detail, dict) and detail.get("code") == "totp_requis":
+                raise ValueError("Ce compte est protégé par la double authentification : saisissez le code à 6 chiffres.")
             raise ValueError("Identifiants refusés par le serveur.")
         r.raise_for_status()
         body = r.json()
+        if (body.get("user") or {}).get("role") != "admin":
+            raise ValueError("Le raccordement d'un poste au serveur exige un compte ADMINISTRATEUR du serveur "
+                             "(la synchronisation échange toutes les données de l'agence).")
         remote_agency = body["agency"]["id"]
-        device_id = self.cfg.get("device_id") or str(uuid.uuid4())
         new_agency = self.agency_id
         relinked = remote_agency != self.agency_id
         if relinked:
@@ -181,7 +242,7 @@ class SyncClient:
                 r = self.http.post(self._url("/api/sync/push"), headers=self._headers(),
                                    json={"device_id": self.cfg["device_id"], "changes": payload})
                 if r.status_code == 401:
-                    raise PermissionError("Session expirée sur le serveur : reconnectez le poste (Paramètres › Synchronisation).")
+                    raise PermissionError("Session expirée sur le serveur : reconnectez le poste (menu personnel › Synchronisation du poste).")
                 r.raise_for_status()
                 by_id = {o.id: o for o in dirty}
                 for res in r.json()["results"]:
@@ -232,7 +293,7 @@ class SyncClient:
         while True:
             r = self.http.get(self._url("/api/sync/pull"), headers=self._headers(), params={"since": since})
             if r.status_code == 401:
-                raise PermissionError("Session expirée sur le serveur : reconnectez le poste (Paramètres › Synchronisation).")
+                raise PermissionError("Session expirée sur le serveur : reconnectez le poste (menu personnel › Synchronisation du poste).")
             r.raise_for_status()
             body = r.json()
             for ch in body["changes"]:

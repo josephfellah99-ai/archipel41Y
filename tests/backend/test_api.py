@@ -73,7 +73,10 @@ def test_project_crud_versions_history_and_validation(client, agency):
     assert client.post("/api/projects", json={"code": "", "name": "x"}, headers=h).status_code == 422
     assert client.post("/api/projects", json={"code": "D", "name": "x", "start_date": "2026-05-01", "end_date": "2026-01-01"}, headers=h).status_code == 422
     p = client.post("/api/projects", json={"code": "P1", "name": "Maison"}, headers=h).json()
-    assert len(p["phases"]) == 10 and [x["code"] for x in p["phases"]][-1] == "AOR" and p["current_phase"] == "ESQ"
+    # 1.5 : phases issues du catalogue de l'agence (ordre de l'arborescence ARCHIPEL 41, phases optionnelles désactivées)
+    codes = [x["code"] for x in p["phases"]]
+    assert codes[0] == "DIAG" and "AOR" in codes and p["current_phase"] == "DIAG"
+    assert [x["code"] for x in p["phases"] if not x["enabled"]] == ["EXE", "OPC", "DOE"]
     r1 = client.put(f"/api/projects/{p['id']}", json={"name": "Maison A", "version": p["version"]}, headers=h)
     assert r1.status_code == 200 and r1.json()["version"] == p["version"] + 1
     r2 = client.put(f"/api/projects/{p['id']}", json={"name": "Maison B", "version": p["version"]}, headers=h)

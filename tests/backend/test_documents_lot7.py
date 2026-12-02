@@ -144,8 +144,8 @@ def test_tree_suggestion_and_naming(client, agency, project, tmp_path):
     rep = up["extraction"][0]
     assert rep["suggestion"]["folder"] == "5-Réalisation/05_Organisation chantier/64_OS" and rep["suggestion"]["source"].startswith("R49")
     n = rep["nommage"]
-    assert not n["conforme"] and n["proposition"] == "2026-11-27-A41-XXX-PRJ-ordre de service signe.txt"
-    assert any("AAAA-MM-JJ" in i for i in n["issues"]) and any("« - »" in i for i in n["issues"])
+    assert not n["conforme"] and n["proposition"] == "261127_A41_XXX_PRJ_ordre de service signe.txt"
+    assert any("« _ »" in i for i in n["issues"]) and not any("Date" in i for i in n["issues"])   # AAMMJJ et « _ » : convention de l'agence
     doc = up["documents"][0]
     assert doc["folder"] is None                                   # rien n'est classé sans accord
     # acceptation de la suggestion
@@ -158,7 +158,7 @@ def test_tree_suggestion_and_naming(client, agency, project, tmp_path):
     _up(client, h, tmp_path, "Sans classement.txt", b"x", project["id"])
     t = client.get(f"/api/documents/tree?project_id={project['id']}", headers=agency["viewer"]).json()
     by = {f["path"]: f for f in t["folders"]}
-    assert t["name"] == "Arborescence projet ARCHIPEL 41" and len([f for f in t["folders"] if not f.get("custom")]) == 141
+    assert t["name"] == "Arborescence projet ARCHIPEL 41" and len([f for f in t["folders"] if not f.get("custom")]) == 143
     assert by["5-Réalisation/05_Organisation chantier/64_OS"]["count"] == 1 and by["5-Réalisation"]["total"] == 2
     assert by["5-Réalisation/Lot 6 - Platrerie (variable)"]["custom"] is True
     assert t["unfiled"] == 1 and "Classer ici" in (by["5-Réalisation/05_Organisation chantier/64_OS"]["note"] or "")
@@ -179,15 +179,49 @@ def test_suggestion_refused_is_not_repeated(client, agency, project, tmp_path):
 
 def test_naming_rules_unit():
     from app.services.referentiel import check_name, suggest_folder
-    assert check_name("2026-11-27-A41-XXX-XXX-PHA-CRR-MOA-001.docx")["conforme"]
-    r = check_name("AAMMJJ-A41-X-PHA-CRR-MO-001.docx")
-    assert not r["conforme"] and r["proposition"].endswith("-MOA-001.docx")
+    # réponses de l'agence du 02/12/2026 : dates AAMMJJ, séparateur « _ », « MO » et « MOA » acceptés
+    assert check_name("261202_A41_XXX_XXX_PHA_CRR_MOA_001.docx")["conforme"]
+    assert check_name("261202_A41_XXX_XXX_PHA_CRR_MO_001.docx")["conforme"]
+    r = check_name("2026-11-27-A41-XXX-PHA-CRR-MO-001.docx")
+    assert not r["conforme"] and r["proposition"] == "261127_A41_XXX_PHA_CRR_MO_001.docx" and "AAMMJJ" in r["issues"][0]
+    r = check_name("27.11.2026_A41_CR.pdf")
+    assert r["proposition"] == "261127_A41_CR.pdf" and len(r["issues"]) == 1
+    r = check_name("261202_A41_PRJ_plan sous-sol N-1.pdf")       # tirets hors du début codifié : intacts
+    assert r["conforme"]
+    assert check_name("2026-13-45-note.txt")["conforme"]          # pas une date : rien à redire
     assert check_name("Photo chantier.jpg")["conforme"]          # pas de composantes codifiées : rien à redire
     assert suggest_folder("APS_indice_B_plans.pdf")["folder"] == "2-Conception/03_Livrables/03_APS"
     assert suggest_folder("CR chantier 12.pdf", project_status="chantier")["folder"] == "5-Réalisation/09_CR"
     assert suggest_folder("Compte rendu réunion MOA.pdf", project_status="etude")["folder"] == "1-Administration/12_Comptes-rendus"
     assert suggest_folder("IMG_2041.jpg", extension="jpg", project_status="chantier")["folder"] == "5-Réalisation/10_Photos"
     assert suggest_folder("zzz.bin") is None
+    # v5 : le PRO s'appelle PCG, le CCTC est un CCAP, courriers LRAR et mails dans Courrier
+    s = suggest_folder("PRO indice A plans.pdf")
+    assert s["folder"] == "2-Conception/03_Livrables/05_PCG" and "PCG" in s["reason"]
+    assert suggest_folder("CCTC lot 02.pdf")["folder"] == "4-Economie - Appel Offres/02_CCAG-CCAP"
+    assert suggest_folder("CCTP lot 02.pdf")["folder"] == "4-Economie - Appel Offres/03_CCTP"
+    assert suggest_folder("LRAR mise en demeure.pdf")["folder"] == "1-Administration/11_Correspondances/Courrier"
+    assert suggest_folder("Re réunion.eml", extension="eml")["folder"] == "1-Administration/11_Correspondances/Courrier"
+    assert suggest_folder("Facture honoraires 3.pdf")["folder"].endswith("/Factures")
+    assert suggest_folder("Guide pedagogique CCTC.pdf")["folder"] == "4-Economie - Appel Offres/02_CCAG-CCAP"
+
+
+def test_template_v5_keeps_every_v4_folder():
+    """La v5 ajoute des dossiers sans en retirer ni en renommer : les documents déjà classés restent à leur place."""
+    import json
+    from pathlib import Path
+    from app.services.referentiel import DATA, folder_paths, template
+    v4 = json.loads((DATA.parent / "historique" / "arborescence_a41_v4.json").read_text(encoding="utf-8"))
+    paths = folder_paths()
+    assert {d["path"] for d in v4["dossiers"]} <= paths
+    assert {"1-Administration/13_Données-Projet", "1-Administration/14_Classement"} <= paths
+    order = [d["path"] for d in template()["dossiers"]]
+    assert order.index("1-Administration/12_Comptes-rendus") < order.index("1-Administration/13_Données-Projet") \
+        < order.index("1-Administration/14_Classement") < order.index("1-Administration/15_Communication")
+    t = template()
+    assert t["version"].startswith("modèles v5") and t["conventions"]["date"] == "AAMMJJ"
+    assert {s["sigle"] for s in t["sigles"]} >= {"MAT", "SHE", "VBI", "PCG", "CCTC"}
+    assert all("AAAA" not in (d.get("gabarit_sous_dossier") or "") for d in t["dossiers"])
 
 
 def test_similar_documents(client, agency, project, tmp_path):

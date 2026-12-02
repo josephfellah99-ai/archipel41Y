@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.7.0"
 ROOT_DIR = Path(__file__).resolve().parents[3]  # .../ARCHIPEL41
 
 
@@ -23,10 +23,17 @@ class Settings(BaseSettings):
     # "server" (base centrale partagée) ou "desktop" (base locale d'un poste)
     mode: str = "server"
     env: str = "development"  # development | production | test
+    # Description publique de l'API (OpenAPI / Swagger) : désactivée par défaut (information utile à un attaquant)
+    api_docs: bool = False
     data_dir: Path = Path(os.environ.get("ARCHIPEL_DATA_DIR", str(ROOT_DIR / "var")))
     database_url: str = ""
     secret_key: str = ""
     access_token_minutes: int = 60 * 12
+    # Fermeture d'une session sans activité (minutes) ; postes synchronisés : durée et inactivité propres
+    session_idle_minutes: int = 240
+    device_session_days: int = 30
+    device_idle_days: int = 14
+    media_token_minutes: int = 15
     cors_origins: str = ""
     frontend_dist: Path = ROOT_DIR / "web" / "frontend" / "dist"
     host: str = "127.0.0.1"

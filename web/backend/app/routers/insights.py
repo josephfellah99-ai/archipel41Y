@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 
 from ai.prompts import load as load_prompt
 
-from ..crud import scoped_query, to_dict
+from ..crud import get_owned, scoped_query, to_dict
 from ..db import get_db, utcnow
 from ..models import (AuditLog, BudgetLine, Company, Event, FinanceEntry, Incident, Lot, Project, Proposal, Quote,
                       SyncConflict, Task, User)
-from ..security import accessible_project_ids, check_project_access, require
+from ..security import check_project_access, require
 from ..services import ai as ai_service
 from ..services import settings_store
 from ..services import weather as wx
@@ -36,11 +36,13 @@ def finance_summary(db: Session, user: User, project: Project) -> dict:
     for e in entries:
         sums[e.kind] += f(e.amount_ht)
     initial = f(project.budget_initial) or sum(f(b.initial_amount) for b in blines)
-    actualise = sum(f(b.current_amount) for b in blines) if blines else initial + sums["travaux_supp"]
-    engaged = sums["marche"] + sums["travaux_supp"]
-    invoiced = sums["facture"] + sums["situation"] + sums["acompte"]
+    actualise = sum(f(b.current_amount) for b in blines) if blines else initial + sums["travaux_supp"] + sums["avenant"]
+    engaged = sums["marche"] + sums["bon_commande"] + sums["avenant"] + sums["travaux_supp"]
+    # avoirs déduits (saisis en positif ou en négatif sur la pièce : leur valeur absolue est déduite)
+    credits = sum(abs(f(e.amount_ht)) for e in entries if e.kind == "avoir")
+    invoiced = sums["facture"] + sums["situation"] + sums["acompte"] + sums["decompte"] - credits
     today = date.today()
-    unpaid = [e for e in entries if e.kind in ("facture", "situation", "acompte") and e.status not in ("paye",)]
+    unpaid = [e for e in entries if e.kind in ("facture", "situation", "acompte", "decompte") and e.status not in ("paye",)]
     overdue = [e for e in unpaid if e.due_date and e.due_date < today]
     by_lot = []
     companies = {c.id: c.name for c in db.query(Company).filter(Company.agency_id == user.agency_id)}
@@ -48,9 +50,10 @@ def finance_summary(db: Session, user: User, project: Project) -> dict:
         le = [e for e in entries if e.lot_id == lot.id]
         bl = [b for b in blines if b.lot_id == lot.id]
         budget = sum(f(b.current_amount) for b in bl) if bl else f(lot.budget)
-        marche = sum(f(e.amount_ht) for e in le if e.kind == "marche") or f(lot.contract_amount)
-        ts = sum(f(e.amount_ht) for e in le if e.kind == "travaux_supp")
-        inv = sum(f(e.amount_ht) for e in le if e.kind in ("facture", "situation", "acompte"))
+        marche = sum(f(e.amount_ht) for e in le if e.kind in ("marche", "bon_commande")) or f(lot.contract_amount)
+        ts = sum(f(e.amount_ht) for e in le if e.kind in ("travaux_supp", "avenant"))
+        inv = (sum(f(e.amount_ht) for e in le if e.kind in ("facture", "situation", "acompte", "decompte"))
+               - sum(abs(f(e.amount_ht)) for e in le if e.kind == "avoir"))
         paid = sum(f(e.amount_ht) for e in le if e.kind == "paiement")
         total = marche + ts
         by_lot.append({"lot_id": lot.id, "code": lot.code, "name": lot.name, "company": companies.get(lot.company_id),
@@ -69,7 +72,8 @@ def finance_summary(db: Session, user: User, project: Project) -> dict:
         alerts.append({"level": "moyenne", "message": f"Échéance dépassée : {e.label} ({eur(e.amount_ttc)} TTC, échue le {e.due_date:%d/%m/%Y})."})
     return {
         "project_id": project.id, "budget_initial": round(initial, 2), "budget_actualise": round(actualise, 2),
-        "marches": round(sums["marche"], 2), "travaux_supp": round(sums["travaux_supp"], 2), "engage": round(engaged, 2),
+        "marches": round(sums["marche"] + sums["bon_commande"], 2), "travaux_supp": round(sums["travaux_supp"], 2),
+        "avenants": round(sums["avenant"], 2), "avoirs": round(credits, 2), "engage": round(engaged, 2),
         "facture": round(invoiced, 2), "acomptes": round(sums["acompte"], 2), "situations": round(sums["situation"], 2),
         "paye": round(sums["paiement"], 2), "reste_a_payer": round(invoiced - sums["paiement"], 2),
         "reste_a_engager": round(actualise - engaged, 2), "depenses": round(sums["depense"], 2),
@@ -84,6 +88,20 @@ def finance_summary(db: Session, user: User, project: Project) -> dict:
 def project_finances(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     check_project_access(db, user, project_id)
     return finance_summary(db, user, db.get(Project, project_id))
+
+
+@router.get("/finances/control")
+def finance_control(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Contrats (initial, avenants, actualisé, demandé, avoirs, réglé, reste à payer) et alertes du circuit financier."""
+    from ..services.finance_control import control
+
+    project = get_owned(db, Project, project_id, user)
+    entries = scoped_query(db, FinanceEntry, user).filter(FinanceEntry.project_id == project.id).all()
+    lots = {l.id: l for l in scoped_query(db, Lot, user).filter(Lot.project_id == project.id)}
+    companies = {c.id: c for c in db.query(Company).filter(Company.agency_id == user.agency_id)}
+    qids = {e.quote_id for e in entries if e.quote_id}
+    quotes = {q.id: q for q in db.query(Quote).filter(Quote.id.in_(qids))} if qids else {}
+    return control(entries, lots, companies, quotes)
 
 
 @router.get("/finances/overview")
@@ -122,14 +140,24 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     tasks_all = [t for t in scoped_query(db, Task, me).filter(Task.progress < 100) if t.project_id in pids]
     if user_id:
         tasks_all = [t for t in tasks_all if t.responsible_id == user_id]
-    sched = {t["id"]: t for p in pids for t in schedule([to_dict(x) for x in tasks_all if x.project_id == p])["tasks"]}
-    prio = []
+    # regroupement par opération en une passe (audit 1.6 : l'ancien filtrage par opération était quadratique)
+    codes = {p.id: p.code for p in projects}
+    by_proj: dict = {}
+    for x in tasks_all:
+        by_proj.setdefault(x.project_id, []).append(x)
+    sk = lambda x: {"id": x.id, "start_date": x.start_date, "duration_days": x.duration_days, "milestone": x.milestone,  # noqa: E731
+                    "depends_on": x.depends_on, "progress": x.progress or 0, "baseline_end": x.baseline_end}  # champs lus par schedule()
+    sched = {t["id"]: t for lst in by_proj.values() for t in schedule([sk(x) for x in lst])["tasks"]}
+    prio_rows = []
     for t in tasks_all:
         s = sched.get(t.id, {})
         if t.priority == "haute" or s.get("late") or (t.start_date <= today + timedelta(days=7)):
-            prio.append({**to_dict(t), "late": s.get("late"), "late_days": s.get("late_days"), "end_date": s.get("end_date"),
-                         "project": next((p.code for p in projects if p.id == t.project_id), "")})
-    prio.sort(key=lambda t: (not t["late"], t["priority"] != "haute", t["start_date"]))
+            prio_rows.append((t, s))
+    prio_rows.sort(key=lambda ts: (not ts[1].get("late"), ts[0].priority != "haute", ts[0].start_date))
+    light = lambda t, s: {"id": t.id, "name": t.name, "project_id": t.project_id, "late": s.get("late"), "late_days": s.get("late_days")}  # noqa: E731
+    prio = [{**to_dict(t), "late": s.get("late"), "late_days": s.get("late_days"), "end_date": s.get("end_date"),
+             "project": codes.get(t.project_id, "")} for t, s in prio_rows[:12]]
+    late_prio = [light(t, s) | {"project": codes.get(t.project_id, "")} for t, s in prio_rows if s.get("late")]
     budgets, alerts = [], []
     for p in projects:
         s = finance_summary(db, me, p)
@@ -137,19 +165,19 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
                         "facture": s["facture"], "ecart_pct": s["ecart_pct"]})
         for a in s["alerts"]:
             alerts.append({**a, "project": p.code, "module": "finances", "project_id": p.id})
-    for t in prio:
+    for t in late_prio:
         if t["late"]:
             alerts.append({"level": "moyenne", "project": t["project"], "module": "planning", "project_id": t["project_id"],
                            "message": f"Tâche en retard : {t['name']}" + (f" ({t['late_days']} j)" if t.get("late_days") else "")})
     for q in quotes:
         hi = [a for a in q.anomalies or [] if a.get("severity") == "haute"]
         if hi:
-            alerts.append({"level": "moyenne", "project": next((p.code for p in projects if p.id == q.project_id), ""), "module": "devis",
+            alerts.append({"level": "moyenne", "project": codes.get(q.project_id, ""), "module": "devis",
                            "project_id": q.project_id, "message": f"Devis {q.reference or ''} ({q.company_name_raw or 'entreprise ?'}) : {len(hi)} anomalie(s) de calcul."})
     for i in scoped_query(db, Incident, me).filter(Incident.status != "clos", Incident.severity.in_(["haute", "critique"])):
         if i.project_id in pids:
             alerts.append({"level": "haute" if i.severity == "critique" else "moyenne", "module": "chantier", "project_id": i.project_id,
-                           "project": next((p.code for p in projects if p.id == i.project_id), ""), "message": f"Incident {i.severity} : {i.title}"})
+                           "project": codes.get(i.project_id, ""), "message": f"Incident {i.severity} : {i.title}"})
     pending = [p for p in scoped_query(db, Proposal, me).filter(Proposal.status == "en_attente") if p.project_id in pids]
     if pending:
         alerts.append({"level": "basse", "module": "planning", "message": f"{len(pending)} proposition(s) d'ajustement du planning à valider."})
@@ -164,12 +192,12 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     alerts.sort(key=lambda a: order.get(a["level"], 3))
     return {
         "kpis": {"projets_actifs": len(projects), "chantiers": sum(1 for p in projects if p.status == "chantier"),
-                 "devis_en_attente": len(quotes), "rendez_vous": len(events), "taches_prioritaires": len(prio),
+                 "devis_en_attente": len(quotes), "rendez_vous": len(events), "taches_prioritaires": len(prio_rows),
                  "alertes": len(alerts)},
         "projects": [{**{k: v for k, v in to_dict(p).items() if k in ("id", "code", "name", "status", "progress", "city", "current_phase", "color", "latitude", "longitude")}} for p in projects],
         "quotes": [{"id": q.id, "reference": q.reference, "company": q.company_name_raw, "project_id": q.project_id,
                     "total_ht": (q.computed or {}).get("total_ht"), "anomalies": len(q.anomalies or [])} for q in quotes[:10]],
-        "events": [to_dict(e) for e in events[:12]], "tasks": prio[:12], "budgets": budgets, "alerts": alerts[:30],
+        "events": [to_dict(e) for e in events[:12]], "tasks": prio, "budgets": budgets, "alerts": alerts[:30],
         "activity": [{"at": a.at.isoformat(), "user": names.get(a.user_id, "—"), "action": a.action, "entity": a.entity,
                       "summary": a.summary} for a in acts],
     }

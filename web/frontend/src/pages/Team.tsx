@@ -6,6 +6,8 @@ import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, ROLE_LABELS } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 
+export const POSITIONS: Record<string, string> = { direction: "Direction", associe: "Associé(e)", chef_projet: "Chef(fe) de projet", architecte: "Architecte",
+  assistant: "Assistant(e)", raf: "Responsable administratif et financier", externe: "Collaborateur externe", autre: "Autre" };
 const LEVEL_SHORT: Record<string, string> = { none: "Aucun", read: "Lecture", write: "Modification", full: "Complet" };
 const ROLE_HELP: Record<string, string> = {
   admin: "Gestion complète : comptes, autorisations, invitations, paramètres, historiques.",
@@ -24,7 +26,7 @@ function initials(n: string) { return n.split(" ").map((s) => s[0]).slice(0, 2).
 
 function Avatar({ name, color, size = 9 }: { name: string; color?: string; size?: number }) {
   const px = size * 4;
-  return <div className="rounded-full shrink-0 flex items-center justify-center text-xs font-semibold text-white" style={{ background: color || "#718578", width: px, height: px }}>{initials(name)}</div>;
+  return <div className="rounded-full shrink-0 flex items-center justify-center text-xs font-semibold text-white" style={{ background: color || "#58675D", width: px, height: px }}>{initials(name)}</div>;
 }
 
 export function ActivityFeed({ items }: { items: any[] }) {
@@ -102,10 +104,12 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
       const perms = f.role === "admin" ? {} : (f.permissions || {});
       if (f.id) {
         await api.call("PUT", `/api/users/${f.id}`, { full_name: f.full_name, role: f.role, active: f.active, job_title: f.job_title || null,
-          phone: f.phone || null, color: f.color || null, permissions: perms, ...(f.password ? { password: f.password } : {}) });
+          phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
+          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")), ...(f.password ? { password: f.password } : {}) });
       } else {
-        await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password,
-          job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms });
+        await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password, must_change_password: true,
+          job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
+          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")) });
       }
       toast("Compte enregistré.");
       onSaved();
@@ -123,11 +127,20 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           <Field label="E-mail (identifiant)" required><input className="input" type="email" disabled={!!f.id} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <Field label="Rôle" hint={ROLE_HELP[f.role]}><Select value={f.role} onChange={(v) => setF({ ...f, role: v })} options={Object.entries(ROLE_LABELS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
           <Field label="Fonction"><input className="input" value={f.job_title || ""} onChange={(e) => setF({ ...f, job_title: e.target.value })} placeholder="Architecte, conducteur de travaux…" /></Field>
+          <Field label="Niveau de responsabilité" hint="Information métier : ne donne aucun droit (les droits viennent du rôle et des autorisations).">
+            <Select value={f.position || ""} onChange={(v) => setF({ ...f, position: v })} placeholder="—" options={Object.entries(POSITIONS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
+          <Field label="Capacité hebdomadaire (heures)"><input className="input" inputMode="decimal" value={f.weekly_hours ?? ""} onChange={(e) => setF({ ...f, weekly_hours: e.target.value })} placeholder="35" /></Field>
+          <Field label="Compétences (séparées par des virgules)" className="sm:col-span-2"><input className="input" value={(f.skills || []).join(", ")} onChange={(e) => setF({ ...f, skills: e.target.value.split(",").map((x: string) => x.trim()).filter(Boolean) })} placeholder="BIM, réhabilitation, économie de la construction…" /></Field>
           <Field label="Téléphone"><input className="input" value={f.phone || ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-          <Field label="Couleur (agenda, planning)"><input className="input h-10 p-1" type="color" value={f.color || "#718578"} onChange={(e) => setF({ ...f, color: e.target.value })} /></Field>
+          <Field label="Couleur (agenda, planning)"><input className="input h-10 p-1" type="color" value={f.color || "#58675D"} onChange={(e) => setF({ ...f, color: e.target.value })} /></Field>
           <Field label={f.id ? "Nouveau mot de passe (facultatif)" : "Mot de passe initial"} required={!f.id} hint="10 caractères minimum, 3 types de caractères. À changer par la personne à sa première connexion.">
             <input className="input" type="password" autoComplete="new-password" value={f.password || ""} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           {f.id && f.id !== user?.id && <label className="text-sm flex items-center gap-2 self-end pb-2"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Compte actif (décochez pour désactiver sans supprimer)</label>}
+          {f.id && <div className="sm:col-span-2 border-t border-line pt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted mr-auto">Sécurité du compte : la désactivation et le changement de mot de passe ferment aussi ses sessions.</span>
+            <button type="button" className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", `/api/users/${f.id}/sessions/revoke`); toast(`${r.revoked} session(s) fermée(s).`); } catch (e) { toastError(e); } }}>Fermer toutes ses sessions</button>
+            <button type="button" className="btn-secondary" title="Téléphone perdu : désactive la double authentification de ce compte" onClick={async () => { if (!window.confirm("Désactiver la double authentification de ce compte ? La personne devra la reconfigurer.")) return; try { await api.call("POST", `/api/users/${f.id}/totp/reset`); toast("Double authentification réinitialisée."); } catch (e) { toastError(e); } }}>Réinitialiser la double authentification</button>
+          </div>}
         </div>
       ) : <PermissionsEditor value={f.permissions} role={f.role} onChange={(p) => setF({ ...f, permissions: p })} />}
     </Modal>
@@ -146,14 +159,14 @@ function Members() {
   if (team.loading && !team.data) return <Spinner />;
   return (
     <div className="grid xl:grid-cols-[1fr_380px] gap-6">
-      <Card title={`${team.data?.length || 0} collaborateur(s)`} pad={false} actions={perms.admin && <button className="btn-primary" onClick={() => setEdit({ email: "", full_name: "", role: "member", password: "", active: true, color: "#718578", permissions: {} })}><Plus size={15} /> Collaborateur</button>}>
+      <Card title={`${team.data?.length || 0} collaborateur(s)`} pad={false} actions={perms.admin && <button className="btn-primary" onClick={() => setEdit({ email: "", full_name: "", role: "member", password: "", active: true, color: "#58675D", permissions: {} })}><Plus size={15} /> Collaborateur</button>}>
         <ul className="divide-y divide-line">{(team.data || []).map((u) => (
           <li key={u.id} className={`px-5 py-3 flex items-center gap-3 cursor-pointer hover:bg-sunken/50 ${sel === u.id ? "bg-sunken/60" : ""}`} onClick={() => setSel(u.id)}>
             <Avatar name={u.full_name} color={u.color} />
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium truncate">{u.full_name}{u.id === user?.id && <span className="text-xs text-muted font-normal"> (vous)</span>}
                 {!u.active && <span className="chip bg-sunken text-muted ml-2">désactivé</span>}</div>
-              <div className="text-xs text-muted truncate">{[u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
+              <div className="text-xs text-muted truncate">{[POSITIONS[u.position] || u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
             </div>
             <div className="hidden md:block text-xs text-muted text-right w-44 truncate">{u.projects.length ? u.projects.map((p: any) => p.code).join(", ") : "aucun projet"}</div>
             <div className="text-xs w-20 text-right">{u.open_tasks ? <span className="chip bg-info/15 text-info">{u.open_tasks} tâche(s)</span> : ""}</div>
@@ -219,7 +232,7 @@ function Invitations() {
       <Card title="Invitations" pad={false} actions={<button className="btn-primary" onClick={() => setF({ kind: "projet", label: "", guest_name: "", guest_email: "", valid_days: 7, max_uses: 3, session_hours: 8,
         project_ids: [], modules: ["fiche", "documents"], doc_categories: [], can_download: false, can_comment: false })}><Plus size={15} /> Créer une invitation</button>}>
         {!list.data?.length ? <Empty title="Aucune invitation" icon={<KeyRound size={18} />} /> : (
-          <div className="overflow-x-auto"><table className="table">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th>Invitation</th><th>Type</th><th>Accès</th><th>Code</th><th>Expire le</th><th>Utilisations</th><th>État</th><th /></tr></thead>
             <tbody>{list.data.map((i) => (
               <tr key={i.id}>
@@ -286,7 +299,7 @@ export default function TeamPage() {
   const act = useApi<any[]>(tab === "activite" ? "/api/team/activity/recent?days=30" : null);
   return (
     <div>
-      <PageHeader title="Équipe" icon={<Users size={22} />} subtitle="Collaborateurs, rôles et autorisations, projets attribués, invitations et activité de l'agence." />
+      <PageHeader title="Collaborateurs" icon={<Users size={22} />} subtitle="Rôles, autorisations, projets attribués et accès invités." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "equipe", label: "Collaborateurs" }, ...(perms.admin ? [{ id: "invitations", label: "Gestion des accès invités" }] : []),
         { id: "activite", label: "Activité récente" }]} />
       {tab === "equipe" && <Members />}

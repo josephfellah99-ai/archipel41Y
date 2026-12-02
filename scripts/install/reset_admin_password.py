@@ -17,6 +17,8 @@ from app.security import hash_password  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--email", required=True)
+ap.add_argument("--desactiver-double-authentification", action="store_true",
+                help="téléphone perdu : désactive la double authentification du compte")
 a = ap.parse_args()
 pw = getpass.getpass("Nouveau mot de passe : ")
 if len(pw) < 10:
@@ -29,5 +31,10 @@ u.password_hash = hash_password(pw)
 u.active = True
 u.version += 1
 u.dirty = True
+if a.desactiver_double_authentification:
+    u.totp_enabled, u.totp_secret = False, None
+from app.security import revoke_sessions  # noqa: E402
+
+revoke_sessions(db, u.id, "mot_de_passe_reinitialise")
 db.commit()
 print(f"Mot de passe de {u.email} réinitialisé.")

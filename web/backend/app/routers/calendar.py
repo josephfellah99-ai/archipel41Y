@@ -7,16 +7,16 @@ from __future__ import annotations
 import hashlib
 import html
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from ..crud import audit
 from ..db import get_db, utcnow
 from ..models import CalendarAccount, CalendarLink, CalendarSyncLog, Event, Project, User
-from ..security import get_current_user, require
+from ..security import require
 from ..services import calendar_sync as cs
 from ..services import settings_store
 

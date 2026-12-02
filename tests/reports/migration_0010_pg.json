@@ -1,0 +1,41 @@
+{
+ "avant (0009)": [
+  "0009",
+  "absente",
+  "3",
+  "0",
+  "—"
+ ],
+ "montée (0010), après sauvegarde automatique": [
+  "0010",
+  "présente",
+  "3",
+  "0",
+  "0"
+ ],
+ "retour arrière (0009)": [
+  "0009",
+  "absente",
+  "3",
+  "0",
+  "—"
+ ],
+ "nouvelle montée (0010)": [
+  "0010",
+  "présente",
+  "3",
+  "0",
+  "0"
+ ],
+ "_colonnes": [
+  "révision",
+  "colonne must_change_password",
+  "utilisateurs",
+  "tâches",
+  "comptes à qui un changement est exigé"
+ ],
+ "_ecarts_modele_base": 0,
+ "_ecarts_connus_hors_modele": 6,
+ "_sauvegarde_avant_migration": true,
+ "_base": "base de test PostgreSQL (données minimales fictives)"
+}

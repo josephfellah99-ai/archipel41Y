@@ -117,6 +117,7 @@ class Participant(BaseModel):
 
 # ---------------------------------------------------------------- Clients
 class ClientIn(Strict):
+    status: Literal["client", "prospect"] = "client"
     name: str = Field(min_length=1, max_length=200)
     kind: Literal["particulier", "entreprise", "collectivite", "promoteur"] = "particulier"
     email: EmailStr | None = None
@@ -159,6 +160,7 @@ class CompanyIn(Strict):
     rating: int | None = Field(None, ge=1, le=5)
     notes: str | None = None
     history: list[dict] = []
+    category: Literal["entreprise", "architecte", "bet", "economiste", "controle", "sps", "opc", "geometre", "fournisseur", "autre"] = "entreprise"
 
     _empty_email = field_validator("email", mode="before")(lambda cls, v: v or None)
     _siret = field_validator("siret")(ClientIn.siret_ok.__func__)
@@ -258,6 +260,7 @@ class TaskIn(Strict):
     baseline_start: date | None = None
     baseline_end: date | None = None
     notes: str | None = None
+    phase_code: str | None = Field(None, max_length=20)
 
     @field_validator("activity")
     @classmethod
@@ -307,9 +310,14 @@ class DocumentPatch(Strict):
     confidential: bool | None = None
     description: str | None = None
     linked: dict | None = None
-    status: Literal["travail", "valide", "archive"] | None = None
+    status: Literal["travail", "brouillon", "en_preparation", "a_verifier", "attente_validation", "transmis", "en_traitement", "a_corriger",
+                    "corrige", "valide", "refuse", "diffuse", "archive"] | None = None
     related_ids: list[str] | None = None
     folder: str | None = Field(None, max_length=300)
+    revision: str | None = Field(None, max_length=20)  # indice (A, B, C…)
+    # nature confirmée par l'utilisateur (devis, facture, avoir…) : remplace la proposition de l'analyse, décision tracée
+    doc_kind: Literal["devis", "devis_rectificatif", "devis_signe", "facture", "avoir", "situation", "decompte", "bon_commande",
+                      "marche", "avenant", "ordre_service"] | None = None
 
     @field_validator("category")
     @classmethod
@@ -320,7 +328,7 @@ class DocumentPatch(Strict):
 
 
 # ---------------------------------------------------------------- Devis
-LINE_STATUSES = ["inclus", "exclu", "optionnel", "variante", "a_verifier"]
+LINE_STATUSES = ["inclus", "compris_ailleurs", "exclu", "optionnel", "variante", "a_verifier"]
 
 
 class QuoteLineIn(Strict):
@@ -334,7 +342,7 @@ class QuoteLineIn(Strict):
     unit_price: float | None = None
     total_ht: float | None = None
     vat_rate: float | None = Field(None, ge=0, le=100)
-    status: Literal["inclus", "exclu", "optionnel", "variante", "a_verifier"] = "inclus"
+    status: Literal["inclus", "compris_ailleurs", "exclu", "optionnel", "variante", "a_verifier"] = "inclus"
     dpgf_item_id: str | None = None
     confidence: float | None = None
     page: int | None = None
@@ -363,6 +371,8 @@ class QuoteIn(Strict):
     declared_tva: float | None = None
     declared_ttc: float | None = None
     notes: str | None = None
+    doc_kind: Literal["devis", "devis_rectificatif", "devis_signe", "a_classer"] = "devis"
+    supersedes_id: str | None = None
 
 
 class DpgfItemIn(Strict):
@@ -389,7 +399,8 @@ class BudgetLineIn(Strict):
     notes: str | None = None
 
 
-FINANCE_KINDS = ["marche", "travaux_supp", "facture", "acompte", "situation", "paiement", "depense", "honoraires"]
+FINANCE_KINDS = ["marche", "bon_commande", "avenant", "travaux_supp", "situation", "facture", "acompte", "avoir", "decompte",
+                 "retenue", "paiement", "depense", "honoraires"]
 
 
 class FinanceEntryIn(Strict):
@@ -397,7 +408,8 @@ class FinanceEntryIn(Strict):
     lot_id: str | None = None
     company_id: str | None = None
     quote_id: str | None = None
-    kind: Literal["marche", "travaux_supp", "facture", "acompte", "situation", "paiement", "depense", "honoraires"]
+    kind: Literal["marche", "bon_commande", "avenant", "travaux_supp", "situation", "facture", "acompte", "avoir", "decompte",
+                  "retenue", "paiement", "depense", "honoraires"]
     label: str = Field(min_length=1, max_length=200)
     reference: str | None = None
     entry_date: date
@@ -409,13 +421,17 @@ class FinanceEntryIn(Strict):
     situation_number: int | None = None
     progress_percent: float | None = Field(None, ge=0, le=100)
     notes: str | None = None
+    parent_id: str | None = None  # marché ou bon de commande dont relève la pièce
+    document_id: str | None = None  # pièce justificative (document original conservé)
 
     @model_validator(mode="after")
     def compute_ttc(self):
-        # Le TTC est toujours recalculé par le moteur déterministe (arrondi commercial au centime)
+        # TTC calculé par le moteur déterministe lorsqu'il n'est pas fourni ; un TTC indiqué sur la pièce est CONSERVÉ
+        # tel quel (jamais corrigé silencieusement) et toute incohérence est signalée par le contrôle financier.
         from ai.document_analysis.calc import ttc_from_ht
 
-        self.amount_ttc = ttc_from_ht(self.amount_ht, self.vat_rate)
+        if self.amount_ttc is None:
+            self.amount_ttc = ttc_from_ht(self.amount_ht, self.vat_rate)
         return self
 
 
@@ -451,10 +467,14 @@ class UserCreate(Strict):
     full_name: str = Field(min_length=1, max_length=200)
     role: Literal["admin", "manager", "member", "viewer"] = "member"
     password: str
+    must_change_password: bool = False
     job_title: str | None = None
     phone: str | None = None
     color: str | None = None
     permissions: UserPermissions | None = None
+    position: Literal["direction", "associe", "chef_projet", "architecte", "assistant", "raf", "externe", "autre"] | None = None
+    skills: list[str] = []
+    weekly_hours: float | None = Field(None, ge=0, le=80)
 
 
 class UserUpdate(Strict):
@@ -467,6 +487,9 @@ class UserUpdate(Strict):
     password: str | None = None
     preferences: dict | None = None
     permissions: UserPermissions | None = None
+    position: Literal["direction", "associe", "chef_projet", "architecte", "assistant", "raf", "externe", "autre"] | None = None
+    skills: list[str] | None = None
+    weekly_hours: float | None = Field(None, ge=0, le=80)
     version: int | None = None
 
 
@@ -474,6 +497,8 @@ class LoginIn(BaseModel):
     email: str
     password: str
     mode: Literal["admin", "collaborateur"] | None = None
+    totp: str | None = Field(default=None, max_length=12)  # code de double authentification, si activée
+    device: str | None = Field(default=None, max_length=120)  # nom du poste synchronisé (session d'appareil)
 
 
 class InvitationIn(Strict):

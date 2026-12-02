@@ -21,5 +21,6 @@ rm -rf tcl include libs Scripts Lib/test Lib/idlelib Lib/tkinter Lib/turtledemo 
        Lib/site-packages/pip Lib/site-packages/pip-* Lib/site-packages/bin DLLs/_tkinter.pyd DLLs/tcl*.dll DLLs/tk*.dll
 find . -name "__pycache__" -type d -prune -exec rm -rf {} +
 if find . -name "*.so" | grep -q .; then echo "ERREUR : bibliothèque non Windows détectée" >&2; exit 1; fi
+sha256sum "$ROOT/web/backend/requirements-desktop.txt" | cut -d' ' -f1 > "$OUT/.requirements.sha256"
 echo "✓ Python Windows prêt : $OUT ($(du -sh . | cut -f1))"
 rm -rf "$TMP"

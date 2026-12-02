@@ -10,6 +10,10 @@ const SUITES = [
   ["e2e.cjs", "parcours complet, hors connexion, responsive"], ["forms.cjs", "fiabilité des formulaires"],
   ["access.cjs", "connexion, rôles, autorisations, invités"], ["history.cjs", "historique, diagnostic, aperçu PDF"],
   ["terrain.cjs", "terrain et cartographie"], ["documents.cjs", "bibliothèque documentaire, visionneuses, annotations, aide"],
+  ["audit.cjs", "audit : nature des pièces, finances, comparaison validée, corbeille, sessions, double authentification"],
+  ["flux.cjs", "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)"],
+  ["erp.cjs", "ERP d'agence : phases, intervenants, honoraires et facturation, temps, économie, commercial"],
+  ["ergonomie.cjs", "ergonomie et accessibilité : 31 routes × 3 largeurs, axe-core WCAG 2.1 AA, clavier"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

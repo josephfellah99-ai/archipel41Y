@@ -64,8 +64,10 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
     L.control.scale({ imperial: false }).addTo(m);
     m.on("moveend", () => { try { const b = m.getBounds(); sessionStorage.setItem("a41.mapbounds", JSON.stringify([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])); } catch { /* */ } });
     map.current = m;
-    setTimeout(() => m.invalidateSize(), 50);
-    return () => { m.remove(); map.current = null; };
+    // recalage différé de la taille : annulé si l'écran est quitté avant (sinon il s'exécute sur une carte détruite :
+    // « Cannot read properties of undefined (reading '_leaflet_pos') »)
+    const sizeTimer = setTimeout(() => m.invalidateSize(), 50);
+    return () => { clearTimeout(sizeTimer); m.stop(); m.remove(); map.current = null; };
   }, [project.id]);
 
   // fond de carte
@@ -106,7 +108,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
           onEachFeature: (f, lay) => {
             const p = f.properties || {};
             const rows = Object.entries(p).filter(([, v]) => v !== null && v !== "" && typeof v !== "object").slice(0, 12)
-              .map(([k, v]) => `<tr><td style="color:#718578;padding-right:8px">${String(k).replace(/</g, "&lt;")}</td><td>${String(v).replace(/</g, "&lt;")}</td></tr>`).join("");
+              .map(([k, v]) => `<tr><td style="color:#58675D;padding-right:8px">${String(k).replace(/</g, "&lt;")}</td><td>${String(v).replace(/</g, "&lt;")}</td></tr>`).join("");
             lay.bindPopup(`<div style="font:12px Inter,sans-serif"><b>${String(p.label || p.name || p.nom || l.name).replace(/</g, "&lt;")}</b><table>${rows}</table></div>`);
           },
         });
@@ -239,7 +241,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
               <li key={l.id} className="flex items-center gap-2 text-sm">
                 <button className="btn-ghost p-1" aria-label={l.visible ? "Masquer" : "Afficher"} onClick={async () => { try { await api.call("PUT", `/api/geo/layers/${l.id}`, { visible: !l.visible }); onChanged(); } catch (e) { toastError(e); } }}>
                   {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-muted" />}</button>
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.style?.color || "#718578" }} />
+                <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.style?.color || "#58675D" }} />
                 <span className={`flex-1 truncate ${l.visible ? "" : "text-muted"}`} title={l.notes || ""}>{l.name}</span>
                 <span className="text-[10px] text-muted">{l.kind === "image" ? "image" : l.kind === "wms" || l.kind === "wmts" ? l.kind.toUpperCase() : `${l.feature_count}`}</span>
                 <button className="btn-ghost p-1" aria-label="Cadrer" onClick={() => l.bounds && map.current?.fitBounds([[l.bounds[1], l.bounds[0]], [l.bounds[3], l.bounds[2]]], { padding: [30, 30] })}><Crosshair size={13} /></button>
@@ -392,7 +394,7 @@ function Imports({ project, layers, onChanged }: { project: any; layers: any[]; 
         </Card>
       </div>}
       <Card title={`Couches (${layers.length})`} pad={false}>{!layers.length ? <Empty title="Aucune couche" icon={<Layers size={18} />} /> : (
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>Couche</th><th>Format</th><th>Objets</th><th>Système source</th><th>Remarques</th><th /></tr></thead>
           <tbody>{layers.map((l) => (
             <tr key={l.id}><td className="font-medium">{l.name}</td><td>{l.source_format || l.kind}</td><td>{l.kind === "image" ? "image" : l.feature_count || "—"}</td>
@@ -411,7 +413,7 @@ export default function TerrainPage() {
   const sorted = useMemo(() => [...(layers.data || [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), [layers.data]);
   return (
     <div>
-      <PageHeader title="Terrain et cartographie" icon={<MapIcon size={22} />} subtitle="Carte interactive, données cadastrales et géographiques, fiche terrain et analyse urbanistique du projet." />
+      <PageHeader title="Terrain et urbanisme" icon={<MapIcon size={22} />} subtitle="Carte, cadastre, fiche terrain et analyse urbanistique." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "carte", label: "Carte" }, { id: "fiche", label: "Fiche terrain" }, { id: "couches", label: "Couches et imports" }, { id: "urbanisme", label: "Analyse urbanistique" }]} />
       {tab === "urbanisme" ? <Urbanisme /> : !projectId ? <NeedProject what="Le terrain" /> : p.loading && !p.data ? <Spinner /> : !p.data ? <ErrorBox error={p.error} /> : (
         <>

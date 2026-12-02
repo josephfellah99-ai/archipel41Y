@@ -45,7 +45,7 @@ function Changes({ changes }: { changes: any }) {
 function Activity() {
   const { projects, toastError } = useApp();
   const users = useApi<any[]>("/api/users");
-  const [f, setF] = useState({ user_id: "", project_id: "", module: "", action: "", date_from: "", date_to: "", q: "" });
+  const [f, setF] = useState({ user_id: "", project_id: "", module: "", action: "", level: "", date_from: "", date_to: "", q: "" });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const query = qs({ ...f, page, limit: 50 });
@@ -54,18 +54,19 @@ function Activity() {
   const exp = async (fmt: string) => { try { await download(`/api/history/activity/export?${qs({ ...f, fmt })}`); } catch (e) { toastError(e); } };
   return (
     <Card pad={false} title="Journal d'activité" actions={<><button className="btn-secondary py-1" onClick={() => exp("csv")}><Download size={14} /> CSV</button><button className="btn-secondary py-1" onClick={() => exp("pdf")}><Download size={14} /> PDF</button></>}>
-      <div className="px-5 pb-3 grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2">
+      <div className="px-5 pb-3 grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-2">
         <Select value={f.user_id} onChange={(v) => set("user_id", v)} placeholder="Tous les utilisateurs" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Utilisateur" />
         <Select value={f.project_id} onChange={(v) => set("project_id", v)} placeholder="Tous les projets" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Projet" />
         <Select value={f.module} onChange={(v) => set("module", v)} placeholder="Tous les modules" options={Object.entries(data?.filters?.modules || {}).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Module" />
         <Select value={f.action} onChange={(v) => set("action", v)} placeholder="Toutes les opérations" options={Object.entries(data?.filters?.actions || {}).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Opération" />
+        <Select value={f.level} onChange={(v) => set("level", v)} placeholder="Toute criticité" options={Object.entries(data?.filters?.levels || { sensible: "Actions sensibles", echec: "Échecs" }).map(([v, l]: any) => ({ value: v, label: l }))} aria-label="Criticité" />
         <input className="input" type="date" value={f.date_from} onChange={(e) => set("date_from", e.target.value)} aria-label="Du" title="Du" />
         <input className="input" type="date" value={f.date_to} onChange={(e) => set("date_to", e.target.value)} aria-label="Au" title="Au" />
         <div className="relative"><Search size={14} className="absolute left-3 top-3 text-muted" /><input className="input pl-8" placeholder="Rechercher…" value={f.q} onChange={(e) => set("q", e.target.value)} aria-label="Recherche" /></div>
       </div>
       <ErrorBox error={error} />
       {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="Aucune opération ne correspond aux filtres" /> : (
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th className="w-6" /><th>Date et heure</th><th>Auteur</th><th>Module</th><th>Projet</th><th>Opération</th><th>Élément</th><th>Résultat</th></tr></thead>
           <tbody>{data.items.map((a: any) => (
             <Fragment key={a.id}>
@@ -100,7 +101,7 @@ function Connections() {
         <input className="input" placeholder="E-mail, adresse IP…" value={f.q} onChange={(e) => set("q", e.target.value)} aria-label="Recherche" />
       </div>
       {loading && !data ? <Spinner /> : !data?.items.length ? <Empty title="Aucune connexion" icon={<LogIn size={18} />} /> : (
-        <div className="overflow-x-auto"><table className="table text-sm">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
           <thead><tr><th>Date et heure</th><th>Utilisateur / identifiant</th><th>Type</th><th>Résultat</th><th>Appareil</th><th>Adresse IP</th><th>Sécurité</th></tr></thead>
           <tbody>{data.items.map((c: any) => (
             <tr key={c.id}><td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(c.at)}</td><td>{c.user || c.identity || "—"}{c.user && c.identity && <div className="text-xs text-muted">{c.identity}</div>}</td>
@@ -176,7 +177,7 @@ function Diagnostic() {
           <input className="input" placeholder="Rechercher dans les messages…" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setPage(1); }} aria-label="Recherche" />
         </div>
         {!errs.data?.items.length ? <Empty title="Aucune erreur" icon={<Bug size={18} />}>Aucune erreur ne correspond aux filtres.</Empty> : (
-          <div className="overflow-x-auto"><table className="table text-sm">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
             <thead><tr><th>Référence</th><th>Date et heure</th><th>Gravité</th><th>Origine</th><th>Module</th><th>Explication</th></tr></thead>
             <tbody>{errs.data.items.map((e: any) => (
               <tr key={e.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setSel(e.ref)}>
@@ -228,7 +229,7 @@ export default function HistoryPage() {
   const [tab, setTab] = useState("activite");
   return (
     <div>
-      <PageHeader title="Historique et activité" icon={<HistoryIcon size={22} />} subtitle="Qui a fait quoi, quand, sur quel projet — avec les valeurs avant et après. Diagnostic des erreurs pour les administrateurs." />
+      <PageHeader title={perms.admin ? "Journal et intégrité" : "Activité"} subtitle="Qui a fait quoi, quand et sur quel projet, avec les valeurs avant et après." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "activite", label: "Activité" }, ...(perms.admin ? [{ id: "connexions", label: "Connexions" },
         { id: "diagnostic", label: "Erreurs et diagnostic" }, { id: "integrite", label: "Intégrité et conservation" }] : [])]} />
       {tab === "activite" && <Activity />}
