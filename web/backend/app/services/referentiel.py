@@ -41,9 +41,10 @@ def _norm(s: str) -> str:
 # (motif sur le nom + la description + le début du texte, dossier, règle source, certitude)
 # L'ordre compte : les règles les plus spécifiques d'abord.
 RULES: list[tuple[str, str, str, str]] = [
-    # réponse de l'agence (02/12/2026) : 14_Classement = classeurs papier. « classeur » seul est exclu (classeur Excel)
-    (r"\betiquettes? (de |du |des |pour )?classeurs?\b|\bdos de classeurs?\b|\bintercalaires?\b", "1-Administration/14_Classement",
-     "Réponse de l'agence (02/12/2026) : 14_Classement regroupe les classeurs (étiquettes et autres)", "Probable"),
+    # réponse de l'agence (02/12/2026) : le classement regroupe les classeurs papier. « classeur » seul est exclu (classeur Excel).
+    # Réponse du 04/12/2026 : 13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement.
+    (r"\betiquettes? (de |du |des |pour )?classeurs?\b|\bdos de classeurs?\b|\bintercalaires?\b", "1-Administration/13_Classement",
+     "Réponses de l'agence (02/12 et 04/12/2026) : 13_Classement regroupe les classeurs (étiquettes et autres)", "Probable"),
     (r"\bordre de service\b|\bos\s?n|\bos\b.*sign|\bexe1 ?t\b", "5-Réalisation/05_Organisation chantier/64_OS", "R49 — original de l'OS signé dans 64_OS", "Probable"),
     (r"\bavenant", "5-Réalisation/01_Marchés - OS/23_Avenants Marchés", "Dossier 23_Avenants Marchés", "Probable"),
     (r"acte d engagement|\bmarche de base\b|\bmarche de travaux\b", "5-Réalisation/01_Marchés - OS/22_Marchés de Base", "Note « Classer ici » de 22_Marchés de Base (acte d'engagement)", "Probable"),
@@ -60,6 +61,12 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"\bvisa\b", "5-Réalisation/08_Visa/91_Visa Archi", "Dossier 08_Visa (visa de conformité architecturale)", "À confirmer"),
     (r"\bsynthese\b|note de calcul", "5-Réalisation/07_Synthese", "Note « Classer ici » de 07_Synthese", "À confirmer"),
     (r"echantillon|prototype|cellule temoin|pv d essai", "5-Réalisation/06_EXE entreprises/71_Lots/Temoins Echantillons", "Note « Classer ici » de Temoins Echantillons", "Probable"),
+    # réponse de l'agence (04/12/2026) : les rapports de visite vont dans Données d'entrée / Existant-Relevé.
+    # Une visite « de chantier » relève du suivi de travaux : proposée dans les CR, à confirmer (non tranché par l'agence).
+    (r"(?s)^(?!.*\bchantier\b).*?(\b(rapports?|comptes? rendus?) de visite\b|\bvisite (de |du )?site\b)",
+     "2-Conception/01_Données d'entrée/Existant-Relevé", "Réponse de l'agence (04/12/2026) : rapports de visite dans Existant-Relevé", "Probable"),
+    (r"\b(rapports?|comptes? rendus?) de visite\b", "5-Réalisation/09_CR",
+     "Visite de chantier : la réponse de l'agence (04/12/2026) vise les visites de l'existant ; classement à confirmer", "À confirmer"),
     (r"compte rendu de (reunion de )?chantier|\bcrc\b", "5-Réalisation/09_CR", "Note « Classer ici » de 09_CR", "Probable"),
     (r"\bodj\b|ordre du jour|\bcrr\b|\bcr\b|compte rendu", "1-Administration/12_Comptes-rendus", "R19 — CR des réunions d'études dans 12_Comptes-rendus", "À confirmer"),
     (r"\bdroc\b|ouverture de chantier", "5-Réalisation/05_Organisation chantier/63_DROC", "Dossier 63_DROC", "Probable"),
@@ -81,13 +88,18 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"geotechni|etude de sol|\bg2\b|pollution|sondage", "2-Conception/01_Données d'entrée/Contexte-Existant/Géotechnique", "Note « Rapports - sol » de Contexte-Existant", "Probable"),
     (r"geometre|releve topo|topographi|bornage", "2-Conception/01_Données d'entrée/Contexte-Existant/Géometre", "Note « Relevés » de Contexte-Existant", "Probable"),
     (r"cadastr|parcellaire", "2-Conception/01_Données d'entrée/Contexte-Existant/Plan parcellaire", "Dossier Plan parcellaire", "Probable"),
-    (r"amiante|diagnostic|relevé des existants|releve des existants", "2-Conception/01_Données d'entrée/Contexte-Existant", "Note « Relevés » de Contexte-Existant", "À confirmer"),
+    # réponse de l'agence (04/12/2026) : relevés et plans de l'existant dans Existant-Relevé (le géomètre reste dans Géometre, règle ci-dessus)
+    (r"\breleves?\b(?! topo| d.identite| bancaire| de compte)|\betat des lieux\b|\betat existant\b|\bplans? (de l.|des )?existants?\b",
+     "2-Conception/01_Données d'entrée/Existant-Relevé", "Réponse de l'agence (04/12/2026) : relevés et plans de l'existant dans Existant-Relevé", "Probable"),
+    (r"amiante|diagnostic", "2-Conception/01_Données d'entrée/Contexte-Existant", "Note « Rapports » de Contexte-Existant", "À confirmer"),
     (r"\bprogramme\b", "2-Conception/01_Données d'entrée/Programme", "Dossier Programme", "Probable"),
     (r"check ?list|liste (de controle|d exigences)|grille d analyse", "2-Conception/01_Données d'entrée/Check-list", "Dossier Check-list", "Probable"),
     (r"tableau des surfaces|\bsurfaces\b", "2-Conception/02_Etudes/03_Sujets specifiques/10_Surfaces", "Note « Classer ici » de 10_Surfaces", "Probable"),
     (r"securite incendie|\bssi\b|desenfumage", "2-Conception/02_Etudes/03_Sujets specifiques/20_Securite incendie", "Dossier 20_Securite incendie", "À confirmer"),
     (r"\bhqe\b|breeam|\bleed\b|developpement durable|\bre2020\b", "2-Conception/02_Etudes/03_Sujets specifiques/21_Developt - Durable", "Note « Classer ici » de 21_Developt - Durable", "Probable"),
     (r"acousti", "2-Conception/02_Etudes/03_Sujets specifiques/60_Acoustique", "Dossier 60_Acoustique", "À confirmer"),
+    # après les sujets spécifiques : une notice de sécurité incendie ou acoustique reste dans son dossier thématique
+    (r"\bnotices?\b", "2-Conception/02_Etudes/01_Pièces écrites", "Réponse de l'agence (04/12/2026) : les notices vont dans Conception / Études / Pièces écrites", "Probable"),
     (r"presentation", "2-Conception/02_Etudes/04_Presentations", "Dossier 04_Presentations", "À confirmer"),
     (r"facture|honoraires", "1-Administration/10_General/1_Contrat - Factures/Factures", "Factures envoyées par l'agence (réponse de l'agence du 02/12/2026)", "Probable"),
     (r"contrat de maitrise|lettre de commande|\bcontrat\b", "1-Administration/10_General/1_Contrat - Factures/Contrat", "Dossier Contrat (contrat de maîtrise d'œuvre)", "Probable"),

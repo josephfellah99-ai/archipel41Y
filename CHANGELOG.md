@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 1.8.0 – complément du 04/12/2026 : référentiel v6
+Sur la réponse de l'agence du 04/12/2026 (arbitrages A1 et A2 du rapport 1.8) :
+- Modèle d'arborescence v6 (l'ancien modèle v5 est conservé dans app/data/historique) : 13_Données-Projet supprimé ;
+  14_Classement renuméroté 13_Classement ; nouveau sous-dossier 2-Conception/01_Données d'entrée/Existant-Relevé
+  (rapports de visite, relevés et plans de l'existant, états des lieux) ; notices rangées en 02_Etudes/01_Pièces écrites.
+- Règles de classement : notices → Pièces écrites (une notice de sécurité incendie ou acoustique reste dans son dossier
+  thématique, une notice de permis reste en 3-Autorisation) ; rapports de visite, relevés, plans de l'existant, états des lieux
+  → Existant-Relevé ; une visite « de chantier » est proposée dans les CR de chantier, à confirmer ; relevés du géomètre et
+  diagnostics inchangés (Contexte-Existant).
+- Migration 0012 (données seulement, aucune colonne modifiée, réversible) : pièces et dossiers de phase de 14_Classement
+  passés en 13_Classement, ceux de 13_Données-Projet déplacés en 01_Données d'entrée. Chaque déplacement est inscrit au journal
+  d'activité scellé (avant / après) sans modifier les entrées existantes ; le retour arrière s'appuie sur ce journal et
+  respecte une pièce déplacée à la main entre-temps. Contrôle : tests/scenarios/migration_0012.py (SQLite et PostgreSQL).
+- En attente de l'agence : renumérotation éventuelle de 15_Communication en 14.
+
 ## 1.8.0 – 02/12/2026
 Audit global sur une agence simulée (20 opérations fictives, 20 comptes, invités) : corrections ciblées, aucune donnée supprimée,
 aucune règle de classement validée modifiée. Rapport : docs/RAPPORT_AUDIT_ARCHIPEL41_1.8.pdf (tableau de suivi, tests, arbitrages).

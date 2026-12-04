@@ -1,7 +1,7 @@
 {
  "nom": "Arborescence projet ARCHIPEL 41",
- "version": "modèles v5 (02/12/2026)",
- "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires).",
+ "version": "modèles v6 (04/12/2026)",
+ "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires). v6 : réponse du 04/12/2026 (13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, notices en Pièces écrites, sous-dossier Existant-Relevé).",
  "conventions": {
   "separateur": "_",
   "date": "AAMMJJ",
@@ -74,16 +74,9 @@
    "gabarit_sous_dossier": null
   },
   {
-   "path": "1-Administration/13_Données-Projet",
-   "label": "13_Données-Projet",
-   "fonction": "Dossier provisoire, probablement appelé à disparaître (réponse de l'agence du 02/12/2026) : les données d'entrée (programme, PLU, réglementations, contexte existant) sont désormais rangées dans 2-Conception/01_Données d'entrée. Conservé tant que l'agence n'a pas confirmé sa suppression ; les anciennes listes de contrôle portent encore ce chemin.",
-   "note": "Ne plus y classer de nouvelles pièces : utiliser 2-Conception/01_Données d'entrée.",
-   "gabarit_sous_dossier": null
-  },
-  {
-   "path": "1-Administration/14_Classement",
-   "label": "14_Classement",
-   "fonction": "Classeurs papier du projet : étiquettes, dos de classeurs, intercalaires et autres supports du classement physique (réponse de l'agence du 02/12/2026).",
+   "path": "1-Administration/13_Classement",
+   "label": "13_Classement",
+   "fonction": "Classeurs papier du projet : étiquettes, dos de classeurs, intercalaires et autres supports du classement physique (réponses de l'agence du 02/12/2026 et du 04/12/2026 : ancien 14_Classement, renuméroté après la suppression de 13_Données-Projet).",
    "note": "Classer ici\n- les étiquettes et dos de classeurs,\n- les intercalaires,\n- les autres supports du classement papier.",
    "gabarit_sous_dossier": null
   },
@@ -294,7 +287,7 @@
    "path": "2-Conception/01_Données d'entrée/Contexte-Existant",
    "label": "Contexte-Existant",
    "fonction": "Connaissance du site et de l'existant : relevés, rapports de sol, photos, plan parcellaire, grille « Connaissance du contexte ».",
-   "note": "Classer ici:\n- etude géotechnique,\n- etude de pollution,\n- relevé ou plan des ouvrages existants enterrés,\n- plan des reseaux existants,\n- plan des carrieres\n- classement sismicité...\n\nClasser ici:\n- relevé géometre,\n- relevé des batiments existants,\n- diagnostic amiante,\n- relevé phytosanitaire,\n- carte IGN,\n- carte des inondations,\n- abords immediats...",
+   "note": "Classer ici:\n- etude géotechnique,\n- etude de pollution,\n- relevé ou plan des ouvrages existants enterrés,\n- plan des reseaux existants,\n- plan des carrieres\n- classement sismicité...\n\nClasser ici:\n- relevé géometre,\n- diagnostic amiante,\n- relevé phytosanitaire,\n- carte IGN,\n- carte des inondations,\n- abords immediats...\n\nRelevés et plans des bâtiments existants, rapports de visite : dans Existant-Relevé (réponse de l'agence du 04/12/2026).",
    "gabarit_sous_dossier": null
   },
   {
@@ -340,6 +333,13 @@
    "gabarit_sous_dossier": null
   },
   {
+   "path": "2-Conception/01_Données d'entrée/Existant-Relevé",
+   "label": "Existant-Relevé",
+   "fonction": "Connaissance de l'existant : rapports de visite, relevés et plans des bâtiments existants, états des lieux (réponse de l'agence du 04/12/2026).",
+   "note": "Classer ici\n- les rapports de visite,\n- les relevés (bâtiments existants, état des lieux…),\n- les plans et documents de l'existant.\nLes relevés du géomètre restent dans Contexte-Existant/Géometre.",
+   "gabarit_sous_dossier": null
+  },
+  {
    "path": "2-Conception/01_Données d'entrée/Reglementations/PLU",
    "label": "PLU",
    "fonction": "Documents du plan local d'urbanisme applicable.",
@@ -350,7 +350,7 @@
    "path": "2-Conception/02_Etudes/01_Pièces écrites",
    "label": "01_Pièces écrites",
    "fonction": "Pièces écrites de conception en cours (notices, descriptifs, liste des documents à produire…).",
-   "note": null,
+   "note": "Classer ici\n- les notices (architecturale, descriptive, technique…),\n- les descriptifs et autres pièces écrites de conception en cours.\n(Réponse de l'agence du 04/12/2026 : les notices vont dans Conception / Études / Pièces écrites.)",
    "gabarit_sous_dossier": null
   },
   {
@@ -1061,9 +1061,9 @@
    "source": "Réponse de l'agence du 02/12/2026"
   },
   {
-   "objet": "1-Administration/13_Données-Projet",
-   "etat": "Suppression probable : à confirmer par l'agence (données d'entrée déplacées dans 2-Conception/01_Données d'entrée)",
-   "source": "Réponse de l'agence du 02/12/2026"
+   "objet": "1-Administration/15_Communication",
+   "etat": "Numérotation : 15 suit désormais 13_Classement (14 libre) ; renumérotation en 14 à confirmer par l'agence",
+   "source": "Réponse de l'agence du 04/12/2026"
   }
  ]
 }

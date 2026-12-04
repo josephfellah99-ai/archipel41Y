@@ -133,7 +133,9 @@ def main() -> int:
              ("OS n7 travaux supplementaires DEMO-02 signe.pdf", "Ordre de service n°7", "5-Réalisation/05_Organisation chantier/64_OS"),
              ("Avenant n2 lot 05 DEMO-02 signe.pdf", "Avenant n°2", "5-Réalisation/01_Marchés - OS/23_Avenants Marchés"),
              ("Facture honoraires DEMO-02 n9.pdf", "Facture d'honoraires n°9", "1-Administration/10_General/1_Contrat - Factures/Factures"),
-             ("Etiquettes classeurs DEMO-02.pdf", "Étiquettes", "1-Administration/14_Classement")]
+             ("Etiquettes classeurs DEMO-02.pdf", "Étiquettes", "1-Administration/13_Classement"),
+             ("Rapport de visite existant DEMO-02.pdf", "Rapport de visite du bâtiment existant.", "2-Conception/01_Données d'entrée/Existant-Relevé"),
+             ("Notice descriptive DEMO-02.pdf", "Notice descriptive.", "2-Conception/02_Etudes/01_Pièces écrites")]
     for name, text, folder in cases:
         r = up("resp2", pid, name, pdf(text))
         j = r.json()

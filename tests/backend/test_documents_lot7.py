@@ -206,20 +206,25 @@ def test_naming_rules_unit():
     assert suggest_folder("Guide pedagogique CCTC.pdf")["folder"] == "4-Economie - Appel Offres/02_CCAG-CCAP"
 
 
-def test_template_v5_keeps_every_v4_folder():
-    """La v5 ajoute des dossiers sans en retirer ni en renommer : les documents déjà classés restent à leur place."""
+def test_template_v6_keeps_every_v4_folder():
+    """La v6 garde tous les dossiers de la v4. Par rapport à la v5, seuls changent (réponse de l'agence du 04/12/2026) :
+    13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, Existant-Relevé ajouté (migration 0012 pour les pièces)."""
     import json
-    from pathlib import Path
     from app.services.referentiel import DATA, folder_paths, template
-    v4 = json.loads((DATA.parent / "historique" / "arborescence_a41_v4.json").read_text(encoding="utf-8"))
+    hist = DATA.parent / "historique"
+    v4 = json.loads((hist / "arborescence_a41_v4.json").read_text(encoding="utf-8"))
+    v5 = json.loads((hist / "arborescence_a41_v5.json").read_text(encoding="utf-8"))
     paths = folder_paths()
     assert {d["path"] for d in v4["dossiers"]} <= paths
-    assert {"1-Administration/13_Données-Projet", "1-Administration/14_Classement"} <= paths
+    assert {d["path"] for d in v5["dossiers"]} - paths == {"1-Administration/13_Données-Projet", "1-Administration/14_Classement"}
+    assert paths - {d["path"] for d in v5["dossiers"]} == {"1-Administration/13_Classement", "2-Conception/01_Données d'entrée/Existant-Relevé"}
     order = [d["path"] for d in template()["dossiers"]]
-    assert order.index("1-Administration/12_Comptes-rendus") < order.index("1-Administration/13_Données-Projet") \
-        < order.index("1-Administration/14_Classement") < order.index("1-Administration/15_Communication")
+    assert order.index("1-Administration/12_Comptes-rendus") < order.index("1-Administration/13_Classement") \
+        < order.index("1-Administration/15_Communication")
+    assert order.index("2-Conception/01_Données d'entrée/Contexte-Existant/Plan parcellaire") \
+        < order.index("2-Conception/01_Données d'entrée/Existant-Relevé")
     t = template()
-    assert t["version"].startswith("modèles v5") and t["conventions"]["date"] == "AAMMJJ"
+    assert t["version"].startswith("modèles v6") and t["conventions"]["date"] == "AAMMJJ"
     assert {s["sigle"] for s in t["sigles"]} >= {"MAT", "SHE", "VBI", "PCG", "CCTC"}
     assert all("AAAA" not in (d.get("gabarit_sous_dossier") or "") for d in t["dossiers"])
 
@@ -256,19 +261,43 @@ def test_zip_names_from_windows_are_decoded(client, agency, project, tmp_path):
     assert [d["name"] for d in up["documents"]] == ["Pièces écrites.txt"]
 
 
-def test_classement_classeurs_and_provisional_13():
-    """Réponse de l'agence (02/12/2026) : 14_Classement = classeurs ; 13_Données-Projet conservé (suppression probable, non décidée)."""
+def test_classement_classeurs_13():
+    """Réponses de l'agence (02/12 et 04/12/2026) : classeurs dans 13_Classement (ex-14) ; 13_Données-Projet supprimé."""
     from app.services.referentiel import suggest_folder, template as load_template
 
     for n in ("Etiquettes classeurs DEMO-01.docx", "Dos de classeur chantier.pdf", "Intercalaires DCE.docx"):
-        assert suggest_folder(n, extension=n.rsplit(".", 1)[1])["folder"] == "1-Administration/14_Classement"
-    # « classeur » seul désigne aussi un fichier Excel : pas de classement dans 14 sur ce seul mot
-    assert suggest_folder("Classeur des surfaces.xlsx", extension="xlsx")["folder"] != "1-Administration/14_Classement"
+        assert suggest_folder(n, extension=n.rsplit(".", 1)[1])["folder"] == "1-Administration/13_Classement"
+    # « classeur » seul désigne aussi un fichier Excel : pas de classement dans 13 sur ce seul mot
+    assert (suggest_folder("Classeur des surfaces.xlsx", extension="xlsx") or {}).get("folder") != "1-Administration/13_Classement"
     tpl = load_template()
-    paths = {x["path"]: x for x in tpl["dossiers"]}
-    assert "1-Administration/13_Données-Projet" in paths  # rien n'est supprimé sans confirmation
-    assert "01_Données d'entrée" in paths["1-Administration/13_Données-Projet"]["note"]
-    assert any(a["objet"] == "1-Administration/13_Données-Projet" for a in tpl["a_mettre_a_jour"])
+    paths = {x["path"] for x in tpl["dossiers"]}
+    assert "1-Administration/13_Données-Projet" not in paths and "1-Administration/14_Classement" not in paths
+    assert not any(a["objet"] == "1-Administration/13_Données-Projet" for a in tpl["a_mettre_a_jour"])
+    # la numérotation 15 → 14 n'est pas décidée : elle reste signalée, rien n'est renommé
+    assert any(a["objet"] == "1-Administration/15_Communication" for a in tpl["a_mettre_a_jour"])
+
+
+def test_referentiel_v6_notices_visites_releves():
+    """Réponse de l'agence (04/12/2026) : notices → Études / Pièces écrites ; rapports de visite, relevés et existant →
+    Données d'entrée / Existant-Relevé. Les relevés du géomètre et les notices thématiques gardent leur dossier."""
+    from app.services.referentiel import suggest_folder
+    ER = "2-Conception/01_Données d'entrée/Existant-Relevé"
+    f = lambda n, **k: (suggest_folder(n, extension=n.rsplit(".", 1)[1], **k) or {})
+    assert f("Notice descriptive APD.docx")["folder"] == "2-Conception/02_Etudes/01_Pièces écrites"
+    assert f("Notice architecturale.docx")["certitude"] == "Probable"
+    assert f("Notice sécurité incendie.pdf")["folder"].endswith("20_Securite incendie")
+    assert f("Notice acoustique.pdf")["folder"].endswith("60_Acoustique")
+    for n in ("Rapport de visite 241203.pdf", "Compte rendu de visite du site.docx", "Relevé des existants RDC.dwg",
+              "Plan de l'existant R+1.pdf", "Etat des lieux avant travaux.pdf"):
+        assert f(n)["folder"] == ER, n
+    # visite de chantier : suivi de travaux, non tranché par l'agence → CR, à confirmer
+    v = f("Rapport de visite de chantier n4.pdf", project_status="chantier")
+    assert v["folder"] == "5-Réalisation/09_CR" and v["certitude"] == "À confirmer"
+    assert f("Relevé topographique géomètre.pdf")["folder"].endswith("Contexte-Existant/Géometre")
+    assert f("Diagnostic amiante.pdf")["folder"] == "2-Conception/01_Données d'entrée/Contexte-Existant"
+    assert f("Relevé bancaire.pdf").get("folder") != ER
+    # un CR de réunion d'études reste dans 12_Comptes-rendus
+    assert f("Compte rendu réunion 12.pdf")["folder"] == "1-Administration/12_Comptes-rendus"
 
 
 def test_name_keywords_win_over_content_and_photo_ocr_noise():

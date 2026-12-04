@@ -1,4 +1,4 @@
-"""Contrôle de la migration 0011 (version validée) : montée, retour arrière, nouvelle montée.
+"""Contrôle de la migration 0011 (version validée) : montée jusqu'à 0011, retour arrière, nouvelle montée.
 
     .venv/bin/python tests/scenarios/migration_0011.py [URL_POSTGRESQL]
 
@@ -35,15 +35,15 @@ def check(url: str) -> dict:
             eng.dispose()
 
     out = {}
-    command.upgrade(cfg, "head")
-    out["montée (head)"] = state()
+    command.upgrade(cfg, "0011")
+    out["montée (0011)"] = state()
     command.downgrade(cfg, "0010")
     out["retour arrière (0010)"] = state()
-    command.upgrade(cfg, "head")
-    out["nouvelle montée (head)"] = state()
-    ok = (out["montée (head)"]["version"] == "0011" and out["montée (head)"]["colonnes_0011"] == list(COLS)
+    command.upgrade(cfg, "0011")
+    out["nouvelle montée (0011)"] = state()
+    ok = (out["montée (0011)"]["version"] == "0011" and out["montée (0011)"]["colonnes_0011"] == list(COLS)
           and out["retour arrière (0010)"]["version"] == "0010" and not out["retour arrière (0010)"]["colonnes_0011"]
-          and out["nouvelle montée (head)"] == out["montée (head)"])
+          and out["nouvelle montée (0011)"] == out["montée (0011)"])
     out["_ok"] = ok
     return out
 

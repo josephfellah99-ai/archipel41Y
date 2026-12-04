@@ -1,7 +1,7 @@
 """RAPPORT 1.8 — audit global, corrections et tests fonctionnels sur une agence simulée (20 opérations fictives).
 
 Comme pour les rapports 1.6 et 1.7, aucun résultat n'est écrit à la main : ils sont lus dans tests/reports (JUnit de pytest
-sur SQLite et PostgreSQL, suites navigateur, inspection des écrans de la démonstration, scénarios d'agence, migration 0011).
+sur SQLite et PostgreSQL, suites navigateur, inspection des écrans de la démonstration, scénarios d'agence, migrations 0011 et 0012).
 Un test absent de ces rapports est déclaré « non exécuté ».
 """
 import sys
@@ -79,10 +79,15 @@ ANOMALIES = [
      "par lot vide sans message.",
      "Couleur par statut (même code partout) ; largeurs ajustées ; pourcentages insécables ; message « Aucun lot défini ».",
      ("crawl", None), "Corrigé"),
-    ("F15", "Faible", "Classement — 14_Classement",
-     "Aucune règle ne proposait 14_Classement, décrit par l'agence comme les classeurs (étiquettes et autres).",
-     "Règle « étiquettes / dos de classeurs / intercalaires » → 14_Classement, sur la réponse de l'agence du 02/12/2026.",
-     ("pytest", "test_classement_classeurs"), "Corrigé"),
+    ("F15", "Faible", "Classement — classeurs",
+     "Aucune règle ne proposait le dossier des classeurs (14_Classement, décrit par l'agence comme les classeurs : étiquettes et autres).",
+     "Règle « étiquettes / dos de classeurs / intercalaires » ; depuis la réponse du 04/12/2026, le dossier est renuméroté 13_Classement.",
+     ("pytest", "test_classement_classeurs_13"), "Corrigé"),
+    ("F16", "Faible", "Référentiel v6 (réponse du 04/12/2026)",
+     "13_Données-Projet à supprimer et 14_Classement à renuméroter ; notices et rapports de visite sans dossier (ex-R3).",
+     "Modèle v6 : 13_Données-Projet retiré, 13_Classement, sous-dossier Données d'entrée / Existant-Relevé, notices en Études / "
+     "Pièces écrites ; règles ajoutées. Migration 0012 (données seulement, réversible) : pièces déplacées, chaque déplacement "
+     "inscrit au journal scellé ; aucune pièce supprimée.", ("pytest", "test_referentiel_v6_notices_visites_releves"), "Corrigé"),
     ("F3", "Faible", "Code — invitations",
      "Instruction sans effet (« if agency.is_demo: pass ») et lecture inutile de l'agence lors de la création d'une invitation.",
      "Code mort retiré ; comportement inchangé.", ("pytest", "test_invitation_project_guest_isolation"), "Corrigé"),
@@ -94,9 +99,6 @@ RESTANTES = [
      "restent séparées par agence et signalées par un bandeau, mais ce n'est pas une base distincte.", "Arbitrage A3"),
     ("R2", "Moyenne", "Vues financières",
      "Les vues financières excluent les opérations livrées (archivées) mais pas les abandonnées.", "Arbitrage A4"),
-    ("R3", "Faible", "Référentiel",
-     "Notices architecturales et rapports de visite n'ont pas de dossier dans le référentiel : aucune proposition, la pièce reste "
-     "« non classée » et signalée (jamais classée au hasard).", "Arbitrage A2"),
     ("R4", "Faible", "Saisie des dates",
      "Les champs de date utilisent le sélecteur du navigateur, dont le format suit la langue du système (vu en jj/mm/aaaa ou "
      "mm/dd/yyyy selon le poste).", "Non corrigé (composant natif)"),
@@ -109,14 +111,23 @@ RESTANTES = [
 ]
 
 ARBITRAGES = [
-    ("A1", "13_Données-Projet", "Conservé, marqué « suppression probable » ; plus aucune règle n'y range de pièce (données "
-     "d'entrée en 2-Conception/01_Données d'entrée). Confirmez-vous la suppression du dossier dans le modèle ?"),
-    ("A2", "Notices et rapports de visite", "Dossier cible à définir dans le référentiel (aujourd'hui : non classées, signalées)."),
     ("A3", "Démonstration intégrée (POST /api/demo)", "La conserver (pratique pour un essai rapide) ou la réserver à la base de "
      "démonstration séparée (scripts/demo/demo_agence.py) ?"),
     ("A4", "Opérations abandonnées et finances", "Les exclure aussi des vues financières, ou les garder pour le suivi des "
      "honoraires déjà facturés ?"),
     ("A5", "Effet d'une suspension", "Statut informatif seulement (actuel), ou gel des échéances et des alertes ?"),
+    ("A6", "15_Communication", "Depuis la renumérotation de 14_Classement en 13_Classement, le numéro 14 est libre : faut-il "
+     "renuméroter 15_Communication en 14 (même procédure tracée et réversible) ?"),
+    ("A7", "Visites de chantier ; Contexte-Existant / Existant-Relevé", "Un rapport de visite « de chantier » est proposé dans les "
+     "CR de chantier, à confirmer. Diagnostics (amiante…) et relevés du géomètre restent dans Contexte-Existant : ce partage "
+     "vous convient-il ?"),
+]
+
+DECISIONS = [
+    ("A1 — 13_Données-Projet", "04/12/2026", "Supprimé du modèle ; 14_Classement renuméroté 13_Classement. Pièces existantes "
+     "déplacées par la migration 0012 (13_Données-Projet → 2-Conception/01_Données d'entrée)."),
+    ("A2 — Notices et rapports de visite", "04/12/2026", "Notices : Conception / Études / Pièces écrites. Rapports de visite, "
+     "relevés et existant : Données d'entrée / Existant-Relevé (nouveau sous-dossier)."),
 ]
 
 NON_EXECUTES = [
@@ -160,12 +171,14 @@ def build() -> Doc:
     crawl = _load("demo_crawl.json") or {}
     scen = _load("scenarios_agence.json") or {}
     mig = _load("migration_0011.json") or {}
+    mig12 = _load("migration_0012.json") or {}
     cv = crawl.get("verifications") or []
     cv_ok = sum(1 for x in cv if x["ok"])
     e2e_ok = sum(x["ok"] for x in e2e.values())
     e2e_tot = sum(x["total"] for x in e2e.values())
     e2e_suites_ok = sum(1 for x in e2e.values() if x["ok"] == x["total"])
     mig_ok = [k for k, v in mig.items() if v.get("_ok")]
+    mig12_ok = [k for k, v in mig12.items() if v.get("_ok")]
     lignes = [
         ["Tests unitaires et d'intégration — SQLite", f"{sq['reussis']}/{sq['total']} réussis, {sq['echecs']} échec(s)" if sq else "Non exécuté"],
         ["Tests unitaires et d'intégration — PostgreSQL", f"{pg['reussis']}/{pg['total']} réussis, {pg['echecs']} échec(s)" if pg else "Non exécuté"],
@@ -173,9 +186,10 @@ def build() -> Doc:
         ["Inspection des écrans de la démonstration", f"{cv_ok}/{len(cv)} vérifications, {crawl.get('ecrans_visites', '?')} écrans visités" if cv else "Non exécuté"],
         ["Scénarios d'agence (API, base de démonstration)", f"{scen.get('reussis', 0)}/{scen.get('scenarios', 0)} réussis" if scen else "Non exécuté"],
         ["Migration 0011 (montée, retour, montée)", ", ".join(mig_ok) + " : réussie" if mig_ok else "Non exécuté"],
+        ["Migration 0012 (référentiel v6, pièces de test, journal)", ", ".join(mig12_ok) + " : réussie" if mig12_ok else "Non exécuté"],
     ]
     echecs = (sq and sq["echecs"]) or (pg and pg["echecs"]) or (e2e and e2e_ok != e2e_tot) or (cv and cv_ok != len(cv)) \
-        or (scen and scen.get("echecs")) or len(mig_ok) != len(mig)
+        or (scen and scen.get("echecs")) or len(mig_ok) != len(mig) or len(mig12_ok) != len(mig12)
 
     # ------------------------------------------------------------ synthèse
     d.part("État général")
@@ -186,8 +200,8 @@ def build() -> Doc:
         f"{len(ANOMALIES)} anomalies ont été relevées et corrigées ({sum(1 for a in ANOMALIES if a[1] == 'Élevée')} de gravité "
         f"élevée), dont une régression introduite pendant l'audit puis corrigée. {len(RESTANTES)} anomalies restent ouvertes et "
         f"{len(ARBITRAGES)} questions vous sont posées pour arbitrage. Les corrections sont ciblées : aucune refonte, "
-        "aucune donnée supprimée, aucune règle de classement validée modifiée, une seule évolution de la base (migration 0011, "
-        "réversible).")
+        "aucune donnée supprimée ; règles de classement modifiées uniquement sur vos réponses (02/12 et 04/12/2026) ; une "
+        "évolution de la structure de la base (migration 0011) et un déplacement tracé de pièces (migration 0012), tous deux réversibles.")
     d.table(["Tableau de suivi", "Résultat"], [
         ["Écrans inspectés", f"{crawl.get('ecrans_visites', '—')} visites d'écran (50 adresses, 3 largeurs, 3 profils, espace invité)"],
         ["Anomalies relevées / corrigées", f"{len(ANOMALIES)} / {sum(1 for a in ANOMALIES if a[6] == 'Corrigé')}"],
@@ -286,8 +300,8 @@ def build() -> Doc:
 
     d.part("Points nécessitant votre arbitrage")
     d.table(["N°", "Sujet", "Question"], [list(a) for a in ARBITRAGES], [5, 25, 70])
-    d.note("14_Classement : décrit désormais comme les classeurs du projet (étiquettes, dos, intercalaires), d'après votre réponse "
-           "du 02/12/2026. Son contenu détaillé reste à confirmer ; aucune autre règle n'a été changée.", "Rappel")
+    d.h3("Décisions reçues")
+    d.table(["Question", "Date", "Mise en œuvre"], [list(x) for x in DECISIONS], [25, 12, 63])
 
     # ------------------------------------------------------------ sécurité
     d.part("Sécurité et droits")
@@ -309,15 +323,22 @@ def build() -> Doc:
         d.table(["Base", "Étapes", "Résultat"], [[k, " → ".join(s["version"] for n, s in v.items() if not n.startswith("_")),
                                                  '<span class="badge ok">réussi</span>' if v["_ok"] else '<span class="badge ko">échoué</span>']
                                                 for k, v in mig.items()], [25, 50, 25])
+    if mig12:
+        d.h3("Migration 0012")
+        d.table(["Base", "Contrôle", "Résultat"], [[k, c, '<span class="badge ok">réussi</span>' if ok else '<span class="badge ko">échoué</span>']
+                                                   for k, v in mig12.items() for c, ok in v.get("controles", {}).items()], [15, 65, 20])
     d.h3("Tests non exécutés")
     d.table(["Test", "Raison"], [list(x) for x in NON_EXECUTES], [35, 65])
 
     # ------------------------------------------------------------ mise à jour
     d.part("Mise à jour et retour arrière")
-    d.steps("Serveur : arrêter le service, mettre à jour le code (branche evolution-environnement), démarrer. La migration 0011 "
-            "s'exécute au démarrage, après la sauvegarde automatique de la base.",
-            "Vérifier : Administration › Journal et intégrité ; ouvrir un document, onglet Versions.")
+    d.steps("Serveur : arrêter le service, mettre à jour le code (branche evolution-environnement), démarrer. Les migrations 0011 "
+            "et 0012 s'exécutent au démarrage, après la sauvegarde automatique de la base.",
+            "Vérifier : Administration › Journal et intégrité (les déplacements de la migration 0012 y figurent, auteur « Mise à "
+            "jour du référentiel (v6) ») ; ouvrir un document, onglet Versions.")
     d.h3("Retour arrière")
-    d.steps("Arrêter le serveur.", "Ramener la base en 0010 (retire seulement les deux colonnes de validation des versions), ou "
-            "restaurer la sauvegarde prise avant la migration.", "Revenir au code 1.7.0.")
+    d.steps("Arrêter le serveur.", "Ramener la base en 0011 : les pièces reprennent leur ancien dossier d'après le journal (sauf "
+            "celles déplacées à la main depuis), 13_Classement redevient 14_Classement ; chaque retour est lui aussi journalisé.",
+            "Puis, si nécessaire, en 0010 (retire seulement les deux colonnes de validation des versions), ou restaurer la "
+            "sauvegarde prise avant la migration.", "Revenir au code 1.7.0.")
     return d
