@@ -161,8 +161,10 @@ def _export(rows: list[list], header: list[str], title: str, fmt: str, filename:
     if fmt == "csv":
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
+        from ..services.exports import safe_cell
+
         w.writerow(header)
-        w.writerows(rows)
+        w.writerows([[safe_cell(v) for v in r] for r in rows])  # audit 1.9 : pas de formule injectée par un libellé
         return Response(("﻿" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'})
     if fmt == "pdf":

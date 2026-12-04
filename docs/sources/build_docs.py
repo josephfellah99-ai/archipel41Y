@@ -8,19 +8,19 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import doc_technique  # noqa: E402
 import guide_hebergement  # noqa: E402
-import rapport18  # noqa: E402
+import rapport19  # noqa: E402
 import guide_installation  # noqa: E402
 import guide_utilisation  # noqa: E402
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 DATE = date.today().strftime("%d/%m/%Y")
 OUT = HERE.parent
 TARGETS = [(guide_installation, "GUIDE_INSTALLATION_ARCHIPEL41.pdf", "Guide d'installation et de démarrage"),
            (guide_utilisation, "GUIDE_UTILISATION_ARCHIPEL41.pdf", "Guide utilisateur"),
            (doc_technique, "DOCUMENTATION_TECHNIQUE.pdf", "Documentation technique"),
            (guide_hebergement, "GUIDE_HEBERGEMENT_ET_TEST_ARCHIPEL41.pdf", "Hébergement et test"),
-           (rapport18, "RAPPORT_AUDIT_ARCHIPEL41_1.8.pdf", "Rapport 1.8")]
-# Les rapports des versions précédentes (1.3, 1.5, 1.6, 1.7) sont FIGÉS tels que livrés : ils ne sont plus régénérés, car ils liraient
+           (rapport19, "RAPPORT_AUDIT_ARCHIPEL41_1.9.pdf", "Rapport 1.9")]
+# Les rapports des versions précédentes (1.3, 1.5, 1.6, 1.7, 1.8) sont FIGÉS tels que livrés : ils ne sont plus régénérés, car ils liraient
 # les résultats de tests de la version courante (tests/reports). Leurs sources restent dans ce dossier pour mémoire.
 
 for module, pdf, short in TARGETS:

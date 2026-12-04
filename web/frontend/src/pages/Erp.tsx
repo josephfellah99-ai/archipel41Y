@@ -117,7 +117,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
   const s = data.summary;
-  const call = async (fn: () => Promise<any>, ok?: string) => { try { const r = await fn(); if (ok) toast(ok); (r?.warnings || []).forEach((w: string) => toast(w, "error")); reload(); return r; } catch (e) { toastError(e); } };
+  const call = async (fn: () => Promise<any>, ok?: string) => { try { const r = await fn(); if (ok) toast(ok); (r?.warnings || []).forEach((w: string) => toast(w, "error")); reload(); return r; } catch (e) { toastError(e); reload(); /* données à jour (ex. conflit) ; une fenêtre ouverte garde sa saisie */ } };
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -154,7 +154,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
               {a.status === "brouillon" && write && <AsyncButton className="btn-ghost py-0.5 text-danger" onClick={() => call(() => api.call("POST", `/api/fee-amendments/${a.id}/cancel`, {}))}>Annuler</AsyncButton>}</li>)}</ul></div>}
             {c.status !== "brouillon" && <div className="mt-4"><div className="flex items-center gap-2 mb-1"><h4 className="text-sm font-medium">Échéancier de facturation</h4>
               {write && <><AsyncButton className="btn-ghost py-0.5 text-xs" onClick={() => call(() => api.call("POST", `/api/fee-contracts/${c.id}/billing-plan/from-phases`), "Échéances proposées depuis les phases.")}>Proposer depuis les phases</AsyncButton>
-                <button className="btn-ghost py-0.5 text-xs" onClick={() => setPlan({ contract: c, items: c.billing.filter((b: any) => !b.invoice_id).map((b: any) => ({ ...b, amount_ht: String(b.amount_ht).replace(".", ",") })) })}>Modifier</button></>}</div>
+                <button className="btn-ghost py-0.5 text-xs" onClick={() => setPlan({ contract: c, base: c.billing.filter((b: any) => !b.invoice_id).map((b: any) => ({ id: b.id, version: b.version })), items: c.billing.filter((b: any) => !b.invoice_id).map((b: any) => ({ ...b, amount_ht: String(b.amount_ht).replace(".", ",") })) })}>Modifier</button></>}</div>
               {!c.billing.length ? <div className="text-xs text-muted">Aucune échéance.</div> : <table className="table text-sm"><tbody>{c.billing.map((b: any) => <tr key={b.id}>
                 <td className={!b.invoice_id && b.planned_date && b.planned_date < today() ? "text-danger" : ""}>{dateFr(b.planned_date)}</td><td>{b.label}</td><td className="text-right tabular-nums">{money(b.amount_ht)}</td>
                 <td>{b.invoice_id ? <Chip cls="bg-ok/15 text-ok">facturée</Chip> : write && <button className="btn-ghost py-0.5 text-xs" onClick={() => setInvoice({ contract: c, lines: [{ phase_code: b.phase_code || "", label: b.label, amount_ht: String(b.amount_ht).replace(".", ","), billing_item_id: b.id }] })}>Facturer</button>}</td></tr>)}</tbody></table>}</div>}
@@ -198,7 +198,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
         <LinesEditor lines={amend.lines} setLines={(l: any) => setAmend({ ...amend, lines: l })} phases={data.phases} parties={data.parties} allowNegative />
         <p className="text-[11px] text-muted mt-2">Le montant initial du contrat n'est jamais modifié : le montant actuel = initial + avenants signés.</p></Modal>}
       {plan && <Modal open onClose={() => setPlan(null)} title="Échéancier de facturation" wide footer={<><button className="btn-secondary" onClick={() => setPlan(null)}>Annuler</button>
-        <AsyncButton onClick={async () => { await call(() => api.call("PUT", `/api/fee-contracts/${plan.contract.id}/billing-plan`, { items: plan.items.map((x: any) => ({ ...x, phase_code: x.phase_code || null })) }), "Échéancier enregistré."); setPlan(null); }}>Enregistrer</AsyncButton></>}>
+        <AsyncButton onClick={async () => { if (await call(() => api.call("PUT", `/api/fee-contracts/${plan.contract.id}/billing-plan`, { items: plan.items.map((x: any) => ({ ...x, phase_code: x.phase_code || null })), base: plan.base }), "Échéancier enregistré.")) setPlan(null); /* en cas d'erreur (conflit…), la saisie reste affichée */ }}>Enregistrer</AsyncButton></>}>
         {plan.items.map((x: any, i: number) => <div key={i} className="grid grid-cols-[150px_120px_1fr_140px_auto] gap-2 mb-2">
           <input type="date" className="input" value={x.planned_date || ""} onChange={(e) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, planned_date: e.target.value } : y) })} aria-label="Date prévue" />
           <Select value={x.phase_code || ""} onChange={(v) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, phase_code: v } : y) })} placeholder="—" options={data.phases.map((p: any) => ({ value: p.code, label: p.code }))} aria-label="Phase" />

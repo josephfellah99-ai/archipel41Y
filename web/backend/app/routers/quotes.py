@@ -207,7 +207,7 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
     - pièce financière ou contractuelle reconnue : AUCUN devis n'est créé, la pièce est orientée vers le suivi financier
       avec une écriture pré-remplie à valider ;
     - nature incertaine : devis créé « à classer », exclu des comparaisons jusqu'à la décision d'un utilisateur."""
-    check_project_access(db, user, project_id)
+    check_project_access(db, user, project_id, write=True)
     project = db.get(Project, project_id)
     results = []
     for f in files:
@@ -470,7 +470,7 @@ def create_company_from_quote(quote_id: str, request: Request, user: User = Depe
 @router.post("/dpgf/import", status_code=201)
 async def import_dpgf(file: UploadFile = File(...), project_id: str = Form(...), lot_id: str | None = Form(None),
                       replace: bool = Form(True), user: User = Depends(require("write")), db: Session = Depends(get_db)):
-    check_project_access(db, user, project_id)
+    check_project_access(db, user, project_id, write=True)
     data = await file.read()
     doc, ex = docsvc.add_document(db, user, file.filename or "DPGF", data, project_id=project_id, category="dpgf")
     items = parse_dpgf(ex)
@@ -490,7 +490,7 @@ async def import_dpgf(file: UploadFile = File(...), project_id: str = Form(...),
 @router.post("/cctp/import", status_code=201)
 async def import_cctp(file: UploadFile = File(...), project_id: str = Form(...), lot_id: str | None = Form(None),
                       user: User = Depends(require("write")), db: Session = Depends(get_db)):
-    check_project_access(db, user, project_id)
+    check_project_access(db, user, project_id, write=True)
     data = await file.read()
     doc, ex = docsvc.add_document(db, user, file.filename or "CCTP", data, project_id=project_id, category="cctp")
     reqs = parse_cctp(ex)
@@ -525,7 +525,7 @@ def _quote_payload(db: Session, q: Quote) -> dict:
 @router.post("/comparisons", status_code=201)
 def run_comparison(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     project_id = payload.get("project_id")
-    check_project_access(db, user, project_id)
+    check_project_access(db, user, project_id, write=True)  # audit 1.9 : refus avant tout calcul ou appel externe
     lot_id = payload.get("lot_id") or None
     ids = payload.get("quote_ids") or []
     superseded = {x.supersedes_id for x in scoped_query(db, Quote, user).filter(Quote.project_id == project_id,

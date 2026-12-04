@@ -242,9 +242,13 @@ def _visible_docs(db: Session, g: GuestPrincipal, project_id: str):
 def _log_view(db: Session, g: GuestPrincipal, request: Request, what: str, entity: str | None = None, entity_id: str | None = None):
     from ..models import AuditLog
 
-    db.add(AuditLog(agency_id=g.agency_id, user_id=None, action="consultation_invite", entity=entity, entity_id=entity_id,
-                    summary=f"{g.full_name} ({g.invitation.label}) : {what}", ip=request.client.host if request.client else None,
-                    actor_label=f"Invité · {g.full_name}", module="invites"))
+    from ..services.journal import seal
+
+    e = AuditLog(agency_id=g.agency_id, user_id=None, action="consultation_invite", entity=entity, entity_id=entity_id,
+                 summary=f"{g.full_name} ({g.invitation.label}) : {what}", ip=request.client.host if request.client else None,
+                 actor_label=f"Invité · {g.full_name}", module="invites")
+    seal(db, e)  # entrée scellée (audit 1.9 : les consultations d'invités ne l'étaient pas)
+    db.add(e)
 
 
 @router.get("/guest/me")

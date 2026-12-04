@@ -95,6 +95,35 @@ class Idempotency(BaseHTTPMiddleware):
         return response
 
 
+ACTIVE_TYPES = {"image/svg+xml", "text/html", "application/xhtml+xml", "text/xml", "application/xml", "text/javascript",
+                "application/javascript", "text/xsl"}
+
+
+class BodyLimit:
+    """Refuse (413) une requête dont la taille annoncée dépasse ARCHIPEL_MAX_REQUEST_MB, avant d'en lire le contenu :
+    un envoi démesuré ne remplit plus la mémoire du serveur (audit 1.9). Restauration d'une sauvegarde et synchronisation
+    (administrateur) exclues : une sauvegarde complète peut être plus volumineuse."""
+
+    EXEMPT = ("/api/restore", "/api/backups/inspect", "/api/sync/")
+
+    def __init__(self, app, limit_mb: int):
+        self.app, self.limit = app, limit_mb * 1024 * 1024
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not scope.get("path", "").startswith(self.EXEMPT):
+            raw = dict(scope.get("headers") or []).get(b"content-length")
+            try:
+                size = int(raw) if raw is not None else 0
+            except ValueError:
+                size = -1
+            if size < 0 or size > self.limit:
+                msg = (f"Envoi trop volumineux (maximum {self.limit // (1024 * 1024)} Mo par envoi) : rien n'a été enregistré. "
+                       "Envoyez les fichiers en plusieurs fois." if size > 0 else "Taille de la requête invalide.")
+                await JSONResponse({"detail": msg}, status_code=413 if size > 0 else 400)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         start = time.time()
@@ -106,6 +135,11 @@ class SecurityHeaders(BaseHTTPMiddleware):
         h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)")
         if request.url.path.startswith("/api/"):
             h.setdefault("Cache-Control", "no-store")
+            # audit 1.9 : un fichier servi par l'API qui peut contenir du script (SVG, HTML, XML) est isolé, quel que soit
+            # le point d'accès (lien de partage, invité, photo de réserve…) : il ne peut rien exécuter sur l'application
+            ctype = (h.get("content-type") or "").split(";")[0].strip().lower()
+            if ctype in ACTIVE_TYPES or ctype.endswith("+xml"):
+                h["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
         elif not request.url.path.startswith("/assets/"):
             h.setdefault("Content-Security-Policy",
                          "default-src 'self'; img-src 'self' data: blob: https:; "  # fonds de carte et services cartographiques (images uniquement)
@@ -194,6 +228,7 @@ def create_app(migrate: bool = True) -> FastAPI:
                   openapi_url="/api/openapi.json" if s.api_docs else None)
     app.add_middleware(Idempotency)
     app.add_middleware(SecurityHeaders)
+    app.add_middleware(BodyLimit, limit_mb=s.max_request_mb)
     if s.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in s.cors_origins.split(",")],
                            allow_credentials=False, allow_methods=["*"], allow_headers=["*"])

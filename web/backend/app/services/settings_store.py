@@ -77,3 +77,14 @@ def put(db: Session, agency_id: str, key: str, patch: dict) -> dict:
         db.add(Setting(agency_id=agency_id, key=key, value=current))
     db.flush()
     return get_public(db, agency_id, key)
+
+
+def diff(before: dict, after: dict) -> dict:
+    """Valeurs avant / après des réglages modifiés, pour le journal (audit 1.9 : un changement d'IBAN, de TVA ou de
+    numérotation n'est plus tracé sans son contenu). Les secrets n'apparaissent jamais : seule leur modification est notée."""
+    out = {}
+    for k in sorted(set(before) | set(after)):
+        if k.endswith("_set") or before.get(k) == after.get(k):
+            continue
+        out[k] = {"avant": "[secret]", "apres": "[secret modifié]"} if is_secret(k) else {"avant": before.get(k), "apres": after.get(k)}
+    return out

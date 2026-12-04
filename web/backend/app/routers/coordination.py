@@ -77,9 +77,14 @@ def put_settings(payload: dict, request: Request, user: User = Depends(require("
     if "obs_kinds_disabled" in payload:
         clean["obs_kinds_disabled"] = [k for k in payload["obs_kinds_disabled"] or [] if k in co.OBS_KINDS and k != "observation"]
     if "reminder_days" in payload:
-        clean["reminder_days"] = max(0, min(int(payload["reminder_days"] or 2), 30))
-    settings_store.put(db, user.agency_id, "coordination", clean)
-    audit(db, user, "parametre", "settings", None, "Réglages de coordination (statuts, catégories, rappels)", request, module="parametres")
+        try:
+            clean["reminder_days"] = max(0, min(int(payload["reminder_days"] or 2), 30))
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Délai des rappels : nombre de jours attendu.")
+    before = settings_store.get_public(db, user.agency_id, "coordination")
+    after = settings_store.put(db, user.agency_id, "coordination", clean)
+    audit(db, user, "parametre", "settings", None, "Réglages de coordination (statuts, catégories, rappels)", request, module="parametres",
+          changes=settings_store.diff(before, after))
     db.commit()
     return co.labels(db, user.agency_id)
 
@@ -807,6 +812,7 @@ async def share_declare(token: str, oid: str, request: Request, comment: str = F
         raise HTTPException(404, "Réserve introuvable.")
     if o.status not in ("attribuee", "notifiee", "intervention_programmee", "correction_en_cours", "rouverte"):
         raise HTTPException(409, "Cette réserve n'attend pas de déclaration de correction.")
+    _check_photos(files[:10])
     author = db.get(User, o.responsible_id or o.author_id) or db.query(User).filter(User.agency_id == o.agency_id, User.role == "admin").first()
     docs = [_add_photo(db, o, author, f.filename or "photo.jpg", await f.read(), "correction", None, link.label).document_id
             for f in files[:10]]
@@ -1031,8 +1037,23 @@ def _exif_date(data: bytes) -> datetime | None:
         return None
 
 
+PHOTO_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".tif", ".tiff", ".bmp")
+
+
+def _check_photos(files) -> None:
+    """Tout le lot est contrôlé avant d'enregistrer une seule photo (pas de lot à moitié importé)."""
+    bad = [f.filename or "?" for f in files if not (f.filename or "photo.jpg").lower().endswith(PHOTO_EXT)]
+    if bad:
+        raise HTTPException(415, f"{', '.join('« ' + b + ' »' for b in bad)} : pas une photographie (formats acceptés : JPEG, PNG, "
+                                 "WebP, HEIC, TIFF, GIF, BMP). Aucune photo n'a été enregistrée.")
+
+
 def _add_photo(db: Session, o: Observation, user: User, filename: str, data: bytes, phase: str, caption: str | None,
                uploaded_by: str | None = None, comment: str | None = None) -> ObservationPhoto:
+    # audit 1.9 : une « photo » de réserve est une image (auparavant tout type autorisé, SVG compris, était accepté et servi
+    # tel quel par l'espace entreprise) ; les autres pièces passent par les documents de l'opération
+    if not (filename or "").lower().endswith(PHOTO_EXT):
+        raise HTTPException(415, f"« {filename} » n'est pas une photographie (formats acceptés : JPEG, PNG, WebP, HEIC, TIFF, GIF, BMP).")
     d, _ = docsvc.add_document(db, user, filename, data, project_id=o.project_id, category="photo",
                                description=f"{co.obs_ref(o)} – {o.title} ({phase})", linked={"observation_id": o.id})
     p = ObservationPhoto(agency_id=o.agency_id, observation_id=o.id, project_id=o.project_id, document_id=d.id, caption=caption,
@@ -1049,6 +1070,7 @@ async def add_photos(oid: str, request: Request, files: list[UploadFile] = File(
     o = get_owned(db, Observation, oid, user)
     if phase not in ("constat", "correction", "verification"):
         raise HTTPException(422, "Phase inconnue.")
+    _check_photos(files[:20])
     out = []
     for f in files[:20]:
         p = _add_photo(db, o, user, f.filename or "photo.jpg", await f.read(), phase, caption or None, comment=comment or None)

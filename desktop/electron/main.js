@@ -14,6 +14,7 @@
  * (%APPDATA%\Archipel41\data sous Windows) et survivent aux mises à jour.
  */
 const { app, BrowserWindow, ipcMain, dialog, Notification, shell, Menu, nativeTheme } = require("electron");
+const { decide } = require("./links");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -181,14 +182,17 @@ function createMainWindow() {
   mainWindow.webContents.session.setSpellCheckerLanguages(["fr"]);
   const appUrl = `http://127.0.0.1:${backendPort}/`;
   // Liens externes → navigateur par défaut ; la navigation reste confinée au moteur local.
+  // Audit 1.9 : seuls http, https, mailto et tel partent vers le système ; tout autre protocole (file:, ms-msdt:…) est bloqué.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      if (!url.startsWith(appUrl)) { shell.openExternal(url); return { action: "deny" }; }
-    }
-    return { action: "allow" };
+    const d = decide(url, appUrl);
+    if (d === "external") shell.openExternal(url);
+    return { action: d === "app" ? "allow" : "deny" };
   });
   mainWindow.webContents.on("will-navigate", (e, url) => {
-    if (!url.startsWith(appUrl)) { e.preventDefault(); shell.openExternal(url); }
+    const d = decide(url, appUrl);
+    if (d === "app") return;
+    e.preventDefault();
+    if (d === "external") shell.openExternal(url);
   });
   // Téléchargements déclenchés par l'interface : boîte « Enregistrer sous ».
   mainWindow.webContents.session.on("will-download", (_e, item) => {

@@ -1,7 +1,7 @@
 {
   "name": "archipel41",
   "productName": "Archipel41",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Archipel41 – assistant numérique intelligent pour agences d'architecture",
   "author": "Archipel41",
   "license": "UNLICENSED",
@@ -28,6 +28,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "links.js",
       "splash.html",
       "package.json"
     ],

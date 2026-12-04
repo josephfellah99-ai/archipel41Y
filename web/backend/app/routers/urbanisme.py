@@ -34,7 +34,7 @@ def run_analysis(payload: dict, request: Request, user: User = Depends(require("
     if qtype not in ("adresse", "cadastre", "coordonnees") or not query:
         raise HTTPException(422, "Indiquez une adresse, une référence cadastrale ou des coordonnées.")
     project_id = payload.get("project_id") or None
-    check_project_access(db, user, project_id)
+    check_project_access(db, user, project_id, write=True)  # audit 1.9 : refus avant tout calcul ou appel externe
     cfg = settings_store.get(db, user.agency_id, "urbanisme")
     if cfg.get("demo"):
         result, mode = urb.demo_result(query), "demo"

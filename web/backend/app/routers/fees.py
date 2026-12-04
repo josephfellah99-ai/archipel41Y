@@ -91,11 +91,16 @@ def get_billing_settings(user: User = Depends(require("read")), db: Session = De
 def put_billing_settings(payload: dict, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     keep = {k: str(payload[k])[:600] for k in ("prefix", "iban", "vat_number", "legal_form", "penalty_text", "footer") if k in payload}
     if "payment_days" in payload:
-        keep["payment_days"] = max(0, min(int(payload["payment_days"] or 30), 120))
+        try:
+            keep["payment_days"] = max(0, min(int(payload["payment_days"] or 30), 120))
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Délai de paiement : nombre de jours attendu.")
     if "prefix" in keep and not keep["prefix"].strip().replace("-", "").isalnum():
         raise HTTPException(422, "Préfixe de numérotation : lettres et chiffres uniquement.")
-    settings_store.put(db, user.agency_id, "facturation", keep)
-    audit(db, user, "parametre", "settings", None, "Réglages de facturation des honoraires", request, module="parametres")
+    before = settings_store.get_public(db, user.agency_id, "facturation")
+    after = settings_store.put(db, user.agency_id, "facturation", keep)
+    audit(db, user, "parametre", "settings", None, "Réglages de facturation des honoraires", request, module="parametres",
+          changes=settings_store.diff(before, after))
     db.commit()
     return fs.billing_settings(db, user.agency_id)
 
@@ -382,7 +387,16 @@ def put_billing_plan(cid: str, payload: dict, request: Request, user: User = Dep
     """Remplace les échéances non facturées ; les échéances déjà facturées sont conservées telles quelles."""
     c = get_owned(db, FeeContract, cid, user)
     p = get_owned(db, Project, c.project_id, user)
-    for b in db.query(FeeBillingItem).filter(FeeBillingItem.contract_id == c.id, FeeBillingItem.deleted.is_(False), FeeBillingItem.invoice_id.is_(None)):
+    current = db.query(FeeBillingItem).filter(FeeBillingItem.contract_id == c.id, FeeBillingItem.deleted.is_(False),
+                                              FeeBillingItem.invoice_id.is_(None)).all()
+    # audit 1.9 : l'échéancier affiché à l'écran (« base » : échéances et versions chargées) doit être celui en base ; sinon une
+    # autre personne l'a modifié entre-temps et son travail serait remplacé sans avertissement
+    if "base" in payload:
+        base = {str(x.get("id")): x.get("version") for x in dict_list(payload.get("base"), "Échéancier chargé")}
+        if base != {b.id: b.version for b in current}:
+            raise HTTPException(409, {"message": "Conflit de modification : l'échéancier a été modifié entre-temps par une autre "
+                                                 "personne, rien n'a été enregistré. Rouvrez-le pour repartir de la version à jour."})
+    for b in current:
         delete_obj(db, b, user, request)
     for i, it in enumerate(dict_list(payload.get("items"), "Échéancier")):
         _check_line_refs(db, p, text(it.get("phase_code"), "Phase", 20), None)

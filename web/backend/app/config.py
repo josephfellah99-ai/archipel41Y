@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.9.0"
 ROOT_DIR = Path(__file__).resolve().parents[3]  # .../ARCHIPEL41
 
 
@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8041
     max_upload_mb: int = 200
+    # Taille maximale d'une requête (envoi de plusieurs fichiers compris), refusée AVANT lecture (audit 1.9) ;
+    # la restauration d'une sauvegarde (administrateur) et la synchronisation n'y sont pas soumises
+    max_request_mb: int = 1024
     tesseract_cmd: str = ""
     libreoffice_cmd: str = ""
     log_level: str = "INFO"

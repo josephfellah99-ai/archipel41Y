@@ -1,5 +1,33 @@
 # Journal des versions
 
+## 1.9.0 – 04/12/2026 : audit global, sécurisation et fiabilisation
+Corrections ciblées, sans refonte ni changement de la structure de la base (aucune migration). Chaque correction est
+démontrée par un test qui échoue sur le code 1.8 et réussit sur le code 1.9. Rapport : docs/RAPPORT_AUDIT_ARCHIPEL41_1.9.pdf.
+- Sécurité :
+  - SEC-01 rejeu hors ligne (en-tête X-Client-Id) : l'identifiant d'un événement d'une autre agence ne renvoie plus son contenu.
+  - SEC-02 conflits de synchronisation : les empreintes de mots de passe et secrets 2FA ne sont plus renvoyés ; un conflit
+    n'est visible et tranchable que par qui a les droits sur l'élément ; élément disparu → refus explicite (au lieu d'une
+    erreur 500) ; la résolution est inscrite au journal scellé (entrées de synchronisation et consultations invités aussi).
+  - SEC-03 service WFS : le serveur refuse d'interroger sa propre machine, les adresses réservées et les métadonnées des
+    hébergeurs cloud ; une adresse du réseau interne est réservée à l'administrateur.
+  - SEC-04 fichiers SVG / HTML servis par l'API : isolés par une politique de sécurité (sandbox) ; photos de réserves :
+    images uniquement, lot contrôlé en entier.
+  - SEC-05 exports CSV / XLSX : un libellé commençant par = + - @ ne devient plus une formule.
+  - SEC-06 envoi démesuré refusé avant lecture (ARCHIPEL_MAX_REQUEST_MB, 1024 Mo par défaut ; restauration exclue).
+  - SEC-07 opération en consultation seule : import, comparaison et analyse urbanisme refusés dès le début (renforcement).
+  - Application Windows : seuls les liens http, https, mailto et tel sont transmis au système ; tout autre protocole
+    (file:, ms-msdt:, search-ms:…) est bloqué (desktop/electron/links.js, contrôle tests/desktop/liens.cjs).
+- Intégrité des données :
+  - INT-01 échéancier d'honoraires : deux personnes qui l'éditent en même temps ne s'écrasent plus (409 explicite, rien
+    d'enregistré) ; la fenêtre garde la saisie en cas d'erreur et la page se met à jour.
+  - INT-02 réglages (IBAN, n° de TVA, numérotation, paramètres) : chaque changement est inscrit au journal avec l'avant /
+    après, les clés d'API jamais ; saisie non numérique refusée (422) au lieu d'une erreur 500.
+  - INT-03 restauration : la sauvegarde d'une autre agence du même serveur est refusée avant toute suppression (avant :
+    erreur 500 en cours de route) ; un échec de base pendant la restauration annule tout, avec un message explicite.
+- Dépendances : outil de construction de l'interface mis à jour sans changement majeur (cross-spawn). Restent signalées et
+  documentées : react-router (correctif en version majeure) et Electron 33 / electron-builder (mise à niveau majeure à faire
+  avec reconstruction et essai de l'installateur sur Windows).
+
 ## 1.8.0 – complément du 04/12/2026 : référentiel v6
 Sur la réponse de l'agence du 04/12/2026 (arbitrages A1 et A2 du rapport 1.8) :
 - Modèle d'arborescence v6 (l'ancien modèle v5 est conservé dans app/data/historique) : 13_Données-Projet supprimé ;

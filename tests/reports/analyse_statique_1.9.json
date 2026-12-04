@@ -1,0 +1,72 @@
+{
+ "date": "2026-12-04",
+ "outils": {
+  "bandit": "analyse du code Python (web/backend/app, ai)",
+  "pip-audit": "dépendances Python (base OSV/PyPI)",
+  "npm audit": "dépendances JavaScript"
+ },
+ "bandit_avant": {
+  "SEVERITY.HIGH": 0,
+  "SEVERITY.MEDIUM": 0,
+  "SEVERITY.LOW": 16,
+  "loc": 14886
+ },
+ "bandit_apres": {
+  "SEVERITY.HIGH": 0,
+  "SEVERITY.MEDIUM": 0,
+  "SEVERITY.LOW": 19,
+  "loc": 17684
+ },
+ "pip_audit": {
+  "paquets": 88,
+  "vulnerabilites": []
+ },
+ "npm_interface_avant": {
+  "critical": 1,
+  "high": 1,
+  "moderate": 4,
+  "low": 0,
+  "total": 6
+ },
+ "npm_interface": {
+  "critical": 0,
+  "high": 1,
+  "moderate": 4,
+  "low": 0,
+  "total": 5
+ },
+ "npm_interface_detail": {
+  "glob": {
+   "severity": "moderate",
+   "fix": "oui",
+   "direct": false
+  },
+  "minimatch": {
+   "severity": "moderate",
+   "fix": "oui",
+   "direct": false
+  },
+  "react-router": {
+   "severity": "high",
+   "fix": "majeure",
+   "direct": false
+  },
+  "react-router-dom": {
+   "severity": "moderate",
+   "fix": "majeure",
+   "direct": true
+  },
+  "workbox-build": {
+   "severity": "moderate",
+   "fix": "oui",
+   "direct": false
+  }
+ },
+ "npm_electron": {
+  "critical": 2,
+  "high": 13,
+  "moderate": 4,
+  "low": 0,
+  "total": 19
+ }
+}
