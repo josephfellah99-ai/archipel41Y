@@ -1,0 +1,97 @@
+{
+ "date": "2026-12-04T12:56",
+ "mesures": {
+  "classement_20": {
+   "clics_apres_depot": 2,
+   "duree_ms": 266,
+   "pieces": 20
+  }
+ },
+ "verifications": [
+  {
+   "name": "Import : 22 pièces, propositions annoncées avec l'onglet « À classer »",
+   "ok": true,
+   "detail": "22 document(s) importé(s) – 10 avec avertissement(s) – 21 suggestion(s) de classement à examiner (onglet « À classer »)."
+  },
+  {
+   "name": "Vue « À classer » : les 22 pièces sans dossier sont listées",
+   "ok": true,
+   "detail": "22"
+  },
+  {
+   "name": "Propositions « Probable » cochées d'office (20)",
+   "ok": true,
+   "detail": "20"
+  },
+  {
+   "name": "Proposition « À confirmer » jamais cochée d'office",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Pièce sans proposition : case inactive tant qu'aucun dossier n'est choisi",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "20 PDF classés en 3 clics au plus après le dépôt",
+   "ok": true,
+   "detail": "2 clics — 20 pièce(s) classée(s)."
+  },
+  {
+   "name": "Les 20 pièces sont dans le dossier proposé ; les 2 autres restent sans dossier",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Les pièces classées quittent la liste",
+   "ok": true,
+   "detail": "2"
+  },
+  {
+   "name": "Après choix d'un dossier, la pièce peut être cochée",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Conflit : la pièce modifiée entre-temps est nommée dans le compte rendu, l'autre est classée",
+   "ok": true,
+   "detail": "1 pièce(s) classée(s). 1 non classée(s), elles restent dans la liste : « Divers.txt » : modifiée entre-temps par une autre personne (Conflit de modification : cet élément a été modifié entre-temps par un autre utilisateur ou appareil.)."
+  },
+  {
+   "name": "Conflit : rien n'est écrasé (dossier inchangé, modification du collègue conservée)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "La pièce en échec reste dans la liste",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Import dans le dossier sélectionné : la pièce y est rangée",
+   "ok": true,
+   "detail": "1-Administration"
+  },
+  {
+   "name": "Aucune erreur JavaScript pendant le parcours",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Vue « À classer », smartphone 390px : 0 violation axe critique/sérieuse, 0 débordement, 0 erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Vue « À classer », tablette 820px : 0 violation axe critique/sérieuse, 0 débordement, 0 erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Vue « À classer », bureau 1440px : 0 violation axe critique/sérieuse, 0 débordement, 0 erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

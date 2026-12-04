@@ -338,6 +338,37 @@ def main() -> int:
     check("robustesse", "arborescence : total = classées + non classées", "égalité", f"{total} = {sum(f['count'] for f in tr['folders'])} + {tr['unfiled']}",
           total == sum(f["count"] for f in tr["folders"]) + tr["unfiled"])
 
+    # ------------------------------------------------------------------ 6 bis. 1.10 lot 1 : classement en lot
+    print("6 bis. Classement en lot (1.10)")
+    pid10 = ops["DEMO-02"]
+    lot = [(f"Avenant n{i} lot 0{i} DEMO-02 signe.pdf", f"Avenant n°{i}") for i in range(3, 8)] + \
+          [(f"OS n{i} DEMO-02 signe.pdf", f"Ordre de service n°{i}") for i in range(8, 13)]
+    r = c.post("/api/documents/upload", data={"project_id": pid10}, files=[("files", (n, pdf(t))) for n, t in lot], headers=H["resp2"])
+    ids = {d["name"]: d["id"] for d in r.json()["documents"]}
+    t = time.perf_counter()
+    ac = c.get("/api/documents/a-classer", params={"project_id": pid10}, headers=H["resp2"]).json()
+    ms = round((time.perf_counter() - t) * 1000)
+    mine = [x for x in ac["items"] if x["id"] in ids.values()]
+    check("classement en lot", "vue « À classer » : les 10 pièces déposées, cochées d'office (Probable)", "10 / 10",
+          f"{len(mine)} / {sum(x['preselection'] for x in mine)} · {ms} ms", len(mine) == 10 and all(x["preselection"] for x in mine))
+    sel = [{"id": x["id"], "folder": x["suggestion"]["folder"], "version": x["version"]} for x in mine]
+    out = c.post("/api/documents/classer", json={"items": sel}, headers=H["resp2"]).json()
+    after = {d["id"]: d.get("folder") for d in docs(pid10)}
+    check("classement en lot", "10 pièces classées en un envoi, chacune dans son dossier", "10 classées, 0 échec",
+          f"{out['classes']} classées, {out['echecs']} échec(s)", out["classes"] == 10 and all(after[i] for i in ids.values()))
+    out = c.post("/api/documents/classer", json={"items": sel[:2]}, headers=H["resp1"]).json()
+    check("classement en lot", "rejouer le même classement (versions périmées)", "2 conflits, rien d'écrasé",
+          [x["statut"] for x in out["resultats"]], [x["statut"] for x in out["resultats"]] == ["conflit", "conflit"])
+    one = [x for x in docs(ops["DEMO-01"]) if not x.get("folder")][:1] or docs(ops["DEMO-01"])[:1]
+    r = c.post("/api/documents/classer", json={"items": [{"id": one[0]["id"], "folder": "1-Administration/13_Classement", "version": one[0]["version"]}]},
+               headers=H["ext1"])
+    check("droits", "externe (lecteur) : classement en lot refusé par le serveur", "403", r.status_code, r.status_code == 403)
+    t = time.perf_counter()
+    r = c.get("/api/documents/a-classer", params={"project_id": ops["DEMO-20"]}, headers=H["direction"])
+    ms = round((time.perf_counter() - t) * 1000)
+    check("performance", f"vue « À classer » de DEMO-20 ({r.json().get('total')} pièces sans dossier)", "200 et < 1 500 ms",
+          f"{r.status_code} · {ms} ms", r.status_code == 200 and ms < 1500)
+
     # ------------------------------------------------------------------ 7. performances (médiane de 5 appels)
     print("7. Performances")
     big = ops["DEMO-20"]

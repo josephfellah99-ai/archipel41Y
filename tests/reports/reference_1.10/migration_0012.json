@@ -1,0 +1,200 @@
+{
+ "sqlite": {
+  "avant (0011)": {
+   "version": "0011",
+   "documents": {
+    "Etiquettes classeurs.pdf": "1-Administration/14_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/14_Classement/Lot 2",
+    "Rapport de visite.pdf": "1-Administration/13_Données-Projet",
+    "Relevé RDC.dwg": "1-Administration/13_Données-Projet/Relevés",
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Classement"
+   },
+   "journal": {
+    "entries": 7,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 0
+  },
+  "montée (0012)": {
+   "version": "0012",
+   "documents": {
+    "Etiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée",
+    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés",
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/13_Classement"
+   },
+   "journal": {
+    "entries": 12,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 5
+  },
+  "retour arrière (0011)": {
+   "version": "0011",
+   "documents": {
+    "Etiquettes classeurs.pdf": "1-Administration/14_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/14_Classement/Lot 2",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Relevé RDC.dwg": "1-Administration/13_Données-Projet/Relevés",
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Classement"
+   },
+   "journal": {
+    "entries": 16,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 9
+  },
+  "nouvelle montée (0012)": {
+   "version": "0012",
+   "documents": {
+    "Etiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés",
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/13_Classement"
+   },
+   "journal": {
+    "entries": 20,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 13
+  },
+  "controles": {
+   "montée : dossiers attendus": true,
+   "montée : phase renumérotée": true,
+   "montée : aucune pièce perdue": true,
+   "montée : une entrée de journal par déplacement": true,
+   "montée : journal intact": true,
+   "retour : dossiers d'origine (sauf pièce déplacée à la main)": true,
+   "retour : phase rétablie": true,
+   "retour : journal intact": true,
+   "nouvelle montée : dossiers attendus": true,
+   "nouvelle montée : journal intact": true
+  },
+  "_ok": true
+ },
+ "postgresql": {
+  "avant (0011)": {
+   "version": "0011",
+   "documents": {
+    "Etiquettes classeurs.pdf": "1-Administration/14_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/14_Classement/Lot 2",
+    "Rapport de visite.pdf": "1-Administration/13_Données-Projet",
+    "Relevé RDC.dwg": "1-Administration/13_Données-Projet/Relevés",
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Classement"
+   },
+   "journal": {
+    "entries": 7,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 0
+  },
+  "montée (0012)": {
+   "version": "0012",
+   "documents": {
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis",
+    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés",
+    "Etiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/13_Classement"
+   },
+   "journal": {
+    "entries": 12,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 5
+  },
+  "retour arrière (0011)": {
+   "version": "0011",
+   "documents": {
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Relevé RDC.dwg": "1-Administration/13_Données-Projet/Relevés",
+    "Etiquettes classeurs.pdf": "1-Administration/14_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/14_Classement/Lot 2"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Classement"
+   },
+   "journal": {
+    "entries": 16,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 9
+  },
+  "nouvelle montée (0012)": {
+   "version": "0012",
+   "documents": {
+    "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/14_Classement-bis",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés",
+    "Etiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/13_Classement"
+   },
+   "journal": {
+    "entries": 20,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 13
+  },
+  "controles": {
+   "montée : dossiers attendus": true,
+   "montée : phase renumérotée": true,
+   "montée : aucune pièce perdue": true,
+   "montée : une entrée de journal par déplacement": true,
+   "montée : journal intact": true,
+   "retour : dossiers d'origine (sauf pièce déplacée à la main)": true,
+   "retour : phase rétablie": true,
+   "retour : journal intact": true,
+   "nouvelle montée : dossiers attendus": true,
+   "nouvelle montée : journal intact": true
+  },
+  "_ok": true
+ }
+}

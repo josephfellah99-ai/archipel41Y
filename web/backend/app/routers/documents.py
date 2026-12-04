@@ -327,6 +327,84 @@ def tree(project_id: str, user: User = Depends(require("read")), db: Session = D
             "unfiled": unfiled, "total": len(docs)}
 
 
+A_CLASSER_MAX = 500  # au-delà, la liste indique le nombre restant (les pièces suivantes apparaissent après classement)
+
+
+@router.get("/a-classer")
+def a_classer(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """1.10 — pièces sans dossier d'un projet, chacune avec sa proposition de classement et le contrôle de son nom.
+
+    Conseils uniquement (rien n'est déplacé ici) ; « coché par défaut » ne vaut que pour une proposition « Probable »."""
+    from sqlalchemy import func
+
+    from ..security import check_project_access
+
+    check_project_access(db, user, project_id)
+    base = scoped_query(db, Document, user).filter(Document.project_id == project_id,
+                                                   or_(Document.folder.is_(None), Document.folder == ""))
+    total = base.count()
+    rows = base.order_by(Document.created_at.desc()).limit(A_CLASSER_MAX).all()
+    texts: dict[str, str | None] = {}
+    if rows:  # texte de la version en vigueur, limité à ce que lit la proposition de classement (1 500 caractères)
+        texts = dict(db.query(DocumentVersion.document_id, func.substr(DocumentVersion.text, 1, 1500))
+                     .join(Document, Document.id == DocumentVersion.document_id)
+                     .filter(DocumentVersion.document_id.in_([d.id for d in rows]),
+                             DocumentVersion.number == Document.current_version).all())
+    items = []
+    for d in rows:
+        adv = _advice(db, d, texts.get(d.id))
+        sug = adv["suggestion"]
+        items.append({"id": d.id, "name": d.name, "extension": d.extension, "created_at": d.created_at, "version": d.version,
+                      "suggestion": sug, "nommage": adv["nommage"],
+                      "preselection": bool(sug and sug.get("folder") and sug.get("certitude") == "Probable")})
+    return {"items": items, "total": total, "affiches": len(items)}
+
+
+# Résultats possibles d'une pièce dans un classement en lot (codes stables, testés)
+_LOT_STATUTS = {404: "introuvable", 403: "droit_refuse", 409: "conflit", 422: "invalide"}
+
+
+@router.post("/classer")
+def classer_lot(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """1.10 — classement en lot. Chaque pièce est traitée SEULE (validée ou annulée entièrement, jamais à moitié) :
+    une pièce en échec n'empêche pas les autres. Contrôle de version (409), droits sur le projet et journal scellé
+    (avant / après) sont ceux de la modification unitaire (update_obj)."""
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        raise HTTPException(422, "Aucune pièce à classer.")
+    if len(items) > A_CLASSER_MAX:
+        raise HTTPException(422, f"{len(items)} pièces envoyées : {A_CLASSER_MAX} au plus par classement.")
+    results = []
+    for it in items:
+        it = it if isinstance(it, dict) else {}
+        doc_id = str(it.get("id") or "")
+        res = {"id": doc_id, "name": None}
+        try:
+            folder = str(it.get("folder") or "").strip().strip("/")
+            if not folder:
+                raise HTTPException(422, "Aucun dossier choisi pour cette pièce.")
+            version = it.get("version")
+            if not isinstance(version, int) or isinstance(version, bool):
+                raise HTTPException(422, "Version attendue manquante : rechargez la liste.")
+            d = get_owned(db, Document, doc_id, user)
+            res["name"] = d.name
+            data = DocumentPatch.model_validate({"folder": folder, **({"name": it["name"].strip()} if (it.get("name") or "").strip() else {})}
+                                                ).model_dump(exclude_unset=True)
+            update_obj(db, d, data, user, version, request)
+            db.commit()
+            res.update(statut="classe", folder=d.folder, nom=d.name, version=d.version)
+        except HTTPException as exc:
+            db.rollback()
+            detail = exc.detail.get("message") if isinstance(exc.detail, dict) else str(exc.detail)
+            res.update(statut=_LOT_STATUTS.get(exc.status_code, "erreur"), message=detail)
+        except ValueError as exc:  # validation du nom (longueur…)
+            db.rollback()
+            res.update(statut="invalide", message=str(exc).splitlines()[-1] if str(exc) else "Valeur refusée.")
+        results.append(res)
+    ok = sum(1 for r in results if r["statut"] == "classe")
+    return {"classes": ok, "echecs": len(results) - ok, "resultats": results}
+
+
 @router.put("/annotations/{aid}")
 def update_annotation(aid: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     a = get_owned(db, DocumentAnnotation, aid, user)

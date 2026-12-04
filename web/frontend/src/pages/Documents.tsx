@@ -433,6 +433,79 @@ function FolderTree({ projectId, value, onChange }: { projectId: string; value: 
   );
 }
 
+const CERT_CHIP: Record<string, string> = { "Probable": "bg-ok/15 text-ok", "À confirmer": "bg-warn/15 text-warn" };
+const LOT_ECHEC: Record<string, string> = { conflit: "modifiée entre-temps par une autre personne", droit_refuse: "droit refusé",
+  introuvable: "introuvable", invalide: "refusée", erreur: "erreur" };
+
+/** Résumé lisible des échecs d'un classement en lot (chaque pièce nommée, avec sa raison). */
+export function lotEchecs(out: any): string {
+  return (out?.resultats || []).filter((x: any) => x.statut !== "classe")
+    .map((x: any) => `« ${x.name || x.id} » : ${LOT_ECHEC[x.statut] || x.statut}${x.message ? ` (${x.message})` : ""}`).join(" ; ");
+}
+
+/** 1.10 — pièces sans dossier du projet : proposition, certitude, nom conforme ; classement de la sélection en une fois.
+ *  Seules les propositions « Probable » sont cochées d'office ; une pièce sans dossier choisi ne peut pas être cochée. */
+function ToFile({ projectId, onDone }: { projectId: string; onDone?: () => void }) {
+  const { perms, toastError } = useApp();
+  const list = useApi<any>(`/api/documents/a-classer?project_id=${projectId}`, [projectId]);
+  const tree = useTree(projectId);
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const touched = useRef<Set<string>>(new Set());
+  const [rename, setRename] = useState(false);
+  const [report, setReport] = useState<any>(null);
+  const items: any[] = list.data?.items || [];
+  useEffect(() => {
+    if (!list.data) return;
+    setChoice((c) => Object.fromEntries(items.map((it) => [it.id, c[it.id] ?? it.suggestion?.folder ?? ""])));
+    setChecked((s) => new Set(items.filter((it) => touched.current.has(it.id) ? s.has(it.id) : it.preselection).map((it) => it.id)));
+  }, [list.data]);
+  const folderOpts = useMemo(() => (tree.data?.folders || []).map((x: any) => ({ value: x.path, label: `${"  ".repeat(depthOf(x.path))}${x.label}` })), [tree.data]);
+  const toggle = (id: string) => { touched.current.add(id); setChecked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); };
+  const selected = items.filter((it) => checked.has(it.id) && choice[it.id]);
+  const submit = async () => {
+    try {
+      const out = await api.call("POST", "/api/documents/classer", { items: selected.map((it) => ({ id: it.id, folder: choice[it.id], version: it.version,
+        ...(rename && it.nommage?.proposition ? { name: it.nommage.proposition } : {}) })) });
+      setReport(out);
+      list.reload(); tree.reload(); onDone?.();
+    } catch (e) { toastError(e); }
+  };
+  if (list.error) return <ErrorBox error={list.error} />;
+  if (!list.data) return <Spinner />;
+  return (
+    <Card pad={false} title={`${list.data.total} pièce(s) à classer`} actions={perms.write && items.length > 0 && <div className="flex flex-wrap gap-3 items-center">
+      <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={rename} onChange={(e) => setRename(e.target.checked)} /> Appliquer aussi le nom proposé</label>
+      <AsyncButton disabled={!selected.length} onClick={submit} data-testid="classer-selection">Classer la sélection ({selected.length})</AsyncButton></div>}>
+      <div className="px-5 pb-3 space-y-2">
+        {report && <div role="status" data-testid="classer-compte-rendu"><Notice tone={report.echecs ? "warn" : "ok"}>
+          <b>{report.classes} pièce(s) classée(s).</b>{report.echecs > 0 && <> {report.echecs} non classée(s), elles restent dans la liste : {lotEchecs(report)}.</>}</Notice></div>}
+        <p className="text-xs text-muted">Rien n'est déplacé sans votre accord : seules les propositions « Probable » sont cochées d'office ; une proposition « À confirmer » ou une pièce sans proposition se coche à la main, après avoir vérifié le dossier.</p>
+        {list.data.total > list.data.affiches && <Notice>{list.data.affiches} pièces affichées sur {list.data.total} ; les suivantes apparaîtront une fois celles-ci classées.</Notice>}
+      </div>
+      {!items.length ? <Empty title="Aucune pièce à classer" icon={<FolderOpen size={18} />}>Toutes les pièces de ce projet sont rangées dans un dossier.</Empty> : (
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pièces à classer (défilement horizontal)"><table className="table">
+          <thead><tr><th className="w-8" /><th>Pièce</th><th>Dossier</th><th>Certitude</th><th>Nom conforme proposé</th></tr></thead>
+          <tbody>{items.map((it) => {
+            const sug = it.suggestion;
+            return (
+              <tr key={it.id} data-testid="a-classer-ligne">
+                <td><input type="checkbox" disabled={!perms.write || !choice[it.id]} checked={checked.has(it.id) && !!choice[it.id]} onChange={() => toggle(it.id)}
+                  aria-label={`Classer « ${it.name} »`} title={choice[it.id] ? "" : "Choisissez d'abord un dossier"} /></td>
+                <td><span className="chip bg-sunken text-muted uppercase mr-2">{it.extension}</span><span className="font-medium">{it.name}</span>
+                  <div className="text-[11px] text-muted">Déposé le {dateTimeFr(it.created_at)}</div></td>
+                <td className="min-w-[260px]"><Select className="w-full" disabled={!perms.write} value={choice[it.id] || ""} placeholder="— Choisir un dossier —" options={folderOpts}
+                  aria-label={`Dossier pour « ${it.name} »`} onChange={(v) => setChoice({ ...choice, [it.id]: v })} />
+                  {choice[it.id] && <div className="text-[11px] mt-1" data-testid="chemin-dossier">{choice[it.id].split("/").join(" › ")}</div>}
+                  {sug && <div className="text-[11px] text-muted mt-0.5">{choice[it.id] !== sug.folder ? <>Proposition : {sug.folder.split("/").join(" › ")} · </> : null}{sug.reason} · {sug.source}</div>}</td>
+                <td>{sug ? <span className={`chip ${CERT_CHIP[sug.certitude] || "bg-sunken"}`}>{sug.certitude}</span> : <span className="text-xs text-muted">Aucune proposition</span>}</td>
+                <td className="text-xs">{it.nommage && !it.nommage.conforme ? <code title={it.nommage.issues.join(" ")}>{it.nommage.proposition}</code> : <span className="text-muted">Nom conforme</span>}</td>
+              </tr>);
+          })}</tbody></table></div>)}
+    </Card>
+  );
+}
+
 export function DocumentsTable({ projectId, folder = "" }: { projectId?: string | null; folder?: string }) {
   const { perms, toast, toastError } = useApp();
   const [params] = useSearchParams();
@@ -462,10 +535,16 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
       const r = await api.upload("/api/documents/upload", fd);
       const warn = r.extraction.filter((x: any) => x.warnings.length);
       const sug = r.extraction.filter((x: any) => x.suggestion).length;
-      toast(`${r.documents.length} document(s) importé(s)${warn.length ? ` – ${warn.length} avec avertissement(s)` : ""}${sug ? ` – ${sug} suggestion(s) de classement à examiner (onglet Classement)` : ""}.`);
+      const inFolder = !!(folder && folder !== "__none__" && projectId);
+      toast(`${r.documents.length} document(s) importé(s)${warn.length ? ` – ${warn.length} avec avertissement(s)` : ""}${!inFolder && sug ? ` – ${sug} suggestion(s) de classement à examiner (onglet « À classer »)` : ""}.`);
       reload();
-      if (folder && folder !== "__none__" && projectId) {   // import dans le dossier sélectionné : classement explicite
-        for (const d of r.documents) await api.call("PUT", `/api/documents/${d.id}`, { folder, version: d.version }).catch(() => {});
+      if (inFolder) {   // import dans le dossier sélectionné : classement explicite
+        // 1.10 : un échec de classement n'est plus ignoré (auparavant silencieux) : les pièces concernées sont nommées
+        // et restent dans « À classer »
+        try {
+          const out = await api.call("POST", "/api/documents/classer", { items: r.documents.map((d: any) => ({ id: d.id, folder, version: d.version })) });
+          if (out.echecs) toast(`${out.echecs} pièce(s) importée(s) mais non rangée(s) dans ce dossier, à retrouver dans « À classer » : ${lotEchecs(out)}.`, "error");
+        } catch (e) { toastError(e); }
         reload();
       }
     } catch (e) { toastError(e); } finally { setBusy(false); }
@@ -531,19 +610,22 @@ function SemanticSearch() {
 }
 
 export default function Documents() {
-  const { projectId, projects } = useApp();
+  const { projectId, projects, perms } = useApp();
   const [scope, setScope] = useState<"projet" | "tous">(projectId ? "projet" : "tous");
   const [folder, setFolder] = useState("");
   useEffect(() => { setScope(projectId ? "projet" : "tous"); setFolder(""); }, [projectId]);
   const p = projects.find((x) => x.id === projectId);
   const inProject = scope === "projet" && !!projectId;
   const [view, setView] = useState("bibliotheque");
+  const filing = inProject && perms.write;
+  useEffect(() => { if (!filing && view === "a_classer") setView("bibliotheque"); }, [filing, view]);
   return (
     <div>
       <PageHeader title="Bibliothèque" icon={<Files size={22} />} subtitle="Classement, versions, aperçus et recherche dans les documents."
         actions={projectId && <Select className="w-64" aria-label="Périmètre des documents" value={scope} onChange={(v) => setScope(v as any)} options={[{ value: "projet", label: `Projet ${p?.code || ""}` }, { value: "tous", label: "Toute l'agence" }]} />} />
-      <Tabs value={view} onChange={setView} tabs={[{ id: "bibliotheque", label: "Documents" }, { id: "corbeille", label: "Corbeille" }]} />
-      {view === "corbeille" ? <Trash projectId={inProject ? projectId : null} /> : <div className="space-y-6">
+      <Tabs value={view} onChange={setView} tabs={[{ id: "bibliotheque", label: "Documents" }, ...(filing ? [{ id: "a_classer", label: "À classer" }] : []),
+        { id: "corbeille", label: "Corbeille" }]} />
+      {view === "corbeille" ? <Trash projectId={inProject ? projectId : null} /> : view === "a_classer" && filing ? <ToFile projectId={projectId!} /> : <div className="space-y-6">
         {inProject ? <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">
           <FolderTree projectId={projectId!} value={folder} onChange={setFolder} />
           <DocumentsTable projectId={projectId} folder={folder} /></div>

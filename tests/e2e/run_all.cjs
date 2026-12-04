@@ -14,6 +14,7 @@ const SUITES = [
   ["flux.cjs", "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)"],
   ["erp.cjs", "ERP d'agence : phases, intervenants, honoraires et facturation, temps, économie, commercial"],
   ["ergonomie.cjs", "ergonomie et accessibilité : 31 routes × 3 largeurs, axe-core WCAG 2.1 AA, clavier"],
+  ["lot110.cjs", "1.10 : classement en lot, courriels et pièces jointes, démarrage guidé"],
 ];
 const extra = process.argv.slice(2);
 const out = [];
