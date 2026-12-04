@@ -82,7 +82,7 @@ def check(url: str) -> dict:
                                 folder="1-Administration/14_Classement"))
             db.commit()
         avant = state("avant (0011)")
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0012")
         up = state("montée (0012)")
         # après migration, une pièce est déplacée à la main : le retour arrière ne doit pas l'écraser
         with Session(eng, autoflush=False) as db:
@@ -91,7 +91,7 @@ def check(url: str) -> dict:
             db.commit()
         command.downgrade(cfg, "0011")
         down = state("retour arrière (0011)")
-        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "0012")
         up2 = state("nouvelle montée (0012)")
     finally:
         eng.dispose()

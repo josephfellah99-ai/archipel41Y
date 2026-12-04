@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 1.9.0 – complément du 04/12/2026 : référentiel v7
+Sur la réponse de l'agence du 04/12/2026 (arbitrages A6 et A7 du rapport 1.9) :
+- Modèle d'arborescence v7 (le modèle v6 est conservé dans app/data/historique) : 15_Communication renuméroté
+  14_Communication, pour une numérotation continue de 1-Administration (10 à 14). Les autres numéros sont inchangés (la
+  numérotation par dizaines des sujets spécifiques de 2-Conception est voulue).
+- Existant-Relevé : tout relevé de l'état existant, qu'il vienne d'une visite de l'agence ou d'un document reçu (maître
+  d'ouvrage, ancien architecte, gestionnaire, diagnostiqueur…). La pièce est jointe telle quelle (original conservé), avec
+  sa date et sa provenance dans la description.
+- Règles de classement : visites de chantier → 5-Réalisation/09_CR, désormais « probable » (et non plus « à confirmer ») ;
+  plans, documents et dossiers de l'existant reçus → Existant-Relevé ; diagnostics → Contexte-Existant (confirmé) ; relevés
+  du géomètre inchangés. Le classement des photos n'est pas modifié.
+- Migration 0013 (données seulement, aucune colonne modifiée, réversible) : pièces et dossiers de phase de 15_Communication
+  passés en 14_Communication, chaque déplacement inscrit au journal scellé ; le retour arrière s'appuie sur ce journal et
+  respecte une pièce déplacée à la main entre-temps. Contrôle : tests/scenarios/migration_0013.py (SQLite et PostgreSQL).
+
 ## 1.9.0 – 04/12/2026 : audit global, sécurisation et fiabilisation
 Corrections ciblées, sans refonte ni changement de la structure de la base (aucune migration). Chaque correction est
 démontrée par un test qui échoue sur le code 1.8 et réussit sur le code 1.9. Rapport : docs/RAPPORT_AUDIT_ARCHIPEL41_1.9.pdf.
@@ -41,7 +56,8 @@ Sur la réponse de l'agence du 04/12/2026 (arbitrages A1 et A2 du rapport 1.8) :
   passés en 13_Classement, ceux de 13_Données-Projet déplacés en 01_Données d'entrée. Chaque déplacement est inscrit au journal
   d'activité scellé (avant / après) sans modifier les entrées existantes ; le retour arrière s'appuie sur ce journal et
   respecte une pièce déplacée à la main entre-temps. Contrôle : tests/scenarios/migration_0012.py (SQLite et PostgreSQL).
-- En attente de l'agence : renumérotation éventuelle de 15_Communication en 14.
+- En attente de l'agence : renumérotation éventuelle de 15_Communication en 14 (tranché le 04/12/2026 : voir le complément
+  1.9.0, référentiel v7).
 
 ## 1.8.0 – 02/12/2026
 Audit global sur une agence simulée (20 opérations fictives, 20 comptes, invités) : corrections ciblées, aucune donnée supprimée,

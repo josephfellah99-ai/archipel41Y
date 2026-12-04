@@ -126,10 +126,10 @@
     "Programme.pdf": "2-Conception/01_Données d'entrée/Programme",
     "Sans dossier.pdf": null,
     "Faux ami.pdf": "1-Administration/14_Classement-bis",
+    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés",
     "Etiquettes classeurs.pdf": "1-Administration/13_Classement",
-    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée",
     "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2",
-    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés"
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée"
    },
    "phases": {
     "Phase classement": "1-Administration/13_Classement"
@@ -148,9 +148,9 @@
     "Sans dossier.pdf": null,
     "Faux ami.pdf": "1-Administration/14_Classement-bis",
     "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Relevé RDC.dwg": "1-Administration/13_Données-Projet/Relevés",
     "Etiquettes classeurs.pdf": "1-Administration/14_Classement",
-    "Dos de classeur lot 2.pdf": "1-Administration/14_Classement/Lot 2",
-    "Relevé RDC.dwg": "1-Administration/13_Données-Projet/Relevés"
+    "Dos de classeur lot 2.pdf": "1-Administration/14_Classement/Lot 2"
    },
    "phases": {
     "Phase classement": "1-Administration/14_Classement"
@@ -169,9 +169,9 @@
     "Sans dossier.pdf": null,
     "Faux ami.pdf": "1-Administration/14_Classement-bis",
     "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés",
     "Etiquettes classeurs.pdf": "1-Administration/13_Classement",
-    "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2",
-    "Relevé RDC.dwg": "2-Conception/01_Données d'entrée/Relevés"
+    "Dos de classeur lot 2.pdf": "1-Administration/13_Classement/Lot 2"
    },
    "phases": {
     "Phase classement": "1-Administration/13_Classement"

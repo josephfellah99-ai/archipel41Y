@@ -42,7 +42,7 @@ def _norm(s: str) -> str:
 # L'ordre compte : les règles les plus spécifiques d'abord.
 RULES: list[tuple[str, str, str, str]] = [
     # réponse de l'agence (02/12/2026) : le classement regroupe les classeurs papier. « classeur » seul est exclu (classeur Excel).
-    # Réponse du 04/12/2026 : 13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement.
+    # Réponse du 04/12/2026 : 13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, 15_Communication renuméroté 14.
     (r"\betiquettes? (de |du |des |pour )?classeurs?\b|\bdos de classeurs?\b|\bintercalaires?\b", "1-Administration/13_Classement",
      "Réponses de l'agence (02/12 et 04/12/2026) : 13_Classement regroupe les classeurs (étiquettes et autres)", "Probable"),
     (r"\bordre de service\b|\bos\s?n|\bos\b.*sign|\bexe1 ?t\b", "5-Réalisation/05_Organisation chantier/64_OS", "R49 — original de l'OS signé dans 64_OS", "Probable"),
@@ -61,12 +61,12 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"\bvisa\b", "5-Réalisation/08_Visa/91_Visa Archi", "Dossier 08_Visa (visa de conformité architecturale)", "À confirmer"),
     (r"\bsynthese\b|note de calcul", "5-Réalisation/07_Synthese", "Note « Classer ici » de 07_Synthese", "À confirmer"),
     (r"echantillon|prototype|cellule temoin|pv d essai", "5-Réalisation/06_EXE entreprises/71_Lots/Temoins Echantillons", "Note « Classer ici » de Temoins Echantillons", "Probable"),
-    # réponse de l'agence (04/12/2026) : les rapports de visite vont dans Données d'entrée / Existant-Relevé.
-    # Une visite « de chantier » relève du suivi de travaux : proposée dans les CR, à confirmer (non tranché par l'agence).
-    (r"(?s)^(?!.*\bchantier\b).*?(\b(rapports?|comptes? rendus?) de visite\b|\bvisite (de |du )?site\b)",
+    # réponses de l'agence (04/12/2026) : les rapports de visite de l'existant vont dans Données d'entrée / Existant-Relevé ;
+    # une visite « de chantier » relève du suivi de travaux : comptes rendus de chantier (09_CR), confirmé (arbitrage A7).
+    (r"(?s)^(?!.*\bchantier\b).*?(\b(rapports?|comptes? rendus?) de visite\b|\bvisite (de |du )?site\b|\bvisite (de l.|des? )?existants?\b)",
      "2-Conception/01_Données d'entrée/Existant-Relevé", "Réponse de l'agence (04/12/2026) : rapports de visite dans Existant-Relevé", "Probable"),
-    (r"\b(rapports?|comptes? rendus?) de visite\b", "5-Réalisation/09_CR",
-     "Visite de chantier : la réponse de l'agence (04/12/2026) vise les visites de l'existant ; classement à confirmer", "À confirmer"),
+    (r"\b(rapports?|comptes? rendus?) de visite\b|\bvisites? (de |du )?chantier\b", "5-Réalisation/09_CR",
+     "Réponse de l'agence (04/12/2026, arbitrage A7) : visites de chantier dans les comptes rendus de chantier", "Probable"),
     (r"compte rendu de (reunion de )?chantier|\bcrc\b", "5-Réalisation/09_CR", "Note « Classer ici » de 09_CR", "Probable"),
     (r"\bodj\b|ordre du jour|\bcrr\b|\bcr\b|compte rendu", "1-Administration/12_Comptes-rendus", "R19 — CR des réunions d'études dans 12_Comptes-rendus", "À confirmer"),
     (r"\bdroc\b|ouverture de chantier", "5-Réalisation/05_Organisation chantier/63_DROC", "Dossier 63_DROC", "Probable"),
@@ -88,10 +88,13 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"geotechni|etude de sol|\bg2\b|pollution|sondage", "2-Conception/01_Données d'entrée/Contexte-Existant/Géotechnique", "Note « Rapports - sol » de Contexte-Existant", "Probable"),
     (r"geometre|releve topo|topographi|bornage", "2-Conception/01_Données d'entrée/Contexte-Existant/Géometre", "Note « Relevés » de Contexte-Existant", "Probable"),
     (r"cadastr|parcellaire", "2-Conception/01_Données d'entrée/Contexte-Existant/Plan parcellaire", "Dossier Plan parcellaire", "Probable"),
-    # réponse de l'agence (04/12/2026) : relevés et plans de l'existant dans Existant-Relevé (le géomètre reste dans Géometre, règle ci-dessus)
-    (r"\breleves?\b(?! topo| d.identite| bancaire| de compte)|\betat des lieux\b|\betat existant\b|\bplans? (de l.|des )?existants?\b",
-     "2-Conception/01_Données d'entrée/Existant-Relevé", "Réponse de l'agence (04/12/2026) : relevés et plans de l'existant dans Existant-Relevé", "Probable"),
-    (r"amiante|diagnostic", "2-Conception/01_Données d'entrée/Contexte-Existant", "Note « Rapports » de Contexte-Existant", "À confirmer"),
+    # réponses de l'agence (04/12/2026) : relevés et plans de l'existant dans Existant-Relevé — un relevé peut venir d'une visite
+    # de l'agence ou d'un document reçu (arbitrage A7) ; le géomètre reste dans Géometre (règle ci-dessus)
+    (r"\breleves?\b(?! topo| d.identite| bancaire| de compte)|\betat des lieux\b|\betat existant\b"
+     r"|\b(plans?|documents?|dossiers?) (de l.|des? |du )?(batiments? |ouvrages? )?existants?\b",
+     "2-Conception/01_Données d'entrée/Existant-Relevé", "Réponses de l'agence (04/12/2026) : relevés et documents de l'existant dans Existant-Relevé", "Probable"),
+    (r"amiante|diagnostic", "2-Conception/01_Données d'entrée/Contexte-Existant",
+     "Note « Rapports » de Contexte-Existant, confirmée par l'agence (04/12/2026, arbitrage A7)", "Probable"),
     (r"\bprogramme\b", "2-Conception/01_Données d'entrée/Programme", "Dossier Programme", "Probable"),
     (r"check ?list|liste (de controle|d exigences)|grille d analyse", "2-Conception/01_Données d'entrée/Check-list", "Dossier Check-list", "Probable"),
     (r"tableau des surfaces|\bsurfaces\b", "2-Conception/02_Etudes/03_Sujets specifiques/10_Surfaces", "Note « Classer ici » de 10_Surfaces", "Probable"),
@@ -107,7 +110,8 @@ RULES: list[tuple[str, str, str, str]] = [
     (r"annuaire", "", "Liste Démarrage — l'annuaire est à la racine du dossier projet", "Probable"),
     (r"\blrar\b|recommande avec|accuse de reception", "1-Administration/11_Correspondances/Courrier", "Réponse de l'agence (02/12/2026) : copie des courriers LRAR dans Courrier", "Probable"),
     (r"courrier|\blettre\b|correspondance", "1-Administration/11_Correspondances", "R45 — correspondance par interlocuteur", "À confirmer"),
-    (r"publication|communique|presse", "1-Administration/15_Communication", "Note « Classer ici » de 15_Communication", "À confirmer"),
+    # réponse de l'agence (04/12/2026, arbitrage A6) : 15_Communication renuméroté 14_Communication (numérotation continue)
+    (r"publication|communique|presse", "1-Administration/14_Communication", "Note « Classer ici » de 14_Communication", "À confirmer"),
 ]
 # PRO : à l'agence, cette phase s'appelle PCG (Plans de Conception Générale) ; 06_PRO n'est plus utilisé.
 PHASES = {"esq": "02_ESQ", "aps": "03_APS", "apd": "04_APD", "pcg": "05_PCG", "pro": "05_PCG", "dce": "07_DCE", "diag": "01_DIAG"}

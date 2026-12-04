@@ -206,25 +206,33 @@ def test_naming_rules_unit():
     assert suggest_folder("Guide pedagogique CCTC.pdf")["folder"] == "4-Economie - Appel Offres/02_CCAG-CCAP"
 
 
-def test_template_v6_keeps_every_v4_folder():
-    """La v6 garde tous les dossiers de la v4. Par rapport à la v5, seuls changent (réponse de l'agence du 04/12/2026) :
-    13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, Existant-Relevé ajouté (migration 0012 pour les pièces)."""
+def test_template_v7_keeps_every_v4_folder():
+    """La v7 garde tous les dossiers de la v4 (renumérotations mises à part). Par rapport à la v5 (réponses du 04/12/2026) :
+    13_Données-Projet supprimé, 14_Classement renuméroté 13, 15_Communication renuméroté 14, Existant-Relevé ajouté
+    (migrations 0012 et 0013 pour les pièces) ; par rapport à la v6, seul 15_Communication change de numéro."""
     import json
     from app.services.referentiel import DATA, folder_paths, template
     hist = DATA.parent / "historique"
     v4 = json.loads((hist / "arborescence_a41_v4.json").read_text(encoding="utf-8"))
     v5 = json.loads((hist / "arborescence_a41_v5.json").read_text(encoding="utf-8"))
+    v6 = json.loads((hist / "arborescence_a41_v6.json").read_text(encoding="utf-8"))
     paths = folder_paths()
-    assert {d["path"] for d in v4["dossiers"]} <= paths
-    assert {d["path"] for d in v5["dossiers"]} - paths == {"1-Administration/13_Données-Projet", "1-Administration/14_Classement"}
-    assert paths - {d["path"] for d in v5["dossiers"]} == {"1-Administration/13_Classement", "2-Conception/01_Données d'entrée/Existant-Relevé"}
+    assert {d["path"] for d in v4["dossiers"]} - paths == {"1-Administration/15_Communication"}
+    assert {d["path"] for d in v5["dossiers"]} - paths == {"1-Administration/13_Données-Projet", "1-Administration/14_Classement",
+                                                         "1-Administration/15_Communication"}
+    assert paths - {d["path"] for d in v5["dossiers"]} == {"1-Administration/13_Classement", "1-Administration/14_Communication",
+                                                         "2-Conception/01_Données d'entrée/Existant-Relevé"}
+    assert {d["path"] for d in v6["dossiers"]} ^ paths == {"1-Administration/15_Communication", "1-Administration/14_Communication"}
     order = [d["path"] for d in template()["dossiers"]]
     assert order.index("1-Administration/12_Comptes-rendus") < order.index("1-Administration/13_Classement") \
-        < order.index("1-Administration/15_Communication")
+        < order.index("1-Administration/14_Communication")
+    # numérotation continue dans 1-Administration (arbitrage A6) : 10, 11, 12, 13, 14
+    adm = [p.split("/")[1] for p in order if p.count("/") == 1 and p.startswith("1-Administration/")]
+    assert [int(x.split("_")[0]) for x in adm] == [10, 11, 12, 13, 14]
     assert order.index("2-Conception/01_Données d'entrée/Contexte-Existant/Plan parcellaire") \
         < order.index("2-Conception/01_Données d'entrée/Existant-Relevé")
     t = template()
-    assert t["version"].startswith("modèles v6") and t["conventions"]["date"] == "AAMMJJ"
+    assert t["version"].startswith("modèles v7") and t["conventions"]["date"] == "AAMMJJ"
     assert {s["sigle"] for s in t["sigles"]} >= {"MAT", "SHE", "VBI", "PCG", "CCTC"}
     assert all("AAAA" not in (d.get("gabarit_sous_dossier") or "") for d in t["dossiers"])
 
@@ -273,8 +281,10 @@ def test_classement_classeurs_13():
     paths = {x["path"] for x in tpl["dossiers"]}
     assert "1-Administration/13_Données-Projet" not in paths and "1-Administration/14_Classement" not in paths
     assert not any(a["objet"] == "1-Administration/13_Données-Projet" for a in tpl["a_mettre_a_jour"])
-    # la numérotation 15 → 14 n'est pas décidée : elle reste signalée, rien n'est renommé
-    assert any(a["objet"] == "1-Administration/15_Communication" for a in tpl["a_mettre_a_jour"])
+    # arbitrage A6 (04/12/2026) : 15_Communication renuméroté 14 ; la question n'est plus en attente
+    assert "1-Administration/14_Communication" in paths and "1-Administration/15_Communication" not in paths
+    assert not any("Communication" in a["objet"] for a in tpl["a_mettre_a_jour"])
+    assert suggest_folder("Communiqué de presse.pdf", extension="pdf")["folder"] == "1-Administration/14_Communication"
 
 
 def test_referentiel_v6_notices_visites_releves():
@@ -290,11 +300,18 @@ def test_referentiel_v6_notices_visites_releves():
     for n in ("Rapport de visite 241203.pdf", "Compte rendu de visite du site.docx", "Relevé des existants RDC.dwg",
               "Plan de l'existant R+1.pdf", "Etat des lieux avant travaux.pdf"):
         assert f(n)["folder"] == ER, n
-    # visite de chantier : suivi de travaux, non tranché par l'agence → CR, à confirmer
-    v = f("Rapport de visite de chantier n4.pdf", project_status="chantier")
-    assert v["folder"] == "5-Réalisation/09_CR" and v["certitude"] == "À confirmer"
+    # visite de chantier : comptes rendus de chantier, confirmé par l'agence (arbitrage A7)
+    for n in ("Rapport de visite de chantier n4.pdf", "Visite de chantier 241204.pdf"):
+        v = f(n, project_status="chantier")
+        assert v["folder"] == "5-Réalisation/09_CR" and v["certitude"] == "Probable", n
+    # un relevé peut venir d'une visite de l'agence ou d'un document reçu (arbitrage A7)
+    for n in ("Plans existants reçus du MO.pdf", "Documents de l'existant ancien architecte.pdf", "Visite de l'existant 241204.pdf"):
+        assert f(n)["folder"] == ER and f(n)["certitude"] == "Probable", n
     assert f("Relevé topographique géomètre.pdf")["folder"].endswith("Contexte-Existant/Géometre")
-    assert f("Diagnostic amiante.pdf")["folder"] == "2-Conception/01_Données d'entrée/Contexte-Existant"
+    d = f("Diagnostic amiante.pdf")
+    assert d["folder"] == "2-Conception/01_Données d'entrée/Contexte-Existant" and d["certitude"] == "Probable"
+    # photos : routage inchangé (non visé par la réponse de l'agence)
+    assert f("Photos existant façade.jpg")["folder"].endswith("Contexte-Existant/Photos")
     assert f("Relevé bancaire.pdf").get("folder") != ER
     # un CR de réunion d'études reste dans 12_Comptes-rendus
     assert f("Compte rendu réunion 12.pdf")["folder"] == "1-Administration/12_Comptes-rendus"

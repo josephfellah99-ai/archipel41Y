@@ -170,6 +170,7 @@ def build() -> Doc:
     crawl = _load("demo_crawl.json") or {}
     scen = _load("scenarios_agence.json") or {}
     mig11, mig12 = _load("migration_0011.json") or {}, _load("migration_0012.json") or {}
+    mig13 = _load("migration_0013.json") or {}
     liens = _load("desktop_liens.json") or {}
     stat = _load("analyse_statique_1.9.json") or {}
     cv = crawl.get("verifications") or []
@@ -181,13 +182,14 @@ def build() -> Doc:
         ["Suites navigateur (Chromium)", f"{e2e_ok}/{e2e_tot} vérifications, {len(e2e)} suites" if e2e else "Non exécuté"],
         ["Inspection des écrans de la démonstration", f"{cv_ok}/{len(cv)} vérifications" if cv else "Non exécuté"],
         ["Scénarios d'agence (base de démonstration)", f"{scen.get('reussis', 0)}/{scen.get('scenarios', 0)} réussis" if scen else "Non exécuté"],
-        ["Migrations 0011 et 0012 (montée, retour, montée)",
-         ", ".join(f"{m} {k}" for m, x in (("0011", mig11), ("0012", mig12)) for k, v in x.items() if v.get("_ok")) or "Non exécuté"],
+        ["Migrations 0011, 0012 et 0013 (montée, retour, montée)",
+         ", ".join(f"{m} {k}" for m, x in (("0011", mig11), ("0012", mig12), ("0013", mig13)) for k, v in x.items() if v.get("_ok"))
+         or "Non exécuté"],
         ["Application Windows : règle des liens", f"{liens['ok']}/{liens['total']} vérifications" if liens else "Non exécuté"],
     ]
     echecs = (sq and sq["echecs"]) or (pg and pg["echecs"]) or (e2e and e2e_ok != e2e_tot) or (cv and cv_ok != len(cv)) \
         or (scen and scen.get("echecs")) or (liens and liens["ok"] != liens["total"]) \
-        or any(not v.get("_ok") for x in (mig11, mig12) for v in x.values())
+        or any(not v.get("_ok") for x in (mig11, mig12, mig13) for v in x.values())
     verifs = [(c, *_verif(c[3])) for c in CORRECTIONS]
 
     d.part("Synthèse")
@@ -195,8 +197,9 @@ def build() -> Doc:
         f"{len(CORRECTIONS)} corrections ont été apportées, chacune vérifiée par un test exécuté ; les tests ajoutés pour l'audit "
         "(tests/backend/test_audit19.py, tests/desktop/liens.cjs, suite navigateur erp.cjs) échouent sur le code 1.8 et "
         f"réussissent sur le code 1.9. {len(RESTANTS)} risques résiduels sont documentés, dont la mise à niveau d'Electron.",
-        "Les corrections sont ciblées : aucune refonte, aucun changement d'apparence, aucune structure de base modifiée (pas de "
-        "migration), aucune donnée supprimée ni fonctionnalité retirée.")
+        "Les corrections sont ciblées : aucune refonte, aucun changement d'apparence, aucune structure de base modifiée, "
+        "aucune donnée supprimée ni fonctionnalité retirée. Complément du 04/12/2026 : sur vos réponses aux arbitrages A6 et A7, "
+        "référentiel v7 et migration 0013 (déplacement tracé et réversible de pièces, aucune colonne modifiée).")
     d.table(["Tableau de suivi", "Résultat"], [
         ["Problèmes relevés", f"{len(CONSTATS)} (élevée : {sum(1 for c in CONSTATS if c[1] == 'Élevée')}, moyenne : "
                               f"{sum(1 for c in CONSTATS if c[1] == 'Moyenne')}, faible : {sum(1 for c in CONSTATS if c[1] == 'Faible')})"],
@@ -263,11 +266,19 @@ def build() -> Doc:
             "En hébergement exposé à internet : placer le serveur derrière un frontal (nginx, Caddy) qui limite aussi la taille des "
             "envois sans taille annoncée (R4) et le débit des requêtes.",
             "Conserver la pratique de cette version : chaque correction accompagnée d'un test qui échoue avant et réussit après.")
-    d.h3("Questions en attente (référentiel)")
-    d.table(["N°", "Question"], [
-        ["A6", "Le dossier 15_Communication doit-il être renuméroté 14 (pour suivre 13_Classement) ?"],
-        ["A7", "Visites de chantier : à ranger dans les comptes rendus de chantier (5-Réalisation/09_CR) ? Et partage entre "
-               "« Contexte-Existant » (diagnostics, relevés du géomètre) et « Existant-Relevé » (relevés de l'agence, visites) ?"]], [8, 92])
+    d.h3("Décisions reçues (référentiel v7)")
+    d.table(["N°", "Question", "Réponse de l'agence (04/12/2026) et mise en œuvre"], [
+        ["A6", "Le dossier 15_Communication doit-il être renuméroté 14 (pour suivre 13_Classement) ?",
+         "Oui, ordre logique suivant l'arborescence de l'agence : 1-Administration/14_Communication (numérotation 10 à 14). "
+         "Modèle v7 (v6 conservé dans l'historique) ; pièces déplacées par la migration 0013, chaque déplacement journalisé."],
+        ["A7", "Visites de chantier dans 5-Réalisation/09_CR ? Partage entre « Contexte-Existant » et « Existant-Relevé » ?",
+         "Oui. Existant-Relevé reçoit tout relevé de l'état existant, visite de l'agence ou document reçu, joint tel quel "
+         "(original conservé, date et provenance en description). Visites de chantier proposées en 09_CR (« probable ») ; "
+         "diagnostics et relevés du géomètre en Contexte-Existant. Classement des photos inchangé (non abordé)."]], [6, 34, 60])
+    if mig13:
+        d.h3("Migration 0013")
+        d.table(["Base", "Contrôle", "Résultat"], [[k, c, '<span class="badge ok">réussi</span>' if ok else '<span class="badge ko">échoué</span>']
+                                                   for k, v in mig13.items() for c, ok in v.get("controles", {}).items()], [15, 65, 20])
 
     # ------------------------------------------------------------ E
     d.part("E. Git")
@@ -276,7 +287,12 @@ def build() -> Doc:
         "« Audit 1.9 » regroupe code, tests, rapports d'exécution et documentation ; il est poussé sur la branche de travail. "
         "<b>Aucune fusion dans la branche principale</b> : elle reste soumise à votre accord.")
     d.h3("Mise à jour et retour arrière")
-    d.steps("Arrêter le service, mettre à jour le code, redémarrer : aucune migration de base dans cette version.",
+    d.steps("Arrêter le service, mettre à jour le code, redémarrer. Les corrections de l'audit ne demandent aucune migration ; "
+            "le complément référentiel v7 ajoute la migration 0013, exécutée au démarrage après la sauvegarde automatique de la base.",
+            "Vérifier : Administration › Journal et intégrité (les déplacements de la migration 0013 y figurent, auteur « Mise à "
+            "jour du référentiel (v7) »).",
             "Réglage facultatif : ARCHIPEL_MAX_REQUEST_MB (taille maximale d'un envoi, 1024 Mo par défaut).",
-            "Retour arrière : revenir au code 1.8.0 (commit précédent) ; la base n'a pas à être modifiée.")
+            "Retour arrière : arrêter le serveur ; ramener la base en 0012 (les pièces reprennent 15_Communication d'après le "
+            "journal, sauf celles déplacées à la main depuis ; chaque retour est journalisé) ; revenir au code 1.8.0. Les "
+            "corrections 1.9 elles-mêmes ne demandent aucune modification de la base.")
     return d

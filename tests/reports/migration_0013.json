@@ -1,0 +1,192 @@
+{
+ "sqlite": {
+  "avant (0012)": {
+   "version": "0012",
+   "documents": {
+    "Dossier de publication.pdf": "1-Administration/15_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/15_Communication/Presse",
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/15_Communication"
+   },
+   "journal": {
+    "entries": 6,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 0
+  },
+  "montée (0013)": {
+   "version": "0013",
+   "documents": {
+    "Dossier de publication.pdf": "1-Administration/14_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/14_Communication/Presse",
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Communication"
+   },
+   "journal": {
+    "entries": 9,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 3
+  },
+  "retour arrière (0012)": {
+   "version": "0012",
+   "documents": {
+    "Dossier de publication.pdf": "1-Administration/15_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/15_Communication/Presse",
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/15_Communication"
+   },
+   "journal": {
+    "entries": 12,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 6
+  },
+  "nouvelle montée (0013)": {
+   "version": "0013",
+   "documents": {
+    "Dossier de publication.pdf": "1-Administration/14_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/14_Communication/Presse",
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Communication"
+   },
+   "journal": {
+    "entries": 15,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 9
+  },
+  "controles": {
+   "montée : dossiers attendus": true,
+   "montée : phase renumérotée": true,
+   "montée : aucune pièce perdue": true,
+   "montée : une entrée de journal par déplacement": true,
+   "montée : journal intact": true,
+   "retour : dossiers d'origine": true,
+   "retour : phase rétablie": true,
+   "retour : journal intact": true,
+   "nouvelle montée : dossiers attendus": true,
+   "nouvelle montée : journal intact": true
+  },
+  "_ok": true
+ },
+ "postgresql": {
+  "avant (0012)": {
+   "version": "0012",
+   "documents": {
+    "Dossier de publication.pdf": "1-Administration/15_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/15_Communication/Presse",
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/15_Communication"
+   },
+   "journal": {
+    "entries": 6,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 0
+  },
+  "montée (0013)": {
+   "version": "0013",
+   "documents": {
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis",
+    "Dossier de publication.pdf": "1-Administration/14_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/14_Communication/Presse"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Communication"
+   },
+   "journal": {
+    "entries": 9,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 3
+  },
+  "retour arrière (0012)": {
+   "version": "0012",
+   "documents": {
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis",
+    "Dossier de publication.pdf": "1-Administration/15_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/15_Communication/Presse"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/15_Communication"
+   },
+   "journal": {
+    "entries": 12,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 6
+  },
+  "nouvelle montée (0013)": {
+   "version": "0013",
+   "documents": {
+    "Étiquettes classeurs.pdf": "1-Administration/13_Classement",
+    "Rapport de visite.pdf": "2-Conception/01_Données d'entrée/Existant-Relevé",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "1-Administration/15_Communication-bis",
+    "Dossier de publication.pdf": "1-Administration/14_Communication",
+    "Communiqué de presse 241204.pdf": "1-Administration/14_Communication/Presse"
+   },
+   "phases": {
+    "Phase classement": "1-Administration/14_Communication"
+   },
+   "journal": {
+    "entries": 15,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 9
+  },
+  "controles": {
+   "montée : dossiers attendus": true,
+   "montée : phase renumérotée": true,
+   "montée : aucune pièce perdue": true,
+   "montée : une entrée de journal par déplacement": true,
+   "montée : journal intact": true,
+   "retour : dossiers d'origine": true,
+   "retour : phase rétablie": true,
+   "retour : journal intact": true,
+   "nouvelle montée : dossiers attendus": true,
+   "nouvelle montée : journal intact": true
+  },
+  "_ok": true
+ }
+}

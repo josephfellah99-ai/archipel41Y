@@ -1,7 +1,7 @@
 {
  "nom": "Arborescence projet ARCHIPEL 41",
- "version": "modèles v6 (04/12/2026)",
- "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires). v6 : réponse du 04/12/2026 (13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, notices en Pièces écrites, sous-dossier Existant-Relevé).",
+ "version": "modèles v7 (04/12/2026)",
+ "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires). v6 : réponse du 04/12/2026 (13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, notices en Pièces écrites, sous-dossier Existant-Relevé). v7 : réponse du 04/12/2026 (arbitrages A6 et A7) : 15_Communication renuméroté 14_Communication, numérotation continue de 1-Administration (10 à 14) ; Existant-Relevé confirmé (visite de l'agence ou document reçu décrivant l'existant) ; diagnostics et relevés du géomètre confirmés dans Contexte-Existant ; comptes rendus de visite de chantier dans 09_CR.",
  "conventions": {
   "separateur": "_",
   "date": "AAMMJJ",
@@ -81,8 +81,8 @@
    "gabarit_sous_dossier": null
   },
   {
-   "path": "1-Administration/15_Communication",
-   "label": "15_Communication",
+   "path": "1-Administration/14_Communication",
+   "label": "14_Communication",
    "fonction": "Dossier de publication et communication du projet.",
    "note": "Classer ici\n- le dossier de publication du projet (cf. liste de contrôle Démarrage, feuille Méthodes).",
    "gabarit_sous_dossier": null
@@ -287,7 +287,7 @@
    "path": "2-Conception/01_Données d'entrée/Contexte-Existant",
    "label": "Contexte-Existant",
    "fonction": "Connaissance du site et de l'existant : relevés, rapports de sol, photos, plan parcellaire, grille « Connaissance du contexte ».",
-   "note": "Classer ici:\n- etude géotechnique,\n- etude de pollution,\n- relevé ou plan des ouvrages existants enterrés,\n- plan des reseaux existants,\n- plan des carrieres\n- classement sismicité...\n\nClasser ici:\n- relevé géometre,\n- diagnostic amiante,\n- relevé phytosanitaire,\n- carte IGN,\n- carte des inondations,\n- abords immediats...\n\nRelevés et plans des bâtiments existants, rapports de visite : dans Existant-Relevé (réponse de l'agence du 04/12/2026).",
+   "note": "Classer ici:\n- etude géotechnique,\n- etude de pollution,\n- relevé ou plan des ouvrages existants enterrés,\n- plan des reseaux existants,\n- plan des carrieres\n- classement sismicité...\n\nClasser ici:\n- relevé géometre,\n- diagnostic amiante,\n- relevé phytosanitaire,\n- carte IGN,\n- carte des inondations,\n- abords immediats...\n\nRelevés et plans des bâtiments existants, rapports de visite (visite de l'agence ou document reçu) : dans Existant-Relevé (réponses de l'agence du 04/12/2026).",
    "gabarit_sous_dossier": null
   },
   {
@@ -335,8 +335,8 @@
   {
    "path": "2-Conception/01_Données d'entrée/Existant-Relevé",
    "label": "Existant-Relevé",
-   "fonction": "Connaissance de l'existant : rapports de visite, relevés et plans des bâtiments existants, états des lieux (réponse de l'agence du 04/12/2026).",
-   "note": "Classer ici\n- les rapports de visite,\n- les relevés (bâtiments existants, état des lieux…),\n- les plans et documents de l'existant.\nLes relevés du géomètre restent dans Contexte-Existant/Géometre.",
+   "fonction": "Connaissance de l'état existant : tout relevé, qu'il provienne d'une visite de l'agence ou d'un document reçu (maître d'ouvrage, ancien architecte, gestionnaire, diagnostiqueur…) : rapports de visite, relevés et plans des bâtiments existants, états des lieux (réponses de l'agence du 04/12/2026).",
+   "note": "Classer ici\n- les rapports de visite de l'existant (visite de l'agence),\n- les relevés reçus ou réalisés (bâtiments existants, état des lieux…),\n- les plans et documents de l'existant reçus.\nJoindre la pièce telle quelle : le document original est conservé, avec sa date et sa provenance dans la description.\nLes diagnostics (amiante, plomb…) et les relevés du géomètre restent dans Contexte-Existant.\nLes visites de chantier vont dans 5-Réalisation/09_CR.",
    "gabarit_sous_dossier": null
   },
   {
@@ -763,7 +763,7 @@
    "path": "5-Réalisation/09_CR",
    "label": "09_CR",
    "fonction": "Comptes rendus MOE/MOEX, OPC, information MO, réunions spécifiques, contrôles de conformité et de qualité. Modèle de CR de chantier à la racine.",
-   "note": "Classer ici\n- Compte-rendu MOE/MOEX,\n- Compte-rendu OPC,\n- Information MOA,\n- Reunion specifique,\n- Controle conformité,\n- Controle qualite.",
+   "note": "Classer ici\n- Compte-rendu MOE/MOEX,\n- Compte-rendu OPC,\n- Information MOA,\n- Reunion specifique,\n- Controle conformité,\n- Controle qualite,\n- Compte-rendu de visite de chantier (réponse de l'agence du 04/12/2026).",
    "gabarit_sous_dossier": null
   },
   {
@@ -1059,11 +1059,6 @@
    "objet": "Attestation de solidité ERP de 2015 (5-Réalisation/13_Fin Travaux/145-Attestations)",
    "etat": "Obsolète : à remplacer par le formulaire en vigueur",
    "source": "Réponse de l'agence du 02/12/2026"
-  },
-  {
-   "objet": "1-Administration/15_Communication",
-   "etat": "Numérotation : 15 suit désormais 13_Classement (14 libre) ; renumérotation en 14 à confirmer par l'agence",
-   "source": "Réponse de l'agence du 04/12/2026"
   }
  ]
 }
