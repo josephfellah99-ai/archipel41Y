@@ -1,9 +1,9 @@
 {
- "date": "2026-12-04T12:56",
+ "date": "2026-12-07T10:25",
  "mesures": {
   "classement_20": {
    "clics_apres_depot": 2,
-   "duree_ms": 266,
+   "duree_ms": 284,
    "pieces": 20
   }
  },
@@ -75,6 +75,71 @@
   },
   {
    "name": "Aucune erreur JavaScript pendant le parcours",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Courriel à 3 pièces jointes (PDF, DOCX, JPG) : 4 documents créés",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Pièces jointes liées au courriel dans les deux sens et datées du courriel",
+   "ok": true,
+   "detail": "CR chantier n4.pdf, Notice descriptive.docx, Photo facade.jpg"
+  },
+  {
+   "name": "Courriel : description avec expéditeur, date et objet ; image de signature non importée",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Chaque pièce jointe arrive dans « À classer » avec sa propre proposition ; le courriel est proposé dans Courrier",
+   "ok": true,
+   "detail": "CR chantier n4.pdf → 5-Réalisation/09_CR ; Notice descriptive.docx → 2-Conception/02_Etudes/01_Pièces écrites ; Photo facade.jpg → 2-Conception/01_Données d'entrée/Contexte-Existant/Photos"
+  },
+  {
+   "name": "Fiche du courriel : pièces jointes listées, image de signature proposée à l'import",
+   "ok": true,
+   "detail": "Courriel du 03/12/2026 10:15 · 3 pièce(s) jointe(s) extraite(s)CR chantier n4.pdfNotice descriptive.docxPhoto facade.jpg1 image(s) de signature non importée(s) "
+  },
+  {
+   "name": "Fiche d'une pièce jointe : lien vers le courriel d'origine",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Image de signature importée à la demande, liée au courriel",
+   "ok": true,
+   "detail": "piece-jointe-4.png"
+  },
+  {
+   "name": "Pièce interdite refusée et nommée dès le dépôt ; la pièce autorisée est importée",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Courriel endommagé : conservé, erreur et cause affichées",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Aucune erreur JavaScript pendant le parcours des courriels",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Fiche d'un courriel, smartphone 390px : 0 violation axe critique/sérieuse, 0 débordement, 0 erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Fiche d'un courriel, tablette 820px : 0 violation axe critique/sérieuse, 0 débordement, 0 erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Fiche d'un courriel, bureau 1440px : 0 violation axe critique/sérieuse, 0 débordement, 0 erreur JavaScript",
    "ok": true,
    "detail": ""
   },

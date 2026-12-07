@@ -25,6 +25,46 @@ const STATUS_CHIP: Record<string, string> = {
 };
 const TEXT_STATUS: Record<string, string> = { ok: "Texte extrait", ocr: "Texte extrait par OCR", vide: "Aucun texte", non_supporte: "Format non analysé", erreur: "Erreur d'extraction", en_attente: "En attente" };
 
+/** 1.10 — fiche d'un courriel déposé (.eml) ou d'une de ses pièces jointes : liens dans les deux sens, refus nommés,
+ *  doublons (lien proposé, rien n'est copié), images de signature importables à la demande, erreur de lecture avec sa cause. */
+function CourrielBlock({ d, onOpen, onChanged }: { d: any; onOpen: (x: any) => void; onChanged: () => void }) {
+  const { perms, toast, toastError } = useApp();
+  const c = d.linked?.courriel;
+  if (d.linked?.courriel_id) {
+    return <div className="text-sm mb-2 flex flex-wrap items-center gap-2" data-testid="piece-jointe-de">
+      <span className="text-muted">Pièce jointe du courriel « {d.linked.courriel_objet || "sans objet"} »{d.linked.courriel_date ? ` du ${dateFr(d.linked.courriel_date)}` : ""}</span>
+      <button className="btn-ghost !py-0.5 text-xs" onClick={() => onOpen({ id: d.linked.courriel_id, name: d.linked.courriel_objet || "Courriel" })}><ExternalLink size={13} /> Ouvrir le courriel</button>
+    </div>;
+  }
+  if (!c) return null;
+  if (c.format === "msg") return <div className="mb-2"><Notice>Courriel Outlook (.msg) conservé tel quel : l'extraction des pièces jointes n'est pas disponible dans cette version (aucune bibliothèque de lecture des .msg n'est installée). Le fichier original reste téléchargeable.</Notice></div>;
+  if (c.erreur) return <div className="mb-2" data-testid="courriel-erreur"><Notice tone="warn">Courriel enregistré tel quel, mais sa lecture a échoué : {c.erreur}. Le fichier original reste téléchargeable.</Notice></div>;
+  const post = async (url: string, body: any, ok: string) => {
+    try { await api.post(url, body); toast(ok); onChanged(); } catch (e) { toastError(e); }
+  };
+  const noms: string[] = c.pieces_jointes_noms || [];
+  return (
+    <div className="mb-2 rounded-lg border border-line px-3 py-2 text-sm space-y-1.5" data-testid="courriel-bloc">
+      <div className="font-medium">Courriel{c.date ? ` du ${dateTimeFr(c.date)}` : ""} · {(c.pieces_jointes || []).length} pièce(s) jointe(s) extraite(s)</div>
+      {(c.pieces_jointes || []).length > 0 && <ul className="flex flex-wrap gap-1.5" data-testid="courriel-pieces">
+        {c.pieces_jointes.map((id: string, i: number) => <li key={id}><button className="chip bg-sunken hover:bg-line" onClick={() => onOpen({ id, name: noms[i] || "Pièce jointe" })}><Files size={11} className="inline mr-1" />{noms[i] || "Pièce jointe"}</button></li>)}
+      </ul>}
+      {(c.refusees || []).length > 0 && <Notice tone="warn"><span className="font-medium">Pièce(s) refusée(s) :</span> {c.refusees.map((r: any) => `« ${r.nom} » (${r.motif})`).join(" ; ")}</Notice>}
+      {(c.doublons || []).map((x: any) => <div key={x.nom} className="flex flex-wrap items-center gap-2" data-testid="courriel-doublon">
+        <span>« {x.nom} » non copiée : contenu identique à « {x.document_nom} », déjà dans le projet.</span>
+        {x.lie ? <span className="chip bg-ok/15 text-ok">Liée</span> : perms.write &&
+          <button className="btn-ghost !py-0.5 text-xs" onClick={() => post(`/api/documents/${d.id}/courriel/lier`, { document_id: x.document_id }, "Pièce existante liée au courriel.")}><Link2 size={13} /> Lier la pièce existante</button>}
+      </div>)}
+      {(c.images_signature || []).length > 0 && <div className="flex flex-wrap items-center gap-2" data-testid="courriel-signatures">
+        <span className="text-muted">{c.images_signature.length} image(s) de signature non importée(s) :</span>
+        {c.images_signature.map((s: any) => <span key={s.index} className="inline-flex items-center gap-1">{s.nom} ({bytes(s.taille)})
+          {perms.write && <button className="btn-ghost !py-0.5 text-xs" onClick={() => post(`/api/documents/${d.id}/courriel/signatures`, { indices: [s.index] }, "Image importée comme pièce jointe du courriel.")}>Importer</button>}</span>)}
+      </div>}
+      {(c.hors_profondeur || []).length > 0 && <Notice tone="warn">Courriel(s) imbriqué(s) au-delà de 3 niveaux, pièces non extraites : {c.hors_profondeur.map((s: string) => `« ${s} »`).join(", ")}.</Notice>}
+    </div>
+  );
+}
+
 /** File d'attente : les pages sont rendues l'une après l'autre (jamais en parallèle), ce qui ménage le
  *  moteur local et affiche la première page au plus vite. */
 let pageQueue: Promise<unknown> = Promise.resolve();
@@ -362,6 +402,7 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
         {d.folder ? <span className="chip bg-sunken"><Folder size={11} className="inline mr-1" />{d.folder}</span> : d.project_id && <span className="chip bg-warn/15 text-warn">Non classé</span>}
         {ver && <span className="chip bg-sage/10 text-sage">Version {ver} affichée</span>}
       </div>
+      <CourrielBlock d={d} onOpen={onOpen} onChanged={() => { full.reload(); hist.reload(); onChanged(); }} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "apercu", label: "Aperçu" }, { id: "infos", label: "Classement" }, { id: "versions", label: `Versions (${full.data?.versions?.length || doc.current_version})` },
         { id: "circulation", label: "Circulation" }, { id: "similaires", label: "Similaires" }, { id: "historique", label: "Historique" }, { id: "echanges", label: "Échanges" }]} />
       {tab === "apercu" && <ViewerTab doc={d} version={ver} />}
@@ -537,12 +578,16 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
       const sug = r.extraction.filter((x: any) => x.suggestion).length;
       const inFolder = !!(folder && folder !== "__none__" && projectId);
       toast(`${r.documents.length} document(s) importé(s)${warn.length ? ` – ${warn.length} avec avertissement(s)` : ""}${!inFolder && sug ? ` – ${sug} suggestion(s) de classement à examiner (onglet « À classer »)` : ""}.`);
+      // 1.10 : courriels — refus, doublons, lecture impossible ou .msg non lu : nommés dès le dépôt (détail dans la fiche du courriel)
+      const mailWarn = r.extraction.filter((x: any) => /\.(eml|msg)$/i.test(x.name || "")).flatMap((x: any) => x.warnings)
+        .filter((w: string) => /refusée|non copiée|a échoué|pas disponible|au-delà/.test(w));
+      if (mailWarn.length) toast(mailWarn.join(" "), "error");
       reload();
       if (inFolder) {   // import dans le dossier sélectionné : classement explicite
         // 1.10 : un échec de classement n'est plus ignoré (auparavant silencieux) : les pièces concernées sont nommées
         // et restent dans « À classer »
         try {
-          const out = await api.call("POST", "/api/documents/classer", { items: r.documents.map((d: any) => ({ id: d.id, folder, version: d.version })) });
+          const out = await api.call("POST", "/api/documents/classer", { items: r.documents.filter((d: any) => !d.linked?.courriel_id).map((d: any) => ({ id: d.id, folder, version: d.version })) });
           if (out.echecs) toast(`${out.echecs} pièce(s) importée(s) mais non rangée(s) dans ce dossier, à retrouver dans « À classer » : ${lotEchecs(out)}.`, "error");
         } catch (e) { toastError(e); }
         reload();

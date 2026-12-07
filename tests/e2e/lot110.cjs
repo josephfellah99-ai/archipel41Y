@@ -3,11 +3,14 @@
  *  lot 1 : 20 PDF déposés puis classés en 3 clics au plus ; « À confirmer » jamais coché d'office ; pièce sans dossier
  *          non cochable ; conflit de version nommé dans le compte rendu ; import « dans ce dossier » ;
  *          accessibilité (axe-core WCAG 2.1 AA), débordement et erreurs JavaScript à 3 largeurs.
+ *  lot 2 : courriel .eml (fictif, généré par tests/scenarios/courriels_fictifs.py) avec 3 pièces jointes → 4 documents
+ *          liés dans les deux sens, chaque pièce proposée dans « À classer » ; image de signature importée à la demande ;
+ *          pièce interdite refusée et nommée, les autres importées ; courriel endommagé conservé avec un message clair.
  *   node tests/e2e/lot110.cjs [--shots dossier]
  * Mesures enregistrées dans tests/reports/lot110_e2e.json (reprises par le rapport 1.10).
  */
 const { chromium } = require("playwright");
-const { spawn } = require("child_process");
+const { spawn, execFileSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -160,6 +163,71 @@ async function main() {
   const cm = (await call("GET", `/api/documents?project_id=${p.id}&q=Courrier mairie`)).data[0];
   check("Import dans le dossier sélectionné : la pièce y est rangée", cm && cm.folder === "1-Administration", cm && cm.folder);
   check("Aucune erreur JavaScript pendant le parcours", !errors.length, errors.slice(0, 2).join(" | "));
+
+  // ------------------------------------------------------------------ lot 2 : courriels et pièces jointes
+  const mails = path.join(tmp, "courriels");
+  JSON.parse(execFileSync(PY, ["-I", path.join(ROOT, "tests/scenarios/courriels_fictifs.py"), mails]).toString());
+  const mailFile = (n) => ({ name: n, mimeType: "message/rfc822", buffer: fs.readFileSync(path.join(mails, n)) });
+  await page.locator("button:has-text('Tous les documents')").first().click();   // dépôt hors dossier : classement proposé
+  await page.waitForSelector("button:has-text('Importer'):not(:has-text('dans ce dossier'))");
+  await page.setInputFiles("input[aria-label='Fichiers à importer']", [mailFile("Pieces marche lot 02.eml")]);
+  await page.waitForSelector("text=4 document(s) importé(s)", { timeout: 60000 });
+  check("Courriel à 3 pièces jointes (PDF, DOCX, JPG) : 4 documents créés", true);
+  const all2 = (await call("GET", `/api/documents?project_id=${p.id}`)).data;
+  const mail = all2.find((d) => d.name === "Pieces marche lot 02.eml");
+  const mailFull = (await call("GET", `/api/documents/${mail.id}`)).data;
+  const info = mailFull.linked.courriel;
+  const pjs = await Promise.all(info.pieces_jointes.map(async (id) => (await call("GET", `/api/documents/${id}`)).data));
+  check("Pièces jointes liées au courriel dans les deux sens et datées du courriel",
+    pjs.length === 3 && pjs.every((x) => x.related_ids.includes(mail.id) && mailFull.related_ids.includes(x.id) && x.linked.courriel_date.startsWith("2026-12-03")),
+    pjs.map((x) => x.name).join(", "));
+  check("Courriel : description avec expéditeur, date et objet ; image de signature non importée",
+    /De : Bureau MO fictif/.test(mailFull.description) && /Objet : Pieces marche lot 02/.test(mailFull.description) && info.images_signature.length === 1
+    && !all2.some((d) => /^piece-jointe/.test(d.name)));
+  const ac = (await call("GET", `/api/documents/a-classer?project_id=${p.id}`)).data.items;
+  const acn = Object.fromEntries(ac.map((x) => [x.name, x]));
+  check("Chaque pièce jointe arrive dans « À classer » avec sa propre proposition ; le courriel est proposé dans Courrier",
+    pjs.every((x) => acn[x.name] && acn[x.name].suggestion && acn[x.name].suggestion.folder)
+    && acn[mail.name] && /Courrier$/.test(acn[mail.name].suggestion.folder) && !acn[mail.name].preselection,
+    pjs.map((x) => `${x.name} → ${acn[x.name]?.suggestion?.folder}`).join(" ; "));
+  // la fiche du courriel, puis d'une pièce jointe, puis retour
+  await page.locator(`td:has-text("Pieces marche lot 02.eml")`).first().click();
+  await page.waitForSelector("[data-testid=courriel-bloc]");
+  const bloc = (await page.locator("[data-testid=courriel-bloc]").textContent()) || "";
+  check("Fiche du courriel : pièces jointes listées, image de signature proposée à l'import",
+    /3 pièce\(s\) jointe\(s\)/.test(bloc) && /CR chantier n4\.pdf/.test(bloc) && /signature/.test(bloc), bloc.slice(0, 160));
+  await shot(page, "112_courriel_fiche");
+  await page.locator("[data-testid=courriel-pieces] button:has-text('CR chantier n4.pdf')").click();
+  await page.waitForSelector("[data-testid=piece-jointe-de]");
+  check("Fiche d'une pièce jointe : lien vers le courriel d'origine",
+    /Pièce jointe du courriel « Pieces marche lot 02 » du 03\/12\/2026/.test(await page.locator("[data-testid=piece-jointe-de]").textContent()));
+  await page.locator("[data-testid=piece-jointe-de] button:has-text('Ouvrir le courriel')").click();
+  await page.waitForSelector("[data-testid=courriel-signatures]");
+  await page.locator("[data-testid=courriel-signatures] button:has-text('Importer')").click();
+  await page.waitForSelector("text=Image importée comme pièce jointe du courriel");
+  const sigDoc = (await call("GET", `/api/documents?project_id=${p.id}`)).data.find((d) => /^piece-jointe/.test(d.name));
+  check("Image de signature importée à la demande, liée au courriel", sigDoc && sigDoc.linked.courriel_id === mail.id, sigDoc && sigDoc.name);
+  await page.locator("[role=dialog] button[aria-label=Fermer]").click();
+  await page.locator("[role=dialog]").waitFor({ state: "detached", timeout: 5000 });
+  // pièce interdite + courriel endommagé
+  await page.setInputFiles("input[aria-label='Fichiers à importer']", [mailFile("Envoi avec outil.eml"), mailFile("Message abime.eml")]);
+  await page.waitForSelector("text=3 document(s) importé(s)", { timeout: 60000 });
+  await page.waitForSelector("text=installeur.exe", { timeout: 5000 }).catch(() => {});
+  const refusToast = await page.locator("text=installeur.exe").count();
+  const all3 = (await call("GET", `/api/documents?project_id=${p.id}`)).data;
+  const outil = all3.find((d) => d.name === "Envoi avec outil.eml");
+  const outilInfo = (await call("GET", `/api/documents/${outil.id}`)).data.linked.courriel;
+  check("Pièce interdite refusée et nommée dès le dépôt ; la pièce autorisée est importée",
+    refusToast > 0 && outilInfo.refusees.length === 1 && outilInfo.refusees[0].nom === "installeur.exe"
+    && all3.some((d) => d.name === "Avenant n3 courriel.pdf") && !all3.some((d) => d.name === "installeur.exe"));
+  await page.locator(`td:has-text("Message abime.eml")`).first().click();
+  await page.waitForSelector("[data-testid=courriel-erreur]");
+  check("Courriel endommagé : conservé, erreur et cause affichées", /lecture a échoué : le fichier n'a pas la structure d'un courriel/.test(
+    await page.locator("[data-testid=courriel-erreur]").textContent()));
+  await page.locator("[role=dialog] button[aria-label=Fermer]").click();
+  check("Aucune erreur JavaScript pendant le parcours des courriels", !errors.length, errors.slice(0, 2).join(" | "));
+  await axeCheck(browser, boot.token, p.id, { route: "#/documents", open: async (pg) => {
+    await pg.locator(`td:has-text("Pieces marche lot 02.eml")`).first().click(); await pg.waitForSelector("[data-testid=courriel-bloc]"); } }, "Fiche d'un courriel");
 
   // ------------------------------------------------------------------ accessibilité de la vue « À classer » (3 largeurs)
   await axeCheck(browser, boot.token, p.id, { route: "#/documents", open: async (pg) => {

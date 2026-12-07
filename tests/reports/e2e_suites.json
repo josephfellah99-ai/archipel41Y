@@ -4,76 +4,76 @@
   "label": "parcours complet, hors connexion, responsive",
   "ok": 28,
   "total": 28,
-  "date": "2026-12-04 12:49"
+  "date": "2026-12-07 10:19"
  },
  {
   "suite": "forms.cjs",
   "label": "fiabilité des formulaires",
   "ok": 25,
   "total": 25,
-  "date": "2026-12-04 12:51"
+  "date": "2026-12-07 10:21"
  },
  {
   "suite": "access.cjs",
   "label": "connexion, rôles, autorisations, invités",
   "ok": 22,
   "total": 22,
-  "date": "2026-12-04 12:52"
+  "date": "2026-12-07 10:21"
  },
  {
   "suite": "history.cjs",
   "label": "historique, diagnostic, aperçu PDF",
   "ok": 10,
   "total": 10,
-  "date": "2026-12-04 12:52"
+  "date": "2026-12-07 10:21"
  },
  {
   "suite": "terrain.cjs",
   "label": "terrain et cartographie",
   "ok": 21,
   "total": 21,
-  "date": "2026-12-04 12:52"
+  "date": "2026-12-07 10:21"
  },
  {
   "suite": "documents.cjs",
   "label": "bibliothèque documentaire, visionneuses, annotations, aide",
   "ok": 25,
   "total": 25,
-  "date": "2026-12-04 12:52"
+  "date": "2026-12-07 10:22"
  },
  {
   "suite": "audit.cjs",
   "label": "audit : nature des pièces, finances, comparaison validée, corbeille, sessions, double authentification",
   "ok": 20,
   "total": 20,
-  "date": "2026-12-04 12:53"
+  "date": "2026-12-07 10:22"
  },
  {
   "suite": "flux.cjs",
   "label": "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)",
   "ok": 53,
   "total": 53,
-  "date": "2026-12-04 12:53"
+  "date": "2026-12-07 10:22"
  },
  {
   "suite": "erp.cjs",
   "label": "ERP d'agence : phases, intervenants, honoraires et facturation, temps, économie, commercial",
   "ok": 27,
   "total": 27,
-  "date": "2026-12-04 12:53"
+  "date": "2026-12-07 10:23"
  },
  {
   "suite": "ergonomie.cjs",
   "label": "ergonomie et accessibilité : 31 routes × 3 largeurs, axe-core WCAG 2.1 AA, clavier",
   "ok": 14,
   "total": 14,
-  "date": "2026-12-04 12:54"
+  "date": "2026-12-07 10:23"
  },
  {
   "suite": "lot110.cjs",
   "label": "1.10 : classement en lot, courriels et pièces jointes, démarrage guidé",
-  "ok": 17,
-  "total": 17,
-  "date": "2026-12-04 12:56"
+  "ok": 30,
+  "total": 30,
+  "date": "2026-12-07 10:25"
  }
 ]

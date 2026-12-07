@@ -20,7 +20,7 @@ from ..schemas import DOC_CATEGORIES, DocumentPatch
 from ..security import module_level, require
 from ..services import ai as ai_service
 from ..services import documents as docsvc
-from ..services import referentiel, storage, viewers
+from ..services import courriel, referentiel, storage, viewers
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -269,6 +269,14 @@ async def upload(request: Request, files: list[UploadFile] = File(...), project_
             rep["warnings"] = list(rep.get("warnings") or []) + [
                 f"Contenu identique à un document déjà présent : « {dups[0]['name']} »" + (f" et {len(dups) - 1} autre(s)" if len(dups) > 1 else "") + "."]
         report.append(rep)
+        if doc.extension in ("eml", "msg"):  # 1.10 : courriel conservé tel quel, pièces jointes en documents liés
+            pieces, warns = _importer_courriel(db, user, doc, content, tag_list)
+            rep["warnings"] = list(rep.get("warnings") or []) + warns
+            created[-1] = doc_out(db, doc)
+            for d2, ex2 in pieces:
+                created.append(doc_out(db, d2))
+                report.append({"document_id": d2.id, "name": d2.name, **ex2.to_dict(), **_advice(db, d2, ex2.text),
+                               "doublon_de": [], "courriel_id": doc.id})
     db.commit()
     return {"documents": created, "extraction": report}
 
@@ -285,6 +293,153 @@ def _duplicates(db: Session, user: User, content: bytes) -> list[dict]:
         return []
     docs = scoped_query(db, Document, user).filter(Document.id.in_(ids)).limit(5).all()
     return [{"id": d.id, "name": d.name, "project_id": d.project_id} for d in docs]
+
+
+# ------------------------------------------------------------------ 1.10 — courriels (.eml) et pièces jointes
+MSG_NON_DISPONIBLE = ("Courriel Outlook (.msg) conservé tel quel : l'extraction des pièces jointes n'est pas disponible "
+                      "(aucune bibliothèque de lecture des .msg n'est installée).")
+
+
+def _doublon_projet(db: Session, user: User, project_id: str | None, data: bytes) -> Document | None:
+    """Pièce du même projet (visible de l'utilisateur) dont une version a exactement le même contenu (SHA-256)."""
+    sha = courriel.sha256(data)
+    q = scoped_query(db, Document, user).join(DocumentVersion, DocumentVersion.document_id == Document.id) \
+        .filter(DocumentVersion.sha256 == sha)
+    q = q.filter(Document.project_id == project_id) if project_id else q.filter(Document.project_id.is_(None))
+    return q.order_by(Document.created_at).first()
+
+
+def _date_fr(iso: str | None) -> str | None:
+    from datetime import datetime
+
+    return datetime.fromisoformat(iso).strftime("%d/%m/%Y") if iso else None
+
+
+def _piece_jointe(db: Session, user: User, mail: Document, info: dict, nom: str, data: bytes, tags: list[str] | None):
+    """Crée une pièce jointe comme document distinct, liée au courriel, ou rend (None, motif | doublon)."""
+    nom = storage.safe_filename(nom)
+    try:
+        docsvc.check_upload(nom, data)
+        courriel.controle_archive(nom, data)
+    except HTTPException as exc:
+        return None, {"refus": str(exc.detail)}
+    dup = _doublon_projet(db, user, mail.project_id, data)
+    if dup is not None:
+        return None, {"doublon": dup}
+    objet, date = info.get("objet") or "(sans objet)", _date_fr(info.get("date"))
+    d, ex = docsvc.add_document(
+        db, user, nom, data, project_id=mail.project_id, confidential=mail.confidential, tags=tags,
+        description=f"Pièce jointe du courriel « {objet} »" + (f" du {date}" if date else ""),
+        linked={"courriel_id": mail.id, "courriel_objet": info.get("objet"), "courriel_date": info.get("date")})
+    d.related_ids = [mail.id]
+    return (d, ex), None
+
+
+def _importer_courriel(db: Session, user: User, mail: Document, data: bytes, tags: list[str] | None) -> tuple[list, list[str]]:
+    """Lit un courriel déposé : description (expéditeur, date, objet), texte, pièces jointes. Ne lève jamais : le courriel
+    reste enregistré tel quel et chaque échec est rendu avec sa cause. Rend ([(document, extraction)], avertissements)."""
+    ext = Path(mail.name).suffix.lower()
+    if ext == ".msg":
+        mail.linked = {**(mail.linked or {}), "courriel": {"format": "msg", "extraction": "non_disponible"}}
+        return [], [MSG_NON_DISPONIBLE]
+    c = courriel.lire(data)
+    info: dict = {"format": "eml"}
+    if c.erreur:
+        info["erreur"] = c.erreur
+        mail.linked = {**(mail.linked or {}), "courriel": info}
+        return [], [f"Courriel enregistré tel quel, mais sa lecture a échoué : {c.erreur}."]
+    # l'expéditeur figure dans la description de la fiche (consultable par les seuls ayants droit du projet),
+    # jamais dans le journal technique ni dans les traces du serveur
+    mail.description = courriel.description(c) if not mail.description else f"{mail.description}\n{courriel.description(c)}"
+    if c.texte:
+        v = db.query(DocumentVersion).filter(DocumentVersion.document_id == mail.id,
+                                             DocumentVersion.number == mail.current_version).first()
+        if v is not None and not v.text:
+            v.text = c.texte
+    info.update(objet=c.objet, date=c.date.isoformat() if c.date else None, hors_profondeur=c.hors_profondeur)
+    new, refusees, doublons, warnings = [], [], [], []
+    for p in c.pieces:
+        res, why = _piece_jointe(db, user, mail, info, p.nom, p.data, tags)
+        if res:
+            new.append(res)
+        elif "refus" in why:
+            refusees.append({"nom": p.nom, "motif": why["refus"]})
+        else:
+            doublons.append({"nom": p.nom, "document_id": why["doublon"].id, "document_nom": why["doublon"].name})
+    info.update(pieces_jointes=[d.id for d, _ in new], pieces_jointes_noms=[d.name for d, _ in new], refusees=refusees, doublons=doublons,
+                images_signature=[{"index": i, "nom": s.nom, "taille": len(s.data)} for i, s in enumerate(c.signatures)])
+    mail.linked = {**(mail.linked or {}), "courriel": info}
+    mail.related_ids = list(dict.fromkeys([*(mail.related_ids or []), *(d.id for d, _ in new)]))
+    if new:
+        warnings.append(f"{len(new)} pièce(s) jointe(s) extraite(s) du courriel, chacune avec sa proposition de classement.")
+    warnings += [f"Pièce jointe « {r['nom']} » refusée : {r['motif']}" for r in refusees]
+    warnings += [f"Pièce jointe « {x['nom']} » non copiée : contenu identique à « {x['document_nom']} », déjà dans le projet "
+                 "(lien proposé dans la fiche du courriel)." for x in doublons]
+    if c.signatures:
+        warnings.append(f"{len(c.signatures)} image(s) de signature non importée(s) (importables depuis la fiche du courriel).")
+    if c.hors_profondeur:
+        warnings.append(f"Courriel(s) imbriqué(s) au-delà de {courriel.PROFONDEUR_MAX} niveaux, pièces non extraites : "
+                        + ", ".join(f"« {s} »" for s in c.hors_profondeur) + ".")
+    return new, warnings
+
+
+def _courriel_de(db: Session, user: User, did: str) -> tuple[Document, dict]:
+    mail = get_owned(db, Document, did, user)
+    info = (mail.linked or {}).get("courriel")
+    if not info or info.get("format") != "eml" or info.get("erreur"):
+        raise HTTPException(422, "Ce document n'est pas un courriel lu par Archipel41.")
+    from ..security import check_project_access
+
+    check_project_access(db, user, mail.project_id, write=True)
+    return mail, info
+
+
+@router.post("/{did}/courriel/signatures")
+def importer_signatures(did: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                        db: Session = Depends(get_db)):
+    """Importe à la demande des images de signature d'un courriel (relues dans l'original conservé)."""
+    mail, info = _courriel_de(db, user, did)
+    idx = payload.get("indices")
+    sigs = info.get("images_signature") or []
+    if not isinstance(idx, list) or not idx or any(not isinstance(i, int) or not 0 <= i < len(sigs) for i in idx):
+        raise HTTPException(422, f"Indices d'images invalides (ce courriel en compte {len(sigs)}).")
+    v = db.query(DocumentVersion).filter(DocumentVersion.document_id == mail.id, DocumentVersion.number == 1).first()
+    c = courriel.lire(storage.path_for(v.storage_key).read_bytes())
+    if c.erreur or len(c.signatures) != len(sigs):
+        raise HTTPException(409, "L'original du courriel ne correspond plus à la liste de ses images de signature.")
+    created, refusees, doublons = [], [], []
+    for i in dict.fromkeys(idx):
+        s = c.signatures[i]
+        res, why = _piece_jointe(db, user, mail, info, s.nom, s.data, None)
+        if res:
+            created.append(res[0])
+        elif "refus" in why:
+            refusees.append({"nom": s.nom, "motif": why["refus"]})
+        else:
+            doublons.append({"nom": s.nom, "document_id": why["doublon"].id, "document_nom": why["doublon"].name})
+    if created:
+        update_obj(db, mail, {"related_ids": list(dict.fromkeys([*(mail.related_ids or []), *(d.id for d in created)]))},
+                   user, mail.version, request)
+    db.commit()
+    return {"documents": [doc_out(db, d) for d in created], "refusees": refusees, "doublons": doublons}
+
+
+@router.post("/{did}/courriel/lier")
+def lier_piece_existante(did: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                         db: Session = Depends(get_db)):
+    """Lie au courriel une pièce déjà présente (cas du doublon : rien n'est copié), dans les deux sens."""
+    mail, info = _courriel_de(db, user, did)
+    other = get_owned(db, Document, str(payload.get("document_id") or ""), user)
+    if other.id == mail.id:
+        raise HTTPException(422, "Un courriel ne peut pas être lié à lui-même.")
+    doublons = [{**x, "lie": True} if x.get("document_id") == other.id else x for x in info.get("doublons") or []]
+    update_obj(db, mail, {"related_ids": list(dict.fromkeys([*(mail.related_ids or []), other.id])),
+                          "linked": {**(mail.linked or {}), "courriel": {**info, "doublons": doublons}}},
+               user, mail.version, request)
+    update_obj(db, other, {"related_ids": list(dict.fromkeys([*(other.related_ids or []), mail.id]))},
+               user, other.version, request)
+    db.commit()
+    return {"courriel": doc_out(db, mail), "document": doc_out(db, other)}
 
 
 @router.get("/search")

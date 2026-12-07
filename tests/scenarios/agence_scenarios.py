@@ -369,6 +369,43 @@ def main() -> int:
     check("performance", f"vue « À classer » de DEMO-20 ({r.json().get('total')} pièces sans dossier)", "200 et < 1 500 ms",
           f"{r.status_code} · {ms} ms", r.status_code == 200 and ms < 1500)
 
+    # ------------------------------------------------------------------ 6 ter. 1.10 lot 2 : courriels et pièces jointes
+    print("6 ter. Courriels et pièces jointes (1.10)")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import courriels_fictifs  # courriels FICTIFS générés à la volée (exemple.test), jamais de courriel réel
+
+    mails = courriels_fictifs.courriels()
+    pid11 = ops["DEMO-02"]
+    r = c.post("/api/documents/upload", data={"project_id": pid11},
+               files=[("files", ("Pieces marche lot 02.eml", mails["Pieces marche lot 02.eml"]))], headers=H["resp2"])
+    got = r.json().get("documents", []) if r.status_code == 201 else []
+    mail = next((d for d in got if d["extension"] == "eml"), None)
+    info = c.get(f"/api/documents/{mail['id']}", headers=H["resp2"]).json()["linked"]["courriel"] if mail else {}
+    check("courriels", "courriel à 3 pièces jointes (PDF, DOCX, JPG) déposé", "4 documents liés, signature non importée",
+          f"{len(got)} documents, {len(info.get('pieces_jointes', []))} pièces liées, {len(info.get('images_signature', []))} signature(s) en attente",
+          len(got) == 4 and len(info.get("pieces_jointes", [])) == 3 and len(info.get("images_signature", [])) == 1)
+    ac = {x["id"]: x for x in c.get("/api/documents/a-classer", params={"project_id": pid11}, headers=H["resp2"]).json()["items"]}
+    check("courriels", "chaque pièce jointe proposée dans « À classer »", "3 / 3 avec proposition",
+          f"{sum(1 for i in info.get('pieces_jointes', []) if ac.get(i, {}).get('suggestion'))} / 3",
+          all(ac.get(i, {}).get("suggestion") for i in info.get("pieces_jointes", [])))
+    r = c.post("/api/documents/upload", data={"project_id": pid11},
+               files=[("files", ("Pieces marche lot 02 (renvoi).eml", mails["Pieces marche lot 02.eml"].replace(b"Pieces marche lot 02", b"Renvoi pieces lot 02")))],
+               headers=H["resp2"])
+    again = r.json().get("documents", [])
+    dup_info = c.get(f"/api/documents/{again[0]['id']}", headers=H["resp2"]).json()["linked"]["courriel"] if again else {}
+    check("courriels", "même courriel renvoyé : pièces déjà présentes", "aucune copie, 3 doublons signalés",
+          f"{len(again) - 1} copie(s), {len(dup_info.get('doublons', []))} doublon(s)", len(again) == 1 and len(dup_info.get("doublons", [])) == 3)
+    r = c.post("/api/documents/upload", data={"project_id": pid11},
+               files=[("files", (n, mails[n])) for n in ("Envoi avec outil.eml", "Message abime.eml")], headers=H["resp2"])
+    rep = {x["name"]: x for x in r.json().get("extraction", [])}
+    check("courriels", "pièce interdite (.exe) et courriel endommagé", "refus nommé, courriel endommagé conservé avec sa cause",
+          f"{r.status_code} · {len(r.json().get('documents', []))} documents",
+          r.status_code == 201 and any("installeur.exe" in w for w in rep["Envoi avec outil.eml"]["warnings"])
+          and any("structure d'un courriel" in w for w in rep["Message abime.eml"]["warnings"]))
+    if mail:
+        r = c.post(f"/api/documents/{mail['id']}/courriel/signatures", json={"indices": [0]}, headers=H["ext1"])
+        check("droits", "externe (lecteur) : import d'une image de signature refusé par le serveur", "403", r.status_code, r.status_code == 403)
+
     # ------------------------------------------------------------------ 7. performances (médiane de 5 appels)
     print("7. Performances")
     big = ops["DEMO-20"]
