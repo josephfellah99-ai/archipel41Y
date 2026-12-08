@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { MissionCatalogTab } from "./Mission";
 import { BillingSettingsTab, CostRatesTab } from "./Erp";
 import { canModule } from "../lib/app";
-import { api, conflictItems, download, dropConflict, flushOutbox, outboxItems } from "../lib/api";
+import { adoptOutboxItem, api, conflictItems, download, dropConflict, flushOutbox, outboxSummary, syncMessage } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
@@ -111,8 +111,8 @@ function SyncTab() {
   const st = useApi<any>("/api/sync/status");
   const conflicts = useApi<any[]>("/api/sync/conflicts");
   const [f, setF] = useState<any>({ server_url: "", email: "", password: "", interval_minutes: "5" });
-  const [local, setLocal] = useState<{ out: any[]; conf: any[] }>({ out: [], conf: [] });
-  const loadLocal = async () => setLocal({ out: await outboxItems(), conf: await conflictItems() });
+  const [local, setLocal] = useState<{ out: any[]; others: number; unknown: any[]; conf: any[] }>({ out: [], others: 0, unknown: [], conf: [] });
+  const loadLocal = async () => { const o = await outboxSummary(); setLocal({ out: o.mine, others: o.others, unknown: o.unknown, conf: await conflictItems() }); };
   useEffect(() => { loadLocal(); }, []);
   const resolve = async (id: string, keep: string) => { try { await api.call("POST", `/api/sync/conflicts/${id}/resolve`, { keep }); toast("Conflit résolu."); conflicts.reload(); st.reload(); } catch (e) { toastError(e); } };
   const s = st.data;
@@ -155,9 +155,15 @@ function SyncTab() {
               </li>);
           })}</ul>)}
       </Card>
-      <Card title="File d'attente hors connexion de ce navigateur" actions={<button className="btn-secondary" onClick={async () => { const r = await flushOutbox(); toast(`${r.sent} envoyée(s), ${r.conflicts} refusée(s).`); loadLocal(); }}><RefreshCw size={15} /> Envoyer</button>}>
-        {!local.out.length && !local.conf.length ? <div className="text-sm text-muted">Aucune modification en attente.</div> : <>
-          <ul className="text-sm space-y-1">{local.out.map((o) => <li key={o.id}>⏳ {o.label} – {o.method} {o.url} ({dateTimeFr(o.createdAt)})</li>)}</ul>
+      <Card title="File d'attente hors connexion de ce navigateur" actions={<button className="btn-secondary" onClick={async () => { const r = await flushOutbox(); toast(syncMessage(r), r.conflicts || r.stopped === "session" || r.stopped === "serveur" ? "error" : "info"); loadLocal(); }}><RefreshCw size={15} /> Envoyer</button>}>
+        {!local.out.length && !local.conf.length && !local.others && !local.unknown.length ? <div className="text-sm text-muted">Aucune modification en attente.</div> : <>
+          <ul className="text-sm space-y-1" data-testid="outbox-mine">{local.out.map((o) => <li key={o.id}>⏳ {o.label} – {o.method} {o.url} ({dateTimeFr(o.createdAt)})
+            {o.lastError && <span className="block text-xs text-muted">Dernier essai : {o.lastError}</span>}</li>)}</ul>
+          {local.others > 0 && <p className="text-sm text-muted mt-2" data-testid="outbox-others">{local.others} modification(s) saisie(s) sur cet appareil par un autre compte : elles partiront à la reconnexion de leur auteur, sous son nom.</p>}
+          {local.unknown.length > 0 && <div className="mt-3" data-testid="outbox-unknown"><div className="label">Saisies avant la mise à jour, auteur inconnu</div>
+            <p className="text-xs text-muted mb-1">Elles ne partent jamais automatiquement. Envoyez-les à votre nom seulement si c'est vous qui les avez saisies.</p>
+            <ul className="text-sm space-y-1">{local.unknown.map((o) => <li key={o.id}>⏳ {o.label} ({dateTimeFr(o.createdAt)})
+              <button className="btn-ghost text-xs ml-2" onClick={async () => { await adoptOutboxItem(o.id); loadLocal(); }}>C'est moi : envoyer à mon nom</button></li>)}</ul></div>}
           {local.conf.length > 0 && <div className="mt-3"><div className="label">Refusées par le serveur (conflit ou validation)</div>
             <ul className="text-sm space-y-2">{local.conf.map((c) => <li key={c.id} className="rounded-md bg-danger/10 p-2">{c.label} : {c.error}
               <button className="btn-ghost text-xs ml-2" onClick={async () => { await dropConflict(c.id); loadLocal(); }}>Ignorer ma modification</button></li>)}</ul></div>}

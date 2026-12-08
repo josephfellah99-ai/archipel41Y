@@ -1176,6 +1176,18 @@ class FeeProposal(SyncMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+
+class IdempotencyKey(Base):
+    """Réponse déjà donnée à une création portant un identifiant client (X-Client-Id). Une création renvoyée après une
+    coupure (file d'attente hors connexion) reçoit la même réponse et rien n'est recréé, même après un redémarrage du
+    serveur (1.10, refonte étape 1). Conservée 24 h ; ni sauvegardée ni synchronisée."""
+    __tablename__ = "idempotency_keys"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # sha256(utilisateur | identifiant client | adresse)
+    user_id: Mapped[str] = mapped_column(String(36), index=True)
+    status: Mapped[int] = mapped_column(Integer)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
 SYNC_MODELS: dict[str, type] = {
     "users": User,
     "comments": Comment,

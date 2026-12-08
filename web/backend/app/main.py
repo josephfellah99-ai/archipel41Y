@@ -40,23 +40,100 @@ def setup_logging() -> None:
         root.addHandler(sh)
 
 
-class Idempotency(BaseHTTPMiddleware):
-    """Rejeu sans doublon des créations (POST) portant un identifiant client X-Client-Id : si la même personne renvoie la
-    même création (coupure réseau, file hors connexion), la réponse déjà obtenue est renvoyée et rien n'est recréé.
-    Couvre toutes les routes de création, pas seulement les routes génériques (audit 1.7).
-    Mémoire du processus (24 h, 10 000 réponses au plus) : aucune écriture concurrente en base — une première version
-    qui écrivait en base a bloqué le serveur sous charge (test REL-02). Limite : la mémoire est vidée au redémarrage."""
+class IdempotencyStore:
+    """Réponses déjà données aux créations portant un identifiant client : mémoire du processus (rapide) puis base
+    (table idempotency_keys, 24 h), pour que le rejeu ne crée pas de doublon même après un redémarrage du serveur.
+    L'écriture en base se fait APRÈS l'exécution de la route, dans une transaction courte, sur une connexion qui lui est
+    propre (hors de la réserve de connexions des routes). Constat du test de charge REL-02 : la route garde sa connexion
+    jusqu'à l'envoi de la réponse ; puiser une seconde connexion dans la même réserve bloquait le serveur dès que toutes
+    les connexions étaient prises par des créations simultanées (interblocage, probable cause de l'échec 1.7).
+    Si la base refuse l'écriture, la réponse reste en mémoire et l'incident est consigné : rien n'est masqué."""
 
-    SKIP = ("/api/auth/", "/api/setup", "/api/guest/", "/api/sync/", "/api/demo", "/api/share/")
     TTL, MAX = 24 * 3600, 10_000
 
-    def __init__(self, app):
-        super().__init__(app)
+    def __init__(self):
         import threading
         from collections import OrderedDict
 
-        self._cache: OrderedDict = OrderedDict()
+        self.memory: OrderedDict = OrderedDict()
         self._lock = threading.Lock()
+        self._writes = 0
+        self._engine = None
+        self._url = None
+
+    def _session(self):
+        """Session sur une connexion ouverte pour l'occasion puis refermée (NullPool) : jamais prise sur la réserve des
+        routes, donc jamais en attente d'une connexion qu'une route garde."""
+        from sqlalchemy import create_engine, event
+        from sqlalchemy.orm import Session
+        from sqlalchemy.pool import NullPool
+
+        url = get_settings().resolved_database_url()
+        if self._engine is None or self._url != url:
+            sqlite = url.startswith("sqlite")
+            eng = create_engine(url, poolclass=NullPool, future=True,
+                                connect_args={"check_same_thread": False, "timeout": 30} if sqlite else {})
+            if sqlite:
+                @event.listens_for(eng, "connect")
+                def _pragmas(dbapi_conn, _):
+                    cur = dbapi_conn.cursor()
+                    cur.execute("PRAGMA busy_timeout=30000")
+                    cur.close()
+            self._engine, self._url = eng, url
+        return Session(bind=self._engine, autoflush=False, expire_on_commit=False)
+
+    def get(self, key: str):
+        now = time.time()
+        with self._lock:
+            hit = self.memory.get(key)
+        if hit and now - hit[0] < self.TTL:
+            return hit[1], hit[2]
+        from datetime import datetime, timedelta, timezone
+
+        from .models import IdempotencyKey
+
+        try:
+            with self._session() as db:
+                row = db.get(IdempotencyKey, key)
+                if row and row.created_at >= datetime.now(timezone.utc) - timedelta(seconds=self.TTL):
+                    return row.status, row.body.encode()
+        except Exception:  # noqa: BLE001 — table absente (base non migrée) : la mémoire seule s'applique
+            log.warning("anti-doublon : lecture en base impossible", exc_info=True)
+        return None
+
+    def put(self, key: str, user_id: str, status: int, body: bytes) -> None:
+        with self._lock:
+            self.memory[key] = (time.time(), status, body)
+            while len(self.memory) > self.MAX:
+                self.memory.popitem(last=False)
+            self._writes += 1
+            purge = self._writes % 200 == 1
+        from datetime import datetime, timedelta, timezone
+
+        from .models import IdempotencyKey
+
+        try:
+            with self._session() as db:
+                if not db.get(IdempotencyKey, key):
+                    db.add(IdempotencyKey(key=key, user_id=user_id, status=status, body=body.decode("utf-8", "replace")))
+                if purge:
+                    db.query(IdempotencyKey).filter(
+                        IdempotencyKey.created_at < datetime.now(timezone.utc) - timedelta(seconds=self.TTL)).delete()
+                db.commit()
+        except Exception:  # noqa: BLE001 — consigné, la mémoire du processus continue de protéger
+            log.warning("anti-doublon : écriture en base impossible, protection limitée à la mémoire", exc_info=True)
+
+
+IDEMPOTENCY = IdempotencyStore()
+
+
+class Idempotency(BaseHTTPMiddleware):
+    """Rejeu sans doublon des créations (POST) portant un identifiant client X-Client-Id : si la même personne renvoie la
+    même création (coupure réseau, file hors connexion), la réponse déjà obtenue est renvoyée et rien n'est recréé.
+    Couvre toutes les routes de création, pas seulement les routes génériques (audit 1.7). Persistant depuis 1.10 :
+    voir IdempotencyStore."""
+
+    SKIP = ("/api/auth/", "/api/setup", "/api/guest/", "/api/sync/", "/api/demo", "/api/share/")
 
     async def dispatch(self, request: Request, call_next):
         cid = request.headers.get("x-client-id", "")
@@ -65,6 +142,7 @@ class Idempotency(BaseHTTPMiddleware):
             return await call_next(request)
         import hashlib
 
+        from starlette.concurrency import run_in_threadpool
         from starlette.responses import Response
 
         from .security import decode_token
@@ -77,19 +155,15 @@ class Idempotency(BaseHTTPMiddleware):
         if not sub:
             return await call_next(request)
         key = hashlib.sha256(f"{sub}|{cid}|{path}".encode()).hexdigest()
-        now = time.time()
-        with self._lock:
-            hit = self._cache.get(key)
-            if hit and now - hit[0] < self.TTL:
-                return Response(content=hit[2], status_code=hit[1], media_type="application/json", headers={"X-Idempotent-Replay": "1"})
+        hit = await run_in_threadpool(IDEMPOTENCY.get, key)
+        if hit:
+            return Response(content=hit[1], status_code=hit[0], media_type="application/json", headers={"X-Idempotent-Replay": "1"})
         response = await call_next(request)
         if 200 <= response.status_code < 300 and (response.headers.get("content-type") or "").startswith("application/json"):
             body = b"".join([chunk async for chunk in response.body_iterator])
             if len(body) < 2_000_000:
-                with self._lock:
-                    self._cache[key] = (now, response.status_code, body)
-                    while len(self._cache) > self.MAX:
-                        self._cache.popitem(last=False)
+                # enregistré AVANT de répondre : si la réponse se perd, le rejeu retrouvera la création
+                await run_in_threadpool(IDEMPOTENCY.put, key, str(sub), response.status_code, body)
             headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
             return Response(content=body, status_code=response.status_code, headers=headers, media_type=response.media_type)
         return response

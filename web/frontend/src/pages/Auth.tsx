@@ -222,9 +222,16 @@ export default function AuthGate() {
   const [status, setStatus] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const [forceSetup, setForceSetup] = useState(false);
-  const load = () => api.call("GET", "/api/setup/status").then(setStatus).catch((e) => setErr(e.message));
-  useEffect(() => { load(); }, []);
-  if (err) return <div className="p-10 max-w-lg mx-auto"><ErrorBox error={`Impossible de joindre le serveur Archipel41 : ${err}`} /></div>;
+  const load = () => api.call("GET", "/api/setup/status").then((s) => { setErr(null); setStatus(s); }).catch((e) => setErr(e.message));
+  useEffect(() => {
+    load();
+    // serveur injoignable (coupure réseau) : nouvel essai dès le retour de la connexion, sans recharger la page
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, []);
+  if (err) return <div className="p-10 max-w-lg mx-auto space-y-3"><ErrorBox error={`Impossible de joindre le serveur Archipel41 : ${err}`} />
+    <p className="text-sm text-muted">Vos modifications non envoyées restent enregistrées sur cet appareil.</p>
+    <button className="btn-secondary" onClick={load}>Réessayer</button></div>;
   if (!status) return null;
   if (status.needs_setup || forceSetup) return <Setup onDone={load} />;
   return <Login hasDemo={status.has_demo} demoLogin={status.demo_login} demoEnv={status.demo_environment}

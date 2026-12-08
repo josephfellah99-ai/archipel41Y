@@ -1,5 +1,33 @@
 # Journal des versions
 
+## 1.10.0 – en préparation : refonte, étape 1 — sécurité des données locales du navigateur
+Corrections issues du rapport préalable du 08/12/2026 (accord de l'agence du même jour). Aucun écran redessiné.
+- C1 Données gardées par le navigateur (pages consultées) : rattachées à la personne connectée, lisibles par elle seule,
+  effacées à sa déconnexion et à la connexion d'une autre personne sur le même appareil. Avant : un cache commun à tous
+  les comptes de l'appareil, jamais effacé (lisible hors connexion par la personne suivante, même d'une autre agence).
+- C2 Modifications en attente : chacune porte son auteur et ne part que sous son nom. Avant : envoyées avec le compte
+  connecté au moment du retour du réseau. Une autre personne de l'appareil n'en voit que le nombre. Les modifications
+  saisies avant la mise à jour (auteur inconnu) ne partent jamais seules : « C'est moi : envoyer à mon nom ».
+- M2 Session expirée pendant l'envoi : la modification attend la reconnexion (avant : classée « refusée »). Serveur
+  indisponible (5xx) : nouvel essai automatique dans le même ordre (avant : classée « refusée »).
+- M3 Anti-doublon des créations rejouées conservé en base 24 h (migration 0014, table idempotency_keys, réversible) :
+  plus de doublon si le serveur redémarre entre l'envoi et le rejeu. Écriture après la création, en transaction courte.
+- M4 Deux onglets ouverts : un seul envoie la file à la fois (verrou du navigateur). Avant : chaque onglet renvoyait tout.
+- Modification rejouée déjà appliquée (réponse perdue) : reconnue au lieu d'être présentée en conflit ; un vrai conflit
+  reste conservé pour décision, rien n'est écrasé.
+- Déconnexion avec des modifications non envoyées : la personne est prévenue qu'elles restent sur l'appareil.
+- Écran de connexion : nouvel essai automatique au retour du réseau et bouton « Réessayer » (avant : bloqué sur
+  « Impossible de joindre le serveur » jusqu'au rechargement de la page).
+- Base locale du navigateur v2 : l'ancien cache commun est effacé à la mise à jour ; modifications en attente conservées.
+- Blocage trouvé pendant la vérification et corrigé : la première version de M3 prenait une seconde connexion à la base
+  pendant que la requête gardait la sienne ; à 25 personnes simultanées (REL-02) toutes les connexions étaient prises et
+  les créations restaient bloquées plus d'une minute. Les écritures anti-doublon ont désormais leurs propres connexions,
+  hors de la réserve partagée. Mesuré après correction : 25 personnes × 8 créations, 200 créations, 0 doublon, 0 erreur,
+  1,1 s au plus (SQLite) et 1,0 s au plus (PostgreSQL) par création.
+- Contrôles : tests/backend/test_lot110_hors_connexion.py (3), tests/e2e/horsligne.cjs (22, dont la contre-épreuve sans
+  verrou), tests/scenarios/migration_0014.py (chaîne 0010 → 0014 et retour, SQLite et PostgreSQL),
+  tests/integration/intranet_fiabilite.py (REL-01 à REL-05).
+
 ## 1.9.0 – complément du 04/12/2026 : référentiel v7
 Sur la réponse de l'agence du 04/12/2026 (arbitrages A6 et A7 du rapport 1.9) :
 - Modèle d'arborescence v7 (le modèle v6 est conservé dans app/data/historique) : 15_Communication renuméroté

@@ -4,7 +4,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, blobUrl, conflictItems, flushOutbox, offline, onSyncChange, outboxItems } from "../lib/api";
+import { api, blobUrl, conflictItems, flushOutbox, offline, onSyncChange, outboxItems, syncMessage } from "../lib/api";
 import { helpFor } from "../lib/help";
 import { canModule, useApp } from "../lib/app";
 import { ACCOUNT_TABS, MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
@@ -43,7 +43,7 @@ function ConnectionBadge() {
       }
     } else {
       const r = await flushOutbox();
-      toast(r.sent ? `${r.sent} modification(s) hors ligne envoyée(s).` : "Aucune modification en attente.", "info");
+      toast(syncMessage(r), r.conflicts || r.stopped === "session" || r.stopped === "serveur" ? "error" : "info");
     }
   };
   const pending = state.queued + (sync?.pending_changes || 0);
