@@ -1,5 +1,29 @@
 # Journal des versions
 
+## 1.10.0 – en préparation : refonte, étape 3 — accueil synthétique et premier démarrage guidé (lot 4)
+- Accueil : 6 indicateurs réels (projets actifs, chantiers en cours, tâches en retard, échéance sous 7 jours, à valider
+  par moi, alertes), calculés sur les opérations auxquelles la personne a accès ; un indicateur hors de ses accès affiche
+  « — » et le dit, sans valeur inventée. Quatre blocs d'emblée : projets actifs, tâches par urgence (en retard, sous
+  7 jours, plus tard, sans échéance), charge par collaborateur (tâches ouvertes dont la personne est responsable, en
+  retard, sous 7 jours, bloquées), activité récente. Nouvelle route GET /api/dashboard/synthese.
+- Les autres blocs (coordination, économie, synthèse du jour, alertes, budgets, météo, rendez-vous, devis, tâches du
+  planning) passent en « Vues détaillées », ouvertes en un clic depuis l'accueil. Aucun bloc supprimé.
+- « Personnaliser » : chaque personne choisit et ordonne les blocs affichés d'emblée (clavier : monter / descendre).
+  Disposition mémorisée dans les préférences du compte (GET/PUT /api/me/accueil ; blocs inconnus ou en double refusés ;
+  aucune autre préférence n'est exposée).
+- Lot 4, « Premiers pas » (administrateurs seulement) : identité de l'agence (nom, adresse, n° de TVA), au moins un
+  collaborateur en plus de l'administrateur, un premier projet, un premier document, une sauvegarde. Chaque étape est
+  cochée d'après les données réelles (jamais à la main) et mène directement à son écran. La liste peut être masquée ;
+  ce choix est mémorisé dans les préférences du compte (aucune migration) et réversible depuis « Personnaliser ».
+  GET/PUT /api/demarrage refusés (403) à toute personne non administratrice et aux invités ; masquage inscrit au journal.
+- Fiche agence : champ « N° de TVA intracommunautaire » (enregistré avec les réglages de facturation, repris sur les
+  factures d'honoraires).
+- Arbitrage signalé : l'étape « sauvegarde » est cochée lorsqu'une sauvegarde a réellement été faite (date de la
+  dernière sauvegarde ou archive présente). Archipel41 ne programme pas encore de sauvegarde automatique ; la notion de
+  « sauvegarde configurée » est donc à préciser par l'agence.
+- Contrôles : tests/backend/test_lot110_accueil.py (5), tests/e2e/accueil.cjs (36, dont 3 tailles d'écran : 0 erreur,
+  0 débordement, 0 violation axe critique ou sérieuse) ; tests/e2e/flux.cjs adapté (coordination en vue détaillée).
+
 ## 1.10.0 – en préparation : refonte, étape 2 — travail réel hors connexion
 - M1 Tâches : création, modification, changement de statut et messages possibles sans réseau. Chaque saisie est gardée
   sur l'appareil, au nom de son auteur, et envoyée une seule fois au retour du réseau. La tâche créée hors connexion garde

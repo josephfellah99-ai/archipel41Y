@@ -17,6 +17,7 @@ const SUITES = [
   ["lot110.cjs", "1.10 : classement en lot, courriels et pièces jointes, démarrage guidé"],
   ["horsligne.cjs", "1.10 refonte : données locales (cache par personne, auteur des modifications, session expirée, deux onglets)"],
   ["horsligne_travail.cjs", "1.10 refonte : travail hors connexion (tâches, statuts, messages, reprise, conflits et fusion, indicateur)"],
+  ["accueil.cjs", "1.10 refonte : accueil synthétique, disposition personnelle et premiers pas (lot 4)"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

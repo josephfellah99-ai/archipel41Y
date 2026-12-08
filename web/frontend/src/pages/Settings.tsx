@@ -30,14 +30,18 @@ function AgencyTab() {
   const { agency, refreshMe, perms, toast, toastError } = useApp();
   const [a, setA] = useState<any>(agency);
   const s = useSetting("agency");
+  // n° de TVA intracommunautaire : enregistré avec les réglages de facturation (repris sur les factures d'honoraires)
+  const [vat, setVat] = useState<string | null>(null);
+  useEffect(() => { if (perms.admin) api.get("/api/fees/settings").then((b: any) => setVat(b.vat_number || "")).catch(() => setVat(null)); }, [perms.admin]);
   return (
     <Card title="Agence">
       <div className="grid sm:grid-cols-2 gap-3">
         {[["name", "Nom"], ["siret", "SIRET"], ["address", "Adresse"], ["email", "E-mail"], ["phone", "Téléphone"]].map(([k, l]) => (
           <Field key={k} label={l}><input className="input" disabled={!perms.admin} value={a?.[k] || ""} onChange={(e) => setA({ ...a, [k]: e.target.value })} /></Field>))}
+        {vat !== null && <Field label="N° de TVA intracommunautaire" hint="Repris sur les factures d'honoraires."><input className="input" value={vat} onChange={(e) => setVat(e.target.value)} /></Field>}
         {s.v && <Field label="Taux de TVA par défaut (devis sans taux)"><Select disabled={!perms.admin} value={String(s.v.default_vat)} onChange={(x) => s.setV({ ...s.v, default_vat: Number(x) })} options={["20", "10", "5.5"].map((x) => ({ value: x, label: `${x.replace(".", ",")} %` }))} /></Field>}
       </div>
-      {perms.admin && <SaveBar onSave={async () => { try { await api.call("PUT", "/api/agency", a); if (s.v) await api.call("PUT", "/api/settings/agency", s.v); toast("Agence enregistrée."); refreshMe(); } catch (e) { toastError(e); } }} />}
+      {perms.admin && <SaveBar onSave={async () => { try { await api.call("PUT", "/api/agency", a); if (vat !== null) await api.call("PUT", "/api/fees/settings", { vat_number: vat.trim() }); if (s.v) await api.call("PUT", "/api/settings/agency", s.v); toast("Agence enregistrée."); refreshMe(); } catch (e) { toastError(e); } }} />}
     </Card>
   );
 }
