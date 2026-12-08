@@ -189,9 +189,18 @@ def list_actions(project_id: str | None = None, status: str | None = None, respo
 
 @router.post("/actions", status_code=201)
 def create_action(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    # 1.10 étape 2 : une tâche saisie hors connexion garde l'identifiant attribué sur l'appareil, ce qui permet d'y rattacher
+    # les changements faits ensuite hors connexion (statut, commentaires) ; un rejeu renvoie la tâche existante.
+    cid = request.headers.get("x-client-id")
+    if cid and len(cid) == 36:
+        existing = db.get(Action, cid)
+        if existing:
+            return action_out(db, get_owned(db, Action, cid, user))
     data = _clean_action(db, user, payload)
     if not data.get("title"):
         raise HTTPException(422, "Le titre de la tâche est obligatoire.")
+    if cid and len(cid) == 36:
+        data["id"] = cid
     data["creator_id"] = user.id
     data.setdefault("priority", "normale")
     data["status"] = "a_faire" if data.get("responsible_id") else "a_prendre"

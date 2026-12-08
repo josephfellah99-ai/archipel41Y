@@ -4,7 +4,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { MissionCatalogTab } from "./Mission";
 import { BillingSettingsTab, CostRatesTab } from "./Erp";
 import { canModule } from "../lib/app";
-import { adoptOutboxItem, api, conflictItems, download, dropConflict, flushOutbox, outboxSummary, syncMessage } from "../lib/api";
+import { adoptOutboxItem, api, conflictItems, download, flushOutbox, onSyncChange, outboxSummary, syncMessage } from "../lib/api";
+import { ConflictResolver } from "../components/ConflictResolver";
 import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
@@ -113,7 +114,7 @@ function SyncTab() {
   const [f, setF] = useState<any>({ server_url: "", email: "", password: "", interval_minutes: "5" });
   const [local, setLocal] = useState<{ out: any[]; others: number; unknown: any[]; conf: any[] }>({ out: [], others: 0, unknown: [], conf: [] });
   const loadLocal = async () => { const o = await outboxSummary(); setLocal({ out: o.mine, others: o.others, unknown: o.unknown, conf: await conflictItems() }); };
-  useEffect(() => { loadLocal(); }, []);
+  useEffect(() => { loadLocal(); const un = onSyncChange(() => { loadLocal(); }); return () => { un(); }; }, []);
   const resolve = async (id: string, keep: string) => { try { await api.call("POST", `/api/sync/conflicts/${id}/resolve`, { keep }); toast("Conflit résolu."); conflicts.reload(); st.reload(); } catch (e) { toastError(e); } };
   const s = st.data;
   return (
@@ -164,9 +165,8 @@ function SyncTab() {
             <p className="text-xs text-muted mb-1">Elles ne partent jamais automatiquement. Envoyez-les à votre nom seulement si c'est vous qui les avez saisies.</p>
             <ul className="text-sm space-y-1">{local.unknown.map((o) => <li key={o.id}>⏳ {o.label} ({dateTimeFr(o.createdAt)})
               <button className="btn-ghost text-xs ml-2" onClick={async () => { await adoptOutboxItem(o.id); loadLocal(); }}>C'est moi : envoyer à mon nom</button></li>)}</ul></div>}
-          {local.conf.length > 0 && <div className="mt-3"><div className="label">Refusées par le serveur (conflit ou validation)</div>
-            <ul className="text-sm space-y-2">{local.conf.map((c) => <li key={c.id} className="rounded-md bg-danger/10 p-2">{c.label} : {c.error}
-              <button className="btn-ghost text-xs ml-2" onClick={async () => { await dropConflict(c.id); loadLocal(); }}>Ignorer ma modification</button></li>)}</ul></div>}
+          {local.conf.length > 0 && <div className="mt-3"><div className="label">Refusées par le serveur : à décider</div>
+            <div className="space-y-3" data-testid="conflicts">{local.conf.map((c) => <ConflictResolver key={c.id} c={c} onDone={loadLocal} />)}</div></div>}
         </>}
       </Card>
     </div>

@@ -29,7 +29,10 @@ export class ApiError extends Error {
 
 /** owner : identifiant de la personne qui a saisi la modification (absent pour les modifications antérieures à la 1.10). */
 export type OutboxItem = { id: string; method: string; url: string; body: any; createdAt: string; label: string; clientId?: string;
-  owner?: string | null; attempts?: number; lastError?: string; lastTryAt?: string };
+  owner?: string | null; attempts?: number; lastError?: string; lastTryAt?: string;
+  /** Valeurs affichées au moment de la saisie (étape 2) : permettent, en cas de conflit, de distinguer les champs modifiés
+   *  par moi, par le serveur, ou par les deux (seuls ces derniers demandent une décision). */
+  base?: any };
 export type ConflictItem = OutboxItem & { error: string; status?: number; current?: any };
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
@@ -187,6 +190,8 @@ export function isNetworkError(e: unknown) {
   return e instanceof TypeError || (e instanceof ApiError && e.status === 0);
 }
 
+/** État de l'envoi, pour l'indicateur (étape 2, M7). `confirmedAt` : dernière réponse du serveur reçue, jamais supposée. */
+const sync = { sending: false, lastStop: undefined as FlushResult["stopped"], confirmedAt: null as string | null };
 export const offline = { value: typeof navigator !== "undefined" ? !navigator.onLine : false, cachedAt: null as string | null };
 
 export async function get<T = any>(path: string): Promise<T & { __cached?: string }> {
@@ -212,17 +217,23 @@ export async function get<T = any>(path: string): Promise<T & { __cached?: strin
   }
 }
 
-/** Mutation JSON pouvant être mise en file d'attente hors connexion. */
-export async function mutate<T = any>(method: "POST" | "PUT" | "DELETE", path: string, body?: any, label = "Modification"): Promise<T & { __queued?: boolean }> {
+/** Mutation JSON pouvant être mise en file d'attente hors connexion. `base` : valeurs affichées avant la saisie
+ *  (modification d'un objet existant), conservées pour la fusion en cas de conflit. */
+export async function mutate<T = any>(method: "POST" | "PUT" | "DELETE", path: string, body?: any, label = "Modification",
+  opts: { base?: any } = {}): Promise<T & { __queued?: boolean }> {
   const clientId = method === "POST" ? uuid() : undefined;
   try {
     const data = await raw(method, path, body, clientId ? { "X-Client-Id": clientId } : {});
     offline.value = false;
+    sync.confirmedAt = new Date().toISOString();
+    emit();
     return data;
   } catch (e) {
     if (isNetworkError(e) && !(body instanceof FormData)) {
       offline.value = true;
-      const item: OutboxItem = { id: uuid(), method, url: path, body, createdAt: new Date().toISOString(), label, clientId, owner: tokenSub() };
+      const base = opts.base && typeof opts.base === "object" && body && typeof body === "object"
+        ? Object.fromEntries(Object.keys(body).filter((k) => k in opts.base).map((k) => [k, opts.base[k]])) : undefined;
+      const item: OutboxItem = { id: uuid(), method, url: path, body, createdAt: new Date().toISOString(), label, clientId, owner: tokenSub(), base };
       await (await db()).put("outbox", item);
       emit();
       return { ...(body || {}), id: clientId, __queued: true } as any;
@@ -234,7 +245,7 @@ export async function mutate<T = any>(method: "POST" | "PUT" | "DELETE", path: s
 export const api = {
   get,
   post: <T = any>(p: string, b?: any, label?: string) => mutate<T>("POST", p, b, label),
-  put: <T = any>(p: string, b?: any, label?: string) => mutate<T>("PUT", p, b, label),
+  put: <T = any>(p: string, b?: any, label?: string, base?: any) => mutate<T>("PUT", p, b, label, { base }),
   del: <T = any>(p: string, label?: string) => mutate<T>("DELETE", p, undefined, label),
   /** Appel direct, sans mise en file (uploads, actions serveur). */
   call: <T = any>(method: string, p: string, b?: any) => raw(method, p, b) as Promise<T>,
@@ -323,6 +334,8 @@ async function exclusive(fn: () => Promise<FlushResult>): Promise<FlushResult> {
 /** Rejoue dans l'ordre chronologique les modifications en attente de la personne connectée, et seulement les siennes. */
 export async function flushOutbox(): Promise<FlushResult> {
   const r = await exclusive(async () => {
+    sync.sending = true;
+    emit();
     let sent = 0;
     let conflicts = 0;
     let stopped: FlushResult["stopped"];
@@ -364,10 +377,62 @@ export async function flushOutbox(): Promise<FlushResult> {
     }
     if (sent) offline.value = false;
     const waiting = ((await d.getAll("outbox")) as OutboxItem[]).filter((it) => it.owner === me).length;
+    sync.sending = false;
+    sync.lastStop = stopped;
+    if (sent && !stopped && !waiting) sync.confirmedAt = new Date().toISOString(); // confirmation effective, jamais supposée
     return { sent, conflicts, waiting, stopped };
-  });
+  }).finally(() => { sync.sending = false; });
   emit();
   return r;
+}
+
+/** Les six états d'enregistrement (plus « hors ligne » sans rien en attente). « synchronise » n'est affiché que si le
+ *  serveur a répondu et qu'aucune modification de la personne n'attend ni n'est refusée : jamais par supposition. */
+export type SyncState = "local" | "attente" | "envoi" | "synchronise" | "echec" | "conflit" | "hors_ligne";
+export type SyncStatus = { state: SyncState; pending: number; conflicts: number; confirmedAt: string | null; reason?: string };
+export const SYNC_LABELS: Record<SyncState, string> = {
+  local: "Enregistré sur cet appareil", attente: "En attente d'envoi", envoi: "Envoi en cours", synchronise: "Synchronisé",
+  echec: "Échec de l'envoi", conflit: "Conflit à résoudre", hors_ligne: "Hors ligne",
+};
+export async function syncStatus(): Promise<SyncStatus> {
+  const pending = (await outboxItems()).length;
+  const conflicts = (await conflictItems()).length;
+  const off = offline.value || (typeof navigator !== "undefined" && !navigator.onLine);
+  const base = { pending, conflicts, confirmedAt: sync.confirmedAt };
+  if (conflicts) return { ...base, state: "conflit", reason: `${conflicts} modification(s) refusée(s) par le serveur : décision nécessaire.` };
+  if (sync.sending) return { ...base, state: "envoi" };
+  if (pending && off) return { ...base, state: "local", reason: `${pending} modification(s) conservée(s) sur cet appareil, envoi au retour du réseau.` };
+  if (pending && sync.lastStop === "session") return { ...base, state: "echec", reason: "Session expirée : reconnectez-vous pour envoyer vos modifications." };
+  if (pending && sync.lastStop === "serveur") return { ...base, state: "echec", reason: "Serveur momentanément indisponible : nouvel essai automatique." };
+  if (pending) return { ...base, state: "attente", reason: `${pending} modification(s) pas encore confirmée(s) par le serveur.` };
+  if (off) return { ...base, state: "hors_ligne", reason: "Aucune modification en attente." };
+  return { ...base, state: "synchronise" };
+}
+
+/** Conflit résolu par la personne : renvoie la version fusionnée sur la version actuelle du serveur. Hors connexion,
+ *  la version fusionnée repart dans la file (rien n'est perdu) ; un nouveau refus remplace le conflit par le nouveau. */
+export async function resolveConflict(id: string, body: any): Promise<"envoye" | "en_attente" | "refuse"> {
+  const d = await db();
+  const c: ConflictItem | undefined = await d.get("conflicts", id);
+  if (!c) return "envoye";
+  try {
+    await raw(c.method, c.url, body);
+    await d.delete("conflicts", id);
+    emit();
+    return "envoye";
+  } catch (e) {
+    if (isNetworkError(e)) {
+      await d.put("outbox", { id: uuid(), method: c.method, url: c.url, body, createdAt: new Date().toISOString(), label: c.label,
+        owner: c.owner || tokenSub(), base: c.current } as OutboxItem);
+      await d.delete("conflicts", id);
+      emit();
+      return "en_attente";
+    }
+    const err = e as ApiError;
+    await d.put("conflicts", { ...c, body, base: c.current, status: err.status, error: err.message, current: err.data?.detail?.current ?? c.current });
+    emit();
+    return "refuse";
+  }
 }
 
 if (typeof window !== "undefined") {

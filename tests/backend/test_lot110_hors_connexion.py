@@ -78,3 +78,75 @@ def test_refus_non_memorise_et_purge_apres_24h(client):
     with SessionLocal() as db:
         old = db.query(IdempotencyKey).filter(IdempotencyKey.created_at < utcnow() - timedelta(hours=24)).count()
     assert old == 0
+
+
+# ---------------------------------------------------------------------------------------- étape 2 : travail hors connexion
+def _purge_idempotence(user_id):
+    """Simule un rejeu tardif (plus de 24 h, ou mémoire anti-doublon perdue) : seul l'identifiant de l'objet protège alors."""
+    from app.db import SessionLocal
+    from app.main import IDEMPOTENCY
+    from app.models import IdempotencyKey
+
+    IDEMPOTENCY.memory.clear()
+    with SessionLocal() as db:
+        db.query(IdempotencyKey).filter(IdempotencyKey.user_id == user_id).delete()
+        db.commit()
+
+
+def test_tache_creee_hors_connexion_garde_son_identifiant_et_reste_unique(client):
+    a = new_agency(("admin", "member"))
+    p = client.post("/api/projects", json={"code": "HL2", "name": "Hors ligne étape 2"}, headers=a["admin"]).json()
+    cid = str(uuid.uuid4())
+    h = {**a["admin"], "X-Client-Id": cid}
+    r1 = client.post("/api/actions", json={"project_id": p["id"], "title": "Relever les cotes"}, headers=h)
+    assert r1.status_code == 201 and r1.json()["id"] == cid
+    # un changement de statut saisi hors connexion APRÈS la création vise cet identifiant : il s'applique au rejeu
+    t = client.post(f"/api/actions/{cid}/transition", json={"to": "en_cours"}, headers={**a["admin"], "X-Client-Id": str(uuid.uuid4())})
+    assert t.status_code == 200 and t.json()["status"] == "en_cours"
+    _purge_idempotence(a["admin_id"])
+    r2 = client.post("/api/actions", json={"project_id": p["id"], "title": "Relever les cotes"}, headers=h)
+    assert r2.json()["id"] == cid and r2.json()["status"] == "en_cours"  # la tâche existante, jamais une copie ni un retour en arrière
+    titles = [x["title"] for x in client.get(f"/api/actions?project_id={p['id']}", headers=a["admin"]).json()]
+    assert titles.count("Relever les cotes") == 1
+    # le même identifiant depuis une autre agence ne donne rien
+    b = new_agency(("admin",))
+    r = client.post("/api/actions", json={"title": "Intrusion"}, headers={**b["admin"], "X-Client-Id": cid})
+    assert r.status_code == 404 and "Relever les cotes" not in r.text
+
+
+def test_commentaire_hors_connexion_unique_et_reserve_a_son_auteur(client):
+    a = new_agency(("admin", "member"))
+    p = client.post("/api/projects", json={"code": "HLC", "name": "Commentaires"}, headers=a["admin"]).json()
+    t = client.post("/api/actions", json={"project_id": p["id"], "title": "Tâche commentée"}, headers=a["admin"]).json()
+    cid = str(uuid.uuid4())
+    body = {"entity": "actions", "entity_id": t["id"], "body": "Écrit dans le train"}
+    r1 = client.post("/api/comments", json=body, headers={**a["admin"], "X-Client-Id": cid})
+    assert r1.status_code == 201 and r1.json()["id"] == cid
+    _purge_idempotence(a["admin_id"])
+    r2 = client.post("/api/comments", json=body, headers={**a["admin"], "X-Client-Id": cid})
+    assert r2.json()["id"] == cid
+    rows = client.get(f"/api/comments?entity=actions&entity_id={t['id']}", headers=a["admin"]).json()
+    assert [c["body"] for c in rows].count("Écrit dans le train") == 1
+    # un collègue qui réutiliserait cet identifiant ne reçoit jamais le message d'un autre
+    r = client.post("/api/comments", json={**body, "body": "Autre"}, headers={**a["member"], "X-Client-Id": cid})
+    assert r.status_code == 404 and "train" not in r.text
+
+
+def test_modification_concurrente_refusee_avec_la_version_du_serveur(client):
+    """La fusion proposée dans le navigateur repose sur ce refus : 409, rien d'enregistré, version actuelle fournie."""
+    a = new_agency(("admin", "member"))
+    p = client.post("/api/projects", json={"code": "CNF", "name": "Conflit"}, headers=a["admin"]).json()
+    t = client.post("/api/actions", json={"project_id": p["id"], "title": "Plan de façade", "description": "v1"}, headers=a["admin"]).json()
+    ok = client.put(f"/api/actions/{t['id']}", json={"title": "Plan de façade (Bruno)", "version": t["version"]}, headers=a["member"])
+    assert ok.status_code == 200
+    late = client.put(f"/api/actions/{t['id']}", json={"title": "Plan de façade", "description": "Description d'Alice", "version": t["version"]},
+                      headers=a["admin"])
+    assert late.status_code == 409
+    cur = late.json()["detail"]["current"]
+    assert cur["title"] == "Plan de façade (Bruno)" and cur["description"] == "v1" and cur["version"] == t["version"] + 1
+    # fusion : le titre de Bruno, la description d'Alice, sur la version actuelle
+    merged = client.put(f"/api/actions/{t['id']}", json={"title": cur["title"], "description": "Description d'Alice", "version": cur["version"]},
+                        headers=a["admin"])
+    assert merged.status_code == 200
+    d = client.get(f"/api/actions/{t['id']}", headers=a["admin"]).json()
+    assert d["title"] == "Plan de façade (Bruno)" and d["description"] == "Description d'Alice"

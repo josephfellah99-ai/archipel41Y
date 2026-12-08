@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 1.10.0 – en préparation : refonte, étape 2 — travail réel hors connexion
+- M1 Tâches : création, modification, changement de statut et messages possibles sans réseau. Chaque saisie est gardée
+  sur l'appareil, au nom de son auteur, et envoyée une seule fois au retour du réseau. La tâche créée hors connexion garde
+  son identifiant (le serveur l'adopte, X-Client-Id), si bien qu'un message écrit dessus avant l'envoi lui reste rattaché.
+  Un message rejoué ne peut être relu que par son auteur ; il n'est jamais visible d'une autre agence.
+- M5 Ce qui attend l'envoi reste visible dans les listes, la fiche de la tâche et ses messages, avec la mention « en
+  attente d'envoi », y compris après fermeture et réouverture de la page. Une tâche créée hors connexion s'ouvre en
+  lecture seule jusqu'à son envoi.
+- M6 Modification refusée parce que l'élément a changé entre-temps (409, rien n'est enregistré) : comparaison champ par
+  champ (identique, modifié par moi seul, modifié sur le serveur seul, modifié des deux côtés). Les champs sans conflit
+  sont fusionnés d'office ; pour un champ modifié des deux côtés, le choix est obligatoire avant l'envoi. « Garder la
+  version du serveur » abandonne ma modification après confirmation. Rien n'est jamais écrasé sans décision.
+- M7 Indicateur d'état unique : « Enregistré sur cet appareil », « En attente d'envoi », « Envoi en cours », « Échec de
+  l'envoi », « Conflit à résoudre », « Hors ligne », « Synchronisé ». « Synchronisé » ne s'affiche qu'après confirmation
+  du serveur pour une modification réellement envoyée (avant : affiché dès la connexion, sans rien vérifier).
+- Tableau des tâches : les 10 statuts métier sont conservés, regroupés en 6 colonnes de lecture. Déposer une carte dans
+  une colonne à plusieurs statuts demande le statut exact et son motif (fenêtre accessible au clavier, à la place de la
+  boîte de saisie du navigateur).
+- Contrôles : tests/backend/test_lot110_hors_connexion.py (6), tests/e2e/horsligne_travail.cjs (31).
+
 ## 1.10.0 – en préparation : refonte, étape 1 — sécurité des données locales du navigateur
 Corrections issues du rapport préalable du 08/12/2026 (accord de l'agence du même jour). Aucun écran redessiné.
 - C1 Données gardées par le navigateur (pages consultées) : rattachées à la personne connectée, lisibles par elle seule,

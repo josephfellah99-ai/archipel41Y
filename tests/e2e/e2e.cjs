@@ -340,7 +340,8 @@ async function main() {
   await page.locator("[role=dialog] input").first().fill("Client saisi hors connexion");
   await page.locator("[role=dialog] button:has-text('Créer')").click();
   await page.waitForTimeout(1500);
-  const badge = await page.locator("button:has-text('Hors ligne')").count();
+  // 1.10 étape 2 : l'indicateur distingue « enregistré sur cet appareil » de « hors ligne sans rien en attente »
+  const badge = await page.locator("[data-testid=sync-state][data-state=local]:has-text('Enregistré sur cet appareil')").count();
   check("Hors connexion : modification mise en file d'attente locale", badge > 0);
   await shot(page, "43_hors_connexion");
   await ctx.setOffline(false);

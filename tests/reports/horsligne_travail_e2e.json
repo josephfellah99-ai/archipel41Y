@@ -1,0 +1,162 @@
+{
+  "date": "2026-12-08T15:28:35.436Z",
+  "total": 31,
+  "ok": 31,
+  "results": [
+    {
+      "name": "M7 : avant toute modification, l'indicateur ne prétend pas « Synchronisé »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M1 : tâche créée hors connexion gardée sur l'appareil, avec son auteur",
+      "ok": true,
+      "detail": "Nouvelle tâche « Tâche saisie sur le chantier »"
+    },
+    {
+      "name": "M5 : la tâche apparaît aussitôt dans la liste, marquée « en attente d'envoi »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M7 : indicateur « Enregistré sur cet appareil »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M5 : le statut demandé s'affiche, marqué « en attente d'envoi »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M5 : le message apparaît dans les échanges, en attente d'envoi",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M1 : rien n'est parti tant que le réseau est coupé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Réouverture : la tâche saisie hors connexion est toujours là, en attente d'envoi",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Réouverture : rien n'a été perdu dans la file",
+      "ok": true,
+      "detail": "Commentaire | Nouvelle tâche « Tâche saisie sur le chantier » | Statut de « Vérifier les réservations » : En cours"
+    },
+    {
+      "name": "Retour du réseau : toute la file est envoyée",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M1 : la tâche est créée une seule fois, avec l'identifiant attribué sur l'appareil",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M1 : le statut saisi hors connexion est appliqué",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M1 : le message est publié une fois, sous le nom de son auteur",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M5 : une fois reçue par le serveur, la tâche n'est plus marquée « en attente »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M7 : « Synchronisé » après confirmation du serveur",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Préparation : Bruno modifie les deux tâches pendant la coupure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M7 : serveur indisponible → « Échec de l'envoi », la modification reste en attente",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M2 : un 503 ne classe rien en refus",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M6 : les deux modifications devenues concurrentes sont conservées pour décision",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M7 : indicateur « Conflit à résoudre »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M6 : rien n'a été écrasé sur le serveur",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M6 : comparaison champ par champ — le titre changé par Bruno seul est repris du serveur",
+      "ok": true,
+      "detail": "Modification de la tâche « Plan de façade »  Saisie le 08/12/2026 16:28 · Conflit de modification : cet élément a été modifié entre-temps par un autre utilisate"
+    },
+    {
+      "name": "M6 : la description changée par Alice seule est reprise de sa version",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M6 : champ changé des deux côtés → choix obligatoire avant tout envoi",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M6 : fusion sans conflit — titre de Bruno et description d'Alice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M6 : champ en conflit — la valeur choisie est enregistrée, sur la version actuelle",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "M7 : plus rien en attente ni en conflit → « Synchronisé »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Tableau : 6 colonnes de lecture",
+      "ok": true,
+      "detail": "À faire · En cours · En attente · Bloquée · À vérifier / valider · Terminée"
+    },
+    {
+      "name": "Colonne à plusieurs statuts : le statut exact est demandé, avec son motif",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Le statut métier exact est enregistré (« en attente d'un tiers »)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,10 +1,11 @@
 import {
-  Search, Moon, Sun, LogOut, Menu, X, Wifi, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, CheckCheck, HelpCircle, BookOpen,
-  Sparkles, PanelLeftClose, PanelLeftOpen, UserCircle, CalendarDays, RefreshCcw, ArrowRight, CornerDownLeft,
+  Search, Moon, Sun, LogOut, Menu, X, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, CheckCheck, HelpCircle, BookOpen,
+  Sparkles, PanelLeftClose, PanelLeftOpen, UserCircle, CalendarDays, RefreshCcw, ArrowRight, CornerDownLeft, Clock, CheckCircle2,
+  Loader2, HardDrive,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, blobUrl, conflictItems, flushOutbox, offline, onSyncChange, outboxItems, syncMessage } from "../lib/api";
+import { api, blobUrl, flushOutbox, onSyncChange, SYNC_LABELS, syncMessage, syncStatus, type SyncStatus } from "../lib/api";
 import { helpFor } from "../lib/help";
 import { canModule, useApp } from "../lib/app";
 import { ACCOUNT_TABS, MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
@@ -12,18 +13,31 @@ import { dateTimeFr } from "../lib/format";
 import logo from "../logo.svg";
 import { AssistantDrawer } from "../pages/Assistant";
 
+/** Étape 2 (M7) : six états d'enregistrement, sans jamais confondre « gardé sur l'appareil » et « confirmé par le serveur ». */
+const SYNC_LOOK: Record<SyncStatus["state"], { cls: string; Icon: any }> = {
+  local: { cls: "border-warn/40 bg-warn/10 text-warn", Icon: HardDrive },
+  attente: { cls: "border-warn/40 bg-warn/10 text-warn", Icon: Clock },
+  envoi: { cls: "border-info/40 bg-info/10 text-info", Icon: Loader2 },
+  synchronise: { cls: "border-line bg-surface text-ok", Icon: CheckCircle2 },
+  echec: { cls: "border-danger/40 bg-danger/10 text-danger", Icon: AlertTriangle },
+  conflit: { cls: "border-danger/40 bg-danger/10 text-danger", Icon: AlertTriangle },
+  hors_ligne: { cls: "border-warn/40 bg-warn/10 text-warn", Icon: WifiOff },
+};
+
 function ConnectionBadge() {
   const { mode, toast } = useApp();
-  const [state, setState] = useState({ off: offline.value, queued: 0, conflicts: 0 });
+  const nav = useNavigate();
+  const [st, setSt] = useState<SyncStatus>({ state: "synchronise", pending: 0, conflicts: 0, confirmedAt: null });
   const [sync, setSync] = useState<any>(null);
   useEffect(() => {
-    const refresh = async () => {
-      setState({ off: offline.value || !navigator.onLine, queued: (await outboxItems()).length, conflicts: (await conflictItems()).length });
-    };
+    let alive = true;
+    const refresh = async () => { const v = await syncStatus().catch(() => null); if (alive && v) setSt(v); };
     refresh();
     const un = onSyncChange(refresh);
     const t = setInterval(refresh, 5000);
-    return () => { un(); clearInterval(t); };
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
+    return () => { alive = false; un(); clearInterval(t); window.removeEventListener("online", refresh); window.removeEventListener("offline", refresh); };
   }, []);
   useEffect(() => {
     if (mode !== "desktop") return;
@@ -33,6 +47,7 @@ function ConnectionBadge() {
     return () => clearInterval(t);
   }, [mode]);
   const runSync = async () => {
+    if (st.state === "conflit") { nav("/parametres?onglet=sync"); return; }
     if (mode === "desktop" && sync?.configured) {
       try {
         const r = await api.call("POST", "/api/sync/run");
@@ -46,16 +61,23 @@ function ConnectionBadge() {
       toast(syncMessage(r), r.conflicts || r.stopped === "session" || r.stopped === "serveur" ? "error" : "info");
     }
   };
-  const pending = state.queued + (sync?.pending_changes || 0);
-  const conflicts = state.conflicts + (sync?.open_conflicts || 0);
+  // poste de bureau raccordé : ses propres modifications en attente et conflits s'ajoutent à ceux du navigateur
+  const pending = st.pending + (sync?.pending_changes || 0);
+  const conflicts = st.conflicts + (sync?.open_conflicts || 0);
+  const state: SyncStatus["state"] = st.state === "synchronise" && conflicts ? "conflit" : st.state === "synchronise" && pending ? "attente" : st.state;
+  const look = SYNC_LOOK[state];
+  // « Synchronisé » seulement après une confirmation effective du serveur ; avant toute modification : « En ligne »
+  const label = state === "synchronise" && mode === "desktop" && !sync?.configured ? "Local"
+    : state === "synchronise" && !st.confirmedAt ? "En ligne" : SYNC_LABELS[state];
+  const title = [label, st.reason, st.confirmedAt ? `Dernière confirmation du serveur : ${dateTimeFr(st.confirmedAt)}` : null,
+    state === "conflit" ? "Cliquer pour comparer les versions" : "Cliquer pour envoyer maintenant"].filter(Boolean).join(" — ");
   return (
-    <button onClick={runSync} title={state.off ? "Hors connexion – vos modifications sont conservées sur cet appareil" : "Synchroniser"}
-      className={`chip h-8 px-2.5 border ${state.off ? "border-warn/40 bg-warn/10 text-warn" : "border-line bg-surface text-muted"}`}>
-      {state.off ? <WifiOff size={14} /> : <Wifi size={14} />}
-      <span className="hidden md:inline">{state.off ? "Hors ligne" : mode === "desktop" ? (sync?.configured ? "Synchronisé" : "Local") : "En ligne"}</span>
+    <button onClick={runSync} title={title} aria-label={title} data-testid="sync-state" data-state={state}
+      className={`chip h-8 px-2.5 border ${look.cls}`}>
+      <look.Icon size={14} className={state === "envoi" ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
+      <span className="hidden md:inline">{label}</span>
       {pending > 0 && <span className="rounded-full bg-warn text-white px-1.5 text-[10px]">{pending}</span>}
-      {conflicts > 0 && <AlertTriangle size={13} className="text-danger" />}
-      <RefreshCw size={13} />
+      {state !== "envoi" && <RefreshCw size={13} aria-hidden />}
     </button>
   );
 }

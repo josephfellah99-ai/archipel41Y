@@ -3,14 +3,21 @@ import { useState } from "react";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
+import { PendingChip, pendingComments, usePending, useReloadWhenSent } from "../lib/pending";
 import { AsyncButton, Empty, Spinner } from "./ui";
 
 /** Fil d'échanges rattaché à un élément (projet, document, tâche, rendez-vous).
  *  Mentionnez un collaborateur avec « @Prénom » ou « @Prénom Nom » : il reçoit une notification. */
 export function Comments({ entity, entityId, guest = false, canWrite, allowExternal = false }: { entity: string; entityId: string; guest?: boolean; canWrite?: boolean; allowExternal?: boolean }) {
-  const { perms, toastError, user } = useApp();
+  const { perms, toast, toastError, user } = useApp();
   const url = guest ? `/api/guest/comments?entity=${entity}&entity_id=${entityId}` : `/api/comments?entity=${entity}&entity_id=${entityId}`;
-  const list = useApi<any[]>(url);
+  const list0 = useApi<any[]>(url);
+  const pending = usePending();
+  useReloadWhenSent(pending, list0.reload);
+  // étape 2 (M1, M5) : un message écrit hors connexion est gardé sur l'appareil et affiché « en attente d'envoi »
+  const list = { ...list0, data: guest ? list0.data : (list0.data || pending.length ? [...(list0.data || []).filter((c) => !pending.some((p) => p.clientId === c.id)),
+    ...pendingComments(pending, entity, entityId).filter((p) => !(list0.data || []).some((c) => c.id === p.id))
+      .map((p) => ({ ...p, author_name: user?.full_name || "Moi", mine: false }))] : list0.data) };
   const users = useApi<any[]>(guest ? null : "/api/users");
   const [body, setBody] = useState("");
   const [external, setExternal] = useState(false);
@@ -18,7 +25,9 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
   const writable = canWrite ?? perms.write;
   const send = async () => {
     try {
-      await api.call("POST", guest ? "/api/guest/comments" : "/api/comments", { entity, entity_id: entityId, body, ...(allowExternal && external ? { visibility: "externe" } : {}) });
+      const payload = { entity, entity_id: entityId, body, ...(allowExternal && external ? { visibility: "externe" } : {}) };
+      const r = guest ? await api.call("POST", "/api/guest/comments", payload) : await api.post("/api/comments", payload, "Commentaire");
+      if (r?.__queued) toast("Message enregistré sur cet appareil : il sera publié au retour du réseau.", "info");
       setBody("");
       setExternal(false);
       list.reload();
@@ -26,11 +35,15 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
   };
   const save = async () => {
     if (!edit) return;
-    try { await api.call("PUT", `/api/comments/${edit.id}`, { body: edit.body }); setEdit(null); list.reload(); } catch (e) { toastError(e); }
+    try { const r = await api.put(`/api/comments/${edit.id}`, { body: edit.body }, "Modification d'un commentaire");
+      if (r.__queued) toast("Modification enregistrée sur cet appareil : elle partira au retour du réseau.", "info");
+      setEdit(null); list.reload(); } catch (e) { toastError(e); }
   };
   const del = async (id: string) => {
     if (!window.confirm("Supprimer ce commentaire ?")) return;
-    try { await api.call("DELETE", `/api/comments/${id}`); list.reload(); } catch (e) { toastError(e); }
+    try { const r = await api.del(`/api/comments/${id}`, "Suppression d'un commentaire");
+      if (r?.__queued) toast("Suppression enregistrée sur cet appareil : elle partira au retour du réseau.", "info");
+      list.reload(); } catch (e) { toastError(e); }
   };
   // Suggestion de mention : dernier mot commençant par « @ »
   const m = /@([\p{L}.-]*)$/u.exec(body);
@@ -46,6 +59,7 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
               {c.author_name.split(" ").map((s: string) => s[0]).slice(0, 2).join("")}</div>
             <div className="min-w-0 flex-1">
               <div className="text-xs text-muted"><b className="text-ink font-medium">{c.author_name}</b> · {dateTimeFr(c.created_at)}{c.edited && " · modifié"}
+                {c.__pending && <PendingChip kind={c.__pending} className="ml-2" />}
                 {allowExternal && (c.visibility === "externe" ? <span className="chip bg-warn/15 text-warn ml-2">Visible des intervenants externes</span> : <span className="chip bg-sunken ml-2">Interne à l'agence</span>)}</div>
               {edit?.id === c.id ? (
                 <div className="mt-1 space-y-2"><textarea className="input min-h-[70px]" value={edit?.body ?? ""} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} />

@@ -142,8 +142,17 @@ def add_comment(payload: dict, request: Request, user: User = Depends(require("w
     visibility = "externe" if payload.get("visibility") == "externe" else "interne"
     if visibility == "externe" and entity not in ("transmittals", "observations"):
         raise HTTPException(422, "Un commentaire visible des intervenants externes se rattache à une transmission ou à une réserve.")
+    cid = request.headers.get("x-client-id")
+    if cid and len(cid) == 36:
+        existing = db.get(Comment, cid)
+        if existing:
+            # rejeu d'un message écrit hors connexion : jamais dupliqué, et jamais renvoyé à une autre personne que son auteur
+            if existing.agency_id != user.agency_id or existing.deleted or existing.author_id != user.id:
+                raise HTTPException(404, "Commentaire introuvable.")
+            return _comment_out(existing, user)
     c = Comment(agency_id=user.agency_id, project_id=pid, entity=entity, entity_id=entity_id, author_id=user.id,
-                author_name=user.full_name, body=body, mentions=mentions, updated_by=user.id, version=1, visibility=visibility)
+                author_name=user.full_name, body=body, mentions=mentions, updated_by=user.id, version=1, visibility=visibility,
+                **({"id": cid} if cid and len(cid) == 36 else {}))
     db.add(c)
     db.flush()
     from ..crud import record_change

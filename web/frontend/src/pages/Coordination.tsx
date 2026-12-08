@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, blobUrl, download } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
+import { overlayTasks, PendingChip, usePending, useReloadWhenSent, type PendingKind } from "../lib/pending";
 import { dateFr, dateTimeFr, OBS_STATUS_TONE, PRIORITY_TONE, TASK_STATUS_TONE, VALIDITY } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { Comments } from "../components/Comments";
@@ -23,7 +24,7 @@ const Chip = ({ cls = "bg-sunken", children }: { cls?: string; children: ReactNo
 
 // ============================================================================================== TÂCHES
 export function ActionForm({ initial, onClose, onSaved }: { initial: any; onClose: () => void; onSaved: (a: any) => void }) {
-  const { projects, toastError } = useApp();
+  const { projects, toast, toastError } = useApp();
   const L = useLabels();
   const users = useApi<any[]>("/api/users");
   const companies = useApi<any[]>("/api/companies");
@@ -39,7 +40,10 @@ export function ActionForm({ initial, onClose, onSaved }: { initial: any; onClos
         priority: f.priority, parent_id: f.parent_id || null, depends_on: f.depends_on || [], document_ids: f.document_ids || [],
         source_kind: f.source_kind || null, source_id: f.source_id || null, source_label: f.source_label || null, phase_code: f.phase_code || null };
       if (editing) { body.version = f.version; if (f.reason) body.reason = f.reason; }
-      const r = editing ? await api.call("PUT", `/api/actions/${f.id}`, body) : await api.call("POST", "/api/actions", body);
+      // étape 2 (M1) : hors connexion, la tâche est conservée sur l'appareil et envoyée au retour du réseau
+      const r = editing ? await api.put(`/api/actions/${f.id}`, body, `Modification de la tâche « ${f.title} »`, initial)
+        : await api.post("/api/actions", body, `Nouvelle tâche « ${f.title} »`);
+      if (r.__queued) toast(editing ? "Modification enregistrée sur cet appareil : elle partira au retour du réseau." : "Tâche enregistrée sur cet appareil : elle partira au retour du réseau.", "info");
       onSaved(r); onClose();
     } catch (e) { toastError(e); }
   };
@@ -87,7 +91,10 @@ const NEXT_STEPS: Record<string, { to: string; label: string; needs?: boolean; p
 export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged?: () => void }) {
   const { user, perms, toast, toastError } = useApp();
   const L = useLabels();
-  const { data: a, reload, error } = useApi<any>(`/api/actions/${id}`);
+  const { data: a0, reload, error } = useApi<any>(`/api/actions/${id}`);
+  const pending = usePending();
+  useReloadWhenSent(pending, reload);
+  const a = useMemo(() => (a0 ? { ...a0, ...overlayTasks([a0], pending).find((x) => x.id === a0.id) } : a0), [a0, pending]);
   const [tab, setTab] = useState("suivi");
   const [comment, setComment] = useState("");
   const [edit, setEdit] = useState(false);
@@ -97,8 +104,9 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
   if (!a) return <Modal open onClose={onClose} title="Tâche"><Spinner /></Modal>;
   const go = async (to: string, needs?: boolean) => {
     if (needs && !comment.trim()) { toast("Indiquez le motif dans la zone de texte.", "error"); return; }
-    try { const r = await api.call("POST", `/api/actions/${a.id}/transition`, { to, comment: comment || undefined });
-      (r.warnings || []).forEach((w: string) => toast(w, "error")); setComment(""); reload(); onChanged?.(); } catch (e) { toastError(e); }
+    try { const r = await api.post(`/api/actions/${a.id}/transition`, { to, comment: comment || undefined }, `Statut de « ${a.title} » : ${L?.task_statuses?.[to] || to}`);
+      if (r.__queued) toast("Changement de statut enregistré sur cet appareil : il partira au retour du réseau.", "info");
+      (r.warnings || []).forEach((w: string) => toast(w, "error")); setComment(""); if (!r.__queued) reload(); onChanged?.(); } catch (e) { toastError(e); }
   };
   const isResp = a.responsible_id === user?.id;
   const isValidator = a.validator_id === user?.id || a.creator_id === user?.id || (perms.validate && !isResp);
@@ -111,6 +119,7 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
         {a.overdue && <Chip cls="bg-danger/15 text-danger">En retard</Chip>}
         {a.project && <Chip>{a.project}</Chip>}
         {a.source_label && <Chip cls="bg-info/10 text-info">Origine : {a.source_label}</Chip>}
+        <PendingChip kind={a.__pending} />
       </div>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "suivi", label: "Suivi" }, { id: "sous", label: `Sous-tâches (${a.children.length})` },
         { id: "echanges", label: "Échanges" }, { id: "historique", label: "Historique" }]} />
@@ -166,7 +175,7 @@ function TaskTable({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen:
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
       <thead><tr><th>Tâche</th><th>Opération</th><th>Responsable</th><th>Échéance</th><th>Priorité</th><th>Statut</th></tr></thead>
       <tbody>{rows.map((a) => <tr key={a.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(a.id)}>
-        <td className="font-medium">{a.title}{a.source_label && <div className="text-[11px] text-muted">{a.source_label}</div>}
+        <td className="font-medium">{a.title}{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-[11px] text-muted">{a.source_label}</div>}
           {a.blocking?.length > 0 && <div className="text-[11px] text-warn">Dépendances non terminées</div>}</td>
         <td className="text-muted text-xs">{a.project || "—"}</td>
         <td>{a.responsible_name || <span className="text-warn text-xs">à attribuer</span>}</td>
@@ -194,7 +203,11 @@ export function TasksPage() {
   const qs = new URLSearchParams({ ...(scope ? { project_id: scope } : {}), ...(view && view !== "toutes" ? { view } : {}), ...(status ? { status } : {}),
     ...(resp ? { responsible_id: resp } : {}), ...(prio ? { priority: prio } : {}) });
   const { data, loading, reload } = useApi<any[]>(`/api/actions?${qs}`);
-  const rows = data || [];
+  const pending = usePending();
+  useReloadWhenSent(pending, reload);
+  // étape 2 (M5) : les tâches saisies hors connexion apparaissent tout de suite, marquées « en attente d'envoi »
+  const rows = useMemo(() => overlayTasks(data || [], pending, { projectId: scope || undefined }), [data, pending, scope]);
+  const openPending = rows.find((r) => r.id === params.get("tache") && r.__pending === "creation");
   const setOpen = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set("tache", id); else p.delete("tache"); setParams(p); };
   const groups = useMemo(() => {
     if (!group) return [["", rows]] as [string, any[]][];
@@ -229,34 +242,85 @@ export function TasksPage() {
           {mode === "calendrier" && <MonthCalendar rows={list} onOpen={setOpen} />}
           {mode === "chronologie" && <Timeline rows={list} labels={L} onOpen={setOpen} />}
         </Card>))}
-      {create && <ActionForm initial={{ project_id: scope || projectId || "", title: "" }} onClose={() => setCreate(false)} onSaved={(a) => { reload(); setOpen(a.id); }} />}
-      {open && <ActionDetail id={open} onClose={() => setOpen(null)} onChanged={reload} />}
+      {create && <ActionForm initial={{ project_id: scope || projectId || "", title: "" }} onClose={() => setCreate(false)} onSaved={(a) => { reload(); if (!a.__queued) setOpen(a.id); }} />}
+      {open && (openPending ? <PendingTask task={openPending} labels={L} onClose={() => setOpen(null)} />
+        : <ActionDetail id={open} onClose={() => setOpen(null)} onChanged={reload} />)}
     </div>
   );
 }
 
+/** Tâche créée sur cet appareil et pas encore reçue par le serveur : consultable, pas encore modifiable. */
+function PendingTask({ task, labels, onClose }: { task: any; labels: any; onClose: () => void }) {
+  const { projects } = useApp();
+  const p = projects.find((x) => x.id === task.project_id);
+  return (
+    <Modal open onClose={onClose} title={task.title} footer={<button className="btn-secondary" onClick={onClose}>Fermer</button>}>
+      <div className="mb-3"><PendingChip kind={task.__pending} /></div>
+      <Notice tone="info">Cette tâche est enregistrée sur cet appareil. Elle sera envoyée au serveur dès le retour du réseau ; vous pourrez alors
+        la suivre et la modifier comme les autres. Rien n'est à refaire.</Notice>
+      <dl className="mt-3 text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+        {task.description && <><dt className="text-muted">Description</dt><dd className="whitespace-pre-wrap">{task.description}</dd></>}
+        <dt className="text-muted">Opération</dt><dd>{p ? `${p.code} – ${p.name}` : "—"}</dd>
+        <dt className="text-muted">Échéance</dt><dd>{dateFr(task.due_date)}</dd>
+        <dt className="text-muted">Priorité</dt><dd>{labels?.priorities?.[task.priority] || task.priority}</dd>
+        <dt className="text-muted">Saisie le</dt><dd>{dateTimeFr(task.__pendingAt)}</dd>
+      </dl>
+    </Modal>
+  );
+}
+
+/** Décision 3 du rapport préalable : les 10 statuts métier sont conservés ; le tableau les regroupe en 6 colonnes
+ *  pour la lecture. Chaque carte garde son statut exact ; déposer dans une colonne à plusieurs statuts demande lequel. */
+const KANBAN_COLUMNS: { id: string; label: string; statuses: string[]; drop: string[] }[] = [
+  { id: "a_faire", label: "À faire", statuses: ["a_prendre", "a_faire"], drop: ["a_faire"] },
+  { id: "en_cours", label: "En cours", statuses: ["en_cours"], drop: ["en_cours"] },
+  { id: "attente", label: "En attente", statuses: ["attente_info", "attente_tiers"], drop: ["attente_info", "attente_tiers"] },
+  { id: "bloquee", label: "Bloquée", statuses: ["bloquee"], drop: ["bloquee"] },
+  { id: "validation", label: "À vérifier / valider", statuses: ["a_verifier", "a_valider"], drop: ["terminee"] },
+  { id: "terminee", label: "Terminée", statuses: ["terminee"], drop: ["terminee"] },
+];
+const NEEDS_REASON = ["bloquee", "attente_info", "attente_tiers"];
+
 function Kanban({ rows, labels, onOpen, onMoved }: { rows: any[]; labels: any; onOpen: (id: string) => void; onMoved: () => void }) {
   const { toast, toastError } = useApp();
-  const cols = ["a_prendre", "a_faire", "en_cours", "attente_info", "attente_tiers", "bloquee", "a_valider", "terminee"];
-  const drop = async (id: string, to: string) => {
-    const needs = ["bloquee", "attente_info", "attente_tiers"].includes(to);
-    const comment = needs ? window.prompt("Motif :") || "" : "";
-    if (needs && !comment) return;
-    try { const r = await api.call("POST", `/api/actions/${id}/transition`, { to: to === "a_valider" ? "terminee" : to, comment });
+  const [ask, setAsk] = useState<{ id: string; title: string; options: string[]; to: string; comment: string } | null>(null);
+  const send = async (id: string, to: string, comment: string) => {
+    const task = rows.find((x) => x.id === id);
+    try { const r = await api.post(`/api/actions/${id}/transition`, { to, comment: comment || undefined }, `Statut de « ${task?.title || "tâche"} » : ${labels?.task_statuses?.[to] || to}`);
+      if (r.__queued) toast("Changement de statut enregistré sur cet appareil : il partira au retour du réseau.", "info");
       (r.warnings || []).forEach((w: string) => toast(w, "error")); onMoved(); } catch (e) { toastError(e); }
   };
+  const drop = (id: string, col: (typeof KANBAN_COLUMNS)[number]) => {
+    const task = rows.find((x) => x.id === id);
+    if (!task || col.statuses.includes(task.status)) return;
+    if (task.__pending === "creation") { toast("Cette tâche n'est pas encore sur le serveur : son statut pourra être changé après l'envoi.", "error"); return; }
+    if (col.drop.length > 1 || NEEDS_REASON.includes(col.drop[0])) { setAsk({ id, title: task.title, options: col.drop, to: col.drop[0], comment: "" }); return; }
+    send(id, col.drop[0], "");
+  };
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">{cols.map((c) => {
-      const list = rows.filter((a) => a.status === c);
-      return <div key={c} className="w-60 shrink-0 rounded-lg bg-sunken/60 p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e.dataTransfer.getData("text/plain"), c)}
-        aria-label={labels?.task_statuses?.[c] || c}>
-        <div className="text-xs font-medium mb-2 flex justify-between"><span>{labels?.task_statuses?.[c] || c}</span><span className="text-muted">{list.length}</span></div>
-        <div className="space-y-2 min-h-[40px]">{list.map((a) => <div key={a.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", a.id)} onClick={() => onOpen(a.id)}
-          className="card p-2 text-xs cursor-pointer hover:ring-1 hover:ring-sage">
-          <div className="font-medium text-sm">{a.title}</div>
-          <div className="text-muted mt-1">{a.responsible_name || "à attribuer"} · <span className={a.overdue ? "text-danger" : ""}>{dateFr(a.due_date)}</span></div>
-        </div>)}</div></div>;
-    })}</div>
+    <>
+      <div className="flex gap-3 overflow-x-auto pb-2">{KANBAN_COLUMNS.map((c) => {
+        const list = rows.filter((a) => c.statuses.includes(a.status));
+        return <div key={c.id} className="w-60 shrink-0 rounded-lg bg-sunken/60 p-2" onDragOver={(e) => e.preventDefault()} onDrop={(e) => drop(e.dataTransfer.getData("text/plain"), c)}
+          aria-label={c.label} data-column={c.id}>
+          <div className="text-xs font-medium mb-2 flex justify-between"><span>{c.label}</span><span className="text-muted">{list.length}</span></div>
+          <div className="space-y-2 min-h-[40px]">{list.map((a) => <div key={a.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", a.id)} onClick={() => onOpen(a.id)}
+            className="card p-2 text-xs cursor-pointer hover:ring-1 hover:ring-sage">
+            <div className="font-medium text-sm">{a.title}</div>
+            {c.statuses.length > 1 && <div className="mt-1"><Chip cls={TASK_STATUS_TONE[a.status]}>{labels?.task_statuses?.[a.status] || a.status}</Chip></div>}
+            <div className="text-muted mt-1">{a.responsible_name || "à attribuer"} · <span className={a.overdue ? "text-danger" : ""}>{dateFr(a.due_date)}</span></div>
+            {a.__pending && <div className="mt-1"><PendingChip kind={a.__pending as PendingKind} /></div>}
+          </div>)}</div></div>;
+      })}</div>
+      {ask && <Modal open onClose={() => setAsk(null)} title={`Changer le statut : ${ask.title}`} footer={<>
+        <button className="btn-secondary" onClick={() => setAsk(null)}>Annuler</button>
+        <AsyncButton disabled={NEEDS_REASON.includes(ask.to) && !ask.comment.trim()} onClick={async () => { await send(ask.id, ask.to, ask.comment.trim()); setAsk(null); }}>Enregistrer</AsyncButton></>}>
+        {ask.options.length > 1 && <Field label="Nouveau statut"><Select value={ask.to} onChange={(v) => setAsk({ ...ask, to: v })}
+          options={ask.options.map((o) => ({ value: o, label: labels?.task_statuses?.[o] || o }))} /></Field>}
+        {NEEDS_REASON.includes(ask.to) && <Field label="Motif" required className="mt-3"><textarea className="input" rows={2} value={ask.comment}
+          onChange={(e) => setAsk({ ...ask, comment: e.target.value })} /></Field>}
+      </Modal>}
+    </>
   );
 }
 
@@ -529,7 +593,9 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
   if (!o) return <Modal open onClose={onClose} title="Observation"><Spinner /></Modal>;
   const S = L?.obs_statuses || {};
   const go = async (to: string) => {
-    try { await api.call("POST", `/api/observations/${o.id}/transition`, { to, comment: comment || undefined }); setComment(""); reload(); onChanged(); } catch (e) { toastError(e); }
+    try { const r = await api.post(`/api/observations/${o.id}/transition`, { to, comment: comment || undefined }, `Réserve « ${o.title || o.number || ""} » : ${to}`);
+      if (r.__queued) toast("Changement enregistré sur cet appareil : il partira au retour du réseau.", "info");
+      setComment(""); if (!r.__queued) reload(); onChanged(); } catch (e) { toastError(e); }
   };
   const patch = async (data: any) => { try { await api.call("PUT", `/api/observations/${o.id}`, { ...data, version: o.version }); reload(); onChanged(); return true; } catch (e) { toastError(e); return false; } };
   const addPhotos = async (files: File[], phase: string) => {
