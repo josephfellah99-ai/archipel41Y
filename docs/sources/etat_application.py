@@ -3,41 +3,42 @@ travail, son schéma directeur et la méthode pour la suite. Texte rédigé à l
 les chiffres de tests viennent de tests/reports et du workflow Windows (exécution 48303035451)."""
 from layout import Doc
 
-# Schémas dessinés en HTML, aux couleurs de la charte (vert #253A33, gris-vert #718578, sable #E8E3D8, ambre #B07A26).
+# Schémas dessinés en HTML, au trait (encre, rouge d'accent, gris-bleu) : aucun fond coloré, pour l'économie d'encre.
 STYLE = """<style>
-.plan { border: 1px solid #E2DDD1; border-radius: 2.5mm; padding: 4mm; margin: 3mm 0 2mm; background: #F8F7F2; page-break-inside: avoid; }
-.plan .ttl { font-size: 8.6pt; font-weight: 600; color: #718578; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3mm; }
+.plan { margin: 4mm 0 2mm; page-break-inside: avoid; }
+.plan .ttl { font-size: 7pt; font-weight: 700; color: #D2442E; text-transform: uppercase; letter-spacing: .2em; margin-bottom: 3mm; }
 .arch { display: grid; grid-template-columns: 1fr 9mm 1fr; }
 .arch .col { display: flex; flex-direction: column; gap: 1.6mm; }
-.arch .zone { font-size: 8.4pt; font-weight: 600; color: #718578; margin-bottom: .5mm; }
-.bx { background: #fff; border: 1px solid #E2DDD1; border-left: 3px solid #253A33; border-radius: 1.5mm; padding: 2mm 2.6mm; font-size: 8.8pt; line-height: 1.4; }
-.bx b { display: block; font-size: 9.4pt; color: #253A33; }
-.bx.soft { border-left-color: #B9C6BC; }
-.bx.wait { border-left-color: #B07A26; background: #FBF1E3; }
-.dn { text-align: center; color: #718578; font-size: 9pt; line-height: 1; }
-.sync { display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; color: #253A33; font-size: 8.4pt; font-weight: 600; }
+.arch .zone { font-size: 7pt; font-weight: 700; color: #6B6E72; text-transform: uppercase; letter-spacing: .16em; margin-bottom: .5mm; }
+.bx { border: .75px solid #1F2124; padding: 2mm 2.6mm; font-size: 8.8pt; line-height: 1.4; }
+.bx b { display: block; font-size: 9.4pt; color: #1F2124; }
+.bx.soft { border-color: #9A9C9F; }
+.bx.wait { border: .75px dashed #D2442E; }
+.dn { text-align: center; color: #6B6E72; font-size: 9pt; line-height: 1; }
+.sync { display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; color: #D2442E; font-size: 8.4pt; font-weight: 600; }
 .route { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.4mm; counter-reset: r; }
-.route li { background: #fff; border: 1px solid #E2DDD1; border-radius: 1.5mm; padding: 2.4mm; font-size: 8.6pt; line-height: 1.4; margin: 0; }
-.route li::before { counter-increment: r; content: counter(r); display: flex; align-items: center; justify-content: center; width: 5.6mm; height: 5.6mm;
-  border-radius: 50%; background: #253A33; color: #fff; font-size: 8pt; font-weight: 600; margin-bottom: 1.2mm; }
-.route li b { display: block; font-size: 9.2pt; color: #253A33; }
-.route li.gate { border-color: #253A33; background: #EEF2EF; }
+.route li { border: .75px solid #9A9C9F; padding: 2.4mm; font-size: 8.6pt; line-height: 1.4; margin: 0; }
+.route li::before { counter-increment: r; content: counter(r); display: flex; align-items: center; justify-content: center; width: 5.4mm; height: 5.4mm;
+  border-radius: 50%; border: .8px solid #1F2124; color: #1F2124; font-size: 8pt; font-weight: 700; margin-bottom: 1.2mm; position: static; background: none; }
+.route li b { display: block; font-size: 9.2pt; color: #1F2124; }
+.route li.gate { border: 1.2px solid #D2442E; }
+.route li.gate::before { border-color: #D2442E; color: #D2442E; }
 .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-top: 3.4mm; }
-.rules div { border-top: 2px solid #253A33; padding-top: 1.4mm; font-size: 8.6pt; line-height: 1.4; }
-.rules b { display: block; color: #253A33; }
+.rules div { border-top: 1.4px solid #1F2124; padding-top: 1.4mm; font-size: 8.6pt; line-height: 1.4; }
+.rules b { display: block; color: #1F2124; }
 .time { display: grid; grid-template-columns: repeat(5, 1fr); }
 .st { padding-right: 3mm; }
-.st .ln { height: 3mm; border-top: 2.4px solid #253A33; position: relative; margin: 1.6mm 0 2.4mm; }
-.st .ln::after { content: ""; position: absolute; left: 0; top: -2mm; width: 3.4mm; height: 3.4mm; border-radius: 50%; background: #253A33; }
-.st.wait .ln { border-top-color: #B07A26; } .st.wait .ln::after { background: #B07A26; }
-.st.next .ln { border-top-style: dashed; } .st.next .ln::after { background: #fff; border: 2px solid #253A33; width: 2.6mm; height: 2.6mm; }
-.st .w { font-size: 8pt; color: #718578; display: block; }
-.st h4 { margin: .4mm 0 1mm; font-size: 9.6pt; color: #253A33; }
+.st .ln { height: 3mm; border-top: 1.6px solid #1F2124; position: relative; margin: 1.6mm 0 2.4mm; }
+.st .ln::after { content: ""; position: absolute; left: 0; top: -1.8mm; width: 3mm; height: 3mm; border-radius: 50%; background: #fff; border: 1.2px solid #1F2124; }
+.st.wait .ln { border-top-color: #D2442E; } .st.wait .ln::after { border-color: #D2442E; }
+.st.next .ln { border-top-style: dashed; }
+.st .w { font-size: 7.6pt; color: #6B6E72; display: block; }
+.st h4 { margin: .4mm 0 1mm; font-size: 9.6pt; color: #1F2124; }
 .st p { font-size: 8.6pt; line-height: 1.4; margin: 0; }
-.cap { font-size: 8.6pt; color: #718578; margin: 1.5mm 0 4mm; }
+.cap { font-size: 8.8pt; color: #1F2124; margin: 2mm 0 4mm; padding-top: 1.8mm; border-top: .5px solid #D6D6D2; }
 </style>"""
 
-SCHEMA_STRUCTURE = """<div class="plan"><div class="ttl">Schéma 1 — Comment l'application est construite</div><div class="arch">
+SCHEMA_STRUCTURE = """<div class="plan"><div class="ttl">Schéma 1 · Comment l'application est construite</div><div class="arch">
 <div class="col"><div class="zone">Sur chaque poste Windows</div>
 <div class="bx"><b>Fenêtre Archipel41</b>Application de bureau (Electron 45). Elle affiche l'interface, ouvre les documents dans les logiciels du poste et refuse les fichiers dangereux.</div>
 <div class="dn">↓</div>
@@ -57,7 +58,7 @@ SCHEMA_STRUCTURE = """<div class="plan"><div class="ttl">Schéma 1 — Comment l
 </div></div>
 <p class="cap">Le moteur fait tout le travail métier ; l'interface et la fenêtre n'en sont que l'affichage. C'est le moteur qui vérifie les droits, jamais l'écran.</p>"""
 
-SCHEMA_PARCOURS = """<div class="plan"><div class="ttl">Schéma 2 — Le parcours d'un document</div><ol class="route">
+SCHEMA_PARCOURS = """<div class="plan"><div class="ttl">Schéma 2 · Le parcours d'un document</div><ol class="route">
 <li><b>Arrivée</b>Import par glisser-déposer, courriel avec pièces jointes, dépôt d'un intervenant sur le portail, ou poste hors connexion qui se resynchronise.</li>
 <li><b>Lecture</b>Le moteur lit le texte (Tesseract si c'est un scan) et reconnaît la nature du document : devis, facture, avoir, situation, plan, compte rendu…</li>
 <li><b>Proposition de classement</b>Il propose un dossier de l'arborescence de l'agence selon les règles du référentiel v7.</li>
@@ -72,7 +73,7 @@ SCHEMA_PARCOURS = """<div class="plan"><div class="ttl">Schéma 2 — Le parcour
 <div><b>Démonstration et production séparées</b>Les données fictives ne vont que dans la démonstration. Toute modification de la base se fait par des migrations réversibles.</div>
 </div></div>"""
 
-SCHEMA_DIRECTEUR = """<div class="plan"><div class="ttl">Schéma 3 — Du socle à la mise en service</div><div class="time">
+SCHEMA_DIRECTEUR = """<div class="plan"><div class="ttl">Schéma 3 · Du socle à la mise en service</div><div class="time">
 <div class="st"><div class="ln"></div><span class="w">1.0 à 1.5 · novembre</span><h4>Socle</h4><p>Moteur, interface, application Windows, devis, documents, coordination de chantier, honoraires, temps passés, commercial.</p></div>
 <div class="st"><div class="ln"></div><span class="w">1.6 à 1.9 · fin novembre, début décembre</span><h4>Fiabilité</h4><p>Audits successifs, navigation en six rubriques, démonstration de 20 projets, référentiels v6 et v7, sécurité.</p></div>
 <div class="st"><div class="ln"></div><span class="w">1.10 et 1.11 · décembre</span><h4>Usage réel</h4><p>Classement par lot, courriels, hors connexion, accueil synthétique, lisibilité, puis vérification et installateur 1.11.</p></div>

@@ -215,7 +215,9 @@ def build() -> Doc:
     # ------------------------------------------------------------ bugs
     d.part("Bugs relevés et corrigés")
     d.p("Pour chaque bug : test qui échoue, correction, test qui réussit. Gravité : effet sur l'agence.")
-    d.table(["Id", "Constat", "Gravité", "Fichiers", "Correction et preuve", "État"], BUGS, [5, 33, 10, 16, 28, 8])
+    d.table(["Id et gravité", "Constat et fichiers", "Correction, preuve et état"],
+            [[f"<b>{i}</b><br>{g}", f"{c}<br><b>Fichiers :</b> {_coupe(f)}", f"{_coupe(x)}<br><b>État :</b> {e}"]
+             for i, c, g, f, x, e in BUGS], [13, 50, 37])
     d.p("Points vérifiés sans défaut trouvé : erreurs avalées dans le serveur (4 occurrences, dont 2 corrigées — B3 — et "
         "2 sans effet : conversion de date d'un ancien classeur Excel, rapport de plantage précédent au démarrage) ; "
         "dans l'interface, les 24 absences de traitement d'erreur concernent des opérations accessoires (cache, notification, "
