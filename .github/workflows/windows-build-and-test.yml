@@ -1,6 +1,22 @@
 # Construit l'installateur Windows puis l'installe et le teste sur un vrai Windows (windows-latest = Windows Server 2022).
+# Audit 1.11 : diagnostic de l'installation silencieuse (code de retour, durée, dossiers, Defender), essai répété pour
+# mesurer la fréquence d'un échec, application réelle (écoute 127.0.0.1), raccourcis, version portable, mise à jour
+# depuis la version précédente avec données conservées, désinstallation qui conserve les données.
+# Aucun secret : seul le jeton automatique du workflow sert à relire l'installateur de la version précédente.
 name: Archipel41 – build et test Windows
-on: [workflow_dispatch, push]
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      previous_run_id:
+        description: "Exécution du workflow dont l'installateur sert de « version précédente » pour l'essai de mise à jour"
+        required: false
+        default: "48100054249"
+permissions:
+  contents: read
+env:
+  # installateur 1.10 (version précédente publiée en artefact, commit 3df60ff)
+  PREVIOUS_RUN_ID: ${{ github.event.inputs.previous_run_id || '48100054249' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -13,9 +29,19 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y p7zip-full binutils tesseract-ocr-fra
       - run: python -m venv .venv && .venv/bin/pip install -r web/backend/requirements-dev.txt
       - run: cd tests && ../.venv/bin/python -m pytest backend
+      - name: Application de bureau — durcissement et liens (audit 1.9 / 1.11)
+        run: node tests/desktop/liens.cjs && node tests/desktop/durcissement.cjs
       - run: ./scripts/build/build_desktop.sh
+      - name: Contenu de l'installateur — niveau d'exécution demandé (aucun droit administrateur)
+        run: |
+          cd desktop/build/dist
+          for f in *.exe; do echo "$f : $(grep -a -o 'requestedExecutionLevel level="[A-Za-z]*"' "$f" | sort -u | tr '\n' ' ')"; done
+          if grep -a -q 'requestedExecutionLevel level="requireAdministrator"' Archipel41-*.exe; then echo "::error::un exécutable exige les droits administrateur"; exit 1; fi
+          cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with: { name: archipel41-windows, path: "desktop/build/dist/*.exe" }
+      - uses: actions/upload-artifact@v4
+        with: { name: archipel41-sha256, path: "desktop/build/dist/SHA256SUMS.txt" }
 
   test-windows:
     needs: build
@@ -24,15 +50,80 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: archipel41-windows, path: dist }
-      - name: Installation silencieuse
+      - name: Installation silencieuse (avec diagnostic en cas d'échec)
         shell: pwsh
-        run: |
-          $setup = Get-ChildItem dist\Archipel41-Setup-*.exe | Select-Object -First 1
-          Start-Process $setup.FullName -ArgumentList "/S" -Wait
-          Test-Path "$env:LOCALAPPDATA\Programs\Archipel41\Archipel41.exe" | Should -Be $true
+        run: ./scripts/install/install_silencieux.ps1 -Setup (Get-ChildItem dist\Archipel41-Setup-*.exe | Select-Object -First 1).FullName
       - name: Démarrage du moteur embarqué et test de l'API (création d'agence, import d'un devis scanné avec OCR)
         shell: pwsh
         run: ./scripts/install/test_windows_install.ps1
-      - name: Désinstallation silencieuse
+      - name: Application réelle, raccourcis, inscription par utilisateur, écoute 127.0.0.1
         shell: pwsh
-        run: Start-Process "$env:LOCALAPPDATA\Programs\Archipel41\Uninstall Archipel41.exe" -ArgumentList "/S" -Wait
+        run: ./scripts/install/test_windows_app.ps1 -ExpectedVersion (Get-Content desktop/electron/package.json | ConvertFrom-Json).version
+      - name: Version portable (données à côté de l'exécutable)
+        shell: pwsh
+        run: ./scripts/install/test_windows_portable.ps1 -Portable (Get-ChildItem dist\Archipel41-Portable-*.exe | Select-Object -First 1).FullName
+      - name: Désinstallation silencieuse — les données de l'utilisateur sont conservées
+        shell: pwsh
+        run: |
+          $data = "$env:APPDATA\Archipel41\data"
+          $before = (Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\Archipel41\Uninstall Archipel41.exe" -ArgumentList "/S" -Wait -PassThru
+          Write-Host "Code de retour du désinstalleur : $($p.ExitCode)"
+          for ($i = 0; $i -lt 60 -and (Test-Path "$env:LOCALAPPDATA\Programs\Archipel41\Archipel41.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Archipel41\Archipel41.exe") { throw "Programme encore présent après désinstallation." }
+          $after = (Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+          Write-Host "Fichiers de données : $before avant, $after après désinstallation"
+          if ($after -lt 1 -or $after -lt $before) { throw "Données de l'utilisateur supprimées par la désinstallation." }
+          Write-Host "✓ Désinstallation : programme retiré, données conservées"
+
+  # Mise à jour depuis la version précédente : installation 1.10, données fictives, installation 1.11 par-dessus.
+  test-windows-update:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: archipel41-windows, path: dist }
+      - uses: actions/download-artifact@v4
+        with:
+          name: archipel41-windows
+          path: previous
+          run-id: ${{ env.PREVIOUS_RUN_ID }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+      - name: Installation de la version précédente
+        shell: pwsh
+        run: |
+          Get-ChildItem previous | ForEach-Object { Write-Host "Version précédente : $($_.Name) $((Get-FileHash $_.FullName).Hash)" }
+          ./scripts/install/install_silencieux.ps1 -Setup (Get-ChildItem previous\Archipel41-Setup-*.exe | Select-Object -First 1).FullName
+      - name: Données fictives créées avec la version précédente
+        shell: pwsh
+        run: ./scripts/install/test_windows_update.ps1 -Phase avant
+      - name: Installation de la nouvelle version par-dessus
+        shell: pwsh
+        run: ./scripts/install/install_silencieux.ps1 -Setup (Get-ChildItem dist\Archipel41-Setup-*.exe | Select-Object -First 1).FullName -ExpectedVersion (Get-Content desktop/electron/package.json | ConvertFrom-Json).version
+      - name: Données conservées après mise à jour
+        shell: pwsh
+        run: ./scripts/install/test_windows_update.ps1 -Phase apres
+      - name: Application réelle après mise à jour (écoute 127.0.0.1)
+        shell: pwsh
+        run: ./scripts/install/test_windows_app.ps1 -ExpectedVersion (Get-Content desktop/electron/package.json | ConvertFrom-Json).version
+
+  # Mesure de la fréquence de l'échec intermittent de l'installation silencieuse (constaté 2 fois sur 10 jusqu'à la 1.10) :
+  # trois installations indépendantes sur trois machines. Aucun nouvel essai ne masque un échec : chaque échec reste rouge.
+  install-repeat:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: { essai: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: archipel41-windows, path: dist }
+      - name: Installation silencieuse n° ${{ matrix.essai }}
+        shell: pwsh
+        run: ./scripts/install/install_silencieux.ps1 -Setup (Get-ChildItem dist\Archipel41-Setup-*.exe | Select-Object -First 1).FullName

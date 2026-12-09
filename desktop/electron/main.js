@@ -15,6 +15,7 @@
  */
 const { app, BrowserWindow, ipcMain, dialog, Notification, shell, Menu, nativeTheme } = require("electron");
 const { decide } = require("./links");
+const { BLOCKED, trustedSender, permissionAllowed } = require("./policy");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -181,6 +182,14 @@ function createMainWindow() {
   });
   mainWindow.webContents.session.setSpellCheckerLanguages(["fr"]);
   const appUrl = `http://127.0.0.1:${backendPort}/`;
+  // Audit 1.11 : permissions du navigateur accordées au seul moteur local, et seulement celles dont l'interface se sert
+  // (notifications, presse-papiers en écriture, plein écran). Tout le reste (caméra, micro, géolocalisation…) est refusé.
+  const ses = mainWindow.webContents.session;
+  const appOrigin = new URL(appUrl).origin;
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    callback(permissionAllowed(permission, (details && details.requestingUrl) || wc.getURL(), appOrigin));
+  });
+  ses.setPermissionCheckHandler((_wc, permission, requestingOrigin) => permissionAllowed(permission, requestingOrigin, appOrigin));
   // Liens externes → navigateur par défaut ; la navigation reste confinée au moteur local.
   // Audit 1.9 : seuls http, https, mailto et tel partent vers le système ; tout autre protocole (file:, ms-msdt:…) est bloqué.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -234,11 +243,22 @@ function buildMenu() {
 }
 
 // ------------------------------------------------------------------ IPC (fonctions natives)
-ipcMain.handle("a41:notify", (_e, title, body) => {
+// Audit 1.11 : chaque appel natif doit venir de la fenêtre principale ET d'une page servie par le moteur local
+// (jamais d'une page externe ou d'un cadre intégré) ; sinon il est refusé et consigné.
+function trusted(e) {
+  const ok = trustedSender(e, mainWindow && mainWindow.webContents, `http://127.0.0.1:${backendPort}`);
+  if (!ok) log(`Appel natif refusé (origine non reconnue : ${e && e.senderFrame ? e.senderFrame.url : "inconnue"})`);
+  return ok;
+}
+function handle(channel, fn) {
+  ipcMain.handle(channel, (e, ...args) => (trusted(e) ? fn(e, ...args) : Promise.reject(new Error("Appel non autorisé."))));
+}
+
+handle("a41:notify", (_e, title, body) => {
   if (Notification.isSupported()) new Notification({ title: String(title).slice(0, 120), body: String(body).slice(0, 300), icon: path.join(__dirname, "..", "installer", "icon.png") }).show();
   return true;
 });
-ipcMain.handle("a41:save-file", async (_e, name, bytes) => {
+handle("a41:save-file", async (_e, name, bytes) => {
   const safe = String(name).replace(/[\\/:*?"<>|]+/g, "_").slice(0, 180) || "export";
   const res = await dialog.showSaveDialog(mainWindow, { title: "Enregistrer le fichier", defaultPath: path.join(app.getPath("documents"), safe) });
   if (res.canceled || !res.filePath) return false;
@@ -247,10 +267,10 @@ ipcMain.handle("a41:save-file", async (_e, name, bytes) => {
   return true;
 });
 // Ouverture d'un document dans son logiciel (ArchiCAD, AutoCAD, Excel…) : copie temporaire, jamais l'original ;
-// les formats exécutables sont refusés.
-const BLOCKED = /\.(exe|msi|bat|cmd|com|scr|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|jar|cpl|msc|pif|application|appref-ms|url)$/i;
-ipcMain.handle("a41:open-file", async (_e, name, bytes) => {
-  const safe = String(name).replace(/[\\/:*?"<>|]+/g, "_").slice(0, 180) || "document";
+// les formats exécutables sont refusés (liste dans policy.js, étendue à l'audit 1.11).
+handle("a41:open-file", async (_e, name, bytes) => {
+  // Windows ignore les points et espaces finaux (« outil.exe. » devient « outil.exe ») : retirés AVANT le contrôle (audit 1.11)
+  const safe = String(name).replace(/[\\/:*?"<>|\x00-\x1f]+/g, "_").slice(0, 180).replace(/[. ]+$/, "") || "document";
   if (BLOCKED.test(safe)) return { ok: false, error: "Format exécutable : ouverture refusée par sécurité. Téléchargez le fichier si vous en avez besoin." };
   const dir = path.join(app.getPath("temp"), "Archipel41-ouverts", String(Date.now()));
   await fs.promises.mkdir(dir, { recursive: true });
@@ -259,10 +279,10 @@ ipcMain.handle("a41:open-file", async (_e, name, bytes) => {
   const err = await shell.openPath(file);
   return err ? { ok: false, error: `Aucun logiciel n'est associé à ce format sur cet ordinateur (${err}).` } : { ok: true };
 });
-ipcMain.handle("a41:open-external", (_e, url) => {
-  if (/^https?:\/\//.test(url)) shell.openExternal(url);
+handle("a41:open-external", (_e, url) => {
+  if (typeof url === "string" && /^https?:\/\//.test(url)) shell.openExternal(url);
 });
-ipcMain.handle("a41:info", () => ({ version: app.getVersion(), dataDir: DATA_DIR, platform: process.platform }));
+handle("a41:info", () => ({ version: app.getVersion(), dataDir: DATA_DIR, platform: process.platform }));
 
 // ------------------------------------------------------------------ cycle de vie
 app.on("second-instance", () => {

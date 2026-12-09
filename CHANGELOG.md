@@ -1,5 +1,45 @@
 # Journal des versions
 
+## 1.11.0 – 09/12/2026 : vérification, correction des bugs, audit de sécurité, installateur Windows
+Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_SECURITE_ARCHIPEL41_1.11.pdf
+(chiffres lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »). État de référence avant
+travaux : tests/reports/reference_1.11 (code de 563c2ec). Aucune règle de classement, aucun droit, aucune fonctionnalité
+modifiés ; aucune nouvelle bibliothèque.
+
+### Sécurité
+- Projets confidentiels : le fil d'activité du tableau de bord, l'historique d'activité (et son export) et l'activité
+  récente de l'équipe montraient à un collaborateur hors de l'équipe les actions faites sur des pièces d'un projet
+  confidentiel (titres de documents, bordereaux…), ainsi que des actions de modules qui lui sont fermés (commercial…).
+  Un filtre unique (crud.visible_audit_entries) s'applique désormais aux trois fils ; le projet d'une entrée du journal
+  est déduit de la pièce concernée quand il n'est pas renseigné (crud.project_of_entity). Les entrées anciennes, scellées,
+  ne sont pas réécrites : sans projet connu, une entrée d'une table rattachée à un projet reste masquée aux comptes restreints.
+- Intégrité des tests : les balayages « toutes les routes » de l'audit 1.6 ne parcouraient qu'une route depuis la mise
+  à jour de FastAPI (routeurs inclus non exposés à plat). Parcours récursif (conftest.api_routes, 368 routes) et garde
+  « plus de 300 routes » : les tests ne peuvent plus réussir sans rien vérifier.
+- Nouveaux tests d'attaque (tests/backend/test_audit111_securite.py et test_audit111_attaques.py) : matrice rôle × route
+  sur toutes les routes de lecture (tests/reports/matrice_roles_routes.json), projet confidentiel sur toutes les routes,
+  invité hors portail, écritures des modules fermés, pièce jointe de courriel au nom piégé, sessions fermées au changement
+  de mot de passe, jeton média, adresses de services externes réservées à l'administrateur (SSRF), journal modifié hors
+  application.
+- Historique git parcouru (40 commits) : aucun secret réel, seulement des valeurs de test fictives.
+
+### Application de bureau et installateur
+- Electron 33.2.1 (hors support) → 45.6.2 ; la vulnérabilité « élevée » d'Electron disparaît de npm audit.
+- Appels natifs acceptés de la seule fenêtre principale servie par le moteur local ; permissions du navigateur limitées
+  aux notifications, au presse-papiers en écriture et au plein écran ; formats refusés à l'ouverture étendus (.xll, .iso,
+  .img, .vhd(x), .chm, .msix/.appx, .settingcontent-ms…) et contournement par point ou espace final fermé
+  (desktop/electron/policy.js ; tests/desktop/durcissement.cjs).
+- Version unique 1.11.0 (moteur, interface, application de bureau, installateur) : la 1.10 annonçait « 1.9.0 » partout
+  (test_audit111_versions.py).
+- Workflow Windows : diagnostic de l'installation silencieuse, trois installations indépendantes pour mesurer l'échec
+  intermittent, application réelle (écoute 127.0.0.1 uniquement), raccourcis, inscription par utilisateur, version
+  portable, mise à jour depuis l'installateur 1.10 avec données conservées, désinstallation qui conserve les données.
+
+### Fiabilité
+- Chaîne complète des 14 migrations montée, comparée aux modèles, descendue puis remontée sur SQLite et PostgreSQL
+  (tests/scenarios/migrations_1_11.py).
+- Recherche sémantique indisponible et espace disque illisible : la dégradation est consignée au lieu d'être silencieuse.
+
 ## 1.10.0 – 09/12/2026 : classement en lot, courriels, hors connexion réel, accueil synthétique, lisibilité AA, écrans allégés
 Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_ARCHIPEL41_1.10.pdf
 (tous les chiffres y sont lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »).
