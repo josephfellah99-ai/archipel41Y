@@ -1,0 +1,785 @@
+{
+ "date": "2026-12-09 08:14",
+ "construction_s": 42,
+ "demo": {
+  "utilisateurs": 20,
+  "operations": 20,
+  "documents": 740,
+  "versions": 8,
+  "classes": 222,
+  "non_classes": 518,
+  "corbeille": 4,
+  "restaures": 3,
+  "taches": 51,
+  "evenements": 17,
+  "invitations": 2,
+  "erreurs": []
+ },
+ "documents_DEMO-20": 331,
+ "scenarios": 100,
+ "reussis": 100,
+ "echecs": [],
+ "performances": {
+  "Tableau de bord": {
+   "mediane_ms": 38,
+   "max_ms": 47,
+   "http": 200
+  },
+  "Liste des opérations": {
+   "mediane_ms": 10,
+   "max_ms": 11,
+   "http": 200
+  },
+  "Pièces de DEMO-20 (331)": {
+   "mediane_ms": 34,
+   "max_ms": 35,
+   "http": 200
+  },
+  "Arborescence DEMO-20": {
+   "mediane_ms": 7,
+   "max_ms": 8,
+   "http": 200
+  },
+  "Recherche plein texte « chantier »": {
+   "mediane_ms": 16,
+   "max_ms": 16,
+   "http": 200
+  },
+  "Recherche documentaire (index)": {
+   "mediane_ms": 98,
+   "max_ms": 105,
+   "http": 200
+  },
+  "Recherche globale": {
+   "mediane_ms": 99,
+   "max_ms": 241,
+   "http": 200
+  },
+  "Bibliothèque (toutes pièces)": {
+   "mediane_ms": 73,
+   "max_ms": 96,
+   "http": 200
+  },
+  "Liste (externe restreint)": {
+   "mediane_ms": 45,
+   "max_ms": 52,
+   "http": 200
+  },
+  "Historique d'activité": {
+   "mediane_ms": 16,
+   "max_ms": 19,
+   "http": 200
+  },
+  "Suivi de chantier": {
+   "mediane_ms": 11,
+   "max_ms": 11,
+   "http": 200
+  },
+  "Dépôt de 20 PDF en un lot": {
+   "total_ms": 214,
+   "http": 201
+  }
+ },
+ "details": [
+  {
+   "domaine": "simulation",
+   "scenario": "20 opérations, 20 comptes",
+   "attendu": "20 / 20",
+   "obtenu": "20 / 20",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "aucune erreur de construction",
+   "attendu": "0",
+   "obtenu": "0",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "statuts variés enregistrés",
+   "attendu": "abandonne, archive, chantier, consultation, etude, reception, suspendu",
+   "obtenu": "['abandonne', 'archive', 'chantier', 'consultation', 'etude', 'reception', 'suspendu']",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "KPI « projets actifs » = ni livrés ni abandonnés",
+   "attendu": 17,
+   "obtenu": "17",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "KPI « chantiers »",
+   "attendu": 5,
+   "obtenu": "5",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "KPI « suspendus »",
+   "attendu": 1,
+   "obtenu": "1",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "phases simultanées (DEMO-11 : VISA + DET)",
+   "attendu": "['DET', 'VISA']",
+   "obtenu": "['DET', 'VISA']",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "APD remis en attente de validation (DEMO-06)",
+   "attendu": "terminee, non validée",
+   "obtenu": "terminee, validée=False",
+   "ok": true
+  },
+  {
+   "domaine": "simulation",
+   "scenario": "suivi de chantier : chantiers + réception + chantier suspendu",
+   "attendu": "DEMO-08 inclus, DEMO-15 exclu",
+   "obtenu": "['DEMO-02', 'DEMO-08', 'DEMO-11', 'DEMO-12', 'DEMO-14', 'DEMO-18', 'DEMO-20']",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « Compte rendu de chantier n12 DEMO-02.pdf »",
+   "attendu": "5-Réalisation/09_CR proposé, non déplacé d'office",
+   "obtenu": "5-Réalisation/09_CR (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « DEMO-02 plan RDC PRO indice C.pdf »",
+   "attendu": "2-Conception/03_Livrables/05_PCG proposé, non déplacé d'office",
+   "obtenu": "2-Conception/03_Livrables/05_PCG (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « OS n7 travaux supplementaires DEMO-02 signe.pdf »",
+   "attendu": "5-Réalisation/05_Organisation chantier/64_OS proposé, non déplacé d'office",
+   "obtenu": "5-Réalisation/05_Organisation chantier/64_OS (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « Avenant n2 lot 05 DEMO-02 signe.pdf »",
+   "attendu": "5-Réalisation/01_Marchés - OS/23_Avenants Marchés proposé, non déplacé d'office",
+   "obtenu": "5-Réalisation/01_Marchés - OS/23_Avenants Marchés (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « Facture honoraires DEMO-02 n9.pdf »",
+   "attendu": "1-Administration/10_General/1_Contrat - Factures/Factures proposé, non déplacé d'office",
+   "obtenu": "1-Administration/10_General/1_Contrat - Factures/Factures (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « Etiquettes classeurs DEMO-02.pdf »",
+   "attendu": "1-Administration/13_Classement proposé, non déplacé d'office",
+   "obtenu": "1-Administration/13_Classement (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « Rapport de visite existant DEMO-02.pdf »",
+   "attendu": "2-Conception/01_Données d'entrée/Existant-Relevé proposé, non déplacé d'office",
+   "obtenu": "2-Conception/01_Données d'entrée/Existant-Relevé (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "import « Notice descriptive DEMO-02.pdf »",
+   "attendu": "2-Conception/02_Etudes/01_Pièces écrites proposé, non déplacé d'office",
+   "obtenu": "2-Conception/02_Etudes/01_Pièces écrites (Probable), dossier=None",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "pièce à deux classements possibles signalée",
+   "attendu": "certitude ≠ Probable ou alternatives",
+   "obtenu": "5-Réalisation/09_CR (À confirmer)",
+   "ok": true
+  },
+  {
+   "domaine": "classement",
+   "scenario": "pièce incomplète (aucun indice) : rien n'est inventé",
+   "attendu": "aucune suggestion",
+   "obtenu": "None",
+   "ok": true
+  },
+  {
+   "domaine": "versions",
+   "scenario": "validation par un responsable",
+   "attendu": "200",
+   "obtenu": "200",
+   "ok": true
+  },
+  {
+   "domaine": "versions",
+   "scenario": "nouvelle version : l'ancienne reste consultable",
+   "attendu": "v2 + v1 conservées",
+   "obtenu": "[2, 1]",
+   "ok": true
+  },
+  {
+   "domaine": "versions",
+   "scenario": "dernière version validée identifiable",
+   "attendu": "v1 validée, v2 à vérifier",
+   "obtenu": "v1 / statut a_verifier",
+   "ok": true
+  },
+  {
+   "domaine": "versions",
+   "scenario": "nouvelle version d'un autre format refusée",
+   "attendu": "422",
+   "obtenu": "422",
+   "ok": true
+  },
+  {
+   "domaine": "concurrence",
+   "scenario": "deux modifications du même document sur la même version",
+   "attendu": "1re 200, 2e 409",
+   "obtenu": "200 / 409",
+   "ok": true
+  },
+  {
+   "domaine": "traçabilité",
+   "scenario": "déplacement et renommage tracés avec leur auteur",
+   "attendu": "≥ 2 entrées « update » nominatives",
+   "obtenu": "[('Bastien Fictif-Moreau', ['name']), ('Inès Exemple-Lambert', ['folder']), ('Léo Croquis-Henry', ['nouvelle_version'])]",
+   "ok": true
+  },
+  {
+   "domaine": "corbeille",
+   "scenario": "suppression = corbeille, rien n'est effacé",
+   "attendu": "dans la corbeille",
+   "obtenu": "200",
+   "ok": true
+  },
+  {
+   "domaine": "corbeille",
+   "scenario": "restauration avec toutes les versions",
+   "attendu": "2 versions, même nombre de pièces",
+   "obtenu": "2 versions, 43/43",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "suppression définitive réservée à l'administrateur",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "recherche",
+   "scenario": "par nom dans une opération",
+   "attendu": "≥ 1",
+   "obtenu": "3",
+   "ok": true
+  },
+  {
+   "domaine": "recherche",
+   "scenario": "par nom dans toute l'agence (plusieurs opérations)",
+   "attendu": "≥ 3 opérations",
+   "obtenu": "9",
+   "ok": true
+  },
+  {
+   "domaine": "recherche",
+   "scenario": "par date de dépôt",
+   "attendu": "pièces du jour",
+   "obtenu": "43",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "administrateur : 20 opérations",
+   "attendu": 20,
+   "obtenu": "20",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "responsable d'agence : toutes, y compris la confidentielle",
+   "attendu": "20 dont DEMO-19",
+   "obtenu": "20",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "chef de projet limité à ses opérations",
+   "attendu": "DEMO-01,05,09,13,17",
+   "obtenu": "['DEMO-01', 'DEMO-05', 'DEMO-09', 'DEMO-13', 'DEMO-17']",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "architecte hors équipe : pas l'opération confidentielle",
+   "attendu": "19, sans DEMO-19",
+   "obtenu": "19",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "architecte de l'équipe confidentielle : la voit",
+   "attendu": "DEMO-19 visible",
+   "obtenu": "True",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "architecte « mes opérations seulement »",
+   "attendu": "DEMO-01,08,13,20",
+   "obtenu": "['DEMO-01', 'DEMO-08', 'DEMO-13', 'DEMO-20']",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "intervenant externe : ses opérations",
+   "attendu": "DEMO-01,10,20",
+   "obtenu": "['DEMO-01', 'DEMO-10', 'DEMO-20']",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "accès direct (par identifiant) à une pièce confidentielle",
+   "attendu": "403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "téléchargement direct d'une pièce confidentielle",
+   "attendu": "403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "recherche : rien de l'opération confidentielle",
+   "attendu": "0",
+   "obtenu": "0",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "externe (lecteur) : dépôt refusé",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "externe : suppression refusée",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "dessinateur sans accès finances",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "chef de projet : création d'un administrateur refusée",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "modification d'une opération hors périmètre",
+   "attendu": "403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "code temporaire valide",
+   "attendu": "200",
+   "obtenu": "200",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité limité à son opération",
+   "attendu": "DEMO-02 seule",
+   "obtenu": "1",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité : GET /api/users",
+   "attendu": "401/403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité : GET /api/projects",
+   "attendu": "401/403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité : PUT /api/agency",
+   "attendu": "401/403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité : GET /api/history/connections",
+   "attendu": "401/403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité : GET /api/finance-entries",
+   "attendu": "401/403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "invité : GET /api/guest/projects/DEMO-03",
+   "attendu": "401/403/404",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "invités",
+   "scenario": "code inconnu refusé",
+   "attendu": "401",
+   "obtenu": "401",
+   "ok": true
+  },
+  {
+   "domaine": "connexions",
+   "scenario": "historique des connexions (comptes + invité)",
+   "attendu": "≥ 10 lignes, dont invité",
+   "obtenu": "32",
+   "ok": true
+  },
+  {
+   "domaine": "sécurité",
+   "scenario": "aucun mot de passe ni code complet dans l'historique",
+   "attendu": "absent",
+   "obtenu": "False",
+   "ok": true
+  },
+  {
+   "domaine": "sessions",
+   "scenario": "session fermée : jeton refusé",
+   "attendu": "401",
+   "obtenu": "401",
+   "ok": true
+  },
+  {
+   "domaine": "sessions",
+   "scenario": "jeton falsifié refusé",
+   "attendu": "401",
+   "obtenu": "401",
+   "ok": true
+  },
+  {
+   "domaine": "traçabilité",
+   "scenario": "modifications d'un utilisateur retrouvées dans l'historique",
+   "attendu": "≥ 5",
+   "obtenu": "51",
+   "ok": true
+  },
+  {
+   "domaine": "concurrence",
+   "scenario": "même fiche d'opération modifiée par deux personnes",
+   "attendu": "1re 200, 2e 409, rien d'écrasé",
+   "obtenu": "200/409 →  (A)",
+   "ok": true
+  },
+  {
+   "domaine": "concurrence",
+   "scenario": "3 nouvelles versions déposées en même temps",
+   "attendu": "aucune perte : versions = 1 + réussites, numéros distincts",
+   "obtenu": "codes [201, 201, 201], versions [1, 2, 3, 4]",
+   "ok": true
+  },
+  {
+   "domaine": "concurrence",
+   "scenario": "6 dépôts simultanés",
+   "attendu": "toutes les pièces acceptées présentes",
+   "obtenu": "codes [201, 201, 201, 201, 201, 201], +6",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "fichier vide",
+   "attendu": "422",
+   "obtenu": "422 Fichier vide : « vide.pdf » (0 octet) n'a pas été enregistré.",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "trop volumineux (> 5 Mo)",
+   "attendu": "413",
+   "obtenu": "413 Fichier trop volumineux (maximum 5 Mo).",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "exécutable",
+   "attendu": "415",
+   "obtenu": "415 Type de fichier non autorisé : .exe.",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "extension incorrecte",
+   "attendu": "422",
+   "obtenu": "422 Le fichier ne semble pas être un PDF valide.",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "double extension",
+   "attendu": "415",
+   "obtenu": "415 Type de fichier non autorisé : .exe.",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "extension inconnue",
+   "attendu": "415",
+   "obtenu": "415 Type de fichier non autorisé : .xyz.",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "DOCX endommagé : accepté sans plantage, signalé",
+   "attendu": "201 + texte non lu",
+   "obtenu": "201 erreur",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "nom avec chemin (traversée) neutralisé",
+   "attendu": "nom sans répertoire",
+   "obtenu": "passwd.pdf",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "caractères spéciaux conservés",
+   "attendu": "nom identique",
+   "obtenu": "Plan R+1 – façade « sud » #2 (été) n°3.pdf",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "doublon signalé, jamais fusionné",
+   "attendu": "doublon_de renseigné",
+   "obtenu": "True",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "envoi interrompu (multipart tronqué)",
+   "attendu": "4xx, rien d'enregistré",
+   "obtenu": "422",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "aucune pièce fantôme après les refus",
+   "attendu": "+5 pièces acceptées seulement",
+   "obtenu": "5",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "opération sans nom ni code",
+   "attendu": "422",
+   "obtenu": "422",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "pièce rangée dans un dossier propre au projet : jamais perdue de vue",
+   "attendu": "visible dans l'arborescence (dossier propre)",
+   "obtenu": "200, 1 pièce, custom=True",
+   "ok": true
+  },
+  {
+   "domaine": "robustesse",
+   "scenario": "arborescence : total = classées + non classées",
+   "attendu": "égalité",
+   "obtenu": "18 = 9 + 9",
+   "ok": true
+  },
+  {
+   "domaine": "classement en lot",
+   "scenario": "vue « À classer » : les 10 pièces déposées, cochées d'office (Probable)",
+   "attendu": "10 / 10",
+   "obtenu": "10 / 10 · 23 ms",
+   "ok": true
+  },
+  {
+   "domaine": "classement en lot",
+   "scenario": "10 pièces classées en un envoi, chacune dans son dossier",
+   "attendu": "10 classées, 0 échec",
+   "obtenu": "10 classées, 0 échec(s)",
+   "ok": true
+  },
+  {
+   "domaine": "classement en lot",
+   "scenario": "rejouer le même classement (versions périmées)",
+   "attendu": "2 conflits, rien d'écrasé",
+   "obtenu": "['conflit', 'conflit']",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "externe (lecteur) : classement en lot refusé par le serveur",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "vue « À classer » de DEMO-20 (312 pièces sans dossier)",
+   "attendu": "200 et < 1 500 ms",
+   "obtenu": "200 · 114 ms",
+   "ok": true
+  },
+  {
+   "domaine": "courriels",
+   "scenario": "courriel à 3 pièces jointes (PDF, DOCX, JPG) déposé",
+   "attendu": "4 documents liés, signature non importée",
+   "obtenu": "4 documents, 3 pièces liées, 1 signature(s) en attente",
+   "ok": true
+  },
+  {
+   "domaine": "courriels",
+   "scenario": "chaque pièce jointe proposée dans « À classer »",
+   "attendu": "3 / 3 avec proposition",
+   "obtenu": "3 / 3",
+   "ok": true
+  },
+  {
+   "domaine": "courriels",
+   "scenario": "même courriel renvoyé : pièces déjà présentes",
+   "attendu": "aucune copie, 3 doublons signalés",
+   "obtenu": "0 copie(s), 3 doublon(s)",
+   "ok": true
+  },
+  {
+   "domaine": "courriels",
+   "scenario": "pièce interdite (.exe) et courriel endommagé",
+   "attendu": "refus nommé, courriel endommagé conservé avec sa cause",
+   "obtenu": "201 · 3 documents",
+   "ok": true
+  },
+  {
+   "domaine": "droits",
+   "scenario": "externe (lecteur) : import d'une image de signature refusé par le serveur",
+   "attendu": "403",
+   "obtenu": "403",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Tableau de bord",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 38 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Liste des opérations",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 10 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Pièces de DEMO-20 (331)",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 34 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Arborescence DEMO-20",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 7 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Recherche plein texte « chantier »",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 16 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Recherche documentaire (index)",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 98 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Recherche globale",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 99 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Bibliothèque (toutes pièces)",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 73 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Liste (externe restreint)",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 45 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Historique d'activité",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 16 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "Suivi de chantier",
+   "attendu": "200 et médiane < 1 500 ms",
+   "obtenu": "200 · 11 ms",
+   "ok": true
+  },
+  {
+   "domaine": "performance",
+   "scenario": "dépôt de 20 PDF en un lot",
+   "attendu": "201",
+   "obtenu": "201 · 214 ms",
+   "ok": true
+  }
+ ]
+}

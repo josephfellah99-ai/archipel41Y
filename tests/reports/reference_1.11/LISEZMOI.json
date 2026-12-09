@@ -1,0 +1,9 @@
+{
+  "commit": "563c2ec",
+  "date": "2026-12-09T08:14:42Z",
+  "objet": "État de référence avant la mission 1.11 (vérification, sécurité, installateur)",
+  "remarques": [
+    "Suites pytest SQLite et PostgreSQL (280 tests) : code de 563c2ec. À cette date, les balayages « toutes les routes » des tests de l'audit 1.6 ne parcouraient qu'une route (défaut corrigé en 1.11) : ces 280 réussites ne couvraient donc pas toutes les routes.",
+    "Suites navigateur, parcours de la démonstration et scénarios : lancés à la suite, pendant que les premières corrections du lot sécurité étaient écrites dans l'espace de travail ; le moteur de chaque suite utilise le code présent à son démarrage. La non-régression complète de fin de mission est l'état de comparaison fiable."
+  ]
+}

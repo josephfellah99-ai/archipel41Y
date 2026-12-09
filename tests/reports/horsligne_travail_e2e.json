@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-09T07:48:04.817Z",
+  "date": "2026-12-09T08:07:44.069Z",
   "total": 31,
   "ok": 31,
   "results": [
@@ -46,7 +46,7 @@
     {
       "name": "Réouverture : rien n'a été perdu dans la file",
       "ok": true,
-      "detail": "Statut de « Vérifier les réservations » : En cours | Nouvelle tâche « Tâche saisie sur le chantier » | Commentaire"
+      "detail": "Statut de « Vérifier les réservations » : En cours | Commentaire | Nouvelle tâche « Tâche saisie sur le chantier »"
     },
     {
       "name": "Retour du réseau : toute la file est envoyée",
@@ -111,7 +111,7 @@
     {
       "name": "M6 : comparaison champ par champ — le titre changé par Bruno seul est repris du serveur",
       "ok": true,
-      "detail": "Modification de la tâche « Plan de façade »  Saisie le 09/12/2026 08:47 · Conflit de modification : cet élément a été modifié entre-temps par un autre utilisate"
+      "detail": "Modification de la tâche « Plan de façade »  Saisie le 09/12/2026 09:07 · Conflit de modification : cet élément a été modifié entre-temps par un autre utilisate"
     },
     {
       "name": "M6 : la description changée par Alice seule est reprise de sa version",

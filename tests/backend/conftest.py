@@ -102,3 +102,26 @@ def upload(client, headers, path, url, **form):
     with open(path, "rb") as f:
         return client.post(url, files={"files" if "upload" in url or "quotes/import" in url else "file": (Path(path).name, f.read())},
                            data={k: v for k, v in form.items() if v is not None}, headers=headers)
+
+
+def api_routes(app):
+    """Toutes les routes (méthode, chemin) de l'API, y compris celles des routeurs inclus.
+
+    Audit 1.11 : avec FastAPI 0.165, app.routes ne présente plus les routes des routeurs inclus à plat (objets
+    _IncludedRouter) ; une simple lecture de app.routes ne voyait que /api/health. Parcours récursif ici."""
+    out = []
+
+    def walk(routes, prefix=""):
+        for r in routes:
+            if type(r).__name__ == "_IncludedRouter":
+                walk(r.original_router.routes, prefix + (r.include_context.prefix or ""))
+                continue
+            path = prefix + getattr(r, "path", "")
+            if not path.startswith("/api/"):
+                continue
+            for m in sorted(getattr(r, "methods", None) or []):
+                if m in ("GET", "POST", "PUT", "DELETE", "PATCH"):
+                    out.append((m, path))
+
+    walk(app.routes)
+    return sorted(set(out))

@@ -1,0 +1,362 @@
+{
+ "date": "2026-12-09T08:09:19.537Z",
+ "profils": {
+  "administratrice – smartphone": {
+   "ecrans": 50,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  },
+  "administratrice – tablette": {
+   "ecrans": 50,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  },
+  "administratrice – bureau": {
+   "ecrans": 50,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  },
+  "architecte restreint – smartphone": {
+   "ecrans": 48,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  },
+  "architecte restreint – bureau": {
+   "ecrans": 48,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  },
+  "intervenant externe – smartphone": {
+   "ecrans": 8,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  },
+  "intervenant externe – bureau": {
+   "ecrans": 8,
+   "erreurs_js": [],
+   "serveur_5xx": [],
+   "debordement_page": [],
+   "blocs_debordants": [],
+   "chevauchements": [],
+   "boutons_coupes": [],
+   "pages_vides": []
+  }
+ },
+ "ecrans_visites": 264,
+ "invite": [
+  {
+   "largeur": 390,
+   "erreurs_js": 0,
+   "debordement_px": 0,
+   "blocs_debordants": 0
+  },
+  {
+   "largeur": 1440,
+   "erreurs_js": 0,
+   "debordement_px": 0,
+   "blocs_debordants": 0
+  }
+ ],
+ "verifications": [
+  {
+   "name": "Démonstration construite (20 opérations, données fictives)",
+   "ok": true,
+   "detail": "{\"utilisateurs\": 20, \"operations\": 20, \"documents\": 590, \"versions\": 8, \"classes\": 222, \"non_classes\": 368, \"corbeille\": 4, \"restaures\": 3, \"taches\": 51, \"evenements\": 17, \"invitations\": 2}"
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, smartphone 390px, 50 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, tablette 820px, 50 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "administratrice, bureau 1440px, 50 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, smartphone 390px, 48 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "architecte restreint, bureau 1440px, 48 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, smartphone 390px, 8 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucune erreur serveur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucun débordement horizontal",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucun bloc dont le texte déborde",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucun élément interactif superposé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucun libellé de bouton coupé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "intervenant externe, bureau 1440px, 8 écrans : aucun écran vide",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Invité par code (smartphone) : accès à l'opération autorisée seulement",
+   "ok": true,
+   "detail": "ARCHIPEL41 [DÉMO] Atelier Archipel Démonstration · espace invité Quitter Accès i"
+  },
+  {
+   "name": "Invité par code (smartphone) : sans erreur ni débordement",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Invité par code (bureau) : accès à l'opération autorisée seulement",
+   "ok": true,
+   "detail": "ARCHIPEL41 [DÉMO] Atelier Archipel Démonstration · espace invité accès valable j"
+  },
+  {
+   "name": "Invité par code (bureau) : sans erreur ni débordement",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
- "date": "2026-12-08 16:20",
- "construction_s": 41,
+ "date": "2026-12-09 08:14",
+ "construction_s": 42,
  "demo": {
   "utilisateurs": 20,
   "operations": 20,
@@ -21,58 +21,58 @@
  "echecs": [],
  "performances": {
   "Tableau de bord": {
-   "mediane_ms": 35,
-   "max_ms": 36,
+   "mediane_ms": 38,
+   "max_ms": 47,
    "http": 200
   },
   "Liste des opérations": {
-   "mediane_ms": 12,
-   "max_ms": 12,
+   "mediane_ms": 10,
+   "max_ms": 11,
    "http": 200
   },
   "Pièces de DEMO-20 (331)": {
-   "mediane_ms": 36,
-   "max_ms": 37,
+   "mediane_ms": 34,
+   "max_ms": 35,
    "http": 200
   },
   "Arborescence DEMO-20": {
-   "mediane_ms": 8,
-   "max_ms": 10,
+   "mediane_ms": 7,
+   "max_ms": 8,
    "http": 200
   },
   "Recherche plein texte « chantier »": {
-   "mediane_ms": 18,
-   "max_ms": 18,
+   "mediane_ms": 16,
+   "max_ms": 16,
    "http": 200
   },
   "Recherche documentaire (index)": {
-   "mediane_ms": 105,
-   "max_ms": 127,
+   "mediane_ms": 98,
+   "max_ms": 105,
    "http": 200
   },
   "Recherche globale": {
-   "mediane_ms": 111,
-   "max_ms": 267,
+   "mediane_ms": 99,
+   "max_ms": 241,
    "http": 200
   },
   "Bibliothèque (toutes pièces)": {
-   "mediane_ms": 75,
-   "max_ms": 78,
+   "mediane_ms": 73,
+   "max_ms": 96,
    "http": 200
   },
   "Liste (externe restreint)": {
-   "mediane_ms": 41,
-   "max_ms": 44,
+   "mediane_ms": 45,
+   "max_ms": 52,
    "http": 200
   },
   "Historique d'activité": {
    "mediane_ms": 16,
-   "max_ms": 18,
+   "max_ms": 19,
    "http": 200
   },
   "Suivi de chantier": {
    "mediane_ms": 11,
-   "max_ms": 12,
+   "max_ms": 11,
    "http": 200
   },
   "Dépôt de 20 PDF en un lot": {
@@ -631,7 +631,7 @@
    "domaine": "classement en lot",
    "scenario": "vue « À classer » : les 10 pièces déposées, cochées d'office (Probable)",
    "attendu": "10 / 10",
-   "obtenu": "10 / 10 · 181 ms",
+   "obtenu": "10 / 10 · 23 ms",
    "ok": true
   },
   {
@@ -659,7 +659,7 @@
    "domaine": "performance",
    "scenario": "vue « À classer » de DEMO-20 (312 pièces sans dossier)",
    "attendu": "200 et < 1 500 ms",
-   "obtenu": "200 · 117 ms",
+   "obtenu": "200 · 114 ms",
    "ok": true
   },
   {
@@ -701,63 +701,63 @@
    "domaine": "performance",
    "scenario": "Tableau de bord",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 35 ms",
+   "obtenu": "200 · 38 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Liste des opérations",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 12 ms",
+   "obtenu": "200 · 10 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Pièces de DEMO-20 (331)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 36 ms",
+   "obtenu": "200 · 34 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Arborescence DEMO-20",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 8 ms",
+   "obtenu": "200 · 7 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Recherche plein texte « chantier »",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 18 ms",
+   "obtenu": "200 · 16 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Recherche documentaire (index)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 105 ms",
+   "obtenu": "200 · 98 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Recherche globale",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 111 ms",
+   "obtenu": "200 · 99 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Bibliothèque (toutes pièces)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 75 ms",
+   "obtenu": "200 · 73 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Liste (externe restreint)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 41 ms",
+   "obtenu": "200 · 45 ms",
    "ok": true
   },
   {

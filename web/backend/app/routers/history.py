@@ -15,11 +15,11 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
-from sqlalchemy import or_, text
+from sqlalchemy import or_, text, and_
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..crud import ENTITY_MODULES, audit
+from ..crud import ENTITY_MODULES, audit, project_scoped_entities
 from ..db import get_db, utcnow
 from ..models import AuditLog, ConnectionLog, ErrorLog, Project, User
 from ..security import MODULES, accessible_project_ids, get_current_user, module_level, require
@@ -78,7 +78,12 @@ def _activity_query(db: Session, user: User, user_id=None, project_id=None, modu
                                             "restore", "new_version", "signalement"]))
         qy = qy.filter(~AuditLog.entity.in_(["users", "invitations", "settings", "agencies"]))
         if allowed is not None:
-            qy = qy.filter(or_(AuditLog.project_id.is_(None), AuditLog.project_id.in_(allowed or [""])))
+            # audit 1.11 : une entrée sans projet ne passe que si elle ne concerne pas un élément de projet. Les entrées
+            # récentes portent leur projet (retrouvé à l'écriture) ; les anciennes, enregistrées sans projet, restent
+            # masquées pour qui ne voit pas tous les projets (leur projet n'est pas réécrit : il fait partie du scellement).
+            scoped = project_scoped_entities()
+            qy = qy.filter(or_(AuditLog.project_id.in_(allowed or [""]),
+                               and_(AuditLog.project_id.is_(None), or_(AuditLog.entity.is_(None), ~AuditLog.entity.in_(scoped)))))
         hidden = [m for m in MODULES if module_level(user, m) == "none"]
         if hidden:
             qy = qy.filter(or_(AuditLog.module.is_(None), ~AuditLog.module.in_(hidden)))
@@ -371,8 +376,10 @@ def diagnostic(admin: User = Depends(require("admin")), db: Session = Depends(ge
 
         du = shutil.disk_usage(s.data_dir)
         disk = {"total_go": round(du.total / 1e9, 1), "libre_go": round(du.free / 1e9, 1), "libre_pct": round(du.free / du.total * 100)}
-    except Exception:
-        pass
+    except Exception as exc:  # l'espace disque reste « inconnu » à l'écran ; la cause est consignée (audit 1.11)
+        import logging
+
+        logging.getLogger("archipel41").warning("Espace disque illisible : %s", type(exc).__name__)
     backup = settings_store.get(db, admin.agency_id, "backup")
     sync = settings_store.get_public(db, admin.agency_id, "sync")
     integrity = verify_chain(db, admin.agency_id)

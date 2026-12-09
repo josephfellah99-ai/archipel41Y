@@ -1,0 +1,6379 @@
+{
+ "date": "2026-12-09T08:18:31+00:00",
+ "objet": "Matrice rôle × route : statuts HTTP obtenus en lecture, avec les identifiants réels de l'agence ; « donnee_marquee » = la réponse contenait une donnée de l'agence (marqueur).",
+ "roles": [
+  "admin",
+  "manager",
+  "member",
+  "viewer",
+  "member_hors_equipe",
+  "guest"
+ ],
+ "routes": 158,
+ "refus_attendus_non_respectes": [],
+ "erreurs_serveur": [],
+ "matrice": {
+  "GET /api/absences": {
+   "module": "Équipe et collaboration",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/actions": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/actions/{aid}": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/assistant/status": {
+   "module": "Assistant IA",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/audit": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/auth/me": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   }
+  },
+  "GET /api/auth/sessions": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/backups": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/backups/{name}": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/budget-lines": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/budget-lines/{obj_id}": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/budget-lines/{obj_id}/history": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/calendar/accounts": {
+   "module": "Agenda",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/calendar/accounts/{acc_id}/logs": {
+   "module": "Agenda",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/calendar/settings": {
+   "module": "Agenda",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/cctp": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/chantiers": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/clients": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/clients/{client_id}/related": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/clients/{obj_id}": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/clients/{obj_id}/history": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/comments": {
+   "module": "Équipe et collaboration",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/commercial/meta": {
+   "module": "Commercial (prospects, opportunités, propositions)",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/companies": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/companies/{company_id}/related": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/companies/{obj_id}": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/companies/{obj_id}/history": {
+   "module": "Clients et entreprises",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/comparisons": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/comparisons/{cmp_id}": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/comparisons/{cmp_id}/export": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/conversations": {
+   "module": "Assistant IA",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/conversations/{cid}": {
+   "module": "Assistant IA",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/coordination/labels": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/coordination/overview": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/coordination/weekly": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/cost-rates": {
+   "module": "Coûts et rentabilité (coûts horaires, marges)",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dashboard": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dashboard/daily-summary": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dashboard/synthese": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dashboard/weather": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/demarrage": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/a-classer": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/categories": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/search": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/trash": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/tree": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{did}/circulation": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{did}/compare": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/advice": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/annotations": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/download": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/history": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/page/{n}": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/pages": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/similar": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/text": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/documents/{doc_id}/view": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     404,
+     415
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404,
+     415
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404,
+     415
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404,
+     415
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404,
+     415
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dpgf-items": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dpgf-items/{obj_id}": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/dpgf-items/{obj_id}/history": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/economie/overview": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/events": {
+   "module": "Agenda",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/events/reminders": {
+   "module": "Agenda",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/events/{event_id}": {
+   "module": "Agenda",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/fee-invoices/{iid}/pdf": {
+   "module": "Honoraires et facturation de l'agence",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/fees/overview": {
+   "module": "Honoraires et facturation de l'agence",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/fees/settings": {
+   "module": "Honoraires et facturation de l'agence",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/finance-entries": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/finance-entries/{obj_id}": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/finance-entries/{obj_id}/history": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/finances/control": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/finances/overview": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/geo/basemaps": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/geo/layers/{lid}/image": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/geo/parcel": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/guides": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/guides/{gid}": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/activity": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/activity/export": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/connections": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/connections/export": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/diagnostic": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/errors": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/errors/export": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/errors/{ref}": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/history/integrity": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/incidents": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/incidents/{obj_id}": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/incidents/{obj_id}/history": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/invitations": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/invitations/{inv_id}/sessions": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/lots": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/lots/{obj_id}": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/lots/{obj_id}/history": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/me/accueil": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/meetings": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/meetings/{eid}/points": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/meta": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/mission/meta": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/notifications": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/notifications/preferences": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/observations": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/observations-links": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/observations/export/{fmt}": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/observations/{oid}": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/opportunities": {
+   "module": "Commercial (prospects, opportunités, propositions)",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/permissions/catalog": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{obj_id}": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{obj_id}/history": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/economie": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     403,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/economie/synthese": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     403,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/fees": {
+   "module": "Honoraires et facturation de l'agence",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/geo/export": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/geo/layers": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/parties": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/phases": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{pid}/production": {
+   "module": "Temps passés",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{project_id}/finances": {
+   "module": "Finances",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{project_id}/operation-summary": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{project_id}/overview": {
+   "module": "Projets, chantiers, observations et réserves",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{project_id}/schedule": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/projects/{project_id}/weather": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     404,
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404,
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404,
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404,
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404,
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/proposals": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/quotes": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/quotes/meta/kinds": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/quotes/{quote_id}": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/reports": {
+   "module": "Rapports",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/reports/kinds": {
+   "module": "Rapports",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/roles": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/search": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/settings/{key}": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/sync/conflicts": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/sync/files/{version_id}": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/sync/pull": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/sync/status": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/system/info": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/system/integrity": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/tasks": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/tasks/{obj_id}": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/tasks/{obj_id}/history": {
+   "module": "Planning, tâches et météo",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/team": {
+   "module": "Équipe et collaboration",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/team/activity/recent": {
+   "module": "Équipe et collaboration",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/team/{user_id}": {
+   "module": "Équipe et collaboration",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/time-entries": {
+   "module": "Temps passés",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/time-entries/week": {
+   "module": "Temps passés",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/time/meta": {
+   "module": "Temps passés",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/transmittals": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/transmittals/{tid}": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": true
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/transmittals/{tid}/pdf": {
+   "module": "Documents",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/urbanisme/analyses": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/urbanisme/analyses/{analysis_id}": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/urbanisme/legifrance": {
+   "module": "Terrain, urbanisme et cartographie",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/users": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/users/{user_id}/sessions": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/workload": {
+   "module": "Temps passés",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  }
+ }
+}

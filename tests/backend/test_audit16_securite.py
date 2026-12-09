@@ -13,7 +13,7 @@ SEC-07  données malformées sur TOUTES les routes d'écriture (vide, types erro
 import re
 import uuid
 
-from conftest import new_agency
+from conftest import api_routes, new_agency
 
 MARK = "MARQUEUR-A-7c1e"
 PUBLIC = {"/api/health", "/api/setup/status", "/api/setup", "/api/auth/login", "/api/guest/redeem", "/api/client-errors",
@@ -29,14 +29,10 @@ def _lenient(client):
 
 
 def _routes(client):
-    out = []
-    for r in client.app.routes:
-        path = getattr(r, "path", "")
-        if not path.startswith("/api/"):
-            continue
-        for m in sorted(getattr(r, "methods", []) or []):
-            if m in ("GET", "POST", "PUT", "DELETE", "PATCH"):
-                out.append((m, path))
+    # audit 1.11 : parcours récursif des routeurs inclus (voir conftest.api_routes) ; l'ancienne lecture de app.routes
+    # ne voyait que /api/health avec FastAPI 0.165, si bien que ces balayages passaient sans rien vérifier.
+    out = api_routes(client.app)
+    assert len(out) > 300, f"recensement des routes incomplet ({len(out)})"
     return out
 
 

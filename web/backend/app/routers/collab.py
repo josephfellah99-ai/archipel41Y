@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..crud import audit, check_project_access, to_dict
+from ..crud import audit, check_project_access, to_dict, visible_audit_entries
 from ..db import get_db, utcnow
 from ..models import AuditLog, Comment, Document, Event, Notification, Project, Task, User
 from ..security import ROLE_LABELS, accessible_project_ids, get_current_user, module_level, require
@@ -238,7 +238,7 @@ def member(user_id: str, user: User = Depends(require("read")), db: Session = De
     acts = (db.query(AuditLog).filter(AuditLog.agency_id == user.agency_id, AuditLog.user_id == u.id,
                                       AuditLog.action.in_(["create", "update", "delete", "commentaire"]))
             .order_by(AuditLog.at.desc()).limit(200).all())
-    acts = [a for a in acts if not a.project_id or a.project_id in pname][:30]
+    acts = [a for a in visible_audit_entries(db, user, acts) if not a.project_id or a.project_id in pname][:30]  # audit 1.11
     return {"id": u.id, "full_name": u.full_name, "email": u.email, "phone": u.phone, "job_title": u.job_title,
             "role_label": ROLE_LABELS.get(u.role, u.role), "color": u.color, "active": u.active,
             "projects": [{"id": p.id, "label": pname[p.id]} for p in projects if any(m.get("user_id") == u.id for m in (p.team or []))],
@@ -258,13 +258,8 @@ def recent_activity(days: int = 14, user: User = Depends(require("read")), db: S
             .order_by(AuditLog.at.desc()).limit(400).all())
     names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
     out = []
-    for a in rows:
-        if a.project_id and allowed is not None and a.project_id not in allowed:
-            continue
-        if a.module and a.module in ("finances", "devis", "documents", "agenda", "planning", "annuaire") and module_level(user, a.module) == "none":
-            continue
-        if a.entity in ("users", "invitations", "settings") and user.role != "admin":
-            continue
+    # audit 1.11 : filtre commun (tous les modules fermés, projets confidentiels y compris pour les entrées sans projet)
+    for a in visible_audit_entries(db, user, rows):
         out.append({"at": a.at.isoformat(), "user": names.get(a.user_id, a.actor_label or "—"), "action": a.action,
                     "entity": a.entity, "module": a.module, "summary": a.summary, "project_id": a.project_id})
         if len(out) >= 60:

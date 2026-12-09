@@ -1,6 +1,7 @@
 """Moteur CRUD générique : isolation par agence, droits, concurrence optimiste,
 journal des modifications (historique + synchronisation) et audit."""
 
+import functools
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable
@@ -115,7 +116,9 @@ def audit(db: Session, user: User | None, action: str, entity: str | None = None
         summary=(summary or "")[:2000],
         ip=request.client.host if request and request.client else None,
         module=module or ENTITY_MODULES.get(entity or ""),
-        project_id=project_id,
+        # audit 1.11 : projet retrouvé d'après l'élément quand l'appelant ne le donne pas (pièce d'un envoi, version d'un
+        # document, réunion…), sans quoi l'entrée échappait au filtre des projets confidentiels
+        project_id=project_id or project_of_entity(db, entity, entity_id),
         changes=redact(jsonable(changes)) if changes else None,
         result=result,
         actor_label=getattr(user, "full_name", None) if user else None,
@@ -124,6 +127,98 @@ def audit(db: Session, user: User | None, action: str, entity: str | None = None
     if e.agency_id:
         seal(db, e)
     return e
+
+
+# ------------------------------------------------------------------ audit 1.11 : projet d'une entrée du journal
+# Colonne de rattachement → table de l'élément parent (les identifiants ne sont pas tous déclarés en clé étrangère)
+_PARENT_TABLES = {"document_id": "documents", "transmittal_id": "transmittals", "contract_id": "fee_contracts",
+                  "observation_id": "observations", "task_id": "tasks", "action_id": "actions",
+                  "invoice_id": "fee_invoices", "quote_id": "quotes", "lot_id": "lots", "opportunity_id": "opportunities"}
+_PARENT_KEYS = tuple(_PARENT_TABLES)
+
+
+@functools.lru_cache(maxsize=1)
+def _model_by_table() -> dict:
+    from .db import Base
+
+    return {m.class_.__tablename__: m.class_ for m in Base.registry.mappers if hasattr(m.class_, "__tablename__")}
+
+
+def _project_of_obj(db: Session, obj, depth: int = 0) -> str | None:
+    if obj is None:
+        return None
+    if isinstance(obj, Project):
+        return obj.id
+    pid = getattr(obj, "project_id", None)
+    if pid or depth >= 2:
+        return pid
+    by_table = _model_by_table()
+    for key in _PARENT_KEYS:
+        ref = getattr(obj, key, None)
+        if not ref:
+            continue
+        target = by_table.get(_PARENT_TABLES.get(key, ""))
+        if target is not None:
+            with db.no_autoflush:
+                found = _project_of_obj(db, db.get(target, ref), depth + 1)
+            if found:
+                return found
+    return None
+
+
+def project_of_entity(db: Session, entity: str | None, entity_id: str | None) -> str | None:
+    """Projet auquel se rattache l'élément (table, identifiant) d'une entrée du journal, ou None."""
+    if not entity or not entity_id:
+        return None
+    model = _model_by_table().get(entity)
+    if model is None:
+        return None
+    try:
+        with db.no_autoflush:
+            return _project_of_obj(db, db.get(model, entity_id))
+    except Exception:  # noqa: BLE001 — le journal ne doit jamais faire échouer l'action journalisée
+        return None
+
+
+def project_scoped_entities() -> list[str]:
+    """Tables dont les éléments se rattachent à un projet (directement ou par leur élément parent)."""
+    out = []
+    for table, model in _model_by_table().items():
+        cols = set(getattr(getattr(model, "__table__", None), "columns", {}).keys()) if hasattr(model, "__table__") else set()
+        if "project_id" in cols or cols & set(_PARENT_KEYS):
+            out.append(table)
+    return sorted(out)
+
+
+ADMIN_ONLY_ENTITIES = {"users", "invitations", "settings", "agencies"}
+
+
+def visible_audit_entries(db: Session, user: User, rows: list) -> list:
+    """Entrées du journal qu'un utilisateur peut voir (fil d'activité, tableau de bord, fiche d'un collaborateur).
+
+    Mêmes règles que l'historique d'activité : un administrateur voit tout ; les autres ne voient ni les entrées
+    d'administration, ni celles d'un module qui leur est fermé, ni les coûts horaires individuels, ni ce qui touche un
+    projet qu'ils ne voient pas — y compris une entrée ancienne enregistrée sans projet, dont le projet est retrouvé."""
+    from .security import MODULES, module_level
+
+    if user.role == "admin":
+        return list(rows)
+    allowed = accessible_project_ids(db, user)
+    hidden = {m for m in MODULES if module_level(user, m) == "none"}
+    no_costs = module_level(user, "couts") == "none"
+    out = []
+    for a in rows:
+        if a.entity in ADMIN_ONLY_ENTITIES:
+            continue
+        mod = a.module or ENTITY_MODULES.get(a.entity or "")
+        if mod in hidden or (no_costs and a.entity == "cost_rates"):
+            continue
+        if allowed is not None:
+            pid = a.project_id or project_of_entity(db, a.entity, a.entity_id)
+            if pid and pid not in allowed:
+                continue
+        out.append(a)
+    return out
 
 
 def _project_of(obj) -> str | None:
