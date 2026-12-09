@@ -1,6 +1,41 @@
 # Journal des versions
 
-## 1.10.0 – en préparation : refonte, étape 3 — accueil synthétique et premier démarrage guidé (lot 4)
+## 1.10.0 – 09/12/2026 : classement en lot, courriels, hors connexion réel, accueil synthétique, lisibilité AA, écrans allégés
+Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_ARCHIPEL41_1.10.pdf
+(tous les chiffres y sont lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »).
+Aucune règle de classement du référentiel v7 n'est modifiée ; aucune fonctionnalité n'est retirée.
+
+### Refonte, étape 5 — écrans allégés (lot 3)
+- Menu « Plus » unique et réutilisable (components/MenuPlus.tsx) : flèches haut/bas en boucle, Début/Fin, première lettre,
+  Échap (referme et rend le focus au bouton sans fermer la fenêtre), Tab, focus visible, rôle « menu ».
+- Fiche document : visibles Nouvelle version, Télécharger, Transmettre (Annoter dans l'aperçu) ; dans « Plus » : Créer une
+  tâche, Historique des modifications, Documents similaires, Supprimer (mettre à la corbeille, confirmation conservée).
+  Les onglets Historique et Similaires s'affichent quand on les ouvre (7 onglets → 5 au repos).
+- Liste Documents : le nom du document ouvre la fiche (bouton accessible au clavier) ; le bouton « Ouvrir » répété sur
+  chaque ligne est retiré.
+- Tâche ouverte : l'étape suivante habituelle, Valider/Refuser si besoin, Modifier ; dans « Plus » : les autres
+  changements de statut (motif toujours requis), Saisir du temps, Annuler la tâche.
+- Économie (honoraires) : « + Contrat », Enregistrer la signature ou Préparer une facture, Modifier (brouillon) ; dans
+  « Plus » : Lire un contrat ; par contrat : Avenant, Proposer l'échéancier depuis les phases, Modifier l'échéancier,
+  Ouvrir le contrat signé ; par facture : Avoir, Supprimer le brouillon. « Proposer depuis les phases » reste visible
+  tant que l'échéancier est vide.
+- Aucune action supprimée ; chaque action déplacée est atteinte en 2 clics.
+- Accessibilité : l'aperçu PDF défilant de la fiche document devient une région focalisable et nommée (défilement au
+  clavier) ; défaut antérieur, révélé par le nouveau contrôle axe-core.
+- Contrôles : tests/e2e/lot3.cjs (28 : actions visibles, contenu des menus, clavier, 2 clics par action déplacée, 3
+  tailles d'écran sans débordement, sans violation axe critique ou sérieuse, sans erreur JavaScript). Mesures avant/après :
+  tests/e2e/lot3_inventaire.cjs et tests/e2e/parcours.cjs (--version 1.10). Tests adaptés : audit.cjs, documents.cjs,
+  history.cjs, erp.cjs (actions déplacées dans « Plus »).
+
+### Refonte, étape 4 — palette et typographie conformes AA
+- Contrôle automatique des contrastes (tests/scenarios/contrastes_aa.py, thèmes clair et sombre : textes, pastilles à
+  10/15/20 %, bouton principal, éléments non textuels) : 85/96 combinaisons conformes avant, 96/96 après.
+- Jetons ajustés au plus près, même teinte (ancienne valeur notée dans index.css) : danger, warn, info, ok (thème clair) ;
+  danger, info, sage, muted (thème sombre).
+- Échelle typographique nommée sous text-xs : text-mini (11 px) et text-micro (10 px) remplacent les valeurs libres,
+  sans changement de taille.
+
+### Refonte, étape 3 — accueil synthétique et premier démarrage guidé (lot 4)
 - Accueil : 6 indicateurs réels (projets actifs, chantiers en cours, tâches en retard, échéance sous 7 jours, à valider
   par moi, alertes), calculés sur les opérations auxquelles la personne a accès ; un indicateur hors de ses accès affiche
   « — » et le dit, sans valeur inventée. Quatre blocs d'emblée : projets actifs, tâches par urgence (en retard, sous
@@ -24,7 +59,7 @@
 - Contrôles : tests/backend/test_lot110_accueil.py (5), tests/e2e/accueil.cjs (36, dont 3 tailles d'écran : 0 erreur,
   0 débordement, 0 violation axe critique ou sérieuse) ; tests/e2e/flux.cjs adapté (coordination en vue détaillée).
 
-## 1.10.0 – en préparation : refonte, étape 2 — travail réel hors connexion
+### Refonte, étape 2 — travail réel hors connexion
 - M1 Tâches : création, modification, changement de statut et messages possibles sans réseau. Chaque saisie est gardée
   sur l'appareil, au nom de son auteur, et envoyée une seule fois au retour du réseau. La tâche créée hors connexion garde
   son identifiant (le serveur l'adopte, X-Client-Id), si bien qu'un message écrit dessus avant l'envoi lui reste rattaché.
@@ -44,7 +79,7 @@
   boîte de saisie du navigateur).
 - Contrôles : tests/backend/test_lot110_hors_connexion.py (6), tests/e2e/horsligne_travail.cjs (31).
 
-## 1.10.0 – en préparation : refonte, étape 1 — sécurité des données locales du navigateur
+### Refonte, étape 1 — sécurité des données locales du navigateur
 Corrections issues du rapport préalable du 08/12/2026 (accord de l'agence du même jour). Aucun écran redessiné.
 - C1 Données gardées par le navigateur (pages consultées) : rattachées à la personne connectée, lisibles par elle seule,
   effacées à sa déconnexion et à la connexion d'une autre personne sur le même appareil. Avant : un cache commun à tous
@@ -71,6 +106,22 @@ Corrections issues du rapport préalable du 08/12/2026 (accord de l'agence du m�
 - Contrôles : tests/backend/test_lot110_hors_connexion.py (3), tests/e2e/horsligne.cjs (22, dont la contre-épreuve sans
   verrou), tests/scenarios/migration_0014.py (chaîne 0010 → 0014 et retour, SQLite et PostgreSQL),
   tests/integration/intranet_fiabilite.py (REL-01 à REL-05).
+
+### Lot 1 — classement en lot (vue « À classer »)
+- GET /api/documents/a-classer : pièces sans dossier d'un projet, avec proposition, motif, source, certitude et nom
+  conforme ; seules les propositions « Probable » sont présélectionnées.
+- POST /api/documents/classer : un résultat par pièce (classé, conflit 409, droit refusé, introuvable, invalide), chaque
+  pièce dans sa propre transaction, rien d'écrasé ; déplacements et renommages au journal scellé (avant/après).
+- Documents : onglet « À classer » (cases, dossier modifiable, « appliquer aussi le nom proposé », compte rendu nommant
+  les échecs, qui restent dans la liste). L'échec du classement au dépôt dans un dossier n'est plus avalé en silence.
+
+### Lot 2 — courriels (.eml) et pièces jointes
+- Lecture des .eml par la bibliothèque standard, sans nouvelle dépendance ; courriel original conservé intact, décrit
+  par l'expéditeur, la date et l'objet (jamais dans le journal technique).
+- Chaque pièce jointe devient un document distinct, lié au courriel dans les deux sens, avec sa propre proposition dans
+  « À classer » ; mêmes contrôles qu'un dépôt ; doublon (même empreinte) : lien proposé, pas de copie.
+- Images de signature listées, importables à la demande ; courriel endommagé conservé avec sa cause ; .msg conservé tel
+  quel, extraction signalée non disponible (aucune bibliothèque installée sans accord).
 
 ## 1.9.0 – complément du 04/12/2026 : référentiel v7
 Sur la réponse de l'agence du 04/12/2026 (arbitrages A6 et A7 du rapport 1.9) :
