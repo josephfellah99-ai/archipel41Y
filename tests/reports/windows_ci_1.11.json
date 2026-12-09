@@ -1,20 +1,20 @@
 {
-  "date": "2026-12-09T08:27:09+00:00",
+  "date": "2026-12-09T12:52:54+00:00",
   "executions": [
     {
       "id": 48260860946,
       "url": "https://github.com/josephfellah99-ai/archipel41Y/actions/runs/48260860946",
       "commit": "a58b713bda332e9e38b0e446d802fa7e3dbbc2bc",
       "titre": "1.11 lot application de bureau : Electron 45, durcissement, version 1…",
-      "statut": "in_progress",
-      "conclusion": null,
+      "statut": "completed",
+      "conclusion": "failure",
       "debut": "2026-12-09T08:26:32Z",
-      "fin": "2026-12-09T08:26:36Z",
+      "fin": "2026-12-09T08:35:16Z",
       "taches": [
         {
           "nom": "build",
-          "conclusion": null,
-          "duree_s": null,
+          "conclusion": "success",
+          "duree_s": 312,
           "machine": "ubuntu-24.04",
           "etapes": [
             {
@@ -49,53 +49,659 @@
             },
             {
               "nom": "Run cd tests && ../.venv/bin/python -m pytest backend",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 172
             },
             {
               "nom": "Application de bureau — durcissement et liens (audit 1.9 / 1.11)",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 0
             },
             {
               "nom": "Run ./scripts/build/build_desktop.sh",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 95
             },
             {
               "nom": "Contenu de l'installateur — niveau d'exécution demandé (aucun droit administrateur)",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 0
             },
             {
               "nom": "Run actions/upload-artifact@v4",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 9
             },
             {
               "nom": "Run actions/upload-artifact@v4",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 1
             },
             {
               "nom": "Post Run actions/setup-python@v5",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 0
             },
             {
               "nom": "Post Run actions/setup-node@v4",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 0
             },
             {
               "nom": "Post Run actions/checkout@v4",
-              "conclusion": null,
-              "duree_s": null
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 1
+            }
+          ]
+        },
+        {
+          "nom": "test-windows-update",
+          "conclusion": "failure",
+          "duree_s": 130,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 11
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 14
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 18
+            },
+            {
+              "nom": "Installation de la version précédente",
+              "conclusion": "success",
+              "duree_s": 64
+            },
+            {
+              "nom": "Données fictives créées avec la version précédente",
+              "conclusion": "failure",
+              "duree_s": 16
+            },
+            {
+              "nom": "Installation de la nouvelle version par-dessus",
+              "conclusion": "skipped",
+              "duree_s": 0
+            },
+            {
+              "nom": "Données conservées après mise à jour",
+              "conclusion": "skipped",
+              "duree_s": 0
+            },
+            {
+              "nom": "Application réelle après mise à jour (écoute 127.0.0.1)",
+              "conclusion": "skipped",
+              "duree_s": 0
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 3
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "test-windows",
+          "conclusion": "success",
+          "duree_s": 205,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 10
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 16
+            },
+            {
+              "nom": "Installation silencieuse (avec diagnostic en cas d'échec)",
+              "conclusion": "success",
+              "duree_s": 67
+            },
+            {
+              "nom": "Démarrage du moteur embarqué et test de l'API (création d'agence, import d'un devis scanné avec OCR)",
+              "conclusion": "success",
+              "duree_s": 22
+            },
+            {
+              "nom": "Application réelle, raccourcis, inscription par utilisateur, écoute 127.0.0.1",
+              "conclusion": "success",
+              "duree_s": 27
+            },
+            {
+              "nom": "Version portable (données à côté de l'exécutable)",
+              "conclusion": "success",
+              "duree_s": 54
+            },
+            {
+              "nom": "Désinstallation silencieuse — les données de l'utilisateur sont conservées",
+              "conclusion": "success",
+              "duree_s": 4
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "install-repeat (2)",
+          "conclusion": "success",
+          "duree_s": 76,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 9
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 5
+            },
+            {
+              "nom": "Installation silencieuse n° 2",
+              "conclusion": "success",
+              "duree_s": 58
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "install-repeat (3)",
+          "conclusion": "success",
+          "duree_s": 73,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 9
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 10
+            },
+            {
+              "nom": "Installation silencieuse n° 3",
+              "conclusion": "success",
+              "duree_s": 50
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "install-repeat (1)",
+          "conclusion": "success",
+          "duree_s": 99,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 4
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 12
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 9
+            },
+            {
+              "nom": "Installation silencieuse n° 1",
+              "conclusion": "success",
+              "duree_s": 70
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
             }
           ]
         }
       ],
-      "artefacts": []
+      "artefacts": [
+        {
+          "nom": "archipel41-sha256",
+          "taille_octets": 280,
+          "expire": "2027-03-09T08:26:32Z",
+          "id": 16263138818,
+          "empreinte": "sha256:9b4944ace03c876a696df27a4ac507fcb86deff0be81a1b9b32111e6e1f2b3de"
+        },
+        {
+          "nom": "archipel41-windows",
+          "taille_octets": 416383914,
+          "expire": "2027-03-09T08:26:32Z",
+          "id": 16263022590,
+          "empreinte": "sha256:f547f1a0fd0294e9a85717ae8b434cba3b2f60b8196c3c568bf55894cdbb4198"
+        }
+      ]
+    },
+    {
+      "id": 48303035451,
+      "url": "https://github.com/josephfellah99-ai/archipel41Y/actions/runs/48303035451",
+      "commit": "43ed5930a75f9fd2d97b82977c35da19eac60b29",
+      "titre": "1.11 essais Windows : adresse fictive valide pour l'essai de mise à j…",
+      "statut": "completed",
+      "conclusion": "success",
+      "debut": "2026-12-09T12:34:45Z",
+      "fin": "2026-12-09T12:45:18Z",
+      "taches": [
+        {
+          "nom": "build",
+          "conclusion": "success",
+          "duree_s": 378,
+          "machine": "ubuntu-24.04",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 5
+            },
+            {
+              "nom": "Run actions/setup-node@v4",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Run actions/setup-python@v5",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Run sudo apt-get update && sudo apt-get install -y p7zip-full binutils tesseract-ocr-fra",
+              "conclusion": "success",
+              "duree_s": 10
+            },
+            {
+              "nom": "Run python -m venv .venv && .venv/bin/pip install -r web/backend/requirements-dev.txt",
+              "conclusion": "success",
+              "duree_s": 17
+            },
+            {
+              "nom": "Run cd tests && ../.venv/bin/python -m pytest backend",
+              "conclusion": "success",
+              "duree_s": 221
+            },
+            {
+              "nom": "Application de bureau — durcissement et liens (audit 1.9 / 1.11)",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Run ./scripts/build/build_desktop.sh",
+              "conclusion": "success",
+              "duree_s": 110
+            },
+            {
+              "nom": "Contenu de l'installateur — niveau d'exécution demandé (aucun droit administrateur)",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Run actions/upload-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 11
+            },
+            {
+              "nom": "Run actions/upload-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Post Run actions/setup-python@v5",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Post Run actions/setup-node@v4",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "test-windows-update",
+          "conclusion": "success",
+          "duree_s": 248,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 11
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 33
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 13
+            },
+            {
+              "nom": "Installation de la version précédente",
+              "conclusion": "success",
+              "duree_s": 66
+            },
+            {
+              "nom": "Données fictives créées avec la version précédente",
+              "conclusion": "success",
+              "duree_s": 18
+            },
+            {
+              "nom": "Installation de la nouvelle version par-dessus",
+              "conclusion": "success",
+              "duree_s": 78
+            },
+            {
+              "nom": "Données conservées après mise à jour",
+              "conclusion": "success",
+              "duree_s": 12
+            },
+            {
+              "nom": "Application réelle après mise à jour (écoute 127.0.0.1)",
+              "conclusion": "success",
+              "duree_s": 10
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "install-repeat (3)",
+          "conclusion": "success",
+          "duree_s": 103,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 8
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 15
+            },
+            {
+              "nom": "Installation silencieuse n° 3",
+              "conclusion": "success",
+              "duree_s": 73
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "install-repeat (2)",
+          "conclusion": "success",
+          "duree_s": 87,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 8
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 7
+            },
+            {
+              "nom": "Installation silencieuse n° 2",
+              "conclusion": "success",
+              "duree_s": 67
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "install-repeat (1)",
+          "conclusion": "success",
+          "duree_s": 73,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 9
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 6
+            },
+            {
+              "nom": "Installation silencieuse n° 1",
+              "conclusion": "success",
+              "duree_s": 54
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        },
+        {
+          "nom": "test-windows",
+          "conclusion": "success",
+          "duree_s": 208,
+          "machine": "windows-latest",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 8
+            },
+            {
+              "nom": "Run actions/download-artifact@v4",
+              "conclusion": "success",
+              "duree_s": 8
+            },
+            {
+              "nom": "Installation silencieuse (avec diagnostic en cas d'échec)",
+              "conclusion": "success",
+              "duree_s": 67
+            },
+            {
+              "nom": "Démarrage du moteur embarqué et test de l'API (création d'agence, import d'un devis scanné avec OCR)",
+              "conclusion": "success",
+              "duree_s": 28
+            },
+            {
+              "nom": "Application réelle, raccourcis, inscription par utilisateur, écoute 127.0.0.1",
+              "conclusion": "success",
+              "duree_s": 21
+            },
+            {
+              "nom": "Version portable (données à côté de l'exécutable)",
+              "conclusion": "success",
+              "duree_s": 66
+            },
+            {
+              "nom": "Désinstallation silencieuse — les données de l'utilisateur sont conservées",
+              "conclusion": "success",
+              "duree_s": 5
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 2
+            },
+            {
+              "nom": "Complete job",
+              "conclusion": "success",
+              "duree_s": 0
+            }
+          ]
+        }
+      ],
+      "artefacts": [
+        {
+          "nom": "archipel41-windows",
+          "taille_octets": 416383908,
+          "expire": "2027-03-09T12:34:46Z",
+          "id": 16284554117,
+          "empreinte": "sha256:c44dfbb140c71e8363dd7f280c71780697bd907708259d21dd518c44b748984e"
+        },
+        {
+          "nom": "archipel41-sha256",
+          "taille_octets": 282,
+          "expire": "2027-03-09T12:34:46Z",
+          "id": 16283962827,
+          "empreinte": "sha256:fee46fb4dad936e955a7b9823a95ff1ec92ce24127b686798a807ec3e1ffee07"
+        }
+      ]
     }
   ]
 }

@@ -40,6 +40,23 @@ modifiés ; aucune nouvelle bibliothèque.
   (tests/scenarios/migrations_1_11.py).
 - Recherche sémantique indisponible et espace disque illisible : la dégradation est consignée au lieu d'être silencieuse.
 
+### Résultats
+- Tests locaux : pytest complet sur SQLite et PostgreSQL, suites navigateur, parcours de la démonstration à trois tailles
+  d'écran, scénarios d'agence, contrastes, migrations montée/descente (chiffres : rapport sécurité 1.11, § 1).
+- Windows (GitHub Actions, Windows Server 2022) :
+  - exécution 48260860946 : construction, installation, application réelle, portable, installations répétées et
+    désinstallation réussies ; essai de mise à jour en échec à cause du script d'essai lui-même (adresse
+    `admin@maj.test` refusée par la validation des courriels, domaine réservé). Corrigé dans le script
+    (scripts/install/test_windows_update.ps1), sans toucher à l'application ;
+  - exécution 48303035451 (commit 43ed593) : toutes les tâches réussies, y compris la mise à jour depuis la 1.10 avec
+    données conservées.
+- Échec intermittent de l'installation silencieuse (B4) : non reproduit (6 installations répétées sur 6 et
+  2 installations principales sur 2) ; cause non établie, diagnostic conservé.
+- Empreintes SHA-256 des installateurs testés : tests/reports/windows_sha256_1.11.json (recalculées après
+  téléchargement, identiques à l'artefact du workflow).
+- Non exécuté : essai sur un Windows 10/11 de bureau avec antivirus tiers, mise à jour depuis une version antérieure à
+  la 1.10, test d'intrusion par un tiers, réputation SmartScreen (installateur non signé).
+
 ## 1.10.0 – 09/12/2026 : classement en lot, courriels, hors connexion réel, accueil synthétique, lisibilité AA, écrans allégés
 Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_ARCHIPEL41_1.10.pdf
 (tous les chiffres y sont lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »).

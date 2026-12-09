@@ -1,0 +1,14 @@
+{
+  "source": "Artefact archipel41-sha256 de l'exécution GitHub Actions 48303035451 (commit 43ed593), recalculé après téléchargement",
+  "execution": 48303035451,
+  "commit": "43ed593",
+  "fichiers": {
+    "Archipel41-Setup-1.11.0-x64.exe": "7bcfd0e69f13ca3fd1b3ad214368d94f70e19534602f881624d6ce79535c53d2",
+    "Archipel41-Portable-1.11.0-x64.exe": "ab59008c00db94d4509aa3c44a9af41d99eb874cf6e01637f36a9531a72cbaff"
+  },
+  "tailles": {
+    "Archipel41-Setup-1.11.0-x64.exe": 208692272,
+    "Archipel41-Portable-1.11.0-x64.exe": 208506248
+  },
+  "concordance": true
+}

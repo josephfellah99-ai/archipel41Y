@@ -46,8 +46,10 @@ BUGS = [
      "l'installateur rendait la main en moins de 5 s sans avoir copié l'application, sans code de retour relevé.",
      "Moyenne (livraison)", ".github/workflows/windows-build-and-test.yml",
      "Diagnostic ajouté (code de retour, durée, dossiers, processus, Defender, apparition différée) et trois installations "
-     "indépendantes par construction pour mesurer la fréquence ; aucun nouvel essai ne masque un échec. Cause : voir § 5.",
-     "Diagnostic en place"],
+     "indépendantes par construction pour mesurer la fréquence ; aucun nouvel essai ne masque un échec. Sur les deux "
+     "exécutions 1.11 (48260860946 et 48303035451), 6 installations répétées sur 6 et les 2 installations principales "
+     "ont réussi : l'échec ne s'est pas reproduit, sa cause n'est donc pas établie (voir § 5).",
+     "Non reproduit, diagnostic en place"],
 ]
 
 FAILLES = [
@@ -352,7 +354,8 @@ def build() -> Doc:
          "cacher à un membre de l'équipe une action ancienne de son propre projet.",
          "Le moteur local répond à tout programme du poste sur 127.0.0.1 : il exige toujours une session ; un logiciel "
          "malveillant déjà installé sur le poste reste hors de portée de cette protection.",
-         "Échec intermittent de l'installation silencieuse (B4) tant que sa cause n'est pas établie par le diagnostic.")
+         "Échec intermittent de l'installation silencieuse (B4) : non reproduit sur 8 installations 1.11, mais sa cause "
+         "n'est pas établie ; le diagnostic reste en place pour le documenter s'il revient.")
 
     # ------------------------------------------------------------ arbitrages
     d.part("Points d'arbitrage")
