@@ -10,6 +10,7 @@ import doc_technique  # noqa: E402
 import guide_hebergement  # noqa: E402
 import rapport111  # noqa: E402
 import etat_application  # noqa: E402
+import propositions111  # noqa: E402
 import guide_installation  # noqa: E402
 import guide_utilisation  # noqa: E402
 
@@ -21,7 +22,8 @@ TARGETS = [(guide_installation, "GUIDE_INSTALLATION_ARCHIPEL41.pdf", "Guide d'in
            (doc_technique, "DOCUMENTATION_TECHNIQUE.pdf", "Documentation technique", "Architecture · Données · Sécurité · Tests"),
            (guide_hebergement, "GUIDE_HEBERGEMENT_ET_TEST_ARCHIPEL41.pdf", "Hébergement et test", "Héberger · Sécuriser · Tester"),
            (rapport111, "RAPPORT_SECURITE_ARCHIPEL41_1.11.pdf", "Rapport sécurité 1.11", "Vérifier · Corriger · Prouver"),
-           (etat_application, "ETAT_ARCHIPEL41_1.11.pdf", "État de l'application 1.11", "Comprendre · Situer · Décider")]
+           (etat_application, "ETAT_ARCHIPEL41_1.11.pdf", "État de l'application 1.11", "Comprendre · Situer · Décider"),
+           (propositions111, "PROPOSITIONS_ARCHIPEL41_1.11.pdf", "Problèmes et propositions 1.11", "Simplifier · Accélérer · Faciliter")]
 # Les rapports des versions précédentes (1.3, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10) sont FIGÉS tels que livrés : ils ne sont plus régénérés, car ils liraient
 # les résultats de tests de la version courante (tests/reports). Leurs sources restent dans ce dossier pour mémoire.
 
