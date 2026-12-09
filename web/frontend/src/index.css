@@ -13,10 +13,10 @@
   --forest: 37 58 51;       /* Vert forêt #253A33 */
   --sage: 88 103 93;        /* Vert sauge #58675D – assombri à l'audit 1.6 (texte ≥ 4,5:1 ; était #718578) */
   --sand: 232 227 216;      /* Beige minéral #E8E3D8 */
-  --danger: 176 69 50;
-  --warn: 133 92 28;        /* audit 1.6 (était 176 122 38) */
-  --info: 70 103 140;
-  --ok: 55 111 78;          /* audit 1.6 (était 61 122 86) */
+  --danger: 165 65 47;      /* 1.10 étape 4 : AA sur pastille danger/20 (était 176 69 50) */
+  --warn: 132 91 28;        /* audit 1.6 (était 176 122 38) ; 1.10 : AA sur pastille warn/20 (était 133 92 28) */
+  --info: 69 101 137;       /* 1.10 étape 4 : AA sur pastille info/20 (était 70 103 140) */
+  --ok: 54 110 77;          /* audit 1.6 (était 61 122 86) ; 1.10 : AA sur pastille ok/20 (était 55 111 78) */
   color-scheme: light;
 }
 .dark {
@@ -25,13 +25,13 @@
   --sunken: 24 29 27;
   --line: 48 57 53;
   --ink: 232 227 216;
-  --muted: 156 165 159;
+  --muted: 157 166 160;     /* 1.10 étape 4 : AA sur pastille muted/20 (était 156 165 159) */
   --forest: 143 171 152;
-  --sage: 125 148 133;
+  --sage: 151 169 157;      /* 1.10 étape 4 : AA sur pastilles sage/10 à /20 (était 125 148 133 : 3,7 à 4,3:1) */
   --sand: 52 60 56;
-  --danger: 226 120 98;
+  --danger: 230 138 118;    /* 1.10 étape 4 : AA sur pastilles danger/15 et /20 (était 226 120 98) */
   --warn: 222 170 92;
-  --info: 130 165 205;
+  --info: 134 168 206;      /* 1.10 étape 4 : AA sur pastille info/20 (était 130 165 205) */
   --ok: 120 186 146;
   color-scheme: dark;
 }

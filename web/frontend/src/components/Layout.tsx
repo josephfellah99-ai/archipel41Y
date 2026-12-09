@@ -76,7 +76,7 @@ function ConnectionBadge() {
       className={`chip h-8 px-2.5 border ${look.cls}`}>
       <look.Icon size={14} className={state === "envoi" ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
       <span className="hidden md:inline">{label}</span>
-      {pending > 0 && <span className="rounded-full bg-warn text-white px-1.5 text-[10px]">{pending}</span>}
+      {pending > 0 && <span className="rounded-full bg-warn text-white px-1.5 text-micro">{pending}</span>}
       {state !== "envoi" && <RefreshCw size={13} aria-hidden />}
     </button>
   );
@@ -152,7 +152,7 @@ function Notifications() {
     <div className="relative" ref={ref}>
       <button className="btn-ghost h-8 w-8 p-0 relative" aria-label={`Notifications (${count})`} title="Notifications" onClick={() => setOpen(!open)}>
         <Bell size={16} />
-        {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-[10px] leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
+        {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-micro leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-[60] w-[min(92vw,380px)] card shadow-xl">
@@ -160,7 +160,7 @@ function Notifications() {
             <span className="text-sm font-semibold">Notifications</span>
             {data.unread > 0 && <button className="text-xs text-sage flex items-center gap-1" onClick={markAll}><CheckCheck size={13} /> Tout marquer comme lu</button>}
           </div>
-          <div className="flex gap-1 px-3 py-1.5 border-b border-line text-[11px]" role="tablist" aria-label="Type de notification">
+          <div className="flex gap-1 px-3 py-1.5 border-b border-line text-mini" role="tablist" aria-label="Type de notification">
             {[["", "Toutes"], ["urgent", "Urgentes"], ["action", "Action requise"], ["info", "Informations"], ["systeme", "Système"]].map(([v, l]) =>
               <button key={v} role="tab" aria-selected={level === v} className={`px-2 py-0.5 rounded ${level === v ? "bg-sage/15 text-sage font-medium" : "text-muted hover:bg-sunken"}`} onClick={() => setLevel(v)}>{l}</button>)}
           </div>
@@ -174,9 +174,9 @@ function Notifications() {
             {data.items.map((n) => (
               <button key={n.id} onClick={() => go(n)} className={`w-full text-left px-4 py-2.5 border-b border-line hover:bg-sunken/60 flex gap-2 ${n.read_at ? "opacity-70" : ""}`}>
                 <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.read_at ? "bg-transparent" : "bg-sage"}`} />
-                <span className="min-w-0"><span className="block text-sm font-medium truncate">{LEVEL_BADGE[n.level] && <span className={`chip mr-1 text-[10px] ${LEVEL_BADGE[n.level].cls}`}>{LEVEL_BADGE[n.level].label}</span>}{n.title}</span>
+                <span className="min-w-0"><span className="block text-sm font-medium truncate">{LEVEL_BADGE[n.level] && <span className={`chip mr-1 text-micro ${LEVEL_BADGE[n.level].cls}`}>{LEVEL_BADGE[n.level].label}</span>}{n.title}</span>
                   {n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}
-                  <span className="block text-[11px] text-muted mt-0.5">{dateTimeFr(n.created_at)}</span></span>
+                  <span className="block text-mini text-muted mt-0.5">{dateTimeFr(n.created_at)}</span></span>
               </button>))}
           </div>
         </div>)}
@@ -215,14 +215,14 @@ function HelpPanel() {
       {open && (
         <div role="dialog" aria-label={`Aide — ${h.title}`} className="absolute right-0 top-10 z-[60] w-[min(92vw,400px)] card shadow-xl">
           <div className="px-4 pt-3 pb-2 border-b border-line">
-            <div className="text-[10px] uppercase tracking-[0.14em] text-muted">Aide{rubrique ? ` · ${rubrique}` : ""}</div>
+            <div className="text-micro uppercase tracking-[0.14em] text-muted">Aide{rubrique ? ` · ${rubrique}` : ""}</div>
             <div className="text-base font-semibold">{h.title}</div>
             <div className="text-sm text-muted mt-0.5">{h.but}</div>
           </div>
           <div className="px-4 py-3 space-y-3 max-h-[60vh] overflow-y-auto scrollbar-thin text-sm">
-            <div><div className="text-[11px] uppercase tracking-wider text-muted mb-1">Comment faire</div>
+            <div><div className="text-mini uppercase tracking-wider text-muted mb-1">Comment faire</div>
               <ol className="list-decimal pl-5 space-y-1">{h.etapes.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
-            {h.savoir && h.savoir.length > 0 && <div><div className="text-[11px] uppercase tracking-wider text-muted mb-1">Bon à savoir</div>
+            {h.savoir && h.savoir.length > 0 && <div><div className="text-mini uppercase tracking-wider text-muted mb-1">Bon à savoir</div>
               <ul className="space-y-1">{h.savoir.map((x, i) => <li key={i} className="pl-3 relative before:absolute before:left-0 before:top-2 before:h-1 before:w-1.5 before:bg-danger">{x}</li>)}</ul></div>}
           </div>
           <div className="px-4 py-2.5 border-t border-line"><button className="text-sm text-sage flex items-center gap-1.5" onClick={guide}><BookOpen size={14} /> Ouvrir le guide pratique complet</button></div>
@@ -269,7 +269,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
               else if (e.key === "ArrowUp") { e.preventDefault(); setI((v) => Math.max(v - 1, 0)); }
               else if (e.key === "Enter" && rows[i]) go(rows[i].to);
             }} />
-          <kbd className="text-[11px] text-muted border border-line rounded px-1.5">Échap</kbd>
+          <kbd className="text-mini text-muted border border-line rounded px-1.5">Échap</kbd>
         </div>
         <ul className="max-h-[50vh] overflow-y-auto py-1" role="listbox" aria-label="Résultats">
           {rows.map((r, k) => (
@@ -305,7 +305,7 @@ function UserMenu({ mini, onNavigate }: { mini: boolean; onNavigate: () => void 
       <button className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-sunken ${mini ? "justify-center" : ""}`} aria-haspopup="menu" aria-expanded={open}
         aria-label={mini ? `Menu personnel : ${user?.full_name || ""}` : undefined} title={mini ? user?.full_name : undefined} onClick={() => setOpen(!open)}>
         <span className="h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#58675D" }}>{initials}</span>
-        {!mini && <span className="min-w-0 flex-1 leading-tight text-left"><span className="block text-sm truncate">{user?.full_name}</span><span className="block text-[11px] text-muted">{user?.role_label}</span></span>}
+        {!mini && <span className="min-w-0 flex-1 leading-tight text-left"><span className="block text-sm truncate">{user?.full_name}</span><span className="block text-mini text-muted">{user?.role_label}</span></span>}
       </button>
       {open && (
         <div className={`absolute bottom-12 z-40 w-60 card p-1.5 shadow-soft ${mini ? "left-1" : "left-0"}`} role="menu">
@@ -366,7 +366,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <img src={logo} alt="" className="h-7 w-7" />
           {!compact && <div className="leading-tight min-w-0 flex-1">
             <div className="font-semibold tracking-[0.16em] text-[13px] text-forest">ARCHIPEL41</div>
-            <div className="text-[11px] text-muted truncate">{agency?.name}</div>
+            <div className="text-mini text-muted truncate">{agency?.name}</div>
           </div>}
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-3 space-y-1">{sections.filter((s) => !s.bottom).map(entry)}</div>
@@ -400,7 +400,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><Menu size={19} /></button>
           <ProjectPicker />
           <button className="min-w-0 flex-1 max-w-md h-8 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-sm text-muted hover:border-sage/60" onClick={() => setPalette(true)} aria-label="Rechercher ou aller à… Ctrl K" aria-keyshortcuts="Control+K">
-            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-[11px] border border-line rounded px-1.5">Ctrl K</kbd>
+            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-mini border border-line rounded px-1.5">Ctrl K</kbd>
           </button>
           <div className="hidden sm:block flex-1" />
           <ConnectionBadge />

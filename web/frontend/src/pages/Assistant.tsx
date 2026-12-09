@@ -53,7 +53,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
         <Card title="Conversations" actions={<button className="btn-ghost p-1" onClick={() => { setCid(null); setMsgs([]); }} title="Nouvelle conversation"><Plus size={15} /></button>} pad={false}>
           <ul className="max-h-[60vh] overflow-y-auto scrollbar-thin">{(convs.data || []).map((c) => (
             <li key={c.id} className={`flex items-center group ${cid === c.id ? "bg-sunken" : ""}`}>
-              <button className="flex-1 text-left px-4 py-2 text-sm min-w-0" onClick={() => open(c.id)}><div className="truncate">{c.title}</div><div className="text-[11px] text-muted">{dateFr(c.updated_at)} · {c.count} message(s)</div></button>
+              <button className="flex-1 text-left px-4 py-2 text-sm min-w-0" onClick={() => open(c.id)}><div className="truncate">{c.title}</div><div className="text-mini text-muted">{dateFr(c.updated_at)} · {c.count} message(s)</div></button>
               <button className="opacity-0 group-hover:opacity-100 p-2 text-muted hover:text-danger" onClick={async () => { await api.del(`/api/conversations/${c.id}`); if (cid === c.id) { setCid(null); setMsgs([]); } convs.reload(); }} aria-label="Supprimer"><Trash2 size={13} /></button>
             </li>))}</ul>
         </Card>
@@ -90,7 +90,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q); } }} />
           <button className="btn-primary self-end" disabled={busy || !q.trim()} aria-label="Envoyer"><Send size={16} /></button>
         </form>
-        <p className="text-[11px] text-muted mt-1.5">Les réponses sont une aide à la décision et citent leurs sources lorsque possible. Vérifiez toujours les informations réglementaires.</p>
+        <p className="text-mini text-muted mt-1.5">Les réponses sont une aide à la décision et citent leurs sources lorsque possible. Vérifiez toujours les informations réglementaires.</p>
       </div>
     </div>
   );

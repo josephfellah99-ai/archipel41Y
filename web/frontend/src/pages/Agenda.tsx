@@ -150,7 +150,7 @@ export default function Agenda() {
   const evBlock = (e: any) => (
     <button key={e.id} onClick={() => (e.readonly ? nav(e.kind === "echeance_tache" ? "/planning" : `/projets/${e.project_id}`) : setEdit(e))}
       title={e.readonly ? "Échéance (lecture seule) : ouvrir le planning ou le projet" : e.source && e.source !== "archipel" ? `Synchronisé avec ${e.source === "google" ? "Google Agenda" : "Outlook"}` : undefined}
-      className={`w-full text-left rounded-md px-2 py-1 text-[11px] leading-tight text-white mb-1 hover:opacity-90 relative ${e.readonly ? "opacity-90 border border-dashed border-white/60" : ""}`}
+      className={`w-full text-left rounded-md px-2 py-1 text-mini leading-tight text-white mb-1 hover:opacity-90 relative ${e.readonly ? "opacity-90 border border-dashed border-white/60" : ""}`}
       style={{ background: EVENT_COLORS[e.kind] || EVENT_COLORS.autre }}>
       {overlapping.has(e.id) && <AlertTriangle size={11} className="absolute right-1 top-1" />}
       <div className="font-medium truncate pr-3">{e.title}</div><div className="opacity-80">{e.readonly ? "échéance" : `${timeFr(e.start)}–${timeFr(e.end)}`}{e.source && e.source !== "archipel" ? ` · ${e.source === "google" ? "Google" : "Outlook"}` : ""}</div>
@@ -184,7 +184,7 @@ export default function Agenda() {
             return (
               <div key={i} className={`min-h-[96px] border-t border-l border-line p-1 ${out ? "bg-sunken/50 text-muted" : ""}`} onDoubleClick={() => perms.write && newEvent(d)}>
                 <div className={`text-xs mb-1 ${isoDate(d) === isoDate(new Date()) ? "font-semibold text-forest" : ""}`}>{d.getDate()}</div>
-                {list.slice(0, 3).map(evBlock)}{list.length > 3 && <div className="text-[10px] text-muted">+{list.length - 3} autre(s)</div>}
+                {list.slice(0, 3).map(evBlock)}{list.length > 3 && <div className="text-micro text-muted">+{list.length - 3} autre(s)</div>}
               </div>);
           })}</div>
         </div>
@@ -195,7 +195,7 @@ export default function Agenda() {
               {d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</div>)}
             {HOURS.map((h) => (
               <div key={h} className="contents">
-                <div className="text-[10px] text-muted text-right pr-2 pt-1 border-t border-line">{h}:00</div>
+                <div className="text-micro text-muted text-right pr-2 pt-1 border-t border-line">{h}:00</div>
                 {days.map((d) => {
                   const list = events.filter((e) => { const s = new Date(e.start); return isoDate(s) === isoDate(d) && (s.getHours() === h || (h === 7 && s.getHours() < 7)); });
                   return <div key={d.toISOString() + h} className="border-t border-l border-line min-h-[52px] p-1 hover:bg-sunken/40" onDoubleClick={() => perms.write && newEvent(d, h)}>{list.map(evBlock)}</div>;

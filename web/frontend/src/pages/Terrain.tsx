@@ -227,13 +227,13 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
         {(tool !== "none" || measure) && <div className="text-xs bg-sunken rounded-md px-3 py-1.5 flex items-center gap-2 no-print"><Info size={13} />{HELP[tool]} {measure && <b className="text-ink">{measure}</b>}
           {measure && <button className="underline ml-auto" onClick={resetDraw}>Effacer</button>}</div>}
         <div ref={div} className="h-[64vh] min-h-[380px] w-full border border-line rounded-lg print:h-[180mm]" aria-label="Carte du terrain" role="application" />
-        <div className="text-[11px] text-muted">{bm.data?.notice}</div>
+        <div className="text-mini text-muted">{bm.data?.notice}</div>
       </div>
       <div className="space-y-4 no-print">
         <Card title="Fond de carte">
           {bm.data?.basemaps.map((b: any) => <label key={b.id} className="flex items-center gap-2 text-sm py-0.5"><input type="radio" name="fond" checked={baseId === b.id} onChange={() => setBaseId(b.id)} />{b.label}</label>)}
           <label className="flex items-center gap-2 text-sm pt-2 mt-2 border-t border-line"><input type="checkbox" checked={cadastre} onChange={(e) => setCadastre(e.target.checked)} />Parcelles cadastrales (indicatif)</label>
-          <p className="text-[11px] text-muted mt-2">Fonds en ligne (IGN, OpenStreetMap) : sans connexion, seules vos couches restent affichées.</p>
+          <p className="text-mini text-muted mt-2">Fonds en ligne (IGN, OpenStreetMap) : sans connexion, seules vos couches restent affichées.</p>
         </Card>
         <Card title={`Couches du projet (${layers.length})`}>
           {!layers.length ? <div className="text-sm text-muted">Aucune couche : importez des données dans l'onglet « Couches et imports ».</div> : (
@@ -243,7 +243,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
                   {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-muted" />}</button>
                 <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.style?.color || "#58675D" }} />
                 <span className={`flex-1 truncate ${l.visible ? "" : "text-muted"}`} title={l.notes || ""}>{l.name}</span>
-                <span className="text-[10px] text-muted">{l.kind === "image" ? "image" : l.kind === "wms" || l.kind === "wmts" ? l.kind.toUpperCase() : `${l.feature_count}`}</span>
+                <span className="text-micro text-muted">{l.kind === "image" ? "image" : l.kind === "wms" || l.kind === "wmts" ? l.kind.toUpperCase() : `${l.feature_count}`}</span>
                 <button className="btn-ghost p-1" aria-label="Cadrer" onClick={() => l.bounds && map.current?.fitBounds([[l.bounds[1], l.bounds[0]], [l.bounds[3], l.bounds[2]]], { padding: [30, 30] })}><Crosshair size={13} /></button>
               </li>))}</ul>)}
         </Card>
@@ -384,7 +384,7 @@ function Imports({ project, layers, onChanged }: { project: any; layers: any[]; 
           </div>
           <AsyncButton className="btn-secondary mt-3" disabled={!svc.url} onClick={async () => { try { await api.call("POST", `/api/projects/${project.id}/geo/service`, svc); toast("Service ajouté."); setSvc({ kind: svc.kind, url: "", layers: "", name: "" }); onChanged(); } catch (e) { toastError(e); } }}>
             <Globe size={14} /> Ajouter</AsyncButton>
-          <p className="text-[11px] text-muted mt-2">Respectez les conditions d'utilisation et les licences des services ajoutés.</p>
+          <p className="text-mini text-muted mt-2">Respectez les conditions d'utilisation et les licences des services ajoutés.</p>
         </Card>
         <Card title="Positionner un plan non géoréférencé">
           <p className="text-sm text-muted mb-3">Plan cadastral PDF, plan de masse, image : indiquez son emprise (ouest, sud, est, nord en degrés) ou reprenez celle de la carte. Précision limitée : à vérifier visuellement.</p>

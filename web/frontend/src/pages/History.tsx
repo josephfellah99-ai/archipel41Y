@@ -34,7 +34,7 @@ function Pager({ page, total, limit, onPage }: { page: number; total: number; li
 
 function Changes({ changes }: { changes: any }) {
   if (!changes) return <div className="text-xs text-muted">Aucun détail de valeur pour cette opération.</div>;
-  const show = (v: any) => (v === null || v === undefined || v === "" ? <span className="text-muted">—</span> : typeof v === "object" ? <code className="text-[11px] break-all">{JSON.stringify(v).slice(0, 300)}</code> : String(v));
+  const show = (v: any) => (v === null || v === undefined || v === "" ? <span className="text-muted">—</span> : typeof v === "object" ? <code className="text-mini break-all">{JSON.stringify(v).slice(0, 300)}</code> : String(v));
   return (
     <table className="table text-xs"><thead><tr><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th></tr></thead>
       <tbody>{Object.entries(changes).map(([k, v]: any) => (
@@ -124,7 +124,7 @@ function ErrorDetail({ ref_, onClose, onResolved }: { ref_: string; onClose: () 
           {data.explanation && <Notice tone="info"><b>En clair :</b> {data.explanation}</Notice>}
           <div><div className="label">Message technique</div><pre className="text-xs bg-sunken rounded-lg p-3 whitespace-pre-wrap break-all">{data.message}</pre></div>
           {data.path && <div><div className="label">Contexte</div><div className="text-xs">{data.path}</div></div>}
-          {data.context && Object.keys(data.context).length > 0 && <details><summary className="cursor-pointer text-xs text-muted">Détails techniques</summary><pre className="text-[11px] bg-sunken rounded-lg p-3 whitespace-pre-wrap break-all max-h-72 overflow-auto">{JSON.stringify(data.context, null, 2)}</pre></details>}
+          {data.context && Object.keys(data.context).length > 0 && <details><summary className="cursor-pointer text-xs text-muted">Détails techniques</summary><pre className="text-mini bg-sunken rounded-lg p-3 whitespace-pre-wrap break-all max-h-72 overflow-auto">{JSON.stringify(data.context, null, 2)}</pre></details>}
           <div><div className="label">Opérations effectuées juste avant (même utilisateur, 10 minutes)</div>
             {!data.related_activity.length ? <div className="text-xs text-muted">Aucune.</div> : <ul className="text-xs space-y-1">{data.related_activity.map((a: any) => <li key={a.id}><span className="text-muted">{dateTimeFr(a.at)}</span> — {a.user} · {a.action_label} · {a.summary}</li>)}</ul>}</div>
         </div>)}
@@ -158,7 +158,7 @@ function Diagnostic() {
       <div className="grid lg:grid-cols-3 gap-6">
         <Card title="Erreurs sur 7 jours"><div className="flex items-end gap-2 h-28">{x.daily.map((v: any) => (
           <div key={v.date} className="flex-1 flex flex-col items-center gap-1"><div className="w-full bg-danger/60 rounded-t" style={{ height: `${(v.n / max) * 90}%`, minHeight: v.n ? 3 : 0 }} title={`${v.n} erreur(s)`} />
-            <span className="text-[10px] text-muted">{new Date(v.date).toLocaleDateString("fr-FR", { weekday: "short" })}</span></div>))}</div></Card>
+            <span className="text-micro text-muted">{new Date(v.date).toLocaleDateString("fr-FR", { weekday: "short" })}</span></div>))}</div></Card>
         <Card title="Par gravité et par origine"><ul className="text-sm space-y-1">{Object.entries(x.by_severity).map(([k, n]: any) => <li key={k} className="flex justify-between"><span className={`chip ${SEV[k].cls}`}>{SEV[k].label}</span><b>{n}</b></li>)}</ul>
           <ul className="text-xs text-muted mt-3 space-y-0.5">{Object.entries(x.by_source).map(([k, n]: any) => <li key={k} className="flex justify-between"><span>{SRC[k] || k}</span><span>{n}</span></li>)}</ul></Card>
         <Card title="Système"><ul className="text-sm space-y-1.5">

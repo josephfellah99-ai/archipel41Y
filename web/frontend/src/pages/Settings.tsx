@@ -226,7 +226,7 @@ function NotificationPrefsCard() {
           Ne recevoir que les notifications qui demandent une action (et les urgences)</label>
         <div className="border-t border-line pt-2 space-y-1">{data.groups.map((g: any) => <label key={g.id} className="flex items-center gap-2">
           <input type="checkbox" checked={g.enabled} onChange={(e) => put({ groups: { [g.id]: e.target.checked } })} />{g.label}</label>)}</div>
-        <p className="text-[11px] text-muted">{data.note}</p>
+        <p className="text-mini text-muted">{data.note}</p>
       </div>}
     </Card>
   );
@@ -244,7 +244,7 @@ function CoordinationTab() {
     <span className="text-muted font-mono">{k}</span><input className="input mt-0.5" value={l} onChange={(e) => setV({ ...v, [group]: { ...v[group], [k]: e.target.value } })} /></label>)}</div>;
   return (
     <div className="grid lg:grid-cols-2 gap-6 mt-4">
-      <Card title="Statuts des tâches">{edit("task_statuses")}<p className="text-[11px] text-muted mt-2">Seul le libellé change : le fonctionnement (validation, blocage motivé…) reste identique.</p></Card>
+      <Card title="Statuts des tâches">{edit("task_statuses")}<p className="text-mini text-muted mt-2">Seul le libellé change : le fonctionnement (validation, blocage motivé…) reste identique.</p></Card>
       <Card title="Statuts des documents">{edit("doc_statuses")}</Card>
       <Card title="Catégories d'observation">
         <div className="space-y-2">{Object.entries(v.obs_kinds).map(([k, l]: any) => <div key={k} className="flex items-center gap-2 text-xs">
@@ -253,7 +253,7 @@ function CoordinationTab() {
       </Card>
       <Card title="Rappels">
         <Field label="Prévenir des échéances (jours avant)"><input className="input w-24" type="number" min={0} max={30} value={v.reminder_days} onChange={(e) => setV({ ...v, reminder_days: e.target.value })} /></Field>
-        <p className="text-[11px] text-muted mt-2">Une notification regroupée par jour et par personne : retards, échéances proches, validations et réponses attendues.</p>
+        <p className="text-mini text-muted mt-2">Une notification regroupée par jour et par personne : retards, échéances proches, validations et réponses attendues.</p>
       </Card>
       <div className="lg:col-span-2"><AsyncButton onClick={async () => { try { await api.call("PUT", "/api/coordination/settings", { task_statuses: v.task_statuses, doc_statuses: v.doc_statuses,
         obs_kinds: v.obs_kinds, obs_kinds_disabled: v.disabled, reminder_days: Number(v.reminder_days) }); toast("Réglages de coordination enregistrés."); reload(); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton></div>
@@ -289,7 +289,7 @@ function AccountTab() {
               <td>{dateTimeFr(x.created_at)}</td><td>{dateTimeFr(x.last_seen_at)}</td><td className="max-w-[320px] truncate" title={x.user_agent || ""}>{x.user_agent || "—"}</td><td>{x.ip || "—"}</td>
               <td>{x.current ? <span className="chip bg-ok/15 text-ok">Session en cours</span> : x.revoked_at ? <span className="chip bg-sunken text-muted">Fermée ({SESSION_REASON[x.revoked_reason] || x.revoked_reason})</span> : <span className="chip bg-info/15 text-info">Ouverte</span>}</td>
             </tr>)}</tbody></table></div>)}
-        <div className="p-3 text-[11px] text-muted">Une session se ferme à la déconnexion, après {sessionIdle} minutes sans activité, au changement de mot de passe, ou sur décision d'un administrateur. Une session inconnue ? Changez votre mot de passe.</div>
+        <div className="p-3 text-mini text-muted">Une session se ferme à la déconnexion, après {sessionIdle} minutes sans activité, au changement de mot de passe, ou sur décision d'un administrateur. Une session inconnue ? Changez votre mot de passe.</div>
       </Card>
     </div>
   );

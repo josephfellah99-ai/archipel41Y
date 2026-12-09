@@ -55,7 +55,7 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
       ) : (
         <ul className="space-y-3 mb-4">{list.data.map((c) => (
           <li key={c.id} className="flex gap-3">
-            <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-[11px] font-semibold text-white ${c.guest ? "bg-muted" : "bg-sage"}`}>
+            <div className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-mini font-semibold text-white ${c.guest ? "bg-muted" : "bg-sage"}`}>
               {c.author_name.split(" ").map((s: string) => s[0]).slice(0, 2).join("")}</div>
             <div className="min-w-0 flex-1">
               <div className="text-xs text-muted"><b className="text-ink font-medium">{c.author_name}</b> · {dateTimeFr(c.created_at)}{c.edited && " · modifié"}

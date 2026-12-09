@@ -257,7 +257,7 @@ export function QuotesPage() {
                       <td><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
                         title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></td>
                       <td><Link className="font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link>
-                        {replacedBy && <div className="text-[11px] text-muted">Remplacé par le devis {replacedBy.reference || "rectificatif"}</div>}</td>
+                        {replacedBy && <div className="text-mini text-muted">Remplacé par le devis {replacedBy.reference || "rectificatif"}</div>}</td>
                       <td><KindChip q={q} /></td>
                       <td className="text-muted">{q.reference || "—"}</td><td className="text-muted">{dateFr(q.quote_date)}</td>
                       <td>{q.lot_id ? `Lot ${lotMap[q.lot_id]?.code || ""}` : "—"}</td>
@@ -452,13 +452,13 @@ export function QuoteReview() {
                   <tr key={l.id || `n${i}`} className={l.confidence !== undefined && l.confidence < 0.7 && !l.corrected ? "bg-warn/5" : ""} title={l.raw || ""}>
                     <td><input className="input py-1 w-14" disabled={!canEdit} value={l.code || ""} onChange={(e) => upd(i, "code", e.target.value)} /></td>
                     <td><textarea rows={1} className="input py-1 min-h-[30px]" disabled={!canEdit} value={l.designation} onChange={(e) => upd(i, "designation", e.target.value)} />
-                      {l.section && <div className="text-[10px] text-muted mt-0.5">{l.section}</div>}</td>
+                      {l.section && <div className="text-micro text-muted mt-0.5">{l.section}</div>}</td>
                     <td><input className="input py-1 w-16 text-right" disabled={!canEdit} value={l.quantity ?? ""} onChange={(e) => upd(i, "quantity", e.target.value)} /></td>
                     <td><input className="input py-1 w-12" disabled={!canEdit} value={l.unit || ""} onChange={(e) => upd(i, "unit", e.target.value)} /></td>
                     <td><input className="input py-1 w-20 text-right" disabled={!canEdit} value={l.unit_price ?? ""} onChange={(e) => upd(i, "unit_price", e.target.value)} /></td>
                     <td><input className={`input py-1 w-24 text-right ${mismatch ? "border-danger text-danger" : ""}`} disabled={!canEdit} value={l.total_ht ?? ""} onChange={(e) => upd(i, "total_ht", e.target.value)} />
-                      {mismatch && <div className="text-[10px] text-danger">calcul : {num(calc)}</div>}
-                      {!mismatch && calc !== null && t !== null && <div className="text-[10px] text-ok" title="Quantité × prix unitaire = montant : les trois nombres sont cohérents">✓ {num(qn)} × {num(pu)}</div>}</td>
+                      {mismatch && <div className="text-micro text-danger">calcul : {num(calc)}</div>}
+                      {!mismatch && calc !== null && t !== null && <div className="text-micro text-ok" title="Quantité × prix unitaire = montant : les trois nombres sont cohérents">✓ {num(qn)} × {num(pu)}</div>}</td>
                     <td><input className="input py-1 w-14 text-right" disabled={!canEdit} value={l.vat_rate ?? ""} onChange={(e) => upd(i, "vat_rate", e.target.value)} /></td>
                     <td><Select className="py-1 w-28" disabled={!canEdit} value={l.status} onChange={(v) => upd(i, "status", v)} options={Object.entries(LINE_STATUS).map(([v, lb]) => ({ value: v, label: lb }))} /></td>
                     <td><Select className="py-1 w-36" disabled={!canEdit} value={l.dpgf_item_id || ""} onChange={(v) => upd(i, "dpgf_item_id", v || null)} placeholder="Auto" options={(dpgf.data || []).map((d) => ({ value: d.id, label: `${d.code || ""} ${d.designation}`.slice(0, 50) }))} /></td>
@@ -582,7 +582,7 @@ export function ComparisonView() {
             <tbody>{rows.map((row: any) => (
               <tr key={row.key} className={row.extra ? "bg-sunken/40" : ""}>
                 <td className="text-muted">{row.code}</td>
-                <td>{row.designation}{row.extra && <div className="text-[10px] text-muted">Hors référence – proposé par {row.origin}</div>}</td>
+                <td>{row.designation}{row.extra && <div className="text-micro text-muted">Hors référence – proposé par {row.origin}</div>}</td>
                 <td>{row.unit}</td><td className="text-right tabular-nums">{num(row.quantity)}</td>
                 {S.map((s: any) => {
                   const cell = row.cells[s.quote_id];
@@ -590,7 +590,7 @@ export function ComparisonView() {
                   return (
                     <td key={s.quote_id} className="text-right" title={[cell.designation ? `Libellé de l'offre : ${cell.designation}` : "", cell.note || ""].filter(Boolean).join("\n")}>
                       <div className={`tabular-nums ${row.is_min === s.quote_id ? "font-semibold text-ok" : ""}`}>{cell.amount !== null && cell.amount !== undefined ? eur(cell.amount) : ""}</div>
-                      {showPU && cell.unit_price !== null && cell.unit_price !== undefined && <div className="text-[10px] text-muted">{num(cell.quantity)} × {eur(cell.unit_price)}</div>}
+                      {showPU && cell.unit_price !== null && cell.unit_price !== undefined && <div className="text-micro text-muted">{num(cell.quantity)} × {eur(cell.unit_price)}</div>}
                       {(cell.specs || []).length > 0 && <div className="flex justify-end gap-1 mt-0.5 flex-wrap">{cell.specs.map((sp: any, k: number) => (
                         <span key={k} title={`${sp.label} lu dans le libellé : « ${sp.text} »`} className={`chip ${cell.quality === "inferieur" ? "bg-danger/15 text-danger" : cell.quality === "different" ? "bg-warn/15 text-warn" : "bg-sunken text-muted"}`}>{sp.display}</span>))}</div>}
                       <div className="flex justify-end gap-1 mt-0.5 flex-wrap">
@@ -618,7 +618,7 @@ export function ComparisonView() {
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs"><thead><tr><th>Article</th><th>Exigences repérées</th>{S.map((s: any) => <th key={s.quote_id}>{s.company}</th>)}</tr></thead>
             <tbody>{r.cctp.map((x: any) => <tr key={x.article}><td className="font-medium">{x.article} {x.title}</td><td className="text-muted">{[...x.specs, ...x.references].join(", ") || "—"}</td>
               {S.map((s: any) => { const v = x.quotes[s.quote_id]; return <td key={s.quote_id}><span className={`chip ${v.status === "mentionne" ? "bg-ok/15 text-ok" : v.status === "absent" ? "bg-danger/15 text-danger" : "bg-warn/15 text-warn"}`}>{v.status === "mentionne" ? "Mentionné" : v.status === "absent" ? "Ouvrage absent" : "À vérifier"}</span>
-                {v.missing.length > 0 && <div className="text-[10px] text-muted mt-0.5">Non cité : {v.missing.join(", ")}</div>}</td>; })}</tr>)}</tbody></table></div>)}
+                {v.missing.length > 0 && <div className="text-micro text-muted mt-0.5">Non cité : {v.missing.join(", ")}</div>}</td>; })}</tr>)}</tbody></table></div>)}
         </Card>
       )}
       {tab === "offres" && (
@@ -658,10 +658,10 @@ function Recommendations({ recs }: { recs: any[] | undefined }) {
               <td className="text-muted">{[x.source?.entreprise, x.source?.poste].filter(Boolean).join(" · ")}{x.source?.page ? ` · p. ${x.source.page}` : ""}
                 {x.source?.quote_id && <> · <Link className="text-sage" to={`/devis/${x.source.quote_id}`}>devis</Link></>}</td>
               <td>{x.risque}</td><td className="font-medium">{x.action}</td>
-              <td className="whitespace-nowrap">{x.confiance}{x.nature === "interprétation" ? <div className="text-[10px] text-muted">interprétation</div> : null}</td>
+              <td className="whitespace-nowrap">{x.confiance}{x.nature === "interprétation" ? <div className="text-micro text-muted">interprétation</div> : null}</td>
             </tr>))}</tbody>
         </table></div>)}
-      <div className="p-3 text-[11px] text-muted">Chaque point s'appuie sur les données extraites des devis (constat et source). Les recommandations éclairent la décision ; elles ne désignent aucune entreprise.</div>
+      <div className="p-3 text-mini text-muted">Chaque point s'appuie sur les données extraites des devis (constat et source). Les recommandations éclairent la décision ; elles ne désignent aucune entreprise.</div>
     </Card>
   );
 }

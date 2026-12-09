@@ -30,11 +30,11 @@ export default function Chantiers() {
             <div className="mt-2"><Progress value={c.progress} /></div>
             <div className="grid grid-cols-3 gap-2 mt-4 text-center">
               <button onClick={() => open(c.id, `/projets/${c.id}`)} className={`rounded-lg p-2 ${c.incidents ? "bg-danger/10 text-danger" : "bg-sunken text-muted"}`}>
-                <div className="text-lg font-semibold">{c.incidents}</div><div className="text-[11px] flex items-center justify-center gap-1"><AlertTriangle size={11} /> incident(s)</div></button>
+                <div className="text-lg font-semibold">{c.incidents}</div><div className="text-mini flex items-center justify-center gap-1"><AlertTriangle size={11} /> incident(s)</div></button>
               <button onClick={() => open(c.id, "/planning")} className={`rounded-lg p-2 ${c.late_count ? "bg-warn/10 text-warn" : "bg-sunken text-muted"}`}>
-                <div className="text-lg font-semibold">{c.late_count}</div><div className="text-[11px] flex items-center justify-center gap-1"><Clock size={11} /> en retard</div></button>
+                <div className="text-lg font-semibold">{c.late_count}</div><div className="text-mini flex items-center justify-center gap-1"><Clock size={11} /> en retard</div></button>
               <button onClick={() => open(c.id, "/planning")} className="rounded-lg p-2 bg-sunken text-muted">
-                <div className="text-lg font-semibold text-ink">{c.tasks}</div><div className="text-[11px] flex items-center justify-center gap-1"><GanttChartSquare size={11} /> tâches</div></button>
+                <div className="text-lg font-semibold text-ink">{c.tasks}</div><div className="text-mini flex items-center justify-center gap-1"><GanttChartSquare size={11} /> tâches</div></button>
             </div>
             {c.late.length > 0 && <div className="mt-3 text-xs"><div className="text-muted mb-1">Tâches en retard</div>
               <ul className="space-y-0.5">{c.late.map((t: any, i: number) => <li key={i} className="text-warn">· {t.name} (début {dateFr(t.start_date)})</li>)}</ul></div>}

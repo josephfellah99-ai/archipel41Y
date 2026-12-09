@@ -20,7 +20,7 @@ function LotBars({ lots }: { lots: any[] }) {
             <div className="absolute bottom-0 left-0 bg-forest" style={{ width: `${(l.facture / max) * 100}%`, height: "50%" }} />
           </div>
         </div>))}
-      <div className="flex gap-4 text-[11px] text-muted"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-sand dark:bg-line" /> budget</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-sage" /> engagé</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-forest" /> facturé</span></div>
+      <div className="flex gap-4 text-mini text-muted"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-sand dark:bg-line" /> budget</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-sage" /> engagé</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-forest" /> facturé</span></div>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function Contracts({ data, onOpen }: { data: any; onOpen: (id: string) => void }
               <td>{a.message}</td><td>{a.action}</td>
               <td className="whitespace-nowrap">{a.entry_ids.slice(0, 3).map((id: string, j: number) => <button key={id} className="text-sage underline mr-2" onClick={() => onOpen(id)}>pièce {j + 1}</button>)}</td>
             </tr>)}</tbody></table>)}
-        <div className="p-3 text-[11px] text-muted">Les alertes signalent sans bloquer : la décision appartient à l'équipe.</div>
+        <div className="p-3 text-mini text-muted">Les alertes signalent sans bloquer : la décision appartient à l'équipe.</div>
       </Card>
       <Card title="Marchés et bons de commande (HT, sauf mention)" pad={false}>
         {!data.contracts.length ? <Empty title="Aucun marché enregistré">Enregistrez les marchés (onglet Écritures) puis rattachez-leur avenants, situations, factures, avoirs et paiements.</Empty> : (

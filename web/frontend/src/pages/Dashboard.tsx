@@ -46,10 +46,10 @@ function Weather() {
             <div className="grid grid-cols-3 gap-2">
               {w.days.map((d: any, i: number) => (
                 <div key={d.date} className="rounded-lg bg-sunken px-2.5 py-2">
-                  <div className="text-[11px] text-muted">{i === 0 ? "Aujourd'hui" : i === 1 ? "Demain" : dateFr(d.date)}</div>
+                  <div className="text-mini text-muted">{i === 0 ? "Aujourd'hui" : i === 1 ? "Demain" : dateFr(d.date)}</div>
                   <div className="text-sm font-medium">{Math.round(d.tmin)}° / {Math.round(d.tmax)}°</div>
-                  <div className="text-[11px] text-muted truncate">{d.label}</div>
-                  <div className="flex gap-2 text-[11px] text-muted mt-0.5"><span className="flex items-center gap-0.5"><CloudRain size={11} />{d.rain} mm</span><span className="flex items-center gap-0.5"><Wind size={11} />{Math.round(d.gust)}</span></div>
+                  <div className="text-mini text-muted truncate">{d.label}</div>
+                  <div className="flex gap-2 text-mini text-muted mt-0.5"><span className="flex items-center gap-0.5"><CloudRain size={11} />{d.rain} mm</span><span className="flex items-center gap-0.5"><Wind size={11} />{Math.round(d.gust)}</span></div>
                 </div>
               ))}
             </div>
@@ -74,7 +74,7 @@ function DailySummary() {
       {busy && !s ? <Spinner label="Analyse de la journée…" /> : s ? (
         <>
           <Markdown text={s.summary} />
-          <div className="text-[11px] text-muted mt-2">{s.source === "ia" ? "Rédigée par l'assistant IA à partir des données de l'agence." : "Synthèse automatique (moteur de règles – aucun fournisseur d'IA configuré)."}</div>
+          <div className="text-mini text-muted mt-2">{s.source === "ia" ? "Rédigée par l'assistant IA à partir des données de l'agence." : "Synthèse automatique (moteur de règles – aucun fournisseur d'IA configuré)."}</div>
         </>
       ) : null}
     </Card>
@@ -96,7 +96,7 @@ function Demarrage({ data, onHide }: { data: any; onHide: () => void }) {
               <Link to={st.link} className="text-xs text-sage shrink-0">{st.done ? "Voir" : "Ouvrir"}</Link>
             </li>))}
         </ul>
-        <div className="text-[11px] text-muted mt-2">Les étapes se cochent seules lorsque l'action est réellement faite. La liste peut être réaffichée depuis « Personnaliser ».</div>
+        <div className="text-mini text-muted mt-2">Les étapes se cochent seules lorsque l'action est réellement faite. La liste peut être réaffichée depuis « Personnaliser ».</div>
       </div>
     </Card>
   );
@@ -120,8 +120,8 @@ function Urgences({ s }: { s: any }) {
             <ul className="space-y-1">{s.urgences[g.id].items.map((t: any) => (
               <li key={t.id}><Link to={`/taches?tache=${t.id}`} className="text-sm flex gap-2 hover:text-sage">
                 <span className="truncate flex-1">{t.title}</span><span className="text-xs text-muted shrink-0">{t.due_date ? dateFr(t.due_date) : ""}</span></Link>
-                <div className="text-[11px] text-muted truncate">{[t.project, t.responsible_name].filter(Boolean).join(" · ") || "Sans projet ni responsable"}</div></li>))}</ul>)}
-          {s.urgences[g.id].n > s.urgences[g.id].items.length && <Link to="/taches" className="text-[11px] text-sage">et {s.urgences[g.id].n - s.urgences[g.id].items.length} autre(s)</Link>}
+                <div className="text-mini text-muted truncate">{[t.project, t.responsible_name].filter(Boolean).join(" · ") || "Sans projet ni responsable"}</div></li>))}</ul>)}
+          {s.urgences[g.id].n > s.urgences[g.id].items.length && <Link to="/taches" className="text-mini text-sage">et {s.urgences[g.id].n - s.urgences[g.id].items.length} autre(s)</Link>}
         </div>))}
     </div>
   );
@@ -143,7 +143,7 @@ function Charge({ s }: { s: any }) {
             <td className="text-right tabular-nums">{x.ouvertes}</td><td className={`text-right tabular-nums ${x.retard ? "text-danger" : "text-muted"}`}>{x.retard}</td>
             <td className="text-right tabular-nums">{x.semaine}</td><td className={`text-right tabular-nums ${x.bloquees ? "text-warn" : "text-muted"}`}>{x.bloquees}</td></tr>))}</tbody>
       </table></div>
-      <div className="text-[11px] text-muted mt-2">{s.perimetre}{s.sans_responsable ? ` ${s.sans_responsable} tâche(s) ouverte(s) sans responsable.` : ""}{rows.length > 12 ? ` ${rows.length - 12} autre(s) personne(s) : voir la charge détaillée.` : ""}</div>
+      <div className="text-mini text-muted mt-2">{s.perimetre}{s.sans_responsable ? ` ${s.sans_responsable} tâche(s) ouverte(s) sans responsable.` : ""}{rows.length > 12 ? ` ${rows.length - 12} autre(s) personne(s) : voir la charge détaillée.` : ""}</div>
     </div>
   );
 }
