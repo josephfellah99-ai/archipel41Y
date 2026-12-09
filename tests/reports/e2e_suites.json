@@ -4,104 +4,104 @@
   "label": "parcours complet, hors connexion, responsive",
   "ok": 28,
   "total": 28,
-  "date": "2026-12-09 08:00"
+  "date": "2026-12-09 08:35"
  },
  {
   "suite": "forms.cjs",
   "label": "fiabilité des formulaires",
   "ok": 25,
   "total": 25,
-  "date": "2026-12-09 08:02"
+  "date": "2026-12-09 08:37"
  },
  {
   "suite": "access.cjs",
   "label": "connexion, rôles, autorisations, invités",
   "ok": 22,
   "total": 22,
-  "date": "2026-12-09 08:02"
+  "date": "2026-12-09 08:37"
  },
  {
   "suite": "history.cjs",
   "label": "historique, diagnostic, aperçu PDF",
   "ok": 10,
   "total": 10,
-  "date": "2026-12-09 08:02"
+  "date": "2026-12-09 08:37"
  },
  {
   "suite": "terrain.cjs",
   "label": "terrain et cartographie",
   "ok": 21,
   "total": 21,
-  "date": "2026-12-09 08:03"
+  "date": "2026-12-09 08:37"
  },
  {
   "suite": "documents.cjs",
   "label": "bibliothèque documentaire, visionneuses, annotations, aide",
   "ok": 25,
   "total": 25,
-  "date": "2026-12-09 08:03"
+  "date": "2026-12-09 08:37"
  },
  {
   "suite": "audit.cjs",
   "label": "audit : nature des pièces, finances, comparaison validée, corbeille, sessions, double authentification",
   "ok": 20,
   "total": 20,
-  "date": "2026-12-09 08:03"
+  "date": "2026-12-09 08:38"
  },
  {
   "suite": "flux.cjs",
   "label": "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)",
   "ok": 53,
   "total": 53,
-  "date": "2026-12-09 08:04"
+  "date": "2026-12-09 08:38"
  },
  {
   "suite": "erp.cjs",
   "label": "ERP d'agence : phases, intervenants, honoraires et facturation, temps, économie, commercial",
   "ok": 27,
   "total": 27,
-  "date": "2026-12-09 08:04"
+  "date": "2026-12-09 08:38"
  },
  {
   "suite": "ergonomie.cjs",
   "label": "ergonomie et accessibilité : 31 routes × 3 largeurs, axe-core WCAG 2.1 AA, clavier",
   "ok": 14,
   "total": 14,
-  "date": "2026-12-09 08:04"
+  "date": "2026-12-09 08:39"
  },
  {
   "suite": "lot110.cjs",
   "label": "1.10 : classement en lot, courriels et pièces jointes, démarrage guidé",
   "ok": 30,
   "total": 30,
-  "date": "2026-12-09 08:06"
+  "date": "2026-12-09 08:41"
  },
  {
   "suite": "horsligne.cjs",
   "label": "1.10 refonte : données locales (cache par personne, auteur des modifications, session expirée, deux onglets)",
   "ok": 22,
   "total": 22,
-  "date": "2026-12-09 08:07"
+  "date": "2026-12-09 08:41"
  },
  {
   "suite": "horsligne_travail.cjs",
   "label": "1.10 refonte : travail hors connexion (tâches, statuts, messages, reprise, conflits et fusion, indicateur)",
   "ok": 31,
   "total": 31,
-  "date": "2026-12-09 08:07"
+  "date": "2026-12-09 08:41"
  },
  {
   "suite": "accueil.cjs",
   "label": "1.10 refonte : accueil synthétique, disposition personnelle et premiers pas (lot 4)",
   "ok": 36,
   "total": 36,
-  "date": "2026-12-09 08:07"
+  "date": "2026-12-09 08:41"
  },
  {
   "suite": "lot3.cjs",
   "label": "1.10 refonte : écrans allégés, menu « Plus » au clavier, actions déplacées en 2 clics (lot 3)",
   "ok": 28,
   "total": 28,
-  "date": "2026-12-09 08:07"
+  "date": "2026-12-09 08:42"
  }
 ]

@@ -25,7 +25,7 @@ try {
   Write-Host "Moteur : version $($h.version), mode $($h.mode)"
   if ($Phase -eq "avant") {
     $s = Invoke-RestMethod -Method Post -ContentType "application/json" -Uri "$base/api/setup" `
-      -Body '{"agency_name":"Agence fictive mise a jour","admin_email":"admin@maj.test","admin_name":"Admin","admin_password":"Maj#Archipel2026"}'
+      -Body '{"agency_name":"Agence fictive mise a jour","admin_email":"admin@atelier-maj.fr","admin_name":"Admin","admin_password":"Maj#Archipel2026"}'
     $hdr = @{ Authorization = "Bearer $($s.token)" }
     $proj = Invoke-RestMethod -Method Post -ContentType "application/json" -Headers $hdr -Uri "$base/api/projects" -Body '{"code":"MAJ-01","name":"Operation fictive conservee"}'
     $f = Join-Path $env:RUNNER_TEMP "Note fictive MAJ.txt"
@@ -38,7 +38,7 @@ try {
     Write-Host "Avant : version $($h.version), opération $($proj.id), document $($doc.id), $files fichier(s) de données"
   } else {
     $before = Get-Content $state | ConvertFrom-Json
-    $login = Invoke-RestMethod -Method Post -ContentType "application/json" -Uri "$base/api/auth/login" -Body '{"email":"admin@maj.test","password":"Maj#Archipel2026"}'
+    $login = Invoke-RestMethod -Method Post -ContentType "application/json" -Uri "$base/api/auth/login" -Body '{"email":"admin@atelier-maj.fr","password":"Maj#Archipel2026"}'
     $hdr = @{ Authorization = "Bearer $($login.token)" }
     $proj = Invoke-RestMethod -Headers $hdr "$base/api/projects/$($before.project_id)"
     if ($proj.code -ne "MAJ-01") { throw "Opération perdue à la mise à jour." }
