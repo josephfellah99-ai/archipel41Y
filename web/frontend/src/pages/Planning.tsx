@@ -109,13 +109,13 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
                 {t.milestone ? <Flag size={13} className="text-forest shrink-0" /> : <span className={`h-2 w-2 rounded-full shrink-0 ${t.late ? "bg-warn" : t.critical ? "bg-danger" : "bg-sage"}`} />}
                 <span className="truncate flex-1">{t.name}</span>
                 {t.dependency_violation && <span title="Dépendance non respectée"><Link2 size={13} className="text-danger" /></span>}
-                <span className="text-[10px] text-muted">{t.progress}%</span>
+                <span className="text-micro text-muted">{t.progress}%</span>
               </button>))}
           </div>
         <div className="overflow-x-auto scrollbar-thin flex-1" ref={ref}>
           <div className="relative" style={{ width: ndays * zoom, height: 44 + tasks.length * row }}>
             <div className="h-11 border-b border-line relative">
-              {months.map((m) => <div key={m.x} className="absolute top-1 text-[10px] text-muted capitalize" style={{ left: m.x + 3 }}>{m.label}</div>)}
+              {months.map((m) => <div key={m.x} className="absolute top-1 text-micro text-muted capitalize" style={{ left: m.x + 3 }}>{m.label}</div>)}
               {Array.from({ length: ndays }, (_, i) => { const d = addDays(start, i); return (
                 <div key={i} className={`absolute bottom-0 text-[9px] text-center ${d.getDay() === 0 || d.getDay() === 6 ? "text-muted/50" : "text-muted"}`} style={{ left: i * zoom, width: zoom }}>{zoom >= 16 ? d.getDate() : d.getDay() === 1 ? d.getDate() : ""}</div>); })}
             </div>
@@ -147,7 +147,7 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
                       style={{ left: g.x, width: g.w, top: 8, height: row - 18, touchAction: "none" }} title={`${t.name}\n${dateFr(t.start_date)} → ${dateFr(t.end_date)} · ${t.duration_days} j · ${t.progress} %${t.late ? `\nEn retard (attendu ${t.expected_progress} %)` : ""}`}
                       onPointerDown={(e) => canEdit && setDrag({ id: t.id, mode: "move", x0: e.clientX, dd: 0 })} onDoubleClick={() => onEdit(t)}>
                       <div className="h-full bg-forest/70" style={{ width: `${t.progress}%` }} />
-                      <span className="absolute inset-0 px-1.5 text-[10px] text-white flex items-center truncate">{g.w > 60 ? t.name : ""}</span>
+                      <span className="absolute inset-0 px-1.5 text-micro text-white flex items-center truncate">{g.w > 60 ? t.name : ""}</span>
                       {canEdit && <div className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize bg-black/10" onPointerDown={(e) => { e.stopPropagation(); setDrag({ id: t.id, mode: "resize", x0: e.clientX, dd: 0 }); }} />}
                     </div>
                   )}
@@ -178,10 +178,10 @@ function WeatherPanel({ projectId, onChanged }: { projectId: string; onChanged: 
           <div className="grid grid-flow-col auto-cols-[minmax(88px,1fr)] gap-2 overflow-x-auto scrollbar-thin pb-1">
             {w.data.forecast.days.map((d: any) => (
               <div key={d.date} className={`rounded-lg p-2 text-center ${risky.has(d.date) ? "bg-warn/15 ring-1 ring-warn/50" : "bg-sunken"}`}>
-                <div className="text-[11px] text-muted capitalize">{new Date(d.date + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</div>
+                <div className="text-mini text-muted capitalize">{new Date(d.date + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</div>
                 <div className="text-sm font-semibold mt-0.5">{Math.round(d.tmax)}°<span className="text-muted font-normal"> / {Math.round(d.tmin)}°</span></div>
-                <div className="text-[10px] text-muted truncate">{d.label}</div>
-                <div className="flex justify-center gap-2 text-[10px] text-muted mt-1"><span className="flex items-center"><CloudRain size={10} />{d.rain}</span><span className="flex items-center"><Wind size={10} />{Math.round(d.gust)}</span></div>
+                <div className="text-micro text-muted truncate">{d.label}</div>
+                <div className="flex justify-center gap-2 text-micro text-muted mt-1"><span className="flex items-center"><CloudRain size={10} />{d.rain}</span><span className="flex items-center"><Wind size={10} />{Math.round(d.gust)}</span></div>
               </div>))}
           </div>
           <p className="text-xs text-muted mt-3">{w.data.disclaimer}</p>

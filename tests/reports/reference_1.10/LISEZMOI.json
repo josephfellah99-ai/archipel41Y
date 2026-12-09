@@ -1,0 +1,2 @@
+{"commit": "2beef22",
+ "note": "État de référence avant toute modification 1.10. pytest (SQLite et PostgreSQL), suites navigateur, scénarios d'agence, migrations 0011 à 0013 et liens de l'application Windows : exécutés sur le commit 2beef22 le 04/12/2026. Inspection des écrans (demo_crawl.json) : exécution du 04/12/2026 à 09:21 sur le code 1f81a5d ; l'interface (web/frontend, desktop) est identique entre 1f81a5d et 2beef22 (git diff vide). Une nouvelle exécution lancée le 04/12 a été interrompue et écartée : l'interface avait été recompilée pendant qu'elle tournait."}

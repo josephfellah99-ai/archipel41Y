@@ -57,7 +57,7 @@ function PhaseEditor({ ph, projectId, users, docs, onSaved, canEdit }: { ph: any
             <NumberInput className="w-28" disabled={locked} min={0} suffix="h" value={m.planned_hours} onChange={(v) => setF({ ...f, members: f.members.map((x: any, j: number) => j === i ? { ...x, planned_hours: v } : x) })} aria-label="Heures prévues" />
             {!locked && <button className="btn-ghost text-danger" onClick={() => setF({ ...f, members: f.members.filter((_: any, j: number) => j !== i) })} aria-label="Retirer"><Trash2 size={14} /></button>}</div>)}
           {!locked && <button className="btn-secondary py-1" onClick={() => setF({ ...f, members: [...f.members, { user_id: "", planned_hours: "" }] })}><Plus size={13} /> Collaborateur</button>}
-          <p className="text-[11px] text-muted mt-1">Une personne affectée rejoint l'équipe du projet et reçoit une notification.</p></div>
+          <p className="text-mini text-muted mt-1">Une personne affectée rejoint l'équipe du projet et reçoit une notification.</p></div>
         <div><div className="text-sm font-medium mb-1">Livrables</div>
           {f.deliverables.map((d: any, i: number) => <div key={i} className="border border-line rounded p-2 mb-2 bg-surface">
             <div className="flex gap-2"><input className="input flex-1" disabled={locked} placeholder="Livrable (ex. plans PRO, notice)" value={d.label} onChange={(e) => setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, label: e.target.value } : x) })} aria-label="Livrable" />
@@ -118,12 +118,12 @@ export function MissionPhases({ projectId }: { projectId: string }) {
           <tr key={p.id} className={`${p.enabled ? "" : "opacity-50"} hover:bg-sunken/40`}>
             <td className="w-10"><button className="btn-ghost p-1" onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={`Détail ${p.code}`} aria-expanded={open === p.id}>{open === p.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
             <td className="cursor-pointer" onClick={() => setOpen(open === p.id ? null : p.id)}><b>{p.code}</b> <span className="text-muted">{p.label}</span>
-              {p.folder && <div className="text-[11px] text-muted flex items-center gap-1"><FolderOpen size={11} /> {p.folder}</div>}</td>
-            <td>{p.responsible_name || "—"}{p.members.length > 0 && <div className="text-[11px] text-muted">{p.members.map((m: any) => m.name).join(", ")}</div>}</td>
+              {p.folder && <div className="text-mini text-muted flex items-center gap-1" title={p.folder}><FolderOpen size={11} className="shrink-0" /> {p.folder.split("/").pop()}</div>}</td>
+            <td>{p.responsible_name || "—"}{p.members.length > 0 && <div className="text-mini text-muted">{p.members.map((m: any) => m.name).join(", ")}</div>}</td>
             <td className={`text-xs whitespace-nowrap ${p.late ? "text-danger font-medium" : ""}`}>{p.start_date ? dateFr(p.start_date) : "—"} → {p.end_date ? dateFr(p.end_date) : "—"}</td>
             <td className="tabular-nums">{p.planned_hours_total ? `${Number(p.planned_hours_total).toLocaleString("fr-FR")} h` : "—"}</td>
             <td className="tabular-nums">{p.budget_ht != null ? eur(Number(p.budget_ht), 0) : "—"}</td>
-            <td className="w-24"><div className="h-1.5 bg-sunken rounded"><div className="h-1.5 bg-sage rounded" style={{ width: `${p.progress}%` }} /></div><span className="text-[11px] text-muted">{p.progress} %</span></td>
+            <td className="w-24"><div className="h-1.5 bg-sunken rounded"><div className="h-1.5 bg-sage rounded" style={{ width: `${p.progress}%` }} /></div><span className="text-mini text-muted whitespace-nowrap">{p.progress} %</span></td>
             <td><span className={`chip text-xs ${STATUS_TONE[p.status]}`}>{meta?.phase_statuses?.[p.status] || p.status}</span></td>
             <td className="whitespace-nowrap">{perms.write && <>
               <label className="text-xs mr-2" title="Phase incluse dans la mission"><input type="checkbox" checked={p.enabled} onChange={() => toggle(p)} aria-label={`Activer ${p.code}`} /> active</label>
@@ -167,13 +167,13 @@ export function PartiesPanel({ projectId }: { projectId: string }) {
           <tbody>{data.parties.map((x: any) => <tr key={x.id || "moa"}>
             <td><b>{x.role_label}</b>{x.is_mandataire && <span className="chip bg-forest/15 text-forest text-xs ml-1">mandataire</span>}</td>
             <td>{x.org_kind === "client" && x.org_id ? <Link className="hover:text-sage" to={`/annuaire/clients/${x.org_id}`}>{x.name}</Link> : x.org_kind === "company" && x.org_id ? <Link className="hover:text-sage" to={`/annuaire/entreprises/${x.org_id}`}>{x.name}</Link> : x.name}
-              {x.virtual && <div className="text-[11px] text-muted">issu de la fiche projet</div>}</td>
+              {x.virtual && <div className="text-mini text-muted">issu de la fiche projet</div>}</td>
             <td className="text-xs">{[x.contact_name, x.contact_email, x.contact_phone].filter(Boolean).join(" · ") || "—"}</td>
             <td className="tabular-nums">{x.share_percent != null ? `${String(x.share_percent).replace(".", ",")} %` : "—"}</td>
             <td className="text-xs max-w-[260px]">{x.mission || "—"}</td>
             <td className="whitespace-nowrap">{perms.write && !x.virtual && <><button className="btn-ghost py-0.5" onClick={() => setF({ ...x, share_percent: x.share_percent ?? "" })}>Modifier</button>
               <button className="btn-ghost py-0.5 text-danger" onClick={async () => { if (!window.confirm("Retirer cet intervenant de l'opération ?")) return; try { await api.del(`/api/project-parties/${x.id}`); reload(); } catch (e) { toastError(e); } }} aria-label="Retirer"><Trash2 size={13} /></button></>}</td></tr>)}</tbody></table></div>)}
-      <div className="px-4 py-2 text-[11px] text-muted">Total des parts renseignées : {String(data.share_total).replace(".", ",")} %. Les fiches restent celles de l'annuaire (aucune copie).</div>
+      <div className="px-4 py-2 text-mini text-muted">Total des parts renseignées : {String(data.share_total).replace(".", ",")} %. Les fiches restent celles de l'annuaire (aucune copie).</div>
       {f && <Modal open onClose={() => setF(null)} title={f.id ? "Modifier l'intervenant" : "Nouvel intervenant"} wide footer={<><button className="btn-secondary" onClick={() => setF(null)}>Annuler</button><AsyncButton onClick={save}>Enregistrer</AsyncButton></>}>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Rôle"><Select value={f.role} onChange={(v) => setF({ ...f, role: v })} options={Object.entries(meta?.party_roles || {}).map(([value, label]: any) => ({ value, label }))} /></Field>

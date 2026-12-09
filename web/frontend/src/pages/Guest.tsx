@@ -60,7 +60,7 @@ function GuestProject({ id }: { id: string }) {
           </Card>
           <Card title="Phases de la mission">
             <ul className="space-y-2">{p.data.phases.map((ph: any) => (
-              <li key={ph.code} className="text-sm"><div className="flex justify-between"><span><b>{ph.code}</b> {ph.label}</span><span className="text-xs text-muted">{ph.progress ?? 0} %</span></div>
+              <li key={ph.code} className="text-sm"><div className="flex justify-between gap-3"><span className="min-w-0"><b>{ph.code}</b> {ph.label}</span><span className="text-xs text-muted whitespace-nowrap tabular-nums">{ph.progress ?? 0} %</span></div>
                 <Progress value={ph.progress ?? 0} /></li>))}</ul>
           </Card>
         </div>) : <ErrorBox error={p.error} />)}
@@ -78,7 +78,7 @@ function GuestProject({ id }: { id: string }) {
         <Card pad={false}>{!plan.data?.length ? <Empty title="Aucune tâche planifiée" /> : (
           <table className="table"><thead><tr><th>Tâche</th><th>Début</th><th>Durée</th><th className="w-40">Avancement</th></tr></thead>
             <tbody>{plan.data.map((t) => <tr key={t.id}><td>{t.name}</td><td>{dateFr(t.start_date)}</td><td>{t.milestone ? "jalon" : `${t.duration_days} j`}</td>
-              <td><div className="flex items-center gap-2"><Progress value={t.progress} /><span className="text-xs text-muted">{t.progress} %</span></div></td></tr>)}</tbody></table>)}</Card>)}
+              <td><div className="flex items-center gap-2"><Progress value={t.progress} /><span className="text-xs text-muted whitespace-nowrap">{t.progress} %</span></div></td></tr>)}</tbody></table>)}</Card>)}
       {tab === "echanges" && <Card title="Échanges avec l'agence"><Comments entity="projects" entityId={id} guest canWrite={guest?.can_comment} /></Card>}
       {view && <Viewer doc={view} onClose={() => setView(null)} />}
     </div>
@@ -95,7 +95,7 @@ export default function GuestApp() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
           <img src={logo} alt="" className="h-8 w-8" />
           <div className="leading-tight min-w-0"><div className="text-sm font-semibold tracking-[0.18em] text-forest">ARCHIPEL41</div>
-            <div className="text-[11px] text-muted truncate">{agency?.name} · espace invité</div></div>
+            <div className="text-mini text-muted truncate">{agency?.name} · espace invité</div></div>
           <div className="flex-1" />
           <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted"><Clock size={13} /> accès valable jusqu'au {new Date(guest.expires_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</div>
           <span className="text-sm hidden md:inline">{user?.full_name}</span>

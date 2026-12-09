@@ -52,7 +52,7 @@ export default function SharePortal({ token }: { token: string }) {
             {data.project && <p className="text-sm text-muted mb-1">{data.project}</p>}
             {msg && <div role="status" className={`mb-4 rounded-md px-3 py-2 text-sm ${msg.ok ? "bg-ok/10 text-ok" : "bg-danger/10 text-danger"}`}>{msg.text}</div>}
             {data.kind === "transmission" ? <Transmission data={data} base={base} act={act} /> : <Reserves data={data} base={base} act={act} />}
-            <p className="text-[11px] text-muted mt-8">Vos consultations et réponses sont enregistrées par l'agence. Cet espace ne donne accès à aucune autre donnée.</p>
+            <p className="text-mini text-muted mt-8">Vos consultations et réponses sont enregistrées par l'agence. Cet espace ne donne accès à aucune autre donnée.</p>
           </>}
       </main>
     </div>
@@ -80,7 +80,7 @@ function Transmission({ data, base, act }: { data: any; base: string; act: Act }
         {t.message && <p className="mt-3 whitespace-pre-wrap text-sm">{t.message}</p>}
         <div className="mt-3 text-sm">État : <b>{r.state_label}</b>{r.ack_at && <span className="text-muted"> · réception accusée le {dateTimeFr(r.ack_at)}</span>}</div>
         {!r.ack_at && <button className="btn-primary mt-3" onClick={() => act(() => pub("POST", `${base}/ack`), "Accusé de réception enregistré.")}><CheckCircle2 size={15} /> Accuser réception</button>}
-        <p className="text-[11px] text-muted mt-2">L'accusé de réception atteste que vous avez reçu les documents ; il ne vaut pas validation de leur contenu.</p>
+        <p className="text-mini text-muted mt-2">L'accusé de réception atteste que vous avez reçu les documents ; il ne vaut pas validation de leur contenu.</p>
       </div>
       <div className="card p-5"><h2 className="font-medium mb-2">Documents transmis</h2>
         <table className="table text-sm"><thead><tr><th>Document</th><th>Indice</th><th>Version</th><th>Motif</th><th /></tr></thead>
@@ -99,7 +99,7 @@ function Transmission({ data, base, act }: { data: any; base: string; act: Act }
           <label className="text-sm">Documents joints (versions corrigées, compléments)
             <input className="block mt-1" type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files || []))} /></label>
           <div><button className="btn-primary" disabled={["precision", "refuse"].includes(state) && !message.trim()} onClick={send}><Upload size={15} /> Envoyer la réponse</button></div>
-          <p className="text-[11px] text-muted">Les documents joints sont reçus « à vérifier » par l'agence : ils ne sont jamais validés automatiquement.</p>
+          <p className="text-mini text-muted">Les documents joints sont reçus « à vérifier » par l'agence : ils ne sont jamais validés automatiquement.</p>
         </div>
         {r.response && <p className="text-sm mt-3 text-muted">Dernière réponse : {r.response}</p>}
       </div>}

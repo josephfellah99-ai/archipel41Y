@@ -14,6 +14,11 @@ const SUITES = [
   ["flux.cjs", "flux : transmissions, accès externe, tâches, réserves, comptes rendus (scénarios A à E)"],
   ["erp.cjs", "ERP d'agence : phases, intervenants, honoraires et facturation, temps, économie, commercial"],
   ["ergonomie.cjs", "ergonomie et accessibilité : 31 routes × 3 largeurs, axe-core WCAG 2.1 AA, clavier"],
+  ["lot110.cjs", "1.10 : classement en lot, courriels et pièces jointes, démarrage guidé"],
+  ["horsligne.cjs", "1.10 refonte : données locales (cache par personne, auteur des modifications, session expirée, deux onglets)"],
+  ["horsligne_travail.cjs", "1.10 refonte : travail hors connexion (tâches, statuts, messages, reprise, conflits et fusion, indicateur)"],
+  ["accueil.cjs", "1.10 refonte : accueil synthétique, disposition personnelle et premiers pas (lot 4)"],
+  ["lot3.cjs", "1.10 refonte : écrans allégés, menu « Plus » au clavier, actions déplacées en 2 clics (lot 3)"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

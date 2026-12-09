@@ -18,8 +18,8 @@ def build() -> Doc:
     d.sec("Les fichiers livrés")
     d.p("Le dossier de livraison <b>ARCHIPEL41</b> contient :")
     d.table(["Fichier ou dossier", "Rôle", "Pour qui ?"], [
-        ["<code>desktop/build/dist/Archipel41-Setup-1.2.0-x64.exe</code>", "Installateur Windows (≈ 150 Mo). C'est le fichier à utiliser dans la grande majorité des cas.", "Chaque poste de l'agence"],
-        ["<code>desktop/build/dist/Archipel41-Portable-1.2.0-x64.exe</code>", "Version portable : se lance sans installation (clé USB, poste sans droits d'administration).", "Usage ponctuel"],
+        ["<code>desktop/build/dist/Archipel41-Setup-1.11.0-x64.exe</code>", "Installateur Windows (≈ 150 Mo). C'est le fichier à utiliser dans la grande majorité des cas.", "Chaque poste de l'agence"],
+        ["<code>desktop/build/dist/Archipel41-Portable-1.11.0-x64.exe</code>", "Version portable : se lance sans installation (clé USB, poste sans droits d'administration).", "Usage ponctuel"],
         ["<code>desktop/build/dist/SHA256SUMS.txt</code>", "Empreintes permettant de vérifier que les fichiers n'ont pas été altérés.", "Responsable informatique"],
         ["<code>docs/GUIDE_INSTALLATION_ARCHIPEL41.pdf</code>", "Le présent guide.", "Tous"],
         ["<code>docs/GUIDE_UTILISATION_ARCHIPEL41.pdf</code>", "Manuel d'utilisation, module par module.", "Tous"],
@@ -65,21 +65,23 @@ def build() -> Doc:
 
     d.part("Télécharger et installer sur Windows")
     d.sec("Télécharger l'installateur")
-    d.steps("Récupérez le fichier <b>Archipel41-Setup-1.2.0-x64.exe</b> (dossier <code>desktop/build/dist</code> de la livraison, ou lien transmis par votre prestataire).",
+    d.steps("Récupérez le fichier <b>Archipel41-Setup-1.11.0-x64.exe</b> (dossier <code>desktop/build/dist</code> de la livraison, ou lien transmis par votre prestataire).",
             "Enregistrez-le dans votre dossier <b>Téléchargements</b>.",
             "Facultatif mais recommandé : vérifiez son empreinte. Ouvrez PowerShell dans le dossier Téléchargements et tapez "
-            "<code>Get-FileHash .\\Archipel41-Setup-1.2.0-x64.exe</code> ; le résultat doit être identique à la ligne correspondante de <code>SHA256SUMS.txt</code>.")
+            "<code>Get-FileHash .\\Archipel41-Setup-1.11.0-x64.exe</code> ; le résultat doit être identique à la ligne correspondante de <code>SHA256SUMS.txt</code>.")
     d.sec("Lancer l'installation")
-    d.steps("Double-cliquez sur <b>Archipel41-Setup-1.2.0-x64.exe</b>.",
+    d.steps("Double-cliquez sur <b>Archipel41-Setup-1.11.0-x64.exe</b>.",
             "Si Windows affiche « <b>Windows a protégé votre ordinateur</b> » (SmartScreen), cliquez sur <b>Informations complémentaires</b> puis sur <b>Exécuter quand même</b>. "
             "Ce message apparaît car l'installateur de cette version n'est pas signé numériquement (voir l'encadré ci-dessous).",
             "Lisez les conditions d'utilisation puis cliquez sur <b>J'accepte</b>.",
-            "Si l'assistant le demande, choisissez <b>Pour moi uniquement</b> (recommandé : aucun droit d'administrateur nécessaire).",
+            "Si l'assistant le demande, choisissez <b>Pour moi uniquement</b> (recommandé : aucun droit d'administrateur nécessaire ; "
+            "l'installateur ne demande pas de droits d'administrateur au lancement).",
             "Conservez le dossier d'installation proposé (<code>C:\\Users\\<i>vous</i>\\AppData\\Local\\Programs\\Archipel41</code>) ou choisissez-en un autre, puis cliquez sur <b>Installer</b>.",
             "Patientez une à deux minutes pendant la copie des fichiers.",
             "Laissez cochée la case <b>Lancer Archipel41</b> et cliquez sur <b>Fermer</b>.")
     d.warn("Pour éviter l'alerte SmartScreen, l'installateur doit être signé avec un certificat de signature de code (acheté auprès d'une "
-           "autorité de certification). La procédure de signature est décrite dans la documentation technique. Votre antivirus peut aussi "
+           "autorité de certification ou par un service de signature dans le nuage ; les options et leur coût sont présentés dans le rapport "
+           "de sécurité 1.11). La procédure de signature est décrite dans la documentation technique. Votre antivirus peut aussi "
            "demander une confirmation la première fois que le moteur local (<code>python.exe</code>, dans le dossier d'Archipel41) démarre : autorisez-le.",
            "Installateur non signé")
     d.p("À l'issue de l'installation, vous trouvez :")
@@ -87,7 +89,7 @@ def build() -> Doc:
          "une entrée <b>Archipel41</b> dans le menu Démarrer (tapez « Archipel » dans la recherche) ;",
          "une entrée <b>Archipel41</b> dans <b>Paramètres › Applications</b>, pour la désinstallation.")
     d.sec("Version portable")
-    d.p("La version portable <b>Archipel41-Portable-1.2.0-x64.exe</b> se lance par un double-clic, sans installation. Son démarrage est un peu plus long "
+    d.p("La version portable <b>Archipel41-Portable-1.11.0-x64.exe</b> se lance par un double-clic, sans installation. Son démarrage est un peu plus long "
         "(décompression à chaque lancement). Par défaut, ses données sont rangées dans votre profil Windows comme la version installée. "
         "Pour garder les données à côté de l'exécutable (sur une clé USB par exemple), créez un dossier nommé <code>Archipel41-data</code> dans le même dossier que l'exécutable.")
 
@@ -117,6 +119,18 @@ def build() -> Doc:
     d.note("Les données de démonstration ne se mélangent jamais avec les vôtres : elles appartiennent à une autre agence, un bandeau orange "
            "« ESPACE DE DÉMONSTRATION » est affiché en permanence et chaque rapport porte la mention « DONNÉES DE DÉMONSTRATION ». "
            "La météo et l'urbanisme y fonctionnent en mode simulé, clairement signalé.", "Séparation des données")
+    d.sec("Environnement de démonstration séparé (20 opérations fictives, 1.8)")
+    d.p("Pour une présentation ou une formation, préférez une <b>base de démonstration distincte</b> de la base de l'agence : "
+        "elle contient 20 opérations fictives de typologies variées (études, chantier, suspendu, livré, abandonné…), 20 comptes "
+        "fictifs et plusieurs centaines de documents. Trois environnements ne se mélangent jamais : <b>développement</b> (var/), "
+        "<b>démonstration</b> (var-demo/) et <b>production</b> (la base de l'agence).")
+    d.steps("Créer : <code>python scripts/demo/demo_agence.py creer</code> (dossier var-demo/, base SQLite propre, quelques dizaines de secondes).",
+            "Lancer : <code>python scripts/demo/demo_agence.py serveur</code> puis ouvrir http://127.0.0.1:8042.",
+            "Identifiants : fichier <code>var-demo/IDENTIFIANTS-DEMO.txt</code> (mot de passe tiré au hasard, jamais versionné ni affiché).",
+            "Réinitialiser : <code>python scripts/demo/demo_agence.py reinitialiser</code> ; état : <code>… etat</code>.")
+    d.note("Le script refuse de fonctionner si ARCHIPEL_ENV=production, s'il vise le dossier de données courant, ou si la base "
+           "contient une agence réelle ou un compte hors des domaines de démonstration. Dans une base de démonstration, le serveur "
+           "refuse la création d'une agence réelle.", "Garde-fous")
     d.sec("Ajouter les collaborateurs")
     d.steps("Cliquez sur <b>Paramètres</b> (en bas à gauche) puis sur l'onglet <b>Utilisateurs et permissions</b>.",
             "Cliquez sur <b>+ Utilisateur</b>.",
@@ -223,6 +237,21 @@ def build() -> Doc:
             "Relancez Archipel41 : la base de données est mise à niveau automatiquement au démarrage. Vos données et paramètres sont conservés.")
     d.p("Serveur central : <code>docker compose up -d --build</code> après remplacement des fichiers ; les migrations de la base s'appliquent automatiquement.")
     d.note("Archipel41 ne se met pas à jour tout seul : chaque mise à jour est une décision de l'agence. La version installée est indiquée dans <b>Administration › Système</b>.")
+    d.p("Ce que fait l'installateur lors d'une mise à jour : il remplace le programme (dossier <code>AppData\\Local\\Programs\\Archipel41</code>) "
+        "et ne touche jamais au dossier des données (<code>%APPDATA%\\Archipel41</code> : base, documents, sauvegardes, journaux). "
+        "Depuis la 1.11, ce comportement est vérifié à chaque construction sur un vrai Windows : installation de la version précédente, "
+        "création de données, installation de la nouvelle version par-dessus, puis contrôle que le compte, l'opération et le document "
+        "(empreinte SHA-256 identique) sont toujours là.")
+    d.sec("Revenir à la version précédente (retour arrière)")
+    d.steps("Fermez Archipel41.",
+            "Désinstallez la version actuelle (chapitre « Désinstallation ») en répondant <b>Non</b> à la question sur les données.",
+            "Installez l'ancienne version avec son installateur (conservez toujours l'installateur de la version en service).",
+            "Si la nouvelle version avait mis à niveau la base (voir le journal des versions : « migration »), restaurez la "
+            "sauvegarde faite juste avant la mise à jour (chapitre « Sauvegarde et restauration ») : une base mise à niveau "
+            "n'est pas garantie lisible par une version plus ancienne. La 1.11 n'ajoute aucune migration : une base 1.11 reste "
+            "lisible par la 1.10.")
+    d.note("Les modifications faites entre la mise à jour et le retour arrière sont perdues si vous restaurez la sauvegarde : "
+           "notez-les ou exportez les pièces concernées avant.", "Retour arrière et données récentes")
 
     d.part("Résolution des problèmes courants")
     d.table(["Symptôme", "Cause probable", "Solution"], [

@@ -20,7 +20,7 @@ from ..schemas import DOC_CATEGORIES, DocumentPatch
 from ..security import module_level, require
 from ..services import ai as ai_service
 from ..services import documents as docsvc
-from ..services import referentiel, storage, viewers
+from ..services import courriel, referentiel, storage, viewers
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -232,27 +232,51 @@ async def upload(request: Request, files: list[UploadFile] = File(...), project_
                  expand_archives: bool = Form(True), user: User = Depends(require("write")), db: Session = Depends(get_db)):
     created, report = [], []
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
+    items: list[tuple[str, bytes]] = []
     for f in files:
         data = await f.read()
-        items = [(f.filename or "fichier", data)]
         if expand_archives and (f.filename or "").lower().endswith(".zip"):
             tmp = docsvc.temp_copy(data, ".zip")
             try:
-                items = expand_zip(tmp)
+                items += expand_zip(tmp)
             except (zipfile.BadZipFile, ValueError) as exc:
-                raise HTTPException(422, f"Archive ZIP invalide : {exc}")
+                raise HTTPException(422, f"Archive ZIP « {f.filename} » invalide : {exc}. Aucun fichier n'a été enregistré.")
             finally:
                 tmp.unlink(missing_ok=True)
-        for name, content in items:
-            dups = _duplicates(db, user, content)
-            doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
-                                          confidential=confidential, tags=tag_list)
-            created.append(doc_out(db, doc))
-            rep = {"document_id": doc.id, "name": doc.name, **ex.to_dict(), **_advice(db, doc, ex.text), "doublon_de": dups}
-            if dups:  # signalé, jamais bloqué ni fusionné : la décision reste à l'utilisateur
-                rep["warnings"] = list(rep.get("warnings") or []) + [
-                    f"Contenu identique à un document déjà présent : « {dups[0]['name']} »" + (f" et {len(dups) - 1} autre(s)" if len(dups) > 1 else "") + "."]
-            report.append(rep)
+        else:
+            items.append((f.filename or "fichier", data))
+    # 1.8 : TOUS les fichiers sont contrôlés avant d'en enregistrer un seul — un lot n'est jamais importé à moitié et
+    # chaque refus est nommé (auparavant : arrêt au premier fichier refusé, sans son nom, après stockage des précédents)
+    refused = []
+    for name, content in items:
+        try:
+            docsvc.check_upload(storage.safe_filename(name), content)
+        except HTTPException as exc:
+            refused.append((name, exc.status_code, str(exc.detail)))
+    if refused:
+        if len(items) == 1:
+            raise HTTPException(refused[0][1], refused[0][2])
+        detail = "; ".join(f"« {n} » : {m}" for n, _, m in refused)
+        raise HTTPException(refused[0][1] if len({c for _, c, _ in refused}) == 1 else 422,
+                            f"{len(refused)} fichier(s) refusé(s) sur {len(items)} – aucun fichier du lot n'a été enregistré. {detail}")
+    for name, content in items:
+        dups = _duplicates(db, user, content)
+        doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
+                                      confidential=confidential, tags=tag_list)
+        created.append(doc_out(db, doc))
+        rep = {"document_id": doc.id, "name": doc.name, **ex.to_dict(), **_advice(db, doc, ex.text), "doublon_de": dups}
+        if dups:  # signalé, jamais bloqué ni fusionné : la décision reste à l'utilisateur
+            rep["warnings"] = list(rep.get("warnings") or []) + [
+                f"Contenu identique à un document déjà présent : « {dups[0]['name']} »" + (f" et {len(dups) - 1} autre(s)" if len(dups) > 1 else "") + "."]
+        report.append(rep)
+        if doc.extension in ("eml", "msg"):  # 1.10 : courriel conservé tel quel, pièces jointes en documents liés
+            pieces, warns = _importer_courriel(db, user, doc, content, tag_list)
+            rep["warnings"] = list(rep.get("warnings") or []) + warns
+            created[-1] = doc_out(db, doc)
+            for d2, ex2 in pieces:
+                created.append(doc_out(db, d2))
+                report.append({"document_id": d2.id, "name": d2.name, **ex2.to_dict(), **_advice(db, d2, ex2.text),
+                               "doublon_de": [], "courriel_id": doc.id})
     db.commit()
     return {"documents": created, "extraction": report}
 
@@ -269,6 +293,153 @@ def _duplicates(db: Session, user: User, content: bytes) -> list[dict]:
         return []
     docs = scoped_query(db, Document, user).filter(Document.id.in_(ids)).limit(5).all()
     return [{"id": d.id, "name": d.name, "project_id": d.project_id} for d in docs]
+
+
+# ------------------------------------------------------------------ 1.10 — courriels (.eml) et pièces jointes
+MSG_NON_DISPONIBLE = ("Courriel Outlook (.msg) conservé tel quel : l'extraction des pièces jointes n'est pas disponible "
+                      "(aucune bibliothèque de lecture des .msg n'est installée).")
+
+
+def _doublon_projet(db: Session, user: User, project_id: str | None, data: bytes) -> Document | None:
+    """Pièce du même projet (visible de l'utilisateur) dont une version a exactement le même contenu (SHA-256)."""
+    sha = courriel.sha256(data)
+    q = scoped_query(db, Document, user).join(DocumentVersion, DocumentVersion.document_id == Document.id) \
+        .filter(DocumentVersion.sha256 == sha)
+    q = q.filter(Document.project_id == project_id) if project_id else q.filter(Document.project_id.is_(None))
+    return q.order_by(Document.created_at).first()
+
+
+def _date_fr(iso: str | None) -> str | None:
+    from datetime import datetime
+
+    return datetime.fromisoformat(iso).strftime("%d/%m/%Y") if iso else None
+
+
+def _piece_jointe(db: Session, user: User, mail: Document, info: dict, nom: str, data: bytes, tags: list[str] | None):
+    """Crée une pièce jointe comme document distinct, liée au courriel, ou rend (None, motif | doublon)."""
+    nom = storage.safe_filename(nom)
+    try:
+        docsvc.check_upload(nom, data)
+        courriel.controle_archive(nom, data)
+    except HTTPException as exc:
+        return None, {"refus": str(exc.detail)}
+    dup = _doublon_projet(db, user, mail.project_id, data)
+    if dup is not None:
+        return None, {"doublon": dup}
+    objet, date = info.get("objet") or "(sans objet)", _date_fr(info.get("date"))
+    d, ex = docsvc.add_document(
+        db, user, nom, data, project_id=mail.project_id, confidential=mail.confidential, tags=tags,
+        description=f"Pièce jointe du courriel « {objet} »" + (f" du {date}" if date else ""),
+        linked={"courriel_id": mail.id, "courriel_objet": info.get("objet"), "courriel_date": info.get("date")})
+    d.related_ids = [mail.id]
+    return (d, ex), None
+
+
+def _importer_courriel(db: Session, user: User, mail: Document, data: bytes, tags: list[str] | None) -> tuple[list, list[str]]:
+    """Lit un courriel déposé : description (expéditeur, date, objet), texte, pièces jointes. Ne lève jamais : le courriel
+    reste enregistré tel quel et chaque échec est rendu avec sa cause. Rend ([(document, extraction)], avertissements)."""
+    ext = Path(mail.name).suffix.lower()
+    if ext == ".msg":
+        mail.linked = {**(mail.linked or {}), "courriel": {"format": "msg", "extraction": "non_disponible"}}
+        return [], [MSG_NON_DISPONIBLE]
+    c = courriel.lire(data)
+    info: dict = {"format": "eml"}
+    if c.erreur:
+        info["erreur"] = c.erreur
+        mail.linked = {**(mail.linked or {}), "courriel": info}
+        return [], [f"Courriel enregistré tel quel, mais sa lecture a échoué : {c.erreur}."]
+    # l'expéditeur figure dans la description de la fiche (consultable par les seuls ayants droit du projet),
+    # jamais dans le journal technique ni dans les traces du serveur
+    mail.description = courriel.description(c) if not mail.description else f"{mail.description}\n{courriel.description(c)}"
+    if c.texte:
+        v = db.query(DocumentVersion).filter(DocumentVersion.document_id == mail.id,
+                                             DocumentVersion.number == mail.current_version).first()
+        if v is not None and not v.text:
+            v.text = c.texte
+    info.update(objet=c.objet, date=c.date.isoformat() if c.date else None, hors_profondeur=c.hors_profondeur)
+    new, refusees, doublons, warnings = [], [], [], []
+    for p in c.pieces:
+        res, why = _piece_jointe(db, user, mail, info, p.nom, p.data, tags)
+        if res:
+            new.append(res)
+        elif "refus" in why:
+            refusees.append({"nom": p.nom, "motif": why["refus"]})
+        else:
+            doublons.append({"nom": p.nom, "document_id": why["doublon"].id, "document_nom": why["doublon"].name})
+    info.update(pieces_jointes=[d.id for d, _ in new], pieces_jointes_noms=[d.name for d, _ in new], refusees=refusees, doublons=doublons,
+                images_signature=[{"index": i, "nom": s.nom, "taille": len(s.data)} for i, s in enumerate(c.signatures)])
+    mail.linked = {**(mail.linked or {}), "courriel": info}
+    mail.related_ids = list(dict.fromkeys([*(mail.related_ids or []), *(d.id for d, _ in new)]))
+    if new:
+        warnings.append(f"{len(new)} pièce(s) jointe(s) extraite(s) du courriel, chacune avec sa proposition de classement.")
+    warnings += [f"Pièce jointe « {r['nom']} » refusée : {r['motif']}" for r in refusees]
+    warnings += [f"Pièce jointe « {x['nom']} » non copiée : contenu identique à « {x['document_nom']} », déjà dans le projet "
+                 "(lien proposé dans la fiche du courriel)." for x in doublons]
+    if c.signatures:
+        warnings.append(f"{len(c.signatures)} image(s) de signature non importée(s) (importables depuis la fiche du courriel).")
+    if c.hors_profondeur:
+        warnings.append(f"Courriel(s) imbriqué(s) au-delà de {courriel.PROFONDEUR_MAX} niveaux, pièces non extraites : "
+                        + ", ".join(f"« {s} »" for s in c.hors_profondeur) + ".")
+    return new, warnings
+
+
+def _courriel_de(db: Session, user: User, did: str) -> tuple[Document, dict]:
+    mail = get_owned(db, Document, did, user)
+    info = (mail.linked or {}).get("courriel")
+    if not info or info.get("format") != "eml" or info.get("erreur"):
+        raise HTTPException(422, "Ce document n'est pas un courriel lu par Archipel41.")
+    from ..security import check_project_access
+
+    check_project_access(db, user, mail.project_id, write=True)
+    return mail, info
+
+
+@router.post("/{did}/courriel/signatures")
+def importer_signatures(did: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                        db: Session = Depends(get_db)):
+    """Importe à la demande des images de signature d'un courriel (relues dans l'original conservé)."""
+    mail, info = _courriel_de(db, user, did)
+    idx = payload.get("indices")
+    sigs = info.get("images_signature") or []
+    if not isinstance(idx, list) or not idx or any(not isinstance(i, int) or not 0 <= i < len(sigs) for i in idx):
+        raise HTTPException(422, f"Indices d'images invalides (ce courriel en compte {len(sigs)}).")
+    v = db.query(DocumentVersion).filter(DocumentVersion.document_id == mail.id, DocumentVersion.number == 1).first()
+    c = courriel.lire(storage.path_for(v.storage_key).read_bytes())
+    if c.erreur or len(c.signatures) != len(sigs):
+        raise HTTPException(409, "L'original du courriel ne correspond plus à la liste de ses images de signature.")
+    created, refusees, doublons = [], [], []
+    for i in dict.fromkeys(idx):
+        s = c.signatures[i]
+        res, why = _piece_jointe(db, user, mail, info, s.nom, s.data, None)
+        if res:
+            created.append(res[0])
+        elif "refus" in why:
+            refusees.append({"nom": s.nom, "motif": why["refus"]})
+        else:
+            doublons.append({"nom": s.nom, "document_id": why["doublon"].id, "document_nom": why["doublon"].name})
+    if created:
+        update_obj(db, mail, {"related_ids": list(dict.fromkeys([*(mail.related_ids or []), *(d.id for d in created)]))},
+                   user, mail.version, request)
+    db.commit()
+    return {"documents": [doc_out(db, d) for d in created], "refusees": refusees, "doublons": doublons}
+
+
+@router.post("/{did}/courriel/lier")
+def lier_piece_existante(did: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                         db: Session = Depends(get_db)):
+    """Lie au courriel une pièce déjà présente (cas du doublon : rien n'est copié), dans les deux sens."""
+    mail, info = _courriel_de(db, user, did)
+    other = get_owned(db, Document, str(payload.get("document_id") or ""), user)
+    if other.id == mail.id:
+        raise HTTPException(422, "Un courriel ne peut pas être lié à lui-même.")
+    doublons = [{**x, "lie": True} if x.get("document_id") == other.id else x for x in info.get("doublons") or []]
+    update_obj(db, mail, {"related_ids": list(dict.fromkeys([*(mail.related_ids or []), other.id])),
+                          "linked": {**(mail.linked or {}), "courriel": {**info, "doublons": doublons}}},
+               user, mail.version, request)
+    update_obj(db, other, {"related_ids": list(dict.fromkeys([*(other.related_ids or []), mail.id]))},
+               user, other.version, request)
+    db.commit()
+    return {"courriel": doc_out(db, mail), "document": doc_out(db, other)}
 
 
 @router.get("/search")
@@ -309,6 +480,84 @@ def tree(project_id: str, user: User = Depends(require("read")), db: Session = D
                "custom": True} for k, n in sorted(counts.items()) if k not in known]
     return {"name": tpl["nom"], "version": tpl["version"], "conventions": tpl["conventions"], "folders": out + custom,
             "unfiled": unfiled, "total": len(docs)}
+
+
+A_CLASSER_MAX = 500  # au-delà, la liste indique le nombre restant (les pièces suivantes apparaissent après classement)
+
+
+@router.get("/a-classer")
+def a_classer(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """1.10 — pièces sans dossier d'un projet, chacune avec sa proposition de classement et le contrôle de son nom.
+
+    Conseils uniquement (rien n'est déplacé ici) ; « coché par défaut » ne vaut que pour une proposition « Probable »."""
+    from sqlalchemy import func
+
+    from ..security import check_project_access
+
+    check_project_access(db, user, project_id)
+    base = scoped_query(db, Document, user).filter(Document.project_id == project_id,
+                                                   or_(Document.folder.is_(None), Document.folder == ""))
+    total = base.count()
+    rows = base.order_by(Document.created_at.desc()).limit(A_CLASSER_MAX).all()
+    texts: dict[str, str | None] = {}
+    if rows:  # texte de la version en vigueur, limité à ce que lit la proposition de classement (1 500 caractères)
+        texts = dict(db.query(DocumentVersion.document_id, func.substr(DocumentVersion.text, 1, 1500))
+                     .join(Document, Document.id == DocumentVersion.document_id)
+                     .filter(DocumentVersion.document_id.in_([d.id for d in rows]),
+                             DocumentVersion.number == Document.current_version).all())
+    items = []
+    for d in rows:
+        adv = _advice(db, d, texts.get(d.id))
+        sug = adv["suggestion"]
+        items.append({"id": d.id, "name": d.name, "extension": d.extension, "created_at": d.created_at, "version": d.version,
+                      "suggestion": sug, "nommage": adv["nommage"],
+                      "preselection": bool(sug and sug.get("folder") and sug.get("certitude") == "Probable")})
+    return {"items": items, "total": total, "affiches": len(items)}
+
+
+# Résultats possibles d'une pièce dans un classement en lot (codes stables, testés)
+_LOT_STATUTS = {404: "introuvable", 403: "droit_refuse", 409: "conflit", 422: "invalide"}
+
+
+@router.post("/classer")
+def classer_lot(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """1.10 — classement en lot. Chaque pièce est traitée SEULE (validée ou annulée entièrement, jamais à moitié) :
+    une pièce en échec n'empêche pas les autres. Contrôle de version (409), droits sur le projet et journal scellé
+    (avant / après) sont ceux de la modification unitaire (update_obj)."""
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        raise HTTPException(422, "Aucune pièce à classer.")
+    if len(items) > A_CLASSER_MAX:
+        raise HTTPException(422, f"{len(items)} pièces envoyées : {A_CLASSER_MAX} au plus par classement.")
+    results = []
+    for it in items:
+        it = it if isinstance(it, dict) else {}
+        doc_id = str(it.get("id") or "")
+        res = {"id": doc_id, "name": None}
+        try:
+            folder = str(it.get("folder") or "").strip().strip("/")
+            if not folder:
+                raise HTTPException(422, "Aucun dossier choisi pour cette pièce.")
+            version = it.get("version")
+            if not isinstance(version, int) or isinstance(version, bool):
+                raise HTTPException(422, "Version attendue manquante : rechargez la liste.")
+            d = get_owned(db, Document, doc_id, user)
+            res["name"] = d.name
+            data = DocumentPatch.model_validate({"folder": folder, **({"name": it["name"].strip()} if (it.get("name") or "").strip() else {})}
+                                                ).model_dump(exclude_unset=True)
+            update_obj(db, d, data, user, version, request)
+            db.commit()
+            res.update(statut="classe", folder=d.folder, nom=d.name, version=d.version)
+        except HTTPException as exc:
+            db.rollback()
+            detail = exc.detail.get("message") if isinstance(exc.detail, dict) else str(exc.detail)
+            res.update(statut=_LOT_STATUTS.get(exc.status_code, "erreur"), message=detail)
+        except ValueError as exc:  # validation du nom (longueur…)
+            db.rollback()
+            res.update(statut="invalide", message=str(exc).splitlines()[-1] if str(exc) else "Valeur refusée.")
+        results.append(res)
+    ok = sum(1 for r in results if r["statut"] == "classe")
+    return {"classes": ok, "echecs": len(results) - ok, "resultats": results}
 
 
 @router.put("/annotations/{aid}")
@@ -362,9 +611,14 @@ def _annotation_out(db: Session, a: DocumentAnnotation) -> dict:
 def get_document(doc_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
     out = doc_out(db, d)
-    out["versions"] = [to_dict(v) | {"text": None, "has_file": storage.exists(v.storage_key)} for v in
+    names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
+    out["versions"] = [to_dict(v) | {"text": None, "has_file": storage.exists(v.storage_key),
+                                     "validated_by_name": names.get(v.validated_by) if v.validated_by else None} for v in
                        db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.deleted.is_(False))
                        .order_by(DocumentVersion.number.desc())]
+    last = next((v for v in out["versions"] if v.get("validated_at")), None)
+    out["last_validated"] = ({"number": last["number"], "revision": last.get("revision"), "at": last["validated_at"],
+                              "by": last["validated_by_name"], "is_current": last["number"] == d.current_version} if last else None)
     return out
 
 
@@ -382,6 +636,9 @@ def patch_document(doc_id: str, payload: dict, request: Request, user: User = De
                                      "et administrateurs.")
         if data["status"] == "refuse" and not (payload.get("reason") or "").strip():
             raise HTTPException(422, "Indiquez le motif du refus.")
+        if data["status"] == "valide":  # la version EN VIGUEUR est celle qui est validée (trace conservée après une nouvelle version)
+            cur = docsvc.current_version(db, d)
+            cur.validated_at, cur.validated_by = utcnow(), user.id
         audit(db, user, "document_status", "documents", d.id, f"{d.name} : {DOC_STATUSES.get(d.status, d.status)} → "
               f"{DOC_STATUSES.get(data['status'])}" + (f" – {payload['reason']}" if payload.get("reason") else ""), request,
               project_id=d.project_id, module="documents")

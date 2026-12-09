@@ -1,7 +1,7 @@
 {
   "name": "archipel41",
   "productName": "Archipel41",
-  "version": "1.7.0",
+  "version": "1.11.0",
   "description": "Archipel41 – assistant numérique intelligent pour agences d'architecture",
   "author": "Archipel41",
   "license": "UNLICENSED",
@@ -13,7 +13,7 @@
     "dist:linux-dir": "electron-builder --linux dir --publish never"
   },
   "devDependencies": {
-    "electron": "33.2.1",
+    "electron": "45.6.2",
     "electron-builder": "25.1.8",
     "resedit": "2.0.3"
   },
@@ -28,6 +28,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "links.js",
+      "policy.js",
       "splash.html",
       "package.json"
     ],

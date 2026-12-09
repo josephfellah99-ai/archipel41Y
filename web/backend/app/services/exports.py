@@ -234,6 +234,19 @@ def to_docx(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
 
 
 # --------------------------------------------------------------------------- XLSX / CSV
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+_NUMBER = re.compile(r"^[+-]?\d[\d\s.,]*(%|€| €)?$")
+
+
+def safe_cell(v):
+    """Audit 1.9 — injection de formules : un texte saisi par un utilisateur (« =HYPERLINK(…) », « +cmd… ») ne doit pas devenir
+    une formule à l'ouverture dans Excel. Il est précédé d'une apostrophe, comme le recommande l'OWASP ; les nombres
+    (« -12,5 », « +3 % ») restent intacts. Les valeurs numériques Python ne sont pas concernées."""
+    if isinstance(v, str) and v.startswith(_FORMULA_START) and not _NUMBER.match(v):
+        return "'" + v
+    return v
+
+
 def to_xlsx(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -286,6 +299,11 @@ def to_xlsx(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
                         ws.cell(r, i + 1).number_format = fmt
             ws.freeze_panes = ws.cell(hr + 1, 1) if sheet_index else None
     for sheet in wb.worksheets:
+        # audit 1.9 : aucun export ne produit de formule ; un texte commençant par « = » (saisi par un utilisateur) reste du texte
+        for row in sheet.iter_rows():
+            for c in row:
+                if c.data_type == "f":
+                    c.data_type = "s"
         for col in range(1, sheet.max_column + 1):
             width = max((len(str(c.value)) for c in sheet[get_column_letter(col)] if c.value is not None), default=8)
             sheet.column_dimensions[get_column_letter(col)].width = min(60, max(10, width * 0.9))
@@ -299,14 +317,14 @@ def to_csv(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
     w = csv.writer(buf, delimiter=";")
     tables = [b for b in expand(blocks) if b["type"] == "table"]
     if not tables:
-        w.writerow([title])
+        w.writerow([safe_cell(title)])
         for b in expand(blocks):
             if b["type"] in ("p", "h2", "h3"):
-                w.writerow([b["text"]])
+                w.writerow([safe_cell(b["text"])])
     for b in tables:
-        w.writerow(b["columns"])
+        w.writerow([safe_cell(c) for c in b["columns"]])
         for row in b.get("raw_rows") or b["rows"]:
-            w.writerow([("" if v is None else (f"{v}".replace(".", ",") if isinstance(v, float) else re.sub(r"\*\*", "", str(v)))) for v in row])
+            w.writerow([("" if v is None else (f"{v}".replace(".", ",") if isinstance(v, float) else safe_cell(re.sub(r"\*\*", "", str(v))))) for v in row])
         w.writerow([])
     return ("﻿" + buf.getvalue()).encode("utf-8")  # BOM : ouverture correcte dans Excel
 

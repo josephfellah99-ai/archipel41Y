@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-09T08:27:09+00:00",
+  "executions": [
+    {
+      "id": 48260860946,
+      "url": "https://github.com/josephfellah99-ai/archipel41Y/actions/runs/48260860946",
+      "commit": "a58b713bda332e9e38b0e446d802fa7e3dbbc2bc",
+      "titre": "1.11 lot application de bureau : Electron 45, durcissement, version 1…",
+      "statut": "in_progress",
+      "conclusion": null,
+      "debut": "2026-12-09T08:26:32Z",
+      "fin": "2026-12-09T08:26:36Z",
+      "taches": [
+        {
+          "nom": "build",
+          "conclusion": null,
+          "duree_s": null,
+          "machine": "ubuntu-24.04",
+          "etapes": [
+            {
+              "nom": "Set up job",
+              "conclusion": "success",
+              "duree_s": 1
+            },
+            {
+              "nom": "Run actions/checkout@v4",
+              "conclusion": "success",
+              "duree_s": 3
+            },
+            {
+              "nom": "Run actions/setup-node@v4",
+              "conclusion": "success",
+              "duree_s": 4
+            },
+            {
+              "nom": "Run actions/setup-python@v5",
+              "conclusion": "success",
+              "duree_s": 0
+            },
+            {
+              "nom": "Run sudo apt-get update && sudo apt-get install -y p7zip-full binutils tesseract-ocr-fra",
+              "conclusion": "success",
+              "duree_s": 9
+            },
+            {
+              "nom": "Run python -m venv .venv && .venv/bin/pip install -r web/backend/requirements-dev.txt",
+              "conclusion": "success",
+              "duree_s": 15
+            },
+            {
+              "nom": "Run cd tests && ../.venv/bin/python -m pytest backend",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Application de bureau — durcissement et liens (audit 1.9 / 1.11)",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Run ./scripts/build/build_desktop.sh",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Contenu de l'installateur — niveau d'exécution demandé (aucun droit administrateur)",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Run actions/upload-artifact@v4",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Run actions/upload-artifact@v4",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Post Run actions/setup-python@v5",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Post Run actions/setup-node@v4",
+              "conclusion": null,
+              "duree_s": null
+            },
+            {
+              "nom": "Post Run actions/checkout@v4",
+              "conclusion": null,
+              "duree_s": null
+            }
+          ]
+        }
+      ],
+      "artefacts": []
+    }
+  ]
+}

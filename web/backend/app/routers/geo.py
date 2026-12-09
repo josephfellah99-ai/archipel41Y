@@ -180,6 +180,9 @@ def add_service(pid: str, payload: dict, request: Request, user: User = Depends(
     if kind == "wfs":
         if not layers:
             raise HTTPException(422, "Nom de la couche WFS (typeName) requis.")
+        from ..services.net import check_outbound_url
+
+        check_outbound_url(url, allow_private=user.role == "admin")  # audit 1.9 : pas de requête vers une machine interne
         params = {"SERVICE": "WFS", "VERSION": "2.0.0", "REQUEST": "GetFeature", "TYPENAMES": layers, "OUTPUTFORMAT": "application/json",
                   "SRSNAME": "EPSG:4326", "COUNT": "5000"}
         try:

@@ -412,8 +412,10 @@ Image.new("RGB", (320, 200), (90, 150, 100)).save(d / "Enduit-repris.png")
   check("Pilotage : vue par opération et par collaborateur", (await page.locator("text=Par collaborateur").count()) > 0 && (await page.locator("td:has-text('26-090')").count()) > 0);
   await shot(page, "115_pilotage_agence");
   await page.goto(BASE + "#/"); await page.reload();
+  // 1.10 (accueil synthétique) : la coordination est une vue détaillée, ouverte en un clic depuis l'accueil
+  await page.locator("[data-bloc=coordination]").click();
   await page.waitForSelector("text=Coordination : à faire, à valider, en attente");
-  check("Tableau de bord : bloc coordination présent", true);
+  check("Tableau de bord : bloc coordination accessible (vue détaillée, un clic)", true);
   await M.page.goto(BASE + "#/"); await M.page.reload();
   await M.page.locator("button[aria-label^='Notifications']").click();
   await M.page.locator("button[role=tab]:has-text('Action requise')").click();

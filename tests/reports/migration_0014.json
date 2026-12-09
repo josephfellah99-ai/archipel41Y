@@ -1,0 +1,148 @@
+{
+ "sqlite": {
+  "etapes": [
+   {
+    "etape": "0010",
+    "version": "0010",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0011",
+    "version": "0011",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0012",
+    "version": "0012",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0013",
+    "version": "0013",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0014",
+    "version": "0014",
+    "projet_conserve": true,
+    "table_anti_doublon": true
+   },
+   {
+    "etape": "0013",
+    "version": "0013",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0012",
+    "version": "0012",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0011",
+    "version": "0011",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0010",
+    "version": "0010",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0014 (nouvelle montée)",
+    "version": "0014",
+    "projet_conserve": true,
+    "table_anti_doublon": true
+   }
+  ],
+  "controles": {
+   "montée étape par étape jusqu'à 0014": true,
+   "montée : données existantes intactes": true,
+   "0014 : table anti-doublon créée et utilisable": true,
+   "retour arrière étape par étape jusqu'à 0010": true,
+   "retour : table supprimée, données intactes": true,
+   "nouvelle montée : table recréée, données intactes": true
+  },
+  "_ok": true
+ },
+ "postgresql": {
+  "etapes": [
+   {
+    "etape": "0010",
+    "version": "0010",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0011",
+    "version": "0011",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0012",
+    "version": "0012",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0013",
+    "version": "0013",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0014",
+    "version": "0014",
+    "projet_conserve": true,
+    "table_anti_doublon": true
+   },
+   {
+    "etape": "0013",
+    "version": "0013",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0012",
+    "version": "0012",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0011",
+    "version": "0011",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0010",
+    "version": "0010",
+    "projet_conserve": true,
+    "table_anti_doublon": false
+   },
+   {
+    "etape": "0014 (nouvelle montée)",
+    "version": "0014",
+    "projet_conserve": true,
+    "table_anti_doublon": true
+   }
+  ],
+  "controles": {
+   "montée étape par étape jusqu'à 0014": true,
+   "montée : données existantes intactes": true,
+   "0014 : table anti-doublon créée et utilisable": true,
+   "retour arrière étape par étape jusqu'à 0010": true,
+   "retour : table supprimée, données intactes": true,
+   "nouvelle montée : table recréée, données intactes": true
+  },
+  "_ok": true
+ }
+}

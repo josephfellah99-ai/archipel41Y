@@ -20,7 +20,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   }
   if (detail || !section) crumbs.push({ label: title });
   return (
-    <div className="mb-6">
+    <div className="mb-6" data-zone="en-tete">
       {crumbs.length > 1 && (
         <nav aria-label="Fil d'Ariane" className="text-[13px] text-muted mb-2 flex items-center gap-1 flex-wrap">
           {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight size={13} aria-hidden="true" />}
@@ -88,7 +88,7 @@ export function Stat({ label, value, hint, icon, tone = "forest" }: { label: str
       {icon && <div className={`rounded-lg p-2 bg-${tone}/10 text-${tone}`}>{icon}</div>}
       <div className="min-w-0">
         <div className="text-xs text-muted">{label}</div>
-        <div className="text-2xl font-semibold tracking-tight mt-0.5">{value}</div>
+        <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-0.5">{value}</div>
         {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
       </div>
     </div>
@@ -136,7 +136,7 @@ export function NumberInput({ value, onChange, className = "", min, max, integer
         aria-invalid={!!err} className={`input ${suffix ? "pr-8" : ""} ${err ? "border-danger focus:ring-danger/30" : ""} ${className}`}
         onChange={(e) => onChange(e.target.value)} />
       {suffix && <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted pointer-events-none">{suffix}</span>}
-      {err && <span className="block text-[11px] text-danger mt-0.5" role="alert">{err}</span>}
+      {err && <span className="block text-mini text-danger mt-0.5" role="alert">{err}</span>}
     </span>
   );
 }
@@ -244,7 +244,7 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
 
 export function Progress({ value, tone = "forest", label = "Avancement" }: { value: number; tone?: string; label?: string }) {
   return (
-    <div className="h-1.5 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-1.5 w-full min-w-[3rem] flex-1 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
       <div className={`h-full bg-${tone} rounded-full`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );
@@ -271,7 +271,7 @@ export function Markdown({ text }: { text: string }) {
     const parts = s.split(/(\*\*[^*]+\*\*|\[S\d+\]|_[^_]+_)/g);
     return parts.map((p, i) => {
       if (p.startsWith("**") && p.endsWith("**")) return <strong key={`${k}-${i}`}>{p.slice(2, -2)}</strong>;
-      if (/^\[S\d+\]$/.test(p)) return <sup key={`${k}-${i}`} className="text-[10px] font-semibold text-sage ml-0.5">{p}</sup>;
+      if (/^\[S\d+\]$/.test(p)) return <sup key={`${k}-${i}`} className="text-micro font-semibold text-sage ml-0.5">{p}</sup>;
       if (p.startsWith("_") && p.endsWith("_") && p.length > 2) return <em key={`${k}-${i}`} className="text-muted">{p.slice(1, -1)}</em>;
       return <Fragment key={`${k}-${i}`}>{p}</Fragment>;
     });

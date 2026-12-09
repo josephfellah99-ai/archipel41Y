@@ -1,0 +1,257 @@
+{
+  "date": "2026-12-09T08:19:47.340Z",
+  "electron": "33.2.1",
+  "version": "1.11.0",
+  "total": 62,
+  "reussies": 62,
+  "verifications": [
+    {
+      "verification": "refusé à l'ouverture : « outil.exe »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « OUTIL.EXE »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « outil.exe. »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « outil.exe . . »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « outil.exe  »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « macro.xll »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « disque.iso »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « disque.img »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « disque.vhdx »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « aide.chm »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « paquet.msix »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « paquet.appx »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « reglage.settingcontent-ms »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « script.ps1 »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « raccourci.lnk »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « lien.url »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « lib.dll »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « a.hta »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « complement.xlam »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « recherche.search-ms »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « diag.diagcab »",
+      "ok": true
+    },
+    {
+      "verification": "refusé à l'ouverture : « script.py »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Plan RDC.pdf »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Plan.dwg »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Plan.dxf »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Carnet.xlsx »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « CCTP.docx »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Maquette.pln »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Photo.jpg »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Note.txt »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Planning.mpp »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Courriel.eml »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Archive.zip »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Maquette.ifc »",
+      "ok": true
+    },
+    {
+      "verification": "autorisé à l'ouverture : « Rendu.skp »",
+      "ok": true
+    },
+    {
+      "verification": "appel natif de la fenêtre principale (page du moteur local) : accepté",
+      "ok": true
+    },
+    {
+      "verification": "appel natif d'un cadre intégré : refusé",
+      "ok": true
+    },
+    {
+      "verification": "appel natif d'une page externe chargée dans la fenêtre : refusé",
+      "ok": true
+    },
+    {
+      "verification": "appel natif d'une autre fenêtre : refusé",
+      "ok": true
+    },
+    {
+      "verification": "appel natif d'un autre port local : refusé",
+      "ok": true
+    },
+    {
+      "verification": "appel natif sans fenêtre principale : refusé",
+      "ok": true
+    },
+    {
+      "verification": "appel natif sans cadre : refusé",
+      "ok": true
+    },
+    {
+      "verification": "notifications pour le moteur local : accordées",
+      "ok": true
+    },
+    {
+      "verification": "permission « media » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « geolocation » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « midi » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « hid » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « serial » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « usb » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « openExternal » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « clipboard-read » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « display-capture » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "permission « pointerLock » : refusée",
+      "ok": true
+    },
+    {
+      "verification": "notifications pour une autre origine : refusées",
+      "ok": true
+    },
+    {
+      "verification": "un seul enregistrement direct ipcMain.handle (celui du contrôle d'origine)",
+      "ok": true
+    },
+    {
+      "verification": "aucun ipcMain.on (canal sans contrôle)",
+      "ok": true
+    },
+    {
+      "verification": "fenêtre principale : isolation du contexte, sans Node, bac à sable",
+      "ok": true
+    },
+    {
+      "verification": "aucune désactivation de webSecurity",
+      "ok": true
+    },
+    {
+      "verification": "gestionnaires de permissions installés",
+      "ok": true
+    },
+    {
+      "verification": "moteur local lié à 127.0.0.1",
+      "ok": true
+    },
+    {
+      "verification": "policy.js dans les fichiers de l'installateur",
+      "ok": true
+    },
+    {
+      "verification": "aucune mise à jour automatique (pas d'electron-updater)",
+      "ok": true
+    }
+  ]
+}

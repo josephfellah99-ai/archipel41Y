@@ -11,7 +11,7 @@
   "erreurs_serveur": 0,
   "ecritures_perdues": 0,
   "doublons": 0,
-  "duree_s": 6.2,
+  "duree_s": 7.5,
   "statut": "réussi"
  },
  "REL-03": {
@@ -22,7 +22,7 @@
   "statut": "réussi"
  },
  "REL-04": {
-  "ecritures_confirmees_avant_arret": 552,
+  "ecritures_confirmees_avant_arret": 317,
   "perdues": 0,
   "integrity_check": "ok",
   "journal_intact": true,

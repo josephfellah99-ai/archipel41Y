@@ -20,6 +20,9 @@ export default {
         ok: "rgb(var(--ok) / <alpha-value>)",
       },
       fontFamily: { sans: ["Inter", "Segoe UI", "system-ui", "sans-serif"] },
+      // 1.10 étape 4 : échelle typographique nommée sous text-xs (12 px) — mêmes tailles qu'avant (valeurs « text-[10px] »,
+      // « text-[11px] » remplacées), aucune hauteur de ligne imposée. Plus petite taille de texte courant : 10 px.
+      fontSize: { micro: "10px", mini: "11px" },
       borderRadius: { xl: "0.9rem" },
       boxShadow: { soft: "0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -8px rgb(0 0 0 / 0.10)" },
     },

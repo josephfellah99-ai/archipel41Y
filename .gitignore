@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 # Données locales et secrets
 var/
+var-demo/
 .env
 *.db
 *.db-wal

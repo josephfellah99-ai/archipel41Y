@@ -1,0 +1,126 @@
+{
+ "total": 21,
+ "ok": 21,
+ "results": [
+  {
+   "url": "http://127.0.0.1:8041/#/projets",
+   "attendu": "app",
+   "obtenu": "app",
+   "ok": true
+  },
+  {
+   "url": "about:blank",
+   "attendu": "app",
+   "obtenu": "app",
+   "ok": true
+  },
+  {
+   "url": "blob:http://127.0.0.1:8041/6f1c2c1e-1b2a-4c55-9d1e-000000000000",
+   "attendu": "app",
+   "obtenu": "app",
+   "ok": true
+  },
+  {
+   "url": "https://www.legifrance.gouv.fr/",
+   "attendu": "external",
+   "obtenu": "external",
+   "ok": true
+  },
+  {
+   "url": "http://exemple.fr/plan.pdf",
+   "attendu": "external",
+   "obtenu": "external",
+   "ok": true
+  },
+  {
+   "url": "mailto:moa@exemple.fr",
+   "attendu": "external",
+   "obtenu": "external",
+   "ok": true
+  },
+  {
+   "url": "tel:+33100000000",
+   "attendu": "external",
+   "obtenu": "external",
+   "ok": true
+  },
+  {
+   "url": "file:///C:/Windows/System32/calc.exe",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "file://\\\\serveur\\partage\\outil.exe",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "ms-msdt:/id PCWDiagnostic",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "search-ms:query=x&crumb=location:\\\\pirate\\share",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "smb://pirate/share",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "javascript:alert(1)",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "blob:http://127.0.0.1:9999/autre-port",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "http://127.0.0.1:8041.pirate.fr/",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "http://127.0.0.1.pirate.fr:8041/",
+   "attendu": "external",
+   "obtenu": "external",
+   "ok": true
+  },
+  {
+   "url": "pas une adresse",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "null",
+   "attendu": "deny",
+   "obtenu": "deny",
+   "ok": true
+  },
+  {
+   "url": "links.js dans les fichiers de l'installateur",
+   "ok": true
+  },
+  {
+   "url": "fenêtre principale : nouvelles fenêtres filtrées",
+   "ok": true
+  },
+  {
+   "url": "fenêtre principale : navigation filtrée",
+   "ok": true
+  }
+ ]
+}

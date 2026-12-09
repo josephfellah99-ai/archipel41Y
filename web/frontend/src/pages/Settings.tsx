@@ -4,7 +4,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { MissionCatalogTab } from "./Mission";
 import { BillingSettingsTab, CostRatesTab } from "./Erp";
 import { canModule } from "../lib/app";
-import { api, conflictItems, download, dropConflict, flushOutbox, outboxItems } from "../lib/api";
+import { adoptOutboxItem, api, conflictItems, download, flushOutbox, onSyncChange, outboxSummary, syncMessage } from "../lib/api";
+import { ConflictResolver } from "../components/ConflictResolver";
 import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
@@ -29,14 +30,18 @@ function AgencyTab() {
   const { agency, refreshMe, perms, toast, toastError } = useApp();
   const [a, setA] = useState<any>(agency);
   const s = useSetting("agency");
+  // n° de TVA intracommunautaire : enregistré avec les réglages de facturation (repris sur les factures d'honoraires)
+  const [vat, setVat] = useState<string | null>(null);
+  useEffect(() => { if (perms.admin) api.get("/api/fees/settings").then((b: any) => setVat(b.vat_number || "")).catch(() => setVat(null)); }, [perms.admin]);
   return (
     <Card title="Agence">
       <div className="grid sm:grid-cols-2 gap-3">
         {[["name", "Nom"], ["siret", "SIRET"], ["address", "Adresse"], ["email", "E-mail"], ["phone", "Téléphone"]].map(([k, l]) => (
           <Field key={k} label={l}><input className="input" disabled={!perms.admin} value={a?.[k] || ""} onChange={(e) => setA({ ...a, [k]: e.target.value })} /></Field>))}
+        {vat !== null && <Field label="N° de TVA intracommunautaire" hint="Repris sur les factures d'honoraires."><input className="input" value={vat} onChange={(e) => setVat(e.target.value)} /></Field>}
         {s.v && <Field label="Taux de TVA par défaut (devis sans taux)"><Select disabled={!perms.admin} value={String(s.v.default_vat)} onChange={(x) => s.setV({ ...s.v, default_vat: Number(x) })} options={["20", "10", "5.5"].map((x) => ({ value: x, label: `${x.replace(".", ",")} %` }))} /></Field>}
       </div>
-      {perms.admin && <SaveBar onSave={async () => { try { await api.call("PUT", "/api/agency", a); if (s.v) await api.call("PUT", "/api/settings/agency", s.v); toast("Agence enregistrée."); refreshMe(); } catch (e) { toastError(e); } }} />}
+      {perms.admin && <SaveBar onSave={async () => { try { await api.call("PUT", "/api/agency", a); if (vat !== null) await api.call("PUT", "/api/fees/settings", { vat_number: vat.trim() }); if (s.v) await api.call("PUT", "/api/settings/agency", s.v); toast("Agence enregistrée."); refreshMe(); } catch (e) { toastError(e); } }} />}
     </Card>
   );
 }
@@ -111,9 +116,9 @@ function SyncTab() {
   const st = useApi<any>("/api/sync/status");
   const conflicts = useApi<any[]>("/api/sync/conflicts");
   const [f, setF] = useState<any>({ server_url: "", email: "", password: "", interval_minutes: "5" });
-  const [local, setLocal] = useState<{ out: any[]; conf: any[] }>({ out: [], conf: [] });
-  const loadLocal = async () => setLocal({ out: await outboxItems(), conf: await conflictItems() });
-  useEffect(() => { loadLocal(); }, []);
+  const [local, setLocal] = useState<{ out: any[]; others: number; unknown: any[]; conf: any[] }>({ out: [], others: 0, unknown: [], conf: [] });
+  const loadLocal = async () => { const o = await outboxSummary(); setLocal({ out: o.mine, others: o.others, unknown: o.unknown, conf: await conflictItems() }); };
+  useEffect(() => { loadLocal(); const un = onSyncChange(() => { loadLocal(); }); return () => { un(); }; }, []);
   const resolve = async (id: string, keep: string) => { try { await api.call("POST", `/api/sync/conflicts/${id}/resolve`, { keep }); toast("Conflit résolu."); conflicts.reload(); st.reload(); } catch (e) { toastError(e); } };
   const s = st.data;
   return (
@@ -155,12 +160,17 @@ function SyncTab() {
               </li>);
           })}</ul>)}
       </Card>
-      <Card title="File d'attente hors connexion de ce navigateur" actions={<button className="btn-secondary" onClick={async () => { const r = await flushOutbox(); toast(`${r.sent} envoyée(s), ${r.conflicts} refusée(s).`); loadLocal(); }}><RefreshCw size={15} /> Envoyer</button>}>
-        {!local.out.length && !local.conf.length ? <div className="text-sm text-muted">Aucune modification en attente.</div> : <>
-          <ul className="text-sm space-y-1">{local.out.map((o) => <li key={o.id}>⏳ {o.label} – {o.method} {o.url} ({dateTimeFr(o.createdAt)})</li>)}</ul>
-          {local.conf.length > 0 && <div className="mt-3"><div className="label">Refusées par le serveur (conflit ou validation)</div>
-            <ul className="text-sm space-y-2">{local.conf.map((c) => <li key={c.id} className="rounded-md bg-danger/10 p-2">{c.label} : {c.error}
-              <button className="btn-ghost text-xs ml-2" onClick={async () => { await dropConflict(c.id); loadLocal(); }}>Ignorer ma modification</button></li>)}</ul></div>}
+      <Card title="File d'attente hors connexion de ce navigateur" actions={<button className="btn-secondary" onClick={async () => { const r = await flushOutbox(); toast(syncMessage(r), r.conflicts || r.stopped === "session" || r.stopped === "serveur" ? "error" : "info"); loadLocal(); }}><RefreshCw size={15} /> Envoyer</button>}>
+        {!local.out.length && !local.conf.length && !local.others && !local.unknown.length ? <div className="text-sm text-muted">Aucune modification en attente.</div> : <>
+          <ul className="text-sm space-y-1" data-testid="outbox-mine">{local.out.map((o) => <li key={o.id}>⏳ {o.label} – {o.method} {o.url} ({dateTimeFr(o.createdAt)})
+            {o.lastError && <span className="block text-xs text-muted">Dernier essai : {o.lastError}</span>}</li>)}</ul>
+          {local.others > 0 && <p className="text-sm text-muted mt-2" data-testid="outbox-others">{local.others} modification(s) saisie(s) sur cet appareil par un autre compte : elles partiront à la reconnexion de leur auteur, sous son nom.</p>}
+          {local.unknown.length > 0 && <div className="mt-3" data-testid="outbox-unknown"><div className="label">Saisies avant la mise à jour, auteur inconnu</div>
+            <p className="text-xs text-muted mb-1">Elles ne partent jamais automatiquement. Envoyez-les à votre nom seulement si c'est vous qui les avez saisies.</p>
+            <ul className="text-sm space-y-1">{local.unknown.map((o) => <li key={o.id}>⏳ {o.label} ({dateTimeFr(o.createdAt)})
+              <button className="btn-ghost text-xs ml-2" onClick={async () => { await adoptOutboxItem(o.id); loadLocal(); }}>C'est moi : envoyer à mon nom</button></li>)}</ul></div>}
+          {local.conf.length > 0 && <div className="mt-3"><div className="label">Refusées par le serveur : à décider</div>
+            <div className="space-y-3" data-testid="conflicts">{local.conf.map((c) => <ConflictResolver key={c.id} c={c} onDone={loadLocal} />)}</div></div>}
         </>}
       </Card>
     </div>
@@ -216,7 +226,7 @@ function NotificationPrefsCard() {
           Ne recevoir que les notifications qui demandent une action (et les urgences)</label>
         <div className="border-t border-line pt-2 space-y-1">{data.groups.map((g: any) => <label key={g.id} className="flex items-center gap-2">
           <input type="checkbox" checked={g.enabled} onChange={(e) => put({ groups: { [g.id]: e.target.checked } })} />{g.label}</label>)}</div>
-        <p className="text-[11px] text-muted">{data.note}</p>
+        <p className="text-mini text-muted">{data.note}</p>
       </div>}
     </Card>
   );
@@ -234,7 +244,7 @@ function CoordinationTab() {
     <span className="text-muted font-mono">{k}</span><input className="input mt-0.5" value={l} onChange={(e) => setV({ ...v, [group]: { ...v[group], [k]: e.target.value } })} /></label>)}</div>;
   return (
     <div className="grid lg:grid-cols-2 gap-6 mt-4">
-      <Card title="Statuts des tâches">{edit("task_statuses")}<p className="text-[11px] text-muted mt-2">Seul le libellé change : le fonctionnement (validation, blocage motivé…) reste identique.</p></Card>
+      <Card title="Statuts des tâches">{edit("task_statuses")}<p className="text-mini text-muted mt-2">Seul le libellé change : le fonctionnement (validation, blocage motivé…) reste identique.</p></Card>
       <Card title="Statuts des documents">{edit("doc_statuses")}</Card>
       <Card title="Catégories d'observation">
         <div className="space-y-2">{Object.entries(v.obs_kinds).map(([k, l]: any) => <div key={k} className="flex items-center gap-2 text-xs">
@@ -243,7 +253,7 @@ function CoordinationTab() {
       </Card>
       <Card title="Rappels">
         <Field label="Prévenir des échéances (jours avant)"><input className="input w-24" type="number" min={0} max={30} value={v.reminder_days} onChange={(e) => setV({ ...v, reminder_days: e.target.value })} /></Field>
-        <p className="text-[11px] text-muted mt-2">Une notification regroupée par jour et par personne : retards, échéances proches, validations et réponses attendues.</p>
+        <p className="text-mini text-muted mt-2">Une notification regroupée par jour et par personne : retards, échéances proches, validations et réponses attendues.</p>
       </Card>
       <div className="lg:col-span-2"><AsyncButton onClick={async () => { try { await api.call("PUT", "/api/coordination/settings", { task_statuses: v.task_statuses, doc_statuses: v.doc_statuses,
         obs_kinds: v.obs_kinds, obs_kinds_disabled: v.disabled, reminder_days: Number(v.reminder_days) }); toast("Réglages de coordination enregistrés."); reload(); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton></div>
@@ -279,7 +289,7 @@ function AccountTab() {
               <td>{dateTimeFr(x.created_at)}</td><td>{dateTimeFr(x.last_seen_at)}</td><td className="max-w-[320px] truncate" title={x.user_agent || ""}>{x.user_agent || "—"}</td><td>{x.ip || "—"}</td>
               <td>{x.current ? <span className="chip bg-ok/15 text-ok">Session en cours</span> : x.revoked_at ? <span className="chip bg-sunken text-muted">Fermée ({SESSION_REASON[x.revoked_reason] || x.revoked_reason})</span> : <span className="chip bg-info/15 text-info">Ouverte</span>}</td>
             </tr>)}</tbody></table></div>)}
-        <div className="p-3 text-[11px] text-muted">Une session se ferme à la déconnexion, après {sessionIdle} minutes sans activité, au changement de mot de passe, ou sur décision d'un administrateur. Une session inconnue ? Changez votre mot de passe.</div>
+        <div className="p-3 text-mini text-muted">Une session se ferme à la déconnexion, après {sessionIdle} minutes sans activité, au changement de mot de passe, ou sur décision d'un administrateur. Une session inconnue ? Changez votre mot de passe.</div>
       </Card>
     </div>
   );

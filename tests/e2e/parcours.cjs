@@ -1,6 +1,6 @@
 /**
  * Mesure ergonomique des parcours d'un collaborateur (avant / après refonte de l'interface).
- *   node tests/e2e/parcours.cjs --version avant|apres
+ *   node tests/e2e/parcours.cjs --version avant|apres|1.10
  * Pour chaque parcours : clics réels depuis l'accueil jusqu'à l'écran où l'action se fait (arrivée VÉRIFIÉE par un repère
  * visible), puis, sur chaque écran visité, nombre d'entrées de navigation visibles, d'onglets et de boutons, présence d'un fil
  * d'Ariane. Données : espace de démonstration (fictif) + quelques éléments créés par l'API.
@@ -86,7 +86,8 @@ async function main() {
   const out = { version: VERSION, parcours: [], accueil: null };
   await page.reload(); await page.waitForLoadState("networkidle").catch(() => {}); await sleep(1200);
   out.accueil = await screenStats(page);
-  for (const j of JOURNEYS[VERSION]) {
+  // 1.10 : navigation 1.7 conservée, mêmes chemins de clics que « apres » (seul le contenu des écrans change)
+  for (const j of JOURNEYS[VERSION] || JOURNEYS.apres) {
     await page.goto("about:blank"); await page.goto(BASE + "#/"); await page.waitForLoadState("networkidle").catch(() => {}); await sleep(600);
     let clicks = 0, failed = null;
     const screens = [];

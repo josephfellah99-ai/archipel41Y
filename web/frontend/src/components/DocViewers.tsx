@@ -23,7 +23,7 @@ function SheetView({ v }: { v: any }) {
             </tr>))}</tbody>
         </table>
       </div>
-      <div className="text-[11px] text-muted mt-1">{num(s.n_rows, 0)} ligne(s){s.truncated ? " — aperçu limité aux 300 premières lignes et 40 colonnes : téléchargez le fichier pour le voir en entier" : ""}
+      <div className="text-mini text-muted mt-1">{num(s.n_rows, 0)} ligne(s){s.truncated ? " — aperçu limité aux 300 premières lignes et 40 colonnes : téléchargez le fichier pour le voir en entier" : ""}
         {v.more_sheets > 0 && ` · ${v.more_sheets} autre(s) feuille(s) non affichée(s)`}</div>
     </div>
   );
@@ -52,7 +52,7 @@ function SvgView({ v }: { v: any }) {
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${z})`, transformOrigin: "center" }} />
       </div>
       <div className="flex flex-wrap gap-1.5 mt-2 text-xs"><Layers size={13} className="text-muted" />{v.layers.map((l: any) => <span key={l.name} className="chip bg-sunken">{l.name} · {l.count}</span>)}</div>
-      {Object.keys(v.unsupported || {}).length > 0 && <div className="text-[11px] text-muted mt-1">Non dessinés : {Object.entries(v.unsupported).map(([k, n]) => `${k} (${n})`).join(", ")}</div>}
+      {Object.keys(v.unsupported || {}).length > 0 && <div className="text-mini text-muted mt-1">Non dessinés : {Object.entries(v.unsupported).map(([k, n]) => `${k} (${n})`).join(", ")}</div>}
       <Notice>{v.notice}</Notice>
     </div>
   );
@@ -63,9 +63,9 @@ function IfcView({ v }: { v: any }) {
   return (
     <div className="space-y-4">
       <div className="grid sm:grid-cols-3 gap-3 text-sm">
-        <div className="rounded-lg border border-line p-3"><div className="text-[11px] uppercase tracking-wider text-muted">Projet</div><div className="font-medium">{s.project || "—"}</div></div>
-        <div className="rounded-lg border border-line p-3"><div className="text-[11px] uppercase tracking-wider text-muted">Schéma</div><div className="font-medium">{s.schema}</div></div>
-        <div className="rounded-lg border border-line p-3"><div className="text-[11px] uppercase tracking-wider text-muted">Logiciel d'origine</div><div className="font-medium">{s.authoring || "—"}</div></div>
+        <div className="rounded-lg border border-line p-3"><div className="text-mini uppercase tracking-wider text-muted">Projet</div><div className="font-medium">{s.project || "—"}</div></div>
+        <div className="rounded-lg border border-line p-3"><div className="text-mini uppercase tracking-wider text-muted">Schéma</div><div className="font-medium">{s.schema}</div></div>
+        <div className="rounded-lg border border-line p-3"><div className="text-mini uppercase tracking-wider text-muted">Logiciel d'origine</div><div className="font-medium">{s.authoring || "—"}</div></div>
       </div>
       <div className="grid md:grid-cols-2 gap-4">
         <div><h4 className="text-sm font-semibold mb-1">Structure spatiale</h4>
@@ -80,7 +80,7 @@ function IfcView({ v }: { v: any }) {
         </div>
       </div>
       {s.spaces.length > 0 && <div><h4 className="text-sm font-semibold mb-1">Locaux ({s.spaces.length})</h4><div className="flex flex-wrap gap-1">{s.spaces.map((x: string, i: number) => <span key={i} className="chip bg-sunken">{x || "—"}</span>)}</div></div>}
-      <div className="text-[11px] text-muted">{num(s.entities, 0)} entités STEP · {num(s.property_sets, 0)} jeu(x) de propriétés</div>
+      <div className="text-mini text-muted">{num(s.entities, 0)} entités STEP · {num(s.property_sets, 0)} jeu(x) de propriétés</div>
       <Notice>{v.notice}</Notice>
     </div>
   );
@@ -146,10 +146,10 @@ export function AnnotLayer({ page, items, drawing, onCreate, highlight }: {
         return a.geometry.w > 0 || a.geometry.h > 0 ? (
           <div key={a.id} title={a.text} className={`absolute border-2 rounded-sm ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4 ring-offset-1" : ""}`}
             style={{ left: `${a.geometry.x * 100}%`, top: `${a.geometry.y * 100}%`, width: `${a.geometry.w * 100}%`, height: `${a.geometry.h * 100}%`, borderColor: a.color, background: a.color + "1f" }}>
-            <span className="absolute -top-2.5 -left-2.5 h-5 min-w-5 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center" style={{ background: a.color }}>{n}</span>
+            <span className="absolute -top-2.5 -left-2.5 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center" style={{ background: a.color }}>{n}</span>
           </div>
         ) : (
-          <span key={a.id} title={a.text} className={`absolute -translate-x-1/2 -translate-y-1/2 h-5 min-w-5 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center shadow ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4" : ""}`}
+          <span key={a.id} title={a.text} className={`absolute -translate-x-1/2 -translate-y-1/2 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center shadow ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4" : ""}`}
             style={{ left: `${a.geometry.x * 100}%`, top: `${a.geometry.y * 100}%`, background: a.color }}>{n}</span>
         );
       })}
@@ -167,9 +167,9 @@ export function AnnotList({ items, onChanged, onFocus }: { items: Annotation[]; 
       {items.map((a, i) => (
         <li key={a.id} className={`rounded-lg border border-line p-2.5 text-sm ${a.resolved ? "opacity-60" : ""}`} onMouseEnter={() => onFocus(a.id)}>
           <div className="flex items-start gap-2">
-            <span className="h-5 min-w-5 px-1 rounded-full text-[10px] font-bold text-white flex items-center justify-center mt-0.5" style={{ background: a.color }}>{i + 1}</span>
+            <span className="h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center mt-0.5" style={{ background: a.color }}>{i + 1}</span>
             <div className="flex-1 min-w-0"><div className={a.resolved ? "line-through" : ""}>{a.text}</div>
-              <div className="text-[11px] text-muted">Page {a.page} · {a.author} · {dateTimeFr(a.created_at)}{a.resolved ? " · traitée" : ""}</div></div>
+              <div className="text-mini text-muted">Page {a.page} · {a.author} · {dateTimeFr(a.created_at)}{a.resolved ? " · traitée" : ""}</div></div>
             {canEdit(a) && <>
               <button className="btn-ghost p-1" title={a.resolved ? "Rouvrir" : "Marquer comme traitée"} aria-label={a.resolved ? "Rouvrir" : "Marquer comme traitée"}
                 onClick={async () => { try { await api.call("PUT", `/api/documents/annotations/${a.id}`, { resolved: !a.resolved, version: a.version }); onChanged(); } catch (e) { toastError(e); } }}>

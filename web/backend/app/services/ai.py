@@ -91,8 +91,11 @@ def retrieve(db: Session, user: User, query: str, project_id: str | None = None,
         if emb:
             try:
                 qvecs[m] = emb.embed([query])[0]
-            except Exception:
-                pass
+            except Exception as exc:  # recherche lexicale seule : dégradation consignée, jamais silencieuse (audit 1.11)
+                import logging
+
+                logging.getLogger("archipel41").warning("Recherche sémantique indisponible (%s) : recherche par mots seule.",
+                                                        type(exc).__name__)
     cands = []
     for c in chunks:
         d = docs[c.document_id]

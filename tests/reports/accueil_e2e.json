@@ -1,0 +1,187 @@
+{
+  "date": "2026-12-09T08:42:13.430Z",
+  "total": 36,
+  "ok": 36,
+  "results": [
+    {
+      "name": "Nouvelle agence : 5 étapes, toutes décochées",
+      "ok": true,
+      "detail": "{\"identite\":false,\"collaborateur\":false,\"projet\":false,\"document\":false,\"sauvegarde\":false}"
+    },
+    {
+      "name": "Étape « identite » : ouvre son écran en un clic",
+      "ok": true,
+      "detail": "http://127.0.0.1:29861/#/parametres?onglet=agence"
+    },
+    {
+      "name": "Étape « collaborateur » : ouvre son écran en un clic",
+      "ok": true,
+      "detail": "http://127.0.0.1:29861/#/equipe"
+    },
+    {
+      "name": "Étape « projet » : ouvre son écran en un clic",
+      "ok": true,
+      "detail": "http://127.0.0.1:29861/#/projets"
+    },
+    {
+      "name": "Étape « document » : ouvre son écran en un clic",
+      "ok": true,
+      "detail": "http://127.0.0.1:29861/#/documents"
+    },
+    {
+      "name": "Étape « sauvegarde » : ouvre son écran en un clic",
+      "ok": true,
+      "detail": "http://127.0.0.1:29861/#/parametres?onglet=sauvegardes"
+    },
+    {
+      "name": "Identité complétée → étape cochée (les autres non)",
+      "ok": true,
+      "detail": "{\"identite\":true,\"collaborateur\":false,\"projet\":false,\"document\":false,\"sauvegarde\":false}"
+    },
+    {
+      "name": "Collaborateur créé → étape cochée",
+      "ok": true,
+      "detail": "{\"identite\":true,\"collaborateur\":true,\"projet\":false,\"document\":false,\"sauvegarde\":false}"
+    },
+    {
+      "name": "Premier projet → étape cochée",
+      "ok": true,
+      "detail": "{\"identite\":true,\"collaborateur\":true,\"projet\":true,\"document\":false,\"sauvegarde\":false}"
+    },
+    {
+      "name": "Premier document → étape cochée",
+      "ok": true,
+      "detail": "{\"identite\":true,\"collaborateur\":true,\"projet\":true,\"document\":true,\"sauvegarde\":false}"
+    },
+    {
+      "name": "Sauvegarde réalisée → étape cochée, 5 / 5",
+      "ok": true,
+      "detail": "{\"identite\":true,\"collaborateur\":true,\"projet\":true,\"document\":true,\"sauvegarde\":true}"
+    },
+    {
+      "name": "6 indicateurs affichés",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Indicateurs « tâches » = données du serveur",
+      "ok": true,
+      "detail": "1 / 1"
+    },
+    {
+      "name": "Tâches par urgence : la tâche en retard est listée",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Charge par collaborateur : Bruno, 2 tâches ouvertes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "4 blocs principaux par défaut",
+      "ok": true,
+      "detail": "Projets actifs · Tâches par urgence · Charge par collaborateur · Activité récente"
+    },
+    {
+      "name": "Vue détaillée « Coordination » ouverte en un clic",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Disposition enregistrée pour la personne",
+      "ok": true,
+      "detail": "projets,urgences,charge,economie"
+    },
+    {
+      "name": "Liste masquée : toujours masquée après reconnexion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Réaffichage possible depuis « Personnaliser »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Collaborateur : aucune liste « Premiers pas »",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Collaborateur : sa propre disposition (4 blocs par défaut)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Collaborateur : le serveur refuse la liste (403)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Invité : le serveur refuse la liste et l'accueil",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Invité : connecté à son portail",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Invité : aucune liste « Premiers pas » dans l'interface",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bureau 1440px : aucun débordement horizontal",
+      "ok": true,
+      "detail": "0 px"
+    },
+    {
+      "name": "bureau 1440px : aucune violation axe critique ou sérieuse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bureau 1440px : aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablette 820px : aucun débordement horizontal",
+      "ok": true,
+      "detail": "0 px"
+    },
+    {
+      "name": "tablette 820px : aucune violation axe critique ou sérieuse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablette 820px : aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "smartphone 390px : aucun débordement horizontal",
+      "ok": true,
+      "detail": "0 px"
+    },
+    {
+      "name": "smartphone 390px : aucune violation axe critique ou sérieuse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "smartphone 390px : aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Aucune erreur JavaScript (parcours)",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

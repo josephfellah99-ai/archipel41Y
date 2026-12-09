@@ -121,6 +121,11 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     zf = zipfile.ZipFile(io.BytesIO(data))
     src_agency = m["agency_id"]
     models = {**SYNC_MODELS, **EXTRA}
+    # audit 1.9 : la sauvegarde d'une AUTRE agence encore présente sur ce serveur partage ses comptes et identifiants avec
+    # elle ; la restaurer ici échouait en cours de route (erreur 500). Refus explicite AVANT toute suppression.
+    if src_agency != agency_id and db.get(Agency, src_agency) is not None:
+        raise ValueError(f"Cette sauvegarde est celle d'une autre agence présente sur ce serveur (« {m.get('agency_name')} ») : "
+                         "elle ne peut pas être restaurée dans votre agence. Aucune donnée n'a été modifiée.")
     # suppression (ordre inverse des dépendances) ; PostgreSQL : autorise la purge du journal protégé, pour cette opération seulement
     if db.bind.dialect.name == "postgresql":
         from sqlalchemy import text

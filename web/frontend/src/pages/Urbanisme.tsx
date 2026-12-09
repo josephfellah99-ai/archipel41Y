@@ -113,7 +113,7 @@ function AnalysisView({ id, onDeleted }: { id: string; onDeleted: () => void }) 
                   {t.article && <div className="text-xs text-sage mt-0.5">{t.article}</div>}
                   <p className="text-xs text-ink/80 mt-1 whitespace-pre-wrap line-clamp-6">{t.excerpt}</p>
                   {t.values?.length > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{t.values.map((v: string) => <span key={v} className="chip bg-forest/10 text-forest">{v}</span>)}</div>}
-                  {t.note && <div className="text-[11px] text-warn mt-1">{t.note}</div>}
+                  {t.note && <div className="text-mini text-warn mt-1">{t.note}</div>}
                 </> : <div className="text-xs text-warn mt-1">{t.message}</div>}
               </div>))}</div>
           </div>)}

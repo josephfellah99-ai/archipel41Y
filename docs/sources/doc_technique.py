@@ -133,6 +133,10 @@ def build() -> Doc:
         ["Isolation", "Filtrage systématique par agence ; projets confidentiels limités à l'équipe"],
         ["Documents", "Liste blanche d'extensions, contrôle de signature PDF, refus des exécutables, noms d'origine conservés (accents compris) hors caractères interdits par Windows, stockage par empreinte hors racine web, téléchargement avec CSP sandbox ; aperçus Word et DXF construits à partir de texte échappé ; annotations stockées à part (original jamais modifié) ; ouverture dans le logiciel métier : copie temporaire, formats exécutables refusés"],
         ["Communications", "HTTPS par le proxy Caddy (Let's Encrypt) ; poste : boucle locale 127.0.0.1 uniquement"],
+        ["Depuis la 1.9", "Fichiers SVG / HTML servis par l'API isolés (CSP sandbox) ; exports CSV / XLSX sans formule (cellules « = + - @ » neutralisées) ; "
+         "adresses sortantes saisies (WFS) contrôlées (boucle locale, liaison locale, réservées refusées ; réseau interne : administrateur) ; "
+         "taille d'un envoi limitée avant lecture (ARCHIPEL_MAX_REQUEST_MB, 1024 Mo ; restauration exclue) ; conflits de synchronisation filtrés "
+         "par droits et sans champ secret ; application Windows : seuls http, https, mailto et tel transmis au système"],
         ["Secrets", "Aucune clé dans le code ; clés API chiffrées au repos (Fernet), jamais renvoyées en clair ; SECRET_KEY générée"],
         ["IA", "Envoi externe désactivable ; contenus confidentiels exclus sauf autorisation explicite ; modèles locaux non considérés comme externes"],
         ["En-têtes", "nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, CSP, HSTS en HTTPS, Cache-Control no-store sur l'API"],

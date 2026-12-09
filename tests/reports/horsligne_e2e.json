@@ -1,0 +1,115 @@
+{
+ "date": "2026-12-09T08:41",
+ "verifications": [
+  {
+   "name": "Mise à jour v2 : l'ancien cache commun est effacé",
+   "ok": true,
+   "detail": "e43c6d25-2b8b-4436-a441-76387e859c19|/api/auth/me, e43c6d25-2b8b-4436-a441-76387e859c19|/api/clients, e43c6d25-2b8b-4436-a441-76387e859c19|/api/dashboard/synthese"
+  },
+  {
+   "name": "Mise à jour v2 : la modification en attente est conservée",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Auteur inconnu : jamais envoyée automatiquement",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "C1 : le cache d'Alice est rangé sous son identifiant",
+   "ok": true,
+   "detail": "10 entrées"
+  },
+  {
+   "name": "C2 : la modification hors ligne porte son auteur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Déconnexion : la personne est prévenue que des modifications restent sur l'appareil",
+   "ok": true,
+   "detail": "1 modification(s) ne sont pas encore envoyées au serveur. Elles restent enregist"
+  },
+  {
+   "name": "C1 : le cache d'Alice est effacé à sa déconnexion",
+   "ok": true,
+   "detail": "0 entrée(s) restante(s)"
+  },
+  {
+   "name": "Déconnexion : les modifications en attente sont conservées",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "C2 : la modification d'Alice ne part pas sous le nom de Bruno",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Bruno voit seulement qu'une modification d'un autre compte attend, pas son contenu",
+   "ok": true,
+   "detail": "1 modification(s) saisie(s) sur cet appareil par un autre compte : elles partiront à la reconnexion de leur auteur, sous son nom."
+  },
+  {
+   "name": "C1 : hors connexion, Bruno ne voit aucune donnée mise en cache par Alice",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "C2 : à la reconnexion d'Alice, sa modification part sous son nom",
+   "ok": true,
+   "detail": "e43c6d25-2b8b-4436-a441-76387e859c19"
+  },
+  {
+   "name": "M2 : session expirée → la modification reste en attente (pas « refusée »)",
+   "ok": true,
+   "detail": "Session expirée : reconnectez-vous pour l'envoyer."
+  },
+  {
+   "name": "M2 : après reconnexion, envoyée une seule fois",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Serveur indisponible : la modification reste en attente avec la cause",
+   "ok": true,
+   "detail": "Service indisponible"
+  },
+  {
+   "name": "Serveur rétabli : envoyée",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Réponse perdue : la modification déjà appliquée est reconnue, pas de faux conflit",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Vrai conflit : conservé pour décision, rien n'est écrasé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Deux onglets : chaque modification envoyée une seule fois (une requête chacune)",
+   "ok": true,
+   "detail": "4 requêtes"
+  },
+  {
+   "name": "Deux onglets : aucun faux conflit",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Auteur inconnu : envoyée seulement après « C'est moi », sous le nom de la personne",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

@@ -1,9 +1,12 @@
 """Paramètres, informations système, sauvegarde/restauration, synchronisation, audit, démonstration."""
 from __future__ import annotations
 
+import logging
+
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.extract import find_libreoffice, find_tesseract
@@ -21,6 +24,7 @@ from ..services import settings_store, storage
 from ..services import sync as sync_svc
 
 router = APIRouter(prefix="/api", tags=["système"])
+log = logging.getLogger("archipel41")
 EDITABLE = {"ai", "weather", "urbanisme", "agency", "backup"}
 
 # Guides embarqués dans l'application (liste fermée : aucun chemin arbitraire n'est servi)
@@ -84,8 +88,9 @@ def put_setting(key: str, payload: dict, request: Request, user: User = Depends(
         raise HTTPException(404, "Paramètre inconnu.")
     if key == "ai" and payload.get("provider") not in (None, "aucun", "anthropic", "openai_compat"):
         raise HTTPException(422, "Fournisseur d'IA inconnu.")
+    before = settings_store.get_public(db, user.agency_id, key)
     out = settings_store.put(db, user.agency_id, key, payload)
-    audit(db, user, "settings", "settings", None, f"Paramètres « {key} » modifiés", request)
+    audit(db, user, "settings", "settings", None, f"Paramètres « {key} » modifiés", request, changes=settings_store.diff(before, out))
     db.commit()
     return out
 
@@ -187,6 +192,12 @@ async def restore(request: Request, file: UploadFile = File(...), confirm: str =
     except ValueError as exc:
         db.rollback()
         raise HTTPException(422, str(exc))
+    except SQLAlchemyError as exc:
+        # restauration annulée en bloc (transaction) : les données de l'agence sont celles d'avant la tentative
+        db.rollback()
+        log.error("Restauration annulée : %s", type(exc).__name__)
+        raise HTTPException(409, "La restauration n'a pas pu aboutir (données de la sauvegarde incompatibles avec ce serveur) : "
+                                 "elle a été annulée en entier, aucune donnée n'a été modifiée. Une sauvegarde de sécurité a été créée.")
     for d in db.query(Document).filter(Document.agency_id == user.agency_id, Document.deleted.is_(False)):
         v = db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.number == d.current_version).first()
         if v and storage.exists(v.storage_key):
@@ -280,7 +291,11 @@ def sync_configure(payload: dict, request: Request, user: User = Depends(require
         raise HTTPException(503, f"Serveur injoignable : {type(exc).__name__}")
     if "interval_minutes" in payload:
         settings_store.put(db, res["agency_id"], "sync", {"interval_minutes": int(payload["interval_minutes"] or 5)})
-    db.add(AuditLog(agency_id=res["agency_id"], user_id=user.id, action="sync_link", summary=url))
+    from ..services.journal import seal
+
+    e = AuditLog(agency_id=res["agency_id"], user_id=user.id, action="sync_link", summary=url, module="parametres")
+    seal(db, e)  # entrée scellée (audit 1.9)
+    db.add(e)
     db.commit()
     return {**res, "message": "Poste raccordé. Reconnectez-vous si l'agence a changé." if res["relinked"] else "Poste raccordé."}
 
@@ -304,20 +319,59 @@ def sync_disable(user: User = Depends(require("admin")), db: Session = Depends(g
     return {"ok": True}
 
 
+def _conflict_allowed(db: Session, user: User, c: SyncConflict, write: bool = False) -> bool:
+    """Audit 1.9 : un conflit contient la ligne complète (locale et serveur). Il n'est montré, et ne peut être tranché,
+    que par qui a les droits sur cet élément : module (consultation / modification) et opération ; comptes : administrateurs."""
+    from ..crud import ENTITY_MODULES
+    from ..security import _rank, accessible_project_ids, module_level, project_level
+
+    if user.role == "admin":
+        return True
+    if c.entity in ("users", "settings", "agencies") or c.entity not in SYNC_MODELS:
+        return False
+    module = ENTITY_MODULES.get(c.entity)
+    if module and _rank(module_level(user, module)) < (2 if write else 1):
+        return False
+    data = c.local_data or c.remote_data or {}
+    pid = c.entity_id if c.entity == "projects" else data.get("project_id")
+    if pid:
+        allowed = accessible_project_ids(db, user)
+        if allowed is not None and pid not in allowed:
+            return False
+        if write and project_level(user, pid) == "read":
+            return False
+    return True
+
+
+def _conflict_out(x: SyncConflict) -> dict:
+    from ..crud import INTERNAL_FIELDS, SECRET_FIELDS
+
+    hidden = INTERNAL_FIELDS | SECRET_FIELDS  # empreintes de mots de passe, secrets : jamais renvoyés
+    out = {c.key: jsonable(getattr(x, c.key)) for c in x.__table__.columns}
+    for k in ("local_data", "remote_data"):
+        if isinstance(out.get(k), dict):
+            out[k] = {f: v for f, v in out[k].items() if f not in hidden}
+    return out
+
+
 @router.get("/sync/conflicts")
 def conflicts(user: User = Depends(require("read")), db: Session = Depends(get_db)):
-    return [{c.key: jsonable(getattr(x, c.key)) for c in x.__table__.columns}
-            for x in db.query(SyncConflict).filter(SyncConflict.agency_id == user.agency_id).order_by(SyncConflict.detected_at.desc()).limit(200)]
+    rows = db.query(SyncConflict).filter(SyncConflict.agency_id == user.agency_id).order_by(SyncConflict.detected_at.desc()).limit(200)
+    return [_conflict_out(x) for x in rows if _conflict_allowed(db, user, x)]
 
 
 @router.post("/sync/conflicts/{cid}/resolve")
-def resolve(cid: str, payload: dict, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+def resolve(cid: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     c = db.get(SyncConflict, cid)
-    if not c or c.agency_id != user.agency_id or c.status != "ouvert":
+    if not c or c.agency_id != user.agency_id or c.status != "ouvert" or not _conflict_allowed(db, user, c):
         raise HTTPException(404, "Conflit introuvable ou déjà résolu.")
+    if not _conflict_allowed(db, user, c, write=True):
+        raise HTTPException(403, "Vous n'avez pas les droits de modification sur cet élément : demandez à un administrateur.")
     choice = payload.get("keep")
     model = SYNC_MODELS[c.entity]
     obj = db.get(model, c.entity_id)
+    if obj is None or obj.agency_id != user.agency_id:
+        raise HTTPException(409, "L'élément concerné n'existe plus sur ce poste : le conflit ne peut pas être tranché ici.")
     if choice == "local":
         data = sync_svc._coerce(model, c.local_data)
         data.pop("agency_id", None)
@@ -337,8 +391,10 @@ def resolve(cid: str, payload: dict, user: User = Depends(require("write")), db:
     else:
         raise HTTPException(422, "Choix attendu : local ou remote.")
     c.status, c.resolution, c.resolved_by, c.resolved_at = "resolu", choice, user.id, utcnow()
-    db.add(AuditLog(agency_id=user.agency_id, user_id=user.id, action="sync_resolve", entity=c.entity, entity_id=c.entity_id,
-                    summary=f"Conflit résolu : version {'locale' if choice == 'local' else 'serveur'} conservée"))
+    # entrée scellée (audit 1.9 : elle ne l'était pas) ; l'autre version reste lisible dans le conflit
+    audit(db, user, "sync_resolve", c.entity, c.entity_id,
+          f"Conflit de synchronisation résolu : version {'locale' if choice == 'local' else 'serveur'} conservée", request,
+          project_id=getattr(obj, "project_id", None))
     db.commit()
     return {"ok": True}
 
@@ -356,6 +412,10 @@ def audit_log(limit: int = 200, user: User = Depends(require("admin")), db: Sess
 @router.post("/demo")
 def create_demo(payload: dict, db: Session = Depends(get_db)):
     """Crée l'espace de DÉMONSTRATION (agence fictive séparée, comptes dédiés)."""
+    from ..config import get_settings as _gs
+
+    if _gs().demo_environment:
+        raise HTTPException(409, "Cet environnement de démonstration contient déjà son agence fictive.")
     if db.query(Agency).filter(Agency.is_demo.is_(True)).count():
         raise HTTPException(409, "L'espace de démonstration existe déjà (compte demo@archipel41.demo).")
     from ..security import validate_password_strength

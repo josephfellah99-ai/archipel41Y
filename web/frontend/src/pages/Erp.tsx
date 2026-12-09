@@ -9,6 +9,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, download } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
 import { dateFr, eur } from "../lib/format";
+import { MenuPlus } from "../components/MenuPlus";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -72,7 +73,7 @@ function ContractModal({ initial, data, onClose, onSaved }: any) {
       {f.mode === "pourcentage" && f.works_amount_ht && f.rate_percent && <Notice tone="info">Montant indicatif : {eur(Number(String(f.works_amount_ht).replace(/\s/g, "").replace(",", ".")) * Number(String(f.rate_percent).replace(",", ".")) / 100)} HT — la ventilation ci-dessous fait foi.</Notice>}
       <h3 className="font-medium mt-3 mb-2">Ventilation par phase et par intervenant (cotraitance)</h3>
       <LinesEditor lines={f.lines} setLines={(l: any) => setF({ ...f, lines: l })} phases={data.phases} parties={data.parties} withKind />
-      <p className="text-[11px] text-muted mt-2">À la signature, le montant initial et sa ventilation sont figés : toute évolution passera par un avenant.</p>
+      <p className="text-mini text-muted mt-2">À la signature, le montant initial et sa ventilation sont figés : toute évolution passera par un avenant.</p>
     </Modal>
   );
 }
@@ -101,6 +102,7 @@ function ProposeFromDocument({ data, onUse, onClose }: any) {
 
 export function FeesPanel({ projectId }: { projectId: string }) {
   const { perms, toast, toastError } = useApp();
+  const nav = useNavigate();
   const { data, error, reload } = useApi<any>(`/api/projects/${projectId}/fees`);
   const st = useFeesSettings();
   const [contract, setContract] = useState<any>(null);
@@ -117,7 +119,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Spinner />;
   const s = data.summary;
-  const call = async (fn: () => Promise<any>, ok?: string) => { try { const r = await fn(); if (ok) toast(ok); (r?.warnings || []).forEach((w: string) => toast(w, "error")); reload(); return r; } catch (e) { toastError(e); } };
+  const call = async (fn: () => Promise<any>, ok?: string) => { try { const r = await fn(); if (ok) toast(ok); (r?.warnings || []).forEach((w: string) => toast(w, "error")); reload(); return r; } catch (e) { toastError(e); reload(); /* données à jour (ex. conflit) ; une fenêtre ouverte garde sa saisie */ } };
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -130,8 +132,9 @@ export function FeesPanel({ projectId }: { projectId: string }) {
       </div>
       {data.legacy_note && <Notice tone="warn">{data.legacy_note} ({data.legacy_entries.length} écriture(s))</Notice>}
       {s.facturation_en_retard.length > 0 && <Notice tone="warn">Échéances de facturation dépassées : {s.facturation_en_retard.map((b: any) => `${b.label} (${dateFr(b.planned_date)})`).join(" ; ")}.</Notice>}
-      <Card title="Contrats d'honoraires" actions={write && <div className="flex gap-2"><button className="btn-secondary py-1" onClick={() => setRead(true)}><Wand2 size={13} /> Lire un contrat</button>
-        <button className="btn-primary py-1" onClick={() => setContract({ client_id: data.project.client_id })}><Plus size={13} /> Contrat</button></div>}>
+      <Card title="Contrats d'honoraires" actions={write && <div className="flex gap-2">
+        <button className="btn-primary py-1" onClick={() => setContract({ client_id: data.project.client_id })}><Plus size={13} /> Contrat</button>
+        <MenuPlus className="py-1" testId="fees-plus" items={[{ label: "Lire un contrat (proposition tirée du document)", icon: <Wand2 size={13} />, onSelect: () => setRead(true) }]} /></div>}>
         {!data.contracts.length ? <Empty title="Aucun contrat">Créez le contrat de maîtrise d'œuvre et ventilez-le par phase : il alimente l'échéancier, la facturation et le pilotage.</Empty> :
           data.contracts.map((c: any) => <div key={c.id} className="border border-line rounded-lg p-4 mb-4">
             <div className="flex flex-wrap items-center gap-2 mb-2"><b>{c.title}</b>{c.reference && <span className="text-xs text-muted">réf. {c.reference}</span>}
@@ -140,12 +143,17 @@ export function FeesPanel({ projectId }: { projectId: string }) {
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th><th>Intervenant</th><th className="text-right">Initial</th><th className="text-right">Avenants</th><th className="text-right">Actuel</th></tr></thead>
               <tbody>{c.grid.map((r: any, i: number) => <tr key={i}><td>{r.phase_code ? `${r.phase_code} – ${r.phase_label || ""}` : <span className="text-muted">hors phase</span>}</td><td>{r.party_name}</td>
                 <td className="text-right tabular-nums">{money(r.initial)}</td><td className="text-right tabular-nums">{r.avenants ? money(r.avenants) : "—"}</td><td className="text-right tabular-nums font-medium">{money(r.actuel)}</td></tr>)}</tbody></table></div>
+            {/* 1.10, lot 3 : 1 à 2 actions selon l'état du contrat ; les autres dans « Plus » (aucune retirée) */}
             <div className="flex flex-wrap gap-2 mt-3">
-              {c.status === "brouillon" && write && <button className="btn-secondary py-1" onClick={() => setContract({ ...c, lines: c.lines.map((l: any) => ({ ...l, amount_ht: String(l.amount_ht).replace(".", ",") })) })}>Modifier</button>}
               {c.status === "brouillon" && decide && <button className="btn-primary py-1" onClick={() => setSign({ id: c.id, version: c.version, signed_at: today() })}><CheckCircle2 size={13} /> Enregistrer la signature</button>}
-              {c.status === "signe" && write && <button className="btn-secondary py-1" onClick={() => setAmend({ contract: c, title: "", kind: "avenant", reason: "", lines: [{ phase_code: "", party_id: "", label: "", amount_ht: "" }] })}><Plus size={13} /> Avenant</button>}
-              {c.status === "signe" && write && <button className="btn-secondary py-1" onClick={() => setInvoice({ contract: c, lines: c.billing.filter((b: any) => !b.invoice_id).slice(0, 1).map((b: any) => ({ phase_code: b.phase_code || "", label: b.label, amount_ht: String(b.amount_ht).replace(".", ","), billing_item_id: b.id })) })}><Receipt size={13} /> Préparer une facture</button>}
-              {c.document_id && <Link className="btn-ghost py-1" to={`/documents?doc=${c.document_id}`}>Contrat signé</Link>}
+              {c.status === "brouillon" && write && <button className="btn-secondary py-1" onClick={() => setContract({ ...c, lines: c.lines.map((l: any) => ({ ...l, amount_ht: String(l.amount_ht).replace(".", ",") })) })}>Modifier</button>}
+              {c.status === "signe" && write && <button className="btn-primary py-1" onClick={() => setInvoice({ contract: c, lines: c.billing.filter((b: any) => !b.invoice_id).slice(0, 1).map((b: any) => ({ phase_code: b.phase_code || "", label: b.label, amount_ht: String(b.amount_ht).replace(".", ","), billing_item_id: b.id })) })}><Receipt size={13} /> Préparer une facture</button>}
+              <MenuPlus className="py-1" testId="contract-plus" items={[
+                c.status === "signe" && write && { label: "Avenant", icon: <Plus size={13} />, onSelect: () => setAmend({ contract: c, title: "", kind: "avenant", reason: "", lines: [{ phase_code: "", party_id: "", label: "", amount_ht: "" }] }) },
+                c.status !== "brouillon" && write && { label: "Proposer l'échéancier depuis les phases", onSelect: () => call(() => api.call("POST", `/api/fee-contracts/${c.id}/billing-plan/from-phases`), "Échéances proposées depuis les phases.") },
+                c.status !== "brouillon" && write && { label: "Modifier l'échéancier", onSelect: () => setPlan({ contract: c, base: c.billing.filter((b: any) => !b.invoice_id).map((b: any) => ({ id: b.id, version: b.version })), items: c.billing.filter((b: any) => !b.invoice_id).map((b: any) => ({ ...b, amount_ht: String(b.amount_ht).replace(".", ",") })) }) },
+                c.document_id && { label: "Ouvrir le contrat signé", onSelect: () => nav(`/documents?doc=${c.document_id}`) },
+              ]} />
             </div>
             {c.amendments.length > 0 && <div className="mt-4"><h4 className="text-sm font-medium mb-1">Avenants</h4><ul className="space-y-1 text-sm">{c.amendments.map((a: any) => <li key={a.id} className="flex flex-wrap items-center gap-2">
               <span>n°{a.number} – {a.title}</span><Chip>{a.kind_label}</Chip><span className="tabular-nums">{Number(a.amount_ht) > 0 ? "+" : ""}{money(a.amount_ht)} HT</span>
@@ -153,8 +161,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
               {a.status === "brouillon" && decide && <AsyncButton className="btn-ghost py-0.5" onClick={() => call(() => api.call("POST", `/api/fee-amendments/${a.id}/sign`, {}), "Avenant signé : l'initial du contrat est conservé.")}>Signer</AsyncButton>}
               {a.status === "brouillon" && write && <AsyncButton className="btn-ghost py-0.5 text-danger" onClick={() => call(() => api.call("POST", `/api/fee-amendments/${a.id}/cancel`, {}))}>Annuler</AsyncButton>}</li>)}</ul></div>}
             {c.status !== "brouillon" && <div className="mt-4"><div className="flex items-center gap-2 mb-1"><h4 className="text-sm font-medium">Échéancier de facturation</h4>
-              {write && <><AsyncButton className="btn-ghost py-0.5 text-xs" onClick={() => call(() => api.call("POST", `/api/fee-contracts/${c.id}/billing-plan/from-phases`), "Échéances proposées depuis les phases.")}>Proposer depuis les phases</AsyncButton>
-                <button className="btn-ghost py-0.5 text-xs" onClick={() => setPlan({ contract: c, items: c.billing.filter((b: any) => !b.invoice_id).map((b: any) => ({ ...b, amount_ht: String(b.amount_ht).replace(".", ",") })) })}>Modifier</button></>}</div>
+              {write && !c.billing.length && <AsyncButton className="btn-ghost py-0.5 text-xs" onClick={() => call(() => api.call("POST", `/api/fee-contracts/${c.id}/billing-plan/from-phases`), "Échéances proposées depuis les phases.")}>Proposer depuis les phases</AsyncButton>}</div>
               {!c.billing.length ? <div className="text-xs text-muted">Aucune échéance.</div> : <table className="table text-sm"><tbody>{c.billing.map((b: any) => <tr key={b.id}>
                 <td className={!b.invoice_id && b.planned_date && b.planned_date < today() ? "text-danger" : ""}>{dateFr(b.planned_date)}</td><td>{b.label}</td><td className="text-right tabular-nums">{money(b.amount_ht)}</td>
                 <td>{b.invoice_id ? <Chip cls="bg-ok/15 text-ok">facturée</Chip> : write && <button className="btn-ghost py-0.5 text-xs" onClick={() => setInvoice({ contract: c, lines: [{ phase_code: b.phase_code || "", label: b.label, amount_ht: String(b.amount_ht).replace(".", ","), billing_item_id: b.id }] })}>Facturer</button>}</td></tr>)}</tbody></table>}</div>}
@@ -171,10 +178,12 @@ export function FeesPanel({ projectId }: { projectId: string }) {
             <td className="whitespace-nowrap">
               <button className="btn-ghost p-1" title={i.number ? "PDF émis" : "Aperçu (brouillon)"} onClick={() => download(`/api/fee-invoices/${i.id}/pdf`).catch(toastError)}><FileDown size={14} /></button>
               {i.status === "brouillon" && decide && <AsyncButton className="btn-ghost py-0.5" onClick={async () => { if (window.confirm("Émettre cette pièce ? Le numéro est définitif et la pièce ne sera plus modifiable (correction par avoir).")) await call(() => api.call("POST", `/api/fee-invoices/${i.id}/issue`, {}), "Pièce émise."); }}><Send size={13} /> Émettre</AsyncButton>}
-              {i.status === "brouillon" && write && <button className="btn-ghost py-0.5 text-danger" onClick={() => call(() => api.del(`/api/fee-invoices/${i.id}`))} aria-label="Supprimer le brouillon"><Trash2 size={13} /></button>}
               {i.kind === "facture" && ["emise", "payee_partiellement"].includes(i.status) && write && <button className="btn-ghost py-0.5" onClick={() => setPay({ invoice: i, amount_ttc: String(i.remaining_ttc).replace(".", ","), paid_on: today() })}>Encaissement</button>}
-              {i.kind === "facture" && ["emise", "payee_partiellement"].includes(i.status) && write && <button className="btn-ghost py-0.5" onClick={() => setCredit({ invoice: i, reason: "", amount_ht: "" })}>Avoir</button>}</td></tr>)}</tbody></table></div>}
-        <div className="px-4 py-2 text-[11px] text-muted">Numérotation continue ({st?.prefix || "FA"}-AAAA-NNNN) ; une pièce émise est conservée en PDF dans les documents de l'opération et ne se modifie plus.</div>
+              {write && <MenuPlus className="py-0.5 ml-1" label="Plus" items={[
+                i.kind === "facture" && ["emise", "payee_partiellement"].includes(i.status) && { label: "Avoir", onSelect: () => setCredit({ invoice: i, reason: "", amount_ht: "" }) },
+                i.status === "brouillon" && { label: "Supprimer le brouillon", icon: <Trash2 size={13} />, danger: true, onSelect: () => call(() => api.del(`/api/fee-invoices/${i.id}`)) },
+              ]} />}</td></tr>)}</tbody></table></div>}
+        <div className="px-4 py-2 text-mini text-muted">Numérotation continue ({st?.prefix || "FA"}-AAAA-NNNN) ; une pièce émise est conservée en PDF dans les documents de l'opération et ne se modifie plus.</div>
       </Card>
       <Card title="Coûts externes de l'agence" actions={write && <button className="btn-secondary py-1" onClick={() => setCost({ kind: "sous_traitance", label: "", amount_ht: "", cost_date: today(), status: "prevu" })}><Plus size={13} /> Coût</button>}>
         {!data.external_costs.length ? <div className="text-sm text-muted">Sous-traitance, frais, reprographie… rattachés à l'opération et à une phase.</div> :
@@ -196,9 +205,9 @@ export function FeesPanel({ projectId }: { projectId: string }) {
           <Field label="Motif" className="sm:col-span-3"><textarea className="input" value={amend.reason} onChange={(e) => setAmend({ ...amend, reason: e.target.value })} /></Field></div>
         <h3 className="font-medium mb-2">Variations (positives ou négatives)</h3>
         <LinesEditor lines={amend.lines} setLines={(l: any) => setAmend({ ...amend, lines: l })} phases={data.phases} parties={data.parties} allowNegative />
-        <p className="text-[11px] text-muted mt-2">Le montant initial du contrat n'est jamais modifié : le montant actuel = initial + avenants signés.</p></Modal>}
+        <p className="text-mini text-muted mt-2">Le montant initial du contrat n'est jamais modifié : le montant actuel = initial + avenants signés.</p></Modal>}
       {plan && <Modal open onClose={() => setPlan(null)} title="Échéancier de facturation" wide footer={<><button className="btn-secondary" onClick={() => setPlan(null)}>Annuler</button>
-        <AsyncButton onClick={async () => { await call(() => api.call("PUT", `/api/fee-contracts/${plan.contract.id}/billing-plan`, { items: plan.items.map((x: any) => ({ ...x, phase_code: x.phase_code || null })) }), "Échéancier enregistré."); setPlan(null); }}>Enregistrer</AsyncButton></>}>
+        <AsyncButton onClick={async () => { if (await call(() => api.call("PUT", `/api/fee-contracts/${plan.contract.id}/billing-plan`, { items: plan.items.map((x: any) => ({ ...x, phase_code: x.phase_code || null })), base: plan.base }), "Échéancier enregistré.")) setPlan(null); /* en cas d'erreur (conflit…), la saisie reste affichée */ }}>Enregistrer</AsyncButton></>}>
         {plan.items.map((x: any, i: number) => <div key={i} className="grid grid-cols-[150px_120px_1fr_140px_auto] gap-2 mb-2">
           <input type="date" className="input" value={x.planned_date || ""} onChange={(e) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, planned_date: e.target.value } : y) })} aria-label="Date prévue" />
           <Select value={x.phase_code || ""} onChange={(v) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, phase_code: v } : y) })} placeholder="—" options={data.phases.map((p: any) => ({ value: p.code, label: p.code }))} aria-label="Phase" />
@@ -206,11 +215,11 @@ export function FeesPanel({ projectId }: { projectId: string }) {
           <input className="input text-right" value={x.amount_ht ?? ""} onChange={(e) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, amount_ht: e.target.value } : y) })} aria-label="Montant HT" />
           <button className="btn-ghost text-danger" onClick={() => setPlan({ ...plan, items: plan.items.filter((_: any, j: number) => j !== i) })} aria-label="Retirer"><Trash2 size={14} /></button></div>)}
         <button className="btn-secondary py-1" onClick={() => setPlan({ ...plan, items: [...plan.items, { planned_date: "", phase_code: "", label: "", amount_ht: "" }] })}><Plus size={13} /> Échéance</button>
-        <p className="text-[11px] text-muted mt-2">Les échéances déjà facturées sont conservées telles quelles.</p></Modal>}
+        <p className="text-mini text-muted mt-2">Les échéances déjà facturées sont conservées telles quelles.</p></Modal>}
       {invoice && <Modal open onClose={() => setInvoice(null)} title="Préparer une facture (brouillon)" wide footer={<><button className="btn-secondary" onClick={() => setInvoice(null)}>Annuler</button>
         <AsyncButton onClick={async () => { await call(() => api.call("POST", "/api/fee-invoices", { project_id: projectId, contract_id: invoice.contract.id, lines: invoice.lines.map((l: any) => ({ ...l, phase_code: l.phase_code || null })) }), "Brouillon de facture créé."); setInvoice(null); }}>Créer le brouillon</AsyncButton></>}>
         <LinesEditor lines={invoice.lines} setLines={(l: any) => setInvoice({ ...invoice, lines: l })} phases={data.phases} parties={[]} withParty={false} />
-        <p className="text-[11px] text-muted mt-2">Le numéro est attribué à l'émission. Destinataire : le maître d'ouvrage de l'opération ou du contrat. TVA du contrat : {String(invoice.contract.vat_rate).replace(".", ",")} %.</p></Modal>}
+        <p className="text-mini text-muted mt-2">Le numéro est attribué à l'émission. Destinataire : le maître d'ouvrage de l'opération ou du contrat. TVA du contrat : {String(invoice.contract.vat_rate).replace(".", ",")} %.</p></Modal>}
       {pay && <Modal open onClose={() => setPay(null)} title={`Encaissement – ${pay.invoice.number}`} footer={<><button className="btn-secondary" onClick={() => setPay(null)}>Annuler</button>
         <AsyncButton onClick={async () => { await call(() => api.call("POST", `/api/fee-invoices/${pay.invoice.id}/payments`, pay), "Encaissement enregistré."); setPay(null); }}>Enregistrer</AsyncButton></>}>
         <div className="grid grid-cols-2 gap-3"><Field label="Date"><input type="date" className="input" value={pay.paid_on} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></Field>
@@ -269,7 +278,7 @@ export function ProductionPanel({ projectId }: { projectId: string }) {
           <td><b>{p.code}</b> <span className="text-muted">{p.label}</span></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
           <td className="text-right tabular-nums">{h(p.validated_hours)}</td><td className={`text-right tabular-nums ${p.overrun ? "text-danger font-medium" : ""}`}>{h(p.remaining_hours)}</td>
           <td className="w-40">{p.consumed_pct != null ? <><div className="h-1.5 bg-sunken rounded"><div className={`h-1.5 rounded ${p.overrun ? "bg-danger" : p.consumed_pct > 90 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, p.consumed_pct)}%` }} /></div>
-            <span className="text-[11px] text-muted">{p.consumed_pct} % du temps · avancement {p.progress} %</span></> : <span className="text-xs text-muted">pas de temps prévu</span>}</td></tr>,
+            <span className="text-mini text-muted">{p.consumed_pct} % du temps · avancement {p.progress} %</span></> : <span className="text-xs text-muted">pas de temps prévu</span>}</td></tr>,
           open === p.code && <tr key={p.code + "m"}><td colSpan={6} className="bg-sunken/40 text-xs">{!p.members.length ? "Aucune personne affectée ni temps saisi." : p.members.map((m: any) => <span key={m.user_id} className="mr-4">{m.name} : {h(m.spent_hours)} / {h(m.planned_hours)}</span>)}</td></tr>])}</tbody></table></div>
       {data.unassigned_hours > 0 && <div className="px-4 py-2 text-xs text-muted">{h(data.unassigned_hours)} saisies sur l'opération sans phase.</div>}
       {add && <QuickTimeModal initial={{ project_id: projectId }} onClose={() => setAdd(false)} onSaved={reload} />}
@@ -304,7 +313,7 @@ export function EconomicsPanel({ projectId }: { projectId: string }) {
           <td className={`text-right tabular-nums ${p.margin != null && p.margin < 0 ? "text-danger font-medium" : ""}`}>{money(p.margin)}</td></tr>)}</tbody></table></div></Card>
       <div><AsyncButton className="btn-secondary" onClick={async () => setSyn((await api.get(`/api/projects/${projectId}/economie/synthese`)).text)}><Wand2 size={14} /> Synthèse proposée</AsyncButton></div>
       {syn && <Card title="Synthèse (à relire)"><Markdown text={syn} /></Card>}
-      <p className="text-[11px] text-muted">Coûts agrégés : aucun coût horaire individuel n'est affiché ici. Visible de l'équipe de l'opération et des personnes habilitées.</p>
+      <p className="text-mini text-muted">Coûts agrégés : aucun coût horaire individuel n'est affiché ici. Visible de l'équipe de l'opération et des personnes habilitées.</p>
     </div>
   );
 }
@@ -347,7 +356,7 @@ function WeekSheet() {
         <AsyncButton className="btn-primary ml-auto" onClick={save}>Enregistrer la semaine</AsyncButton>
         <AsyncButton className="btn-secondary" onClick={async () => { try { await save(); const r = await api.call("POST", "/api/time-entries/submit", { date_from: start, date_to: addDays(start, 6) }); toast(`${r.submitted} saisie(s) soumise(s) à validation.`); reload(); } catch (e) { toastError(e); } }}><Send size={13} /> Soumettre à validation</AsyncButton>
       </div>
-      <p className="text-[11px] text-muted mt-2">Fond bleu : soumis ; vert : validé (non modifiables). Les temps alimentent directement le suivi des phases et le pilotage économique.</p>
+      <p className="text-mini text-muted mt-2">Fond bleu : soumis ; vert : validé (non modifiables). Les temps alimentent directement le suivi des phases et le pilotage économique.</p>
     </Card>
   );
 }
@@ -380,7 +389,7 @@ function MyEntries() {
     <Card title="Mes temps (60 derniers jours)" pad={false} actions={<button className="btn-secondary py-1" onClick={() => setAdd(true)}><Plus size={13} /> Saisie</button>}>
       {!data.length ? <Empty title="Aucun temps saisi" /> : <table className="table text-sm"><thead><tr><th>Date</th><th>Opération</th><th>Phase</th><th className="text-right">Durée</th><th>Statut</th><th>Commentaire</th><th /></tr></thead>
         <tbody>{data.map((e) => <tr key={e.id}><td>{dateFr(e.work_date)}</td><td className="text-xs">{e.project || e.category}</td><td>{e.phase_code || "—"}</td><td className="text-right tabular-nums">{h(e.hours)}</td>
-          <td><Chip cls={e.status === "valide" ? "bg-ok/15 text-ok" : e.status === "refuse" ? "bg-danger/15 text-danger" : e.status === "soumis" ? "bg-info/15 text-info" : ""}>{e.status}</Chip>{e.refusal_reason && <div className="text-[11px] text-danger">{e.refusal_reason}</div>}</td>
+          <td><Chip cls={e.status === "valide" ? "bg-ok/15 text-ok" : e.status === "refuse" ? "bg-danger/15 text-danger" : e.status === "soumis" ? "bg-info/15 text-info" : ""}>{e.status}</Chip>{e.refusal_reason && <div className="text-mini text-danger">{e.refusal_reason}</div>}</td>
           <td className="text-xs">{e.comment || ""}</td><td>{["saisi", "refuse"].includes(e.status) && <button className="btn-ghost text-danger p-1" onClick={async () => { try { await api.del(`/api/time-entries/${e.id}`); reload(); } catch (x) { toastError(x); } }} aria-label="Supprimer"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
       {add && <QuickTimeModal initial={{}} onClose={() => setAdd(false)} onSaved={reload} />}
     </Card>
@@ -441,7 +450,7 @@ export function WorkloadPage() {
           <tbody>{data.users.map((u: any) => <tr key={u.user_id}><td className="font-medium">{u.name}</td><td className="text-right tabular-nums">{h(u.capacity_hours)}</td><td className="text-right">{u.absence_days ? `${u.absence_days} j` : "—"}</td>
             <td className="text-right tabular-nums">{h(u.planned_hours)}</td><td className="text-right tabular-nums">{h(u.spent_hours)}</td>
             <td className="w-48"><div className="h-2 bg-sunken rounded"><div className={`h-2 rounded ${u.overload ? "bg-danger" : (u.load_pct || 0) > 85 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, u.load_pct || 0)}%` }} /></div>
-              <span className={`text-[11px] ${u.overload ? "text-danger font-medium" : "text-muted"}`}>{u.load_pct != null ? `${u.load_pct} %` : "—"}{u.overload ? " · surcharge" : ""}</span></td>
+              <span className={`text-mini ${u.overload ? "text-danger font-medium" : "text-muted"}`}>{u.load_pct != null ? `${u.load_pct} %` : "—"}{u.overload ? " · surcharge" : ""}</span></td>
             <td className="text-xs">{Object.entries(u.by_project).map(([k, v]: any) => `${k} ${String(v).replace(".", ",")} h`).join(" · ") || "—"}</td></tr>)}</tbody></table></Card>}
     </div>
   );
@@ -491,11 +500,11 @@ export function EconomicsPage() {
               <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="hover:text-sage" to={`/projets/${r.project_id}?onglet=economie`}>{r.project}</Link></td>
                 <td className="text-right tabular-nums">{money(r.honoraires_agence_ht)}</td><td className="text-right tabular-nums">{money(r.facture_ht)}</td>
                 <td className="text-right tabular-nums">{h(r.heures_saisies)} / {h(r.heures_prevues)}</td><td className="text-right tabular-nums">{money(sumKnown(r.cout_interne, r.cout_externe))}</td>
-                <td className={`text-right tabular-nums ${r.marge_prev != null && r.marge_prev < 0 ? "text-danger font-medium" : ""}`}>{money(r.marge_prev)}{r.marge_pct != null && <div className="text-[11px] text-muted">{String(r.marge_pct).replace(".", ",")} %</div>}</td>
+                <td className={`text-right tabular-nums ${r.marge_prev != null && r.marge_prev < 0 ? "text-danger font-medium" : ""}`}>{money(r.marge_prev)}{r.marge_pct != null && <div className="text-mini text-muted">{String(r.marge_pct).replace(".", ",")} %</div>}</td>
                 <td>{r.alertes.length ? <Chip cls={r.alertes.some((a: any) => a.level === "urgent") ? LEVEL_TONE.urgent : LEVEL_TONE.action}>{r.alertes.length}</Chip> : "—"}</td></tr>)}</tbody></table></div>}</Card>
           <Card title={`Alertes (${data.alerts.length})`} actions={<Select className="w-48 py-1 text-xs" value={rule} onChange={setRule} placeholder="Toutes" options={Object.entries(RULES).map(([value, label]) => ({ value, label }))} aria-label="Type d'alerte" />}>
             {!data.alerts.length ? <div className="text-sm text-ok">Aucune alerte.</div> : <ul className="space-y-2 text-sm">{data.alerts.filter((a: any) => !rule || a.rule === rule).map((a: any, i: number) => <li key={i} className="flex gap-2 items-start">
-              <AlertTriangle size={14} className={a.level === "urgent" ? "text-danger mt-0.5" : "text-warn mt-0.5"} /><div><div className="text-xs text-muted">{RULES[a.rule]}{a.project ? ` · ${a.project}` : ""}</div>{a.message}<div className="text-[11px] text-muted">source : {a.source}</div></div></li>)}</ul>}</Card>
+              <AlertTriangle size={14} className={a.level === "urgent" ? "text-danger mt-0.5" : "text-warn mt-0.5"} /><div><div className="text-xs text-muted">{RULES[a.rule]}{a.project ? ` · ${a.project}` : ""}</div>{a.message}<div className="text-mini text-muted">source : {a.source}</div></div></li>)}</ul>}</Card>
         </div>
       </>}
     </div>
@@ -579,7 +588,7 @@ export function CommercialPage() {
         <div className="flex flex-wrap gap-1 mb-3 text-xs">{Object.entries(meta?.stages || {}).map(([k, l]: any) => <Chip key={k}>{l} : {data.pipeline[k] || 0}</Chip>)}</div>
         <Card pad={false}>{!data.rows.length ? <Empty title="Aucune opportunité" /> : <table className="table text-sm"><thead><tr><th>Affaire</th><th>Client / prospect</th><th>Étape</th><th className="text-right">Honoraires est.</th><th className="text-right">Probabilité</th><th>Réponse le</th><th>Opération</th></tr></thead>
           <tbody>{data.rows.map((r: any) => <tr key={r.id} className="cursor-pointer hover:bg-sunken/50" onClick={() => setOpen(r.id)}>
-            <td className="font-medium">{r.title}<div className="text-[11px] text-muted">{meta?.sources?.[r.source] || ""}</div></td><td>{r.client_name || "—"}</td>
+            <td className="font-medium">{r.title}<div className="text-mini text-muted">{meta?.sources?.[r.source] || ""}</div></td><td>{r.client_name || "—"}</td>
             <td><Chip cls={r.stage === "gagnee" ? "bg-ok/15 text-ok" : ["perdue", "abandonnee"].includes(r.stage) ? "bg-sunken text-muted" : "bg-info/15 text-info"}>{r.stage_label}</Chip></td>
             <td className="text-right tabular-nums">{money(r.estimated_fees_ht)}</td><td className="text-right">{r.probability != null ? `${r.probability} %` : "—"}</td><td>{dateFr(r.response_date)}</td>
             <td>{r.project_id ? <Link className="text-sage" to={`/projets/${r.project_id}`} onClick={(e) => e.stopPropagation()}>Ouvrir</Link> : "—"}</td></tr>)}</tbody></table>}</Card>
@@ -591,11 +600,11 @@ export function CommercialPage() {
           {cur.stage === "gagnee" && !cur.project_id && write && <button className="btn-primary py-1" onClick={() => setConvert({ id: cur.id, code: "", name: cur.title })}><ArrowRight size={13} /> Créer l'opération</button>}</div>
         <h3 className="font-medium mb-2">Propositions (versions)</h3>
         {!cur.proposals.length ? <div className="text-sm text-muted">Aucune proposition.</div> : <table className="table text-sm"><thead><tr><th>Version</th><th>Intitulé</th><th className="text-right">Total HT</th><th>Statut</th><th /></tr></thead>
-          <tbody>{cur.proposals.map((x: any) => <tr key={x.id}><td>v{x.version_number}</td><td>{x.title}<div className="text-[11px] text-muted">{x.lines.map((l: any) => `${l.phase_code || l.label} ${eur(l.amount_ht)}`).join(" · ")}</div></td>
+          <tbody>{cur.proposals.map((x: any) => <tr key={x.id}><td>v{x.version_number}</td><td>{x.title}<div className="text-mini text-muted">{x.lines.map((l: any) => `${l.phase_code || l.label} ${eur(l.amount_ht)}`).join(" · ")}</div></td>
             <td className="text-right tabular-nums">{money(x.total_ht)}</td><td><Chip cls={x.status === "acceptee" ? "bg-ok/15 text-ok" : x.status === "envoyee" ? "bg-info/15 text-info" : ""}>{x.status_label}{x.sent_at ? ` le ${dateFr(x.sent_at)}` : ""}</Chip></td>
             <td className="whitespace-nowrap">{write && x.status === "brouillon" && <button className="btn-ghost py-0.5" onClick={() => pAct(x.id, "send", "Proposition marquée transmise.")}><Send size={13} /> Transmise</button>}
               {write && x.status === "envoyee" && <><button className="btn-ghost py-0.5" onClick={() => pAct(x.id, "accept", "Proposition acceptée : affaire gagnée.")}>Acceptée</button><button className="btn-ghost py-0.5" onClick={() => pAct(x.id, "refuse", "Proposition refusée.")}>Refusée</button></>}</td></tr>)}</tbody></table>}
-        <p className="text-[11px] text-muted mt-2">L'application n'envoie pas les offres : « Transmise » enregistre que vous l'avez envoyée. Une version transmise n'est plus modifiable.</p>
+        <p className="text-mini text-muted mt-2">L'application n'envoie pas les offres : « Transmise » enregistre que vous l'avez envoyée. Une version transmise n'est plus modifiable.</p>
       </Modal>}
       {edit && <OpportunityModal initial={edit} meta={meta} onClose={() => setEdit(null)} onSaved={() => reload()} />}
       {prop && <ProposalModal opp={prop} onClose={() => setProp(null)} onSaved={reload} />}

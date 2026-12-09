@@ -1,5 +1,250 @@
 # Journal des versions
 
+## 1.11.0 – 09/12/2026 : vérification, correction des bugs, audit de sécurité, installateur Windows
+Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_SECURITE_ARCHIPEL41_1.11.pdf
+(chiffres lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »). État de référence avant
+travaux : tests/reports/reference_1.11 (code de 563c2ec). Aucune règle de classement, aucun droit, aucune fonctionnalité
+modifiés ; aucune nouvelle bibliothèque.
+
+### Sécurité
+- Projets confidentiels : le fil d'activité du tableau de bord, l'historique d'activité (et son export) et l'activité
+  récente de l'équipe montraient à un collaborateur hors de l'équipe les actions faites sur des pièces d'un projet
+  confidentiel (titres de documents, bordereaux…), ainsi que des actions de modules qui lui sont fermés (commercial…).
+  Un filtre unique (crud.visible_audit_entries) s'applique désormais aux trois fils ; le projet d'une entrée du journal
+  est déduit de la pièce concernée quand il n'est pas renseigné (crud.project_of_entity). Les entrées anciennes, scellées,
+  ne sont pas réécrites : sans projet connu, une entrée d'une table rattachée à un projet reste masquée aux comptes restreints.
+- Intégrité des tests : les balayages « toutes les routes » de l'audit 1.6 ne parcouraient qu'une route depuis la mise
+  à jour de FastAPI (routeurs inclus non exposés à plat). Parcours récursif (conftest.api_routes, 368 routes) et garde
+  « plus de 300 routes » : les tests ne peuvent plus réussir sans rien vérifier.
+- Nouveaux tests d'attaque (tests/backend/test_audit111_securite.py et test_audit111_attaques.py) : matrice rôle × route
+  sur toutes les routes de lecture (tests/reports/matrice_roles_routes.json), projet confidentiel sur toutes les routes,
+  invité hors portail, écritures des modules fermés, pièce jointe de courriel au nom piégé, sessions fermées au changement
+  de mot de passe, jeton média, adresses de services externes réservées à l'administrateur (SSRF), journal modifié hors
+  application.
+- Historique git parcouru (40 commits) : aucun secret réel, seulement des valeurs de test fictives.
+
+### Application de bureau et installateur
+- Electron 33.2.1 (hors support) → 45.6.2 ; la vulnérabilité « élevée » d'Electron disparaît de npm audit.
+- Appels natifs acceptés de la seule fenêtre principale servie par le moteur local ; permissions du navigateur limitées
+  aux notifications, au presse-papiers en écriture et au plein écran ; formats refusés à l'ouverture étendus (.xll, .iso,
+  .img, .vhd(x), .chm, .msix/.appx, .settingcontent-ms…) et contournement par point ou espace final fermé
+  (desktop/electron/policy.js ; tests/desktop/durcissement.cjs).
+- Version unique 1.11.0 (moteur, interface, application de bureau, installateur) : la 1.10 annonçait « 1.9.0 » partout
+  (test_audit111_versions.py).
+- Workflow Windows : diagnostic de l'installation silencieuse, trois installations indépendantes pour mesurer l'échec
+  intermittent, application réelle (écoute 127.0.0.1 uniquement), raccourcis, inscription par utilisateur, version
+  portable, mise à jour depuis l'installateur 1.10 avec données conservées, désinstallation qui conserve les données.
+
+### Fiabilité
+- Chaîne complète des 14 migrations montée, comparée aux modèles, descendue puis remontée sur SQLite et PostgreSQL
+  (tests/scenarios/migrations_1_11.py).
+- Recherche sémantique indisponible et espace disque illisible : la dégradation est consignée au lieu d'être silencieuse.
+
+## 1.10.0 – 09/12/2026 : classement en lot, courriels, hors connexion réel, accueil synthétique, lisibilité AA, écrans allégés
+Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_ARCHIPEL41_1.10.pdf
+(tous les chiffres y sont lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »).
+Aucune règle de classement du référentiel v7 n'est modifiée ; aucune fonctionnalité n'est retirée.
+
+### Refonte, étape 5 — écrans allégés (lot 3)
+- Menu « Plus » unique et réutilisable (components/MenuPlus.tsx) : flèches haut/bas en boucle, Début/Fin, première lettre,
+  Échap (referme et rend le focus au bouton sans fermer la fenêtre), Tab, focus visible, rôle « menu ».
+- Fiche document : visibles Nouvelle version, Télécharger, Transmettre (Annoter dans l'aperçu) ; dans « Plus » : Créer une
+  tâche, Historique des modifications, Documents similaires, Supprimer (mettre à la corbeille, confirmation conservée).
+  Les onglets Historique et Similaires s'affichent quand on les ouvre (7 onglets → 5 au repos).
+- Liste Documents : le nom du document ouvre la fiche (bouton accessible au clavier) ; le bouton « Ouvrir » répété sur
+  chaque ligne est retiré.
+- Tâche ouverte : l'étape suivante habituelle, Valider/Refuser si besoin, Modifier ; dans « Plus » : les autres
+  changements de statut (motif toujours requis), Saisir du temps, Annuler la tâche.
+- Économie (honoraires) : « + Contrat », Enregistrer la signature ou Préparer une facture, Modifier (brouillon) ; dans
+  « Plus » : Lire un contrat ; par contrat : Avenant, Proposer l'échéancier depuis les phases, Modifier l'échéancier,
+  Ouvrir le contrat signé ; par facture : Avoir, Supprimer le brouillon. « Proposer depuis les phases » reste visible
+  tant que l'échéancier est vide.
+- Aucune action supprimée ; chaque action déplacée est atteinte en 2 clics.
+- Accessibilité : l'aperçu PDF défilant de la fiche document devient une région focalisable et nommée (défilement au
+  clavier) ; défaut antérieur, révélé par le nouveau contrôle axe-core.
+- Contrôles : tests/e2e/lot3.cjs (28 : actions visibles, contenu des menus, clavier, 2 clics par action déplacée, 3
+  tailles d'écran sans débordement, sans violation axe critique ou sérieuse, sans erreur JavaScript). Mesures avant/après :
+  tests/e2e/lot3_inventaire.cjs et tests/e2e/parcours.cjs (--version 1.10). Tests adaptés : audit.cjs, documents.cjs,
+  history.cjs, erp.cjs (actions déplacées dans « Plus »).
+
+### Refonte, étape 4 — palette et typographie conformes AA
+- Contrôle automatique des contrastes (tests/scenarios/contrastes_aa.py, thèmes clair et sombre : textes, pastilles à
+  10/15/20 %, bouton principal, éléments non textuels) : 85/96 combinaisons conformes avant, 96/96 après.
+- Jetons ajustés au plus près, même teinte (ancienne valeur notée dans index.css) : danger, warn, info, ok (thème clair) ;
+  danger, info, sage, muted (thème sombre).
+- Échelle typographique nommée sous text-xs : text-mini (11 px) et text-micro (10 px) remplacent les valeurs libres,
+  sans changement de taille.
+
+### Refonte, étape 3 — accueil synthétique et premier démarrage guidé (lot 4)
+- Accueil : 6 indicateurs réels (projets actifs, chantiers en cours, tâches en retard, échéance sous 7 jours, à valider
+  par moi, alertes), calculés sur les opérations auxquelles la personne a accès ; un indicateur hors de ses accès affiche
+  « — » et le dit, sans valeur inventée. Quatre blocs d'emblée : projets actifs, tâches par urgence (en retard, sous
+  7 jours, plus tard, sans échéance), charge par collaborateur (tâches ouvertes dont la personne est responsable, en
+  retard, sous 7 jours, bloquées), activité récente. Nouvelle route GET /api/dashboard/synthese.
+- Les autres blocs (coordination, économie, synthèse du jour, alertes, budgets, météo, rendez-vous, devis, tâches du
+  planning) passent en « Vues détaillées », ouvertes en un clic depuis l'accueil. Aucun bloc supprimé.
+- « Personnaliser » : chaque personne choisit et ordonne les blocs affichés d'emblée (clavier : monter / descendre).
+  Disposition mémorisée dans les préférences du compte (GET/PUT /api/me/accueil ; blocs inconnus ou en double refusés ;
+  aucune autre préférence n'est exposée).
+- Lot 4, « Premiers pas » (administrateurs seulement) : identité de l'agence (nom, adresse, n° de TVA), au moins un
+  collaborateur en plus de l'administrateur, un premier projet, un premier document, une sauvegarde. Chaque étape est
+  cochée d'après les données réelles (jamais à la main) et mène directement à son écran. La liste peut être masquée ;
+  ce choix est mémorisé dans les préférences du compte (aucune migration) et réversible depuis « Personnaliser ».
+  GET/PUT /api/demarrage refusés (403) à toute personne non administratrice et aux invités ; masquage inscrit au journal.
+- Fiche agence : champ « N° de TVA intracommunautaire » (enregistré avec les réglages de facturation, repris sur les
+  factures d'honoraires).
+- Arbitrage signalé : l'étape « sauvegarde » est cochée lorsqu'une sauvegarde a réellement été faite (date de la
+  dernière sauvegarde ou archive présente). Archipel41 ne programme pas encore de sauvegarde automatique ; la notion de
+  « sauvegarde configurée » est donc à préciser par l'agence.
+- Contrôles : tests/backend/test_lot110_accueil.py (5), tests/e2e/accueil.cjs (36, dont 3 tailles d'écran : 0 erreur,
+  0 débordement, 0 violation axe critique ou sérieuse) ; tests/e2e/flux.cjs adapté (coordination en vue détaillée).
+
+### Refonte, étape 2 — travail réel hors connexion
+- M1 Tâches : création, modification, changement de statut et messages possibles sans réseau. Chaque saisie est gardée
+  sur l'appareil, au nom de son auteur, et envoyée une seule fois au retour du réseau. La tâche créée hors connexion garde
+  son identifiant (le serveur l'adopte, X-Client-Id), si bien qu'un message écrit dessus avant l'envoi lui reste rattaché.
+  Un message rejoué ne peut être relu que par son auteur ; il n'est jamais visible d'une autre agence.
+- M5 Ce qui attend l'envoi reste visible dans les listes, la fiche de la tâche et ses messages, avec la mention « en
+  attente d'envoi », y compris après fermeture et réouverture de la page. Une tâche créée hors connexion s'ouvre en
+  lecture seule jusqu'à son envoi.
+- M6 Modification refusée parce que l'élément a changé entre-temps (409, rien n'est enregistré) : comparaison champ par
+  champ (identique, modifié par moi seul, modifié sur le serveur seul, modifié des deux côtés). Les champs sans conflit
+  sont fusionnés d'office ; pour un champ modifié des deux côtés, le choix est obligatoire avant l'envoi. « Garder la
+  version du serveur » abandonne ma modification après confirmation. Rien n'est jamais écrasé sans décision.
+- M7 Indicateur d'état unique : « Enregistré sur cet appareil », « En attente d'envoi », « Envoi en cours », « Échec de
+  l'envoi », « Conflit à résoudre », « Hors ligne », « Synchronisé ». « Synchronisé » ne s'affiche qu'après confirmation
+  du serveur pour une modification réellement envoyée (avant : affiché dès la connexion, sans rien vérifier).
+- Tableau des tâches : les 10 statuts métier sont conservés, regroupés en 6 colonnes de lecture. Déposer une carte dans
+  une colonne à plusieurs statuts demande le statut exact et son motif (fenêtre accessible au clavier, à la place de la
+  boîte de saisie du navigateur).
+- Contrôles : tests/backend/test_lot110_hors_connexion.py (6), tests/e2e/horsligne_travail.cjs (31).
+
+### Refonte, étape 1 — sécurité des données locales du navigateur
+Corrections issues du rapport préalable du 08/12/2026 (accord de l'agence du même jour). Aucun écran redessiné.
+- C1 Données gardées par le navigateur (pages consultées) : rattachées à la personne connectée, lisibles par elle seule,
+  effacées à sa déconnexion et à la connexion d'une autre personne sur le même appareil. Avant : un cache commun à tous
+  les comptes de l'appareil, jamais effacé (lisible hors connexion par la personne suivante, même d'une autre agence).
+- C2 Modifications en attente : chacune porte son auteur et ne part que sous son nom. Avant : envoyées avec le compte
+  connecté au moment du retour du réseau. Une autre personne de l'appareil n'en voit que le nombre. Les modifications
+  saisies avant la mise à jour (auteur inconnu) ne partent jamais seules : « C'est moi : envoyer à mon nom ».
+- M2 Session expirée pendant l'envoi : la modification attend la reconnexion (avant : classée « refusée »). Serveur
+  indisponible (5xx) : nouvel essai automatique dans le même ordre (avant : classée « refusée »).
+- M3 Anti-doublon des créations rejouées conservé en base 24 h (migration 0014, table idempotency_keys, réversible) :
+  plus de doublon si le serveur redémarre entre l'envoi et le rejeu. Écriture après la création, en transaction courte.
+- M4 Deux onglets ouverts : un seul envoie la file à la fois (verrou du navigateur). Avant : chaque onglet renvoyait tout.
+- Modification rejouée déjà appliquée (réponse perdue) : reconnue au lieu d'être présentée en conflit ; un vrai conflit
+  reste conservé pour décision, rien n'est écrasé.
+- Déconnexion avec des modifications non envoyées : la personne est prévenue qu'elles restent sur l'appareil.
+- Écran de connexion : nouvel essai automatique au retour du réseau et bouton « Réessayer » (avant : bloqué sur
+  « Impossible de joindre le serveur » jusqu'au rechargement de la page).
+- Base locale du navigateur v2 : l'ancien cache commun est effacé à la mise à jour ; modifications en attente conservées.
+- Blocage trouvé pendant la vérification et corrigé : la première version de M3 prenait une seconde connexion à la base
+  pendant que la requête gardait la sienne ; à 25 personnes simultanées (REL-02) toutes les connexions étaient prises et
+  les créations restaient bloquées plus d'une minute. Les écritures anti-doublon ont désormais leurs propres connexions,
+  hors de la réserve partagée. Mesuré après correction : 25 personnes × 8 créations, 200 créations, 0 doublon, 0 erreur,
+  1,1 s au plus (SQLite) et 1,0 s au plus (PostgreSQL) par création.
+- Contrôles : tests/backend/test_lot110_hors_connexion.py (3), tests/e2e/horsligne.cjs (22, dont la contre-épreuve sans
+  verrou), tests/scenarios/migration_0014.py (chaîne 0010 → 0014 et retour, SQLite et PostgreSQL),
+  tests/integration/intranet_fiabilite.py (REL-01 à REL-05).
+
+### Lot 1 — classement en lot (vue « À classer »)
+- GET /api/documents/a-classer : pièces sans dossier d'un projet, avec proposition, motif, source, certitude et nom
+  conforme ; seules les propositions « Probable » sont présélectionnées.
+- POST /api/documents/classer : un résultat par pièce (classé, conflit 409, droit refusé, introuvable, invalide), chaque
+  pièce dans sa propre transaction, rien d'écrasé ; déplacements et renommages au journal scellé (avant/après).
+- Documents : onglet « À classer » (cases, dossier modifiable, « appliquer aussi le nom proposé », compte rendu nommant
+  les échecs, qui restent dans la liste). L'échec du classement au dépôt dans un dossier n'est plus avalé en silence.
+
+### Lot 2 — courriels (.eml) et pièces jointes
+- Lecture des .eml par la bibliothèque standard, sans nouvelle dépendance ; courriel original conservé intact, décrit
+  par l'expéditeur, la date et l'objet (jamais dans le journal technique).
+- Chaque pièce jointe devient un document distinct, lié au courriel dans les deux sens, avec sa propre proposition dans
+  « À classer » ; mêmes contrôles qu'un dépôt ; doublon (même empreinte) : lien proposé, pas de copie.
+- Images de signature listées, importables à la demande ; courriel endommagé conservé avec sa cause ; .msg conservé tel
+  quel, extraction signalée non disponible (aucune bibliothèque installée sans accord).
+
+## 1.9.0 – complément du 04/12/2026 : référentiel v7
+Sur la réponse de l'agence du 04/12/2026 (arbitrages A6 et A7 du rapport 1.9) :
+- Modèle d'arborescence v7 (le modèle v6 est conservé dans app/data/historique) : 15_Communication renuméroté
+  14_Communication, pour une numérotation continue de 1-Administration (10 à 14). Les autres numéros sont inchangés (la
+  numérotation par dizaines des sujets spécifiques de 2-Conception est voulue).
+- Existant-Relevé : tout relevé de l'état existant, qu'il vienne d'une visite de l'agence ou d'un document reçu (maître
+  d'ouvrage, ancien architecte, gestionnaire, diagnostiqueur…). La pièce est jointe telle quelle (original conservé), avec
+  sa date et sa provenance dans la description.
+- Règles de classement : visites de chantier → 5-Réalisation/09_CR, désormais « probable » (et non plus « à confirmer ») ;
+  plans, documents et dossiers de l'existant reçus → Existant-Relevé ; diagnostics → Contexte-Existant (confirmé) ; relevés
+  du géomètre inchangés. Le classement des photos n'est pas modifié.
+- Migration 0013 (données seulement, aucune colonne modifiée, réversible) : pièces et dossiers de phase de 15_Communication
+  passés en 14_Communication, chaque déplacement inscrit au journal scellé ; le retour arrière s'appuie sur ce journal et
+  respecte une pièce déplacée à la main entre-temps. Contrôle : tests/scenarios/migration_0013.py (SQLite et PostgreSQL).
+
+## 1.9.0 – 04/12/2026 : audit global, sécurisation et fiabilisation
+Corrections ciblées, sans refonte ni changement de la structure de la base (aucune migration). Chaque correction est
+démontrée par un test qui échoue sur le code 1.8 et réussit sur le code 1.9. Rapport : docs/RAPPORT_AUDIT_ARCHIPEL41_1.9.pdf.
+- Sécurité :
+  - SEC-01 rejeu hors ligne (en-tête X-Client-Id) : l'identifiant d'un événement d'une autre agence ne renvoie plus son contenu.
+  - SEC-02 conflits de synchronisation : les empreintes de mots de passe et secrets 2FA ne sont plus renvoyés ; un conflit
+    n'est visible et tranchable que par qui a les droits sur l'élément ; élément disparu → refus explicite (au lieu d'une
+    erreur 500) ; la résolution est inscrite au journal scellé (entrées de synchronisation et consultations invités aussi).
+  - SEC-03 service WFS : le serveur refuse d'interroger sa propre machine, les adresses réservées et les métadonnées des
+    hébergeurs cloud ; une adresse du réseau interne est réservée à l'administrateur.
+  - SEC-04 fichiers SVG / HTML servis par l'API : isolés par une politique de sécurité (sandbox) ; photos de réserves :
+    images uniquement, lot contrôlé en entier.
+  - SEC-05 exports CSV / XLSX : un libellé commençant par = + - @ ne devient plus une formule.
+  - SEC-06 envoi démesuré refusé avant lecture (ARCHIPEL_MAX_REQUEST_MB, 1024 Mo par défaut ; restauration exclue).
+  - SEC-07 opération en consultation seule : import, comparaison et analyse urbanisme refusés dès le début (renforcement).
+  - Application Windows : seuls les liens http, https, mailto et tel sont transmis au système ; tout autre protocole
+    (file:, ms-msdt:, search-ms:…) est bloqué (desktop/electron/links.js, contrôle tests/desktop/liens.cjs).
+- Intégrité des données :
+  - INT-01 échéancier d'honoraires : deux personnes qui l'éditent en même temps ne s'écrasent plus (409 explicite, rien
+    d'enregistré) ; la fenêtre garde la saisie en cas d'erreur et la page se met à jour.
+  - INT-02 réglages (IBAN, n° de TVA, numérotation, paramètres) : chaque changement est inscrit au journal avec l'avant /
+    après, les clés d'API jamais ; saisie non numérique refusée (422) au lieu d'une erreur 500.
+  - INT-03 restauration : la sauvegarde d'une autre agence du même serveur est refusée avant toute suppression (avant :
+    erreur 500 en cours de route) ; un échec de base pendant la restauration annule tout, avec un message explicite.
+- Dépendances : outil de construction de l'interface mis à jour sans changement majeur (cross-spawn). Restent signalées et
+  documentées : react-router (correctif en version majeure) et Electron 33 / electron-builder (mise à niveau majeure à faire
+  avec reconstruction et essai de l'installateur sur Windows).
+
+## 1.8.0 – complément du 04/12/2026 : référentiel v6
+Sur la réponse de l'agence du 04/12/2026 (arbitrages A1 et A2 du rapport 1.8) :
+- Modèle d'arborescence v6 (l'ancien modèle v5 est conservé dans app/data/historique) : 13_Données-Projet supprimé ;
+  14_Classement renuméroté 13_Classement ; nouveau sous-dossier 2-Conception/01_Données d'entrée/Existant-Relevé
+  (rapports de visite, relevés et plans de l'existant, états des lieux) ; notices rangées en 02_Etudes/01_Pièces écrites.
+- Règles de classement : notices → Pièces écrites (une notice de sécurité incendie ou acoustique reste dans son dossier
+  thématique, une notice de permis reste en 3-Autorisation) ; rapports de visite, relevés, plans de l'existant, états des lieux
+  → Existant-Relevé ; une visite « de chantier » est proposée dans les CR de chantier, à confirmer ; relevés du géomètre et
+  diagnostics inchangés (Contexte-Existant).
+- Migration 0012 (données seulement, aucune colonne modifiée, réversible) : pièces et dossiers de phase de 14_Classement
+  passés en 13_Classement, ceux de 13_Données-Projet déplacés en 01_Données d'entrée. Chaque déplacement est inscrit au journal
+  d'activité scellé (avant / après) sans modifier les entrées existantes ; le retour arrière s'appuie sur ce journal et
+  respecte une pièce déplacée à la main entre-temps. Contrôle : tests/scenarios/migration_0012.py (SQLite et PostgreSQL).
+- En attente de l'agence : renumérotation éventuelle de 15_Communication en 14 (tranché le 04/12/2026 : voir le complément
+  1.9.0, référentiel v7).
+
+## 1.8.0 – 02/12/2026
+Audit global sur une agence simulée (20 opérations fictives, 20 comptes, invités) : corrections ciblées, aucune donnée supprimée,
+aucune règle de classement validée modifiée. Rapport : docs/RAPPORT_AUDIT_ARCHIPEL41_1.8.pdf (tableau de suivi, tests, arbitrages).
+- Environnement de démonstration séparé : scripts/demo/demo_agence.py (creer, reinitialiser, etat, serveur) construit dans
+  var-demo/ une base SQLite distincte (marqueur .archipel41-demo) ; refus en production, sur le dossier de données courant ou
+  sur une base contenant des données non fictives ; mot de passe aléatoire dans IDENTIFIANTS-DEMO.txt (jamais versionné).
+  Dans une base de démonstration, le serveur refuse la création d'une agence réelle (403) et l'écran de connexion n'en propose plus.
+- Statuts « suspendu » et « abandonné » : enregistrés, tracés, affichés (bandeau sur la fiche) ; le tableau de bord exclut les
+  opérations abandonnées des actives et compte les suspendues à part ; un chantier suspendu reste visible dans Chantiers.
+- Documents : un lot importé est contrôlé en entier avant tout enregistrement (avant : arrêt au milieu, fichiers orphelins,
+  fichier fautif non nommé) ; la dernière version validée est conservée et affichée (date, auteur) — migration 0011
+  (deux colonnes, réversible).
+- Classement : un mot-clé du nom du fichier l'emporte sur un mot-clé du contenu (un contrat citant des honoraires n'est plus
+  proposé en Factures) ; le bruit d'OCR d'une photo n'est plus lu comme un compte rendu ; étiquettes et dos de classeurs
+  proposés en 14_Classement. 13_Données-Projet conservé, marqué « suppression probable », en attente de votre arbitrage.
+- Catalogue des phases : PRO rangé en 2-Conception/03_Livrables/05_PCG, PC en 3-Autorisation.
+- Interface (vérifiée sur 50 écrans × 3 largeurs) : barre d'avancement invisible dans la liste des opérations, montants des
+  indicateurs qui débordaient, « -100 % vs budget » trompeur sans marché signé, filtres et colonnes du journal coupés,
+  colonne de la bibliothèque coupée, chemins de phase trop longs sur téléphone, « 100 % » sur deux lignes, statuts sans couleur,
+  tableau par lot vide sans message.
+- Tests : test_audit18.py, scénarios d'agence (tests/scenarios/agence_scenarios.py, 88 vérifications), parcours de tous les
+  écrans sur la démonstration (tests/e2e/demo_crawl.cjs, 54 vérifications). Installateur Windows non reconstruit pour la 1.8.
+
 ## 1.7.0 – 01/12/2026
 Refonte ergonomique de la navigation et renforcement de l'intranet (aucune fonction retirée, aucune adresse modifiée, aucune donnée supprimée).
 Rapport complet : docs/RAPPORT_ARCHIPEL41_1.7.pdf (audit avant/après, sécurité et fiabilité, tableau des tests, risques résiduels).

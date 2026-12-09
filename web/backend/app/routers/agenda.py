@@ -156,7 +156,9 @@ def create_event(payload: EventIn, request: Request, user: User = Depends(requir
     if cid and len(cid) == 36:
         existing = db.get(Event, cid)
         if existing:
-            return {"event": to_dict(existing), "conflicts": []}
+            # rejeu d'une création hors ligne : seulement si l'événement appartient à l'agence et reste accessible
+            # (audit 1.9 : auparavant, l'identifiant d'un événement d'une AUTRE agence renvoyait son contenu)
+            return {"event": to_dict(get_owned(db, Event, cid, user)), "conflicts": []}
         data["id"] = cid
     conflicts = find_conflicts(db, user, payload.start, payload.end, data["participants"], data["organizer_id"])
     e = create_obj(db, Event, data, user, request)

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, getToken, refreshMediaToken, setToken, startMediaTokens, stopMediaTokens, type ApiError } from "./api";
+import { api, clearCacheOnLogout, flushOutbox, getToken, outboxItems, refreshMediaToken, setToken, startMediaTokens, stopMediaTokens, type ApiError } from "./api";
 
 export type User = { id: string; email: string; full_name: string; role: string; role_label: string; color?: string; job_title?: string; version: number; must_change_password?: boolean };
 export type Agency = { id: string; name: string; is_demo: boolean; siret?: string; address?: string; email?: string; phone?: string };
@@ -128,9 +128,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToken(token);
     setLoading(true);
     await refreshMe();
+    flushOutbox().catch(() => {}); // ses modifications restées en attente partent dès sa reconnexion, sous son nom
   }, [refreshMe]);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    // 1.10 : les modifications non envoyées ne sont jamais effacées ; la personne est prévenue qu'elles restent sur l'appareil
+    const pending = (await outboxItems().catch(() => [])).length;
+    if (pending && !window.confirm(`${pending} modification(s) ne sont pas encore envoyées au serveur. Elles restent enregistrées sur cet appareil et partiront à votre prochaine connexion. Se déconnecter ?`)) return;
+    await clearCacheOnLogout(); // la copie locale des pages consultées est effacée : la personne suivante ne la lira pas
     api.call("POST", "/api/auth/logout").catch(() => {});
     stopMediaTokens();
     setGuest(null);

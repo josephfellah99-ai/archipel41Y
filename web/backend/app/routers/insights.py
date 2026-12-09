@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ai.prompts import load as load_prompt
 
-from ..crud import get_owned, scoped_query, to_dict
+from ..crud import get_owned, scoped_query, to_dict, visible_audit_entries
 from ..db import get_db, utcnow
 from ..models import (AuditLog, BudgetLine, Company, Event, FinanceEntry, Incident, Lot, Project, Proposal, Quote,
                       SyncConflict, Task, User)
@@ -124,7 +124,7 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     today = date.today()
     now = utcnow()
     horizon = now + timedelta(days=max(1, min(period, 365)))
-    projects = scoped_query(db, Project, me).filter(Project.status != "archive")
+    projects = scoped_query(db, Project, me).filter(Project.status.notin_(("archive", "abandonne")))
     if project_id:
         projects = projects.filter(Project.id == project_id)
     projects = projects.all()
@@ -187,11 +187,13 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == me.agency_id)}
     acts = (db.query(AuditLog).filter(AuditLog.agency_id == me.agency_id, AuditLog.action.in_(["create", "update", "delete", "validate", "new_version"]),
                                       AuditLog.at >= now - timedelta(days=max(1, period)))
-            .order_by(AuditLog.at.desc()).limit(15).all())
+            .order_by(AuditLog.at.desc()).limit(200).all())
+    acts = visible_audit_entries(db, me, acts)[:15]  # audit 1.11 : l'activité de l'agence était montrée à tous sans filtre
     order = {"haute": 0, "moyenne": 1, "basse": 2}
     alerts.sort(key=lambda a: order.get(a["level"], 3))
     return {
         "kpis": {"projets_actifs": len(projects), "chantiers": sum(1 for p in projects if p.status == "chantier"),
+                 "suspendus": sum(1 for p in projects if p.status == "suspendu"),
                  "devis_en_attente": len(quotes), "rendez_vous": len(events), "taches_prioritaires": len(prio_rows),
                  "alertes": len(alerts)},
         "projects": [{**{k: v for k, v in to_dict(p).items() if k in ("id", "code", "name", "status", "progress", "city", "current_phase", "color", "latitude", "longitude")}} for p in projects],

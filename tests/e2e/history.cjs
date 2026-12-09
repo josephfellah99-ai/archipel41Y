@@ -83,7 +83,7 @@ w.write(sys.argv[2])`, path.join(ROOT, "database/seeds/demo_files"), pdf]);
   await page.setInputFiles("input[type=file]", [pdf]);
   await page.waitForSelector("text=Devis_multipage.pdf", { timeout: 60000 });
   for (let i = 0; i < 4; i++) {           // ouvertures/fermetures rapides, comme un utilisateur qui navigue
-    await page.locator("tr:has-text('Devis_multipage.pdf') button[title='Ouvrir']").click();
+    await page.locator("tr:has-text('Devis_multipage.pdf') button[data-action=ouvrir]").click();
     await page.waitForSelector("[role=dialog]");
     await page.waitForTimeout(i === 3 ? 4000 : 250);
     if (i < 3) await page.locator("[role=dialog] button[aria-label=Fermer]").click();

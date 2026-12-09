@@ -1,10 +1,11 @@
 import {
-  Search, Moon, Sun, LogOut, Menu, X, Wifi, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, CheckCheck, HelpCircle, BookOpen,
-  Sparkles, PanelLeftClose, PanelLeftOpen, UserCircle, CalendarDays, RefreshCcw, ArrowRight, CornerDownLeft,
+  Search, Moon, Sun, LogOut, Menu, X, WifiOff, RefreshCw, Bell, AlertTriangle, ChevronDown, CheckCheck, HelpCircle, BookOpen,
+  Sparkles, PanelLeftClose, PanelLeftOpen, UserCircle, CalendarDays, RefreshCcw, ArrowRight, CornerDownLeft, Clock, CheckCircle2,
+  Loader2, HardDrive,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, blobUrl, conflictItems, flushOutbox, offline, onSyncChange, outboxItems } from "../lib/api";
+import { api, blobUrl, flushOutbox, onSyncChange, SYNC_LABELS, syncMessage, syncStatus, type SyncStatus } from "../lib/api";
 import { helpFor } from "../lib/help";
 import { canModule, useApp } from "../lib/app";
 import { ACCOUNT_TABS, MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
@@ -12,18 +13,31 @@ import { dateTimeFr } from "../lib/format";
 import logo from "../logo.svg";
 import { AssistantDrawer } from "../pages/Assistant";
 
+/** Étape 2 (M7) : six états d'enregistrement, sans jamais confondre « gardé sur l'appareil » et « confirmé par le serveur ». */
+const SYNC_LOOK: Record<SyncStatus["state"], { cls: string; Icon: any }> = {
+  local: { cls: "border-warn/40 bg-warn/10 text-warn", Icon: HardDrive },
+  attente: { cls: "border-warn/40 bg-warn/10 text-warn", Icon: Clock },
+  envoi: { cls: "border-info/40 bg-info/10 text-info", Icon: Loader2 },
+  synchronise: { cls: "border-line bg-surface text-ok", Icon: CheckCircle2 },
+  echec: { cls: "border-danger/40 bg-danger/10 text-danger", Icon: AlertTriangle },
+  conflit: { cls: "border-danger/40 bg-danger/10 text-danger", Icon: AlertTriangle },
+  hors_ligne: { cls: "border-warn/40 bg-warn/10 text-warn", Icon: WifiOff },
+};
+
 function ConnectionBadge() {
   const { mode, toast } = useApp();
-  const [state, setState] = useState({ off: offline.value, queued: 0, conflicts: 0 });
+  const nav = useNavigate();
+  const [st, setSt] = useState<SyncStatus>({ state: "synchronise", pending: 0, conflicts: 0, confirmedAt: null });
   const [sync, setSync] = useState<any>(null);
   useEffect(() => {
-    const refresh = async () => {
-      setState({ off: offline.value || !navigator.onLine, queued: (await outboxItems()).length, conflicts: (await conflictItems()).length });
-    };
+    let alive = true;
+    const refresh = async () => { const v = await syncStatus().catch(() => null); if (alive && v) setSt(v); };
     refresh();
     const un = onSyncChange(refresh);
     const t = setInterval(refresh, 5000);
-    return () => { un(); clearInterval(t); };
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
+    return () => { alive = false; un(); clearInterval(t); window.removeEventListener("online", refresh); window.removeEventListener("offline", refresh); };
   }, []);
   useEffect(() => {
     if (mode !== "desktop") return;
@@ -33,6 +47,7 @@ function ConnectionBadge() {
     return () => clearInterval(t);
   }, [mode]);
   const runSync = async () => {
+    if (st.state === "conflit") { nav("/parametres?onglet=sync"); return; }
     if (mode === "desktop" && sync?.configured) {
       try {
         const r = await api.call("POST", "/api/sync/run");
@@ -43,19 +58,26 @@ function ConnectionBadge() {
       }
     } else {
       const r = await flushOutbox();
-      toast(r.sent ? `${r.sent} modification(s) hors ligne envoyée(s).` : "Aucune modification en attente.", "info");
+      toast(syncMessage(r), r.conflicts || r.stopped === "session" || r.stopped === "serveur" ? "error" : "info");
     }
   };
-  const pending = state.queued + (sync?.pending_changes || 0);
-  const conflicts = state.conflicts + (sync?.open_conflicts || 0);
+  // poste de bureau raccordé : ses propres modifications en attente et conflits s'ajoutent à ceux du navigateur
+  const pending = st.pending + (sync?.pending_changes || 0);
+  const conflicts = st.conflicts + (sync?.open_conflicts || 0);
+  const state: SyncStatus["state"] = st.state === "synchronise" && conflicts ? "conflit" : st.state === "synchronise" && pending ? "attente" : st.state;
+  const look = SYNC_LOOK[state];
+  // « Synchronisé » seulement après une confirmation effective du serveur ; avant toute modification : « En ligne »
+  const label = state === "synchronise" && mode === "desktop" && !sync?.configured ? "Local"
+    : state === "synchronise" && !st.confirmedAt ? "En ligne" : SYNC_LABELS[state];
+  const title = [label, st.reason, st.confirmedAt ? `Dernière confirmation du serveur : ${dateTimeFr(st.confirmedAt)}` : null,
+    state === "conflit" ? "Cliquer pour comparer les versions" : "Cliquer pour envoyer maintenant"].filter(Boolean).join(" — ");
   return (
-    <button onClick={runSync} title={state.off ? "Hors connexion – vos modifications sont conservées sur cet appareil" : "Synchroniser"}
-      className={`chip h-8 px-2.5 border ${state.off ? "border-warn/40 bg-warn/10 text-warn" : "border-line bg-surface text-muted"}`}>
-      {state.off ? <WifiOff size={14} /> : <Wifi size={14} />}
-      <span className="hidden md:inline">{state.off ? "Hors ligne" : mode === "desktop" ? (sync?.configured ? "Synchronisé" : "Local") : "En ligne"}</span>
-      {pending > 0 && <span className="rounded-full bg-warn text-white px-1.5 text-[10px]">{pending}</span>}
-      {conflicts > 0 && <AlertTriangle size={13} className="text-danger" />}
-      <RefreshCw size={13} />
+    <button onClick={runSync} title={title} aria-label={title} data-testid="sync-state" data-state={state}
+      className={`chip h-8 px-2.5 border ${look.cls}`}>
+      <look.Icon size={14} className={state === "envoi" ? "animate-spin motion-reduce:animate-none" : ""} aria-hidden />
+      <span className="hidden md:inline">{label}</span>
+      {pending > 0 && <span className="rounded-full bg-warn text-white px-1.5 text-micro">{pending}</span>}
+      {state !== "envoi" && <RefreshCw size={13} aria-hidden />}
     </button>
   );
 }
@@ -130,7 +152,7 @@ function Notifications() {
     <div className="relative" ref={ref}>
       <button className="btn-ghost h-8 w-8 p-0 relative" aria-label={`Notifications (${count})`} title="Notifications" onClick={() => setOpen(!open)}>
         <Bell size={16} />
-        {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-[10px] leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
+        {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-micro leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-[60] w-[min(92vw,380px)] card shadow-xl">
@@ -138,7 +160,7 @@ function Notifications() {
             <span className="text-sm font-semibold">Notifications</span>
             {data.unread > 0 && <button className="text-xs text-sage flex items-center gap-1" onClick={markAll}><CheckCheck size={13} /> Tout marquer comme lu</button>}
           </div>
-          <div className="flex gap-1 px-3 py-1.5 border-b border-line text-[11px]" role="tablist" aria-label="Type de notification">
+          <div className="flex gap-1 px-3 py-1.5 border-b border-line text-mini" role="tablist" aria-label="Type de notification">
             {[["", "Toutes"], ["urgent", "Urgentes"], ["action", "Action requise"], ["info", "Informations"], ["systeme", "Système"]].map(([v, l]) =>
               <button key={v} role="tab" aria-selected={level === v} className={`px-2 py-0.5 rounded ${level === v ? "bg-sage/15 text-sage font-medium" : "text-muted hover:bg-sunken"}`} onClick={() => setLevel(v)}>{l}</button>)}
           </div>
@@ -152,9 +174,9 @@ function Notifications() {
             {data.items.map((n) => (
               <button key={n.id} onClick={() => go(n)} className={`w-full text-left px-4 py-2.5 border-b border-line hover:bg-sunken/60 flex gap-2 ${n.read_at ? "opacity-70" : ""}`}>
                 <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.read_at ? "bg-transparent" : "bg-sage"}`} />
-                <span className="min-w-0"><span className="block text-sm font-medium truncate">{LEVEL_BADGE[n.level] && <span className={`chip mr-1 text-[10px] ${LEVEL_BADGE[n.level].cls}`}>{LEVEL_BADGE[n.level].label}</span>}{n.title}</span>
+                <span className="min-w-0"><span className="block text-sm font-medium truncate">{LEVEL_BADGE[n.level] && <span className={`chip mr-1 text-micro ${LEVEL_BADGE[n.level].cls}`}>{LEVEL_BADGE[n.level].label}</span>}{n.title}</span>
                   {n.body && <span className="block text-xs text-muted line-clamp-2">{n.body}</span>}
-                  <span className="block text-[11px] text-muted mt-0.5">{dateTimeFr(n.created_at)}</span></span>
+                  <span className="block text-mini text-muted mt-0.5">{dateTimeFr(n.created_at)}</span></span>
               </button>))}
           </div>
         </div>)}
@@ -193,14 +215,14 @@ function HelpPanel() {
       {open && (
         <div role="dialog" aria-label={`Aide — ${h.title}`} className="absolute right-0 top-10 z-[60] w-[min(92vw,400px)] card shadow-xl">
           <div className="px-4 pt-3 pb-2 border-b border-line">
-            <div className="text-[10px] uppercase tracking-[0.14em] text-muted">Aide{rubrique ? ` · ${rubrique}` : ""}</div>
+            <div className="text-micro uppercase tracking-[0.14em] text-muted">Aide{rubrique ? ` · ${rubrique}` : ""}</div>
             <div className="text-base font-semibold">{h.title}</div>
             <div className="text-sm text-muted mt-0.5">{h.but}</div>
           </div>
           <div className="px-4 py-3 space-y-3 max-h-[60vh] overflow-y-auto scrollbar-thin text-sm">
-            <div><div className="text-[11px] uppercase tracking-wider text-muted mb-1">Comment faire</div>
+            <div><div className="text-mini uppercase tracking-wider text-muted mb-1">Comment faire</div>
               <ol className="list-decimal pl-5 space-y-1">{h.etapes.map((x, i) => <li key={i}>{x}</li>)}</ol></div>
-            {h.savoir && h.savoir.length > 0 && <div><div className="text-[11px] uppercase tracking-wider text-muted mb-1">Bon à savoir</div>
+            {h.savoir && h.savoir.length > 0 && <div><div className="text-mini uppercase tracking-wider text-muted mb-1">Bon à savoir</div>
               <ul className="space-y-1">{h.savoir.map((x, i) => <li key={i} className="pl-3 relative before:absolute before:left-0 before:top-2 before:h-1 before:w-1.5 before:bg-danger">{x}</li>)}</ul></div>}
           </div>
           <div className="px-4 py-2.5 border-t border-line"><button className="text-sm text-sage flex items-center gap-1.5" onClick={guide}><BookOpen size={14} /> Ouvrir le guide pratique complet</button></div>
@@ -247,7 +269,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
               else if (e.key === "ArrowUp") { e.preventDefault(); setI((v) => Math.max(v - 1, 0)); }
               else if (e.key === "Enter" && rows[i]) go(rows[i].to);
             }} />
-          <kbd className="text-[11px] text-muted border border-line rounded px-1.5">Échap</kbd>
+          <kbd className="text-mini text-muted border border-line rounded px-1.5">Échap</kbd>
         </div>
         <ul className="max-h-[50vh] overflow-y-auto py-1" role="listbox" aria-label="Résultats">
           {rows.map((r, k) => (
@@ -283,7 +305,7 @@ function UserMenu({ mini, onNavigate }: { mini: boolean; onNavigate: () => void 
       <button className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-sunken ${mini ? "justify-center" : ""}`} aria-haspopup="menu" aria-expanded={open}
         aria-label={mini ? `Menu personnel : ${user?.full_name || ""}` : undefined} title={mini ? user?.full_name : undefined} onClick={() => setOpen(!open)}>
         <span className="h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold text-white" style={{ background: user?.color || "#58675D" }}>{initials}</span>
-        {!mini && <span className="min-w-0 flex-1 leading-tight text-left"><span className="block text-sm truncate">{user?.full_name}</span><span className="block text-[11px] text-muted">{user?.role_label}</span></span>}
+        {!mini && <span className="min-w-0 flex-1 leading-tight text-left"><span className="block text-sm truncate">{user?.full_name}</span><span className="block text-mini text-muted">{user?.role_label}</span></span>}
       </button>
       {open && (
         <div className={`absolute bottom-12 z-40 w-60 card p-1.5 shadow-soft ${mini ? "left-1" : "left-0"}`} role="menu">
@@ -344,7 +366,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <img src={logo} alt="" className="h-7 w-7" />
           {!compact && <div className="leading-tight min-w-0 flex-1">
             <div className="font-semibold tracking-[0.16em] text-[13px] text-forest">ARCHIPEL41</div>
-            <div className="text-[11px] text-muted truncate">{agency?.name}</div>
+            <div className="text-mini text-muted truncate">{agency?.name}</div>
           </div>}
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-3 space-y-1">{sections.filter((s) => !s.bottom).map(entry)}</div>
@@ -378,7 +400,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><Menu size={19} /></button>
           <ProjectPicker />
           <button className="min-w-0 flex-1 max-w-md h-8 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-sm text-muted hover:border-sage/60" onClick={() => setPalette(true)} aria-label="Rechercher ou aller à… Ctrl K" aria-keyshortcuts="Control+K">
-            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-[11px] border border-line rounded px-1.5">Ctrl K</kbd>
+            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-mini border border-line rounded px-1.5">Ctrl K</kbd>
           </button>
           <div className="hidden sm:block flex-1" />
           <ConnectionBadge />

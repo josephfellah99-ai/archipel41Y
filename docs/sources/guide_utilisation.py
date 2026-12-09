@@ -60,23 +60,36 @@ def build() -> Doc:
         "consulter la météo, analyser la parcelle, interroger l'assistant, enregistrer le marché et générer les rapports.")
 
     # ===================================================================== modules
-    d.part("Module 01 – Tableau de bord")
+    d.part("Module 01 – Accueil (tableau de bord)")
     d.module(
         "Donner, dès l'ouverture, une vue synthétique de l'activité de l'agence et des points qui demandent une action.",
-        "Le matin, en une minute, savoir quels rendez-vous ont lieu, quelles tâches sont en retard, quels devis attendent une vérification et quels budgets dérivent.",
-        "Aucune saisie spécifique : le tableau de bord agrège les données des autres modules.",
-        ol("Ouvrez <b>Tableau de bord</b> (module 01).",
-           "Filtrez si besoin par <b>période</b> (7, 30 ou 90 jours), par <b>projet</b> et par <b>collaborateur</b>.",
-           "Lisez la <b>Synthèse du jour</b> (rédigée par l'IA si un fournisseur est configuré, sinon par le moteur de règles) ; cliquez sur <b>Actualiser</b> pour la recalculer.",
-           "Traitez les <b>alertes</b> en commençant par les points rouges (priorité haute).",
-           "Cliquez sur un projet, un devis ou un rendez-vous pour l'ouvrir."),
-        "Dans l'espace de démonstration, le tableau de bord signale le dépassement de 11,5 % du lot charpente, une situation de travaux échue, trois tâches en retard, "
-        "les anomalies de calcul d'un devis et un incident « venue d'eau en fond de fouille ».",
-        ul("indicateurs : projets actifs, chantiers en cours, devis à vérifier, rendez-vous, tâches prioritaires, alertes ;",
-           "listes : alertes, projets avec avancement, budgets (budget actualisé, engagé, facturé, écart), météo des chantiers sur trois jours, prochains rendez-vous, tâches prioritaires, devis en attente, activité récente de l'équipe."),
-        ul("Commencez la journée par le tableau de bord et traitez les alertes « haute ».", "Renseignez l'adresse des chantiers pour afficher leur météo."),
+        "Le matin, en une minute, savoir quelles tâches sont en retard ou arrivent à échéance, qui est chargé, ce qui attend ma validation et quelles alertes traiter.",
+        "Aucune saisie spécifique : l'accueil agrège les données des autres modules, sur les seules opérations auxquelles vous avez accès.",
+        ol("Ouvrez <b>Accueil</b>.",
+           "Lisez les <b>6 indicateurs</b> : projets actifs, chantiers en cours, tâches en retard, échéance sous 7 jours, à valider par moi, alertes. "
+           "Un indicateur hors de vos accès affiche « — » (jamais une valeur inventée).",
+           "Parcourez les quatre blocs affichés d'emblée : <b>projets actifs</b>, <b>tâches par urgence</b> (en retard, sous 7 jours, plus tard, sans échéance), "
+           "<b>charge par collaborateur</b> et <b>activité récente</b> ; un clic sur une tâche l'ouvre.",
+           "Ouvrez au besoin une <b>vue détaillée</b> (coordination, économie, Synthèse du jour, alertes, budgets, météo, rendez-vous, devis, planning) : "
+           "un clic l'affiche, un second la referme.",
+           "<b>Personnaliser</b> : cochez les blocs à afficher d'emblée et réglez leur ordre (flèches, au clavier) ; <b>Disposition par défaut</b> revient au réglage d'origine. "
+           "Votre choix est mémorisé pour votre compte, sur tous vos appareils.",
+           "Filtrez si besoin par <b>période</b>, par <b>projet</b> et par <b>collaborateur</b>."),
+        "Dans l'espace de démonstration filtré sur DEMO-24-07 (capture ci-dessous) : un projet actif, en chantier, sept alertes, une tâche à échéance "
+        "plus lointaine ; pour l'administrateur, les premiers pas signalent le n° de TVA et la sauvegarde encore à faire.",
+        ul("indicateurs : projets actifs, chantiers en cours, tâches en retard, échéance sous 7 jours, à valider par moi, alertes ;",
+           "blocs : projets actifs, tâches par urgence, charge par collaborateur (tâches ouvertes, en retard, sous 7 jours, bloquées), activité récente ; "
+           "vues détaillées : alertes, budgets, météo des chantiers, rendez-vous, devis en attente, Synthèse du jour, coordination, économie, planning."),
+        ul("Commencez la journée par les tâches en retard et les alertes.", "Gardez d'emblée les blocs que vous consultez chaque jour ; ouvrez les autres à la demande.",
+           "Renseignez l'adresse des chantiers pour afficher leur météo."),
         "La météo n'apparaît que pour les projets au statut « Chantier » dont l'adresse a pu être localisée, et nécessite une connexion Internet.")
-    d.img("44_tableau_de_bord", "Tableau de bord filtré sur le projet de démonstration.")
+    d.img("150_accueil_synthese", "Accueil : premiers pas (administrateur), 6 indicateurs, projets actifs et tâches par urgence (espace de démonstration).")
+    d.img("152_personnaliser_accueil", "« Personnaliser » : blocs affichés d'emblée et leur ordre.")
+    d.sec("Premiers pas (administrateurs)")
+    d.p("Pour une nouvelle agence, l'accueil d'un administrateur présente cinq étapes : identité de l'agence (nom, adresse, n° de TVA), au moins un "
+        "collaborateur, un premier projet, un premier document, une sauvegarde. Chaque étape se coche seule lorsque l'action est réellement faite et mène "
+        "à son écran. <b>Masquer la liste</b> la retire de l'accueil ; elle se réaffiche depuis <b>Personnaliser</b>. Les collaborateurs et les invités ne la voient pas.")
+    d.img("151_premiers_pas", "Premiers pas : étapes cochées d'après les données réelles, lien vers chaque écran.", maxh=150)
 
     d.part("Module 02 – Projets et chantiers")
     d.module(
@@ -290,10 +303,13 @@ def build() -> Doc:
         ul("les fichiers : PDF, DOCX, XLSX, CSV, images, DWG, DXF, IFC, PLN, PLA, ZIP… ;", "projet, catégorie, mots-clés, confidentialité."),
         "<h3>Importer, organiser et retrouver</h3>" + ol(
             "Ouvrez <b>Documents</b> (portée : projet actif ou toute l'agence).",
-            "Cochez <b>Confidentiel</b> si nécessaire, puis <b>Importer</b> ou glissez-déposez des fichiers (une archive ZIP est dépliée).",
+            "Cochez <b>Confidentiel</b> si nécessaire, puis <b>Importer</b> ou glissez-déposez des fichiers (une archive ZIP est dépliée). "
+            "Un lot est contrôlé en entier avant enregistrement : si un fichier est refusé (vide, endommagé, format interdit), "
+            "aucun fichier du lot n'est enregistré et le message nomme chaque fichier refusé (1.8).",
             "Le texte est extrait automatiquement (OCR pour les scans) et indexé pour la recherche.",
             "Cliquez sur un document : onglets <b>Aperçu</b>, <b>Classement</b> (nom, catégorie, projet, mots-clés, description), <b>Versions</b>, <b>Historique</b>.",
-            "<b>Nouvelle version</b> : déposez la version mise à jour (même format) ; les anciennes restent consultables.",
+            "<b>Nouvelle version</b> : déposez la version mise à jour (même format) ; les anciennes restent consultables. L'onglet "
+            "<b>Versions</b> indique la <b>dernière version validée</b> (date, auteur) et signale une version plus récente encore à vérifier (1.8).",
             "Recherchez par nom ou contenu, ou utilisez la <b>Recherche dans le contenu des documents</b> (recherche sémantique).",
             "Cochez plusieurs documents puis <b>Exporter</b> pour les obtenir dans une archive ZIP."),
         "Camille importe le règlement du PLU ; la recherche « hauteur maximale zone UB » renvoie l'extrait de l'article UB 10 (9 mètres au faîtage).",
@@ -360,11 +376,17 @@ def build() -> Doc:
     d.sec("Navigateur (PWA)")
     d.p("Dans un navigateur connecté au serveur central, l'application peut être installée comme une application (menu du navigateur › « Installer Archipel41 »). "
         "Hors connexion, les pages déjà consultées restent disponibles et les créations/modifications sont mises en <b>file d'attente</b> sur l'appareil ; "
-        "elles sont envoyées automatiquement au retour du réseau. Le badge « Hors ligne » indique le nombre de modifications en attente.")
+        "elles sont envoyées automatiquement au retour du réseau, une seule fois et au nom de la personne qui les a saisies. Depuis la 1.10, les tâches se "
+        "créent, se modifient, changent de statut et reçoivent des messages hors connexion ; ce qui attend l'envoi porte la mention « en attente d'envoi ».")
+    d.p("L'indicateur d'état dit précisément où en sont vos modifications : « Enregistré sur cet appareil », « En attente d'envoi », « Envoi en cours », "
+        "« Échec de l'envoi », « Conflit à résoudre », « Hors ligne », « Synchronisé ». « Synchronisé » ne s'affiche qu'après confirmation du serveur. "
+        "Les pages gardées pour la consultation hors connexion sont propres à chaque personne et effacées à la déconnexion : sur un poste partagé, "
+        "déconnectez-vous en partant.")
     d.img("43_hors_connexion", "Hors connexion : le badge orange signale les modifications en attente.")
     d.sec("Conflits")
     d.p("Si une modification hors ligne concerne un élément modifié entre-temps par un collègue, elle n'écrase rien : elle apparaît dans "
-        "<b>menu personnel › Synchronisation du poste</b>, où vous comparez champ par champ « ma version » et « la version du serveur » et choisissez celle à conserver.")
+        "<b>menu personnel › Synchronisation du poste</b>, où vous comparez champ par champ « ma version » et « la version du serveur ». Les champs modifiés "
+        "d'un seul côté sont repris d'office ; pour un champ modifié des deux côtés, le choix est obligatoire avant l'envoi.")
     d.warn("Le stockage local seul ne permet pas de partager des données entre appareils : le travail en équipe nécessite le serveur central.")
 
     d.part("Gérer les utilisateurs et les permissions")
@@ -505,6 +527,38 @@ def build() -> Doc:
     d.img("117_reglages_coordination", "Réglages de coordination.")
     d.raw("</div>")
 
+    d.part("Nouveautés de la version 1.10 — classer en lot, courriels, écrans allégés")
+    d.sec("Classer plusieurs pièces à la fois")
+    d.steps("<b>Documents › Bibliothèque › À classer</b> : les pièces sans dossier de l'opération, avec le dossier proposé, le motif et la certitude.",
+            "Seules les propositions « Probable » sont cochées d'office ; changez le dossier d'une ligne si besoin, cochez à la main les autres.",
+            "<b>Classer la sélection</b> (option <b>Appliquer aussi le nom proposé</b>) : le compte rendu indique, pièce par pièce, ce qui a été classé et "
+            "ce qui ne l'a pas été (modifiée entre-temps, droit insuffisant…) ; les pièces non classées restent dans la liste. Chaque déplacement est inscrit au journal.")
+    d.img("157_a_classer", "Vue « À classer » : propositions, certitude et nom conforme (espace de démonstration).", maxh=160)
+    d.sec("Courriels et pièces jointes")
+    d.p("Un courriel déposé (.eml) est conservé tel quel et décrit par son expéditeur, sa date et son objet. Chaque pièce jointe devient un document "
+        "distinct, relié au courriel, avec sa propre proposition de classement dans « À classer ». Une pièce déjà présente dans l'opération n'est pas "
+        "copiée : un lien est proposé. Les petites images de signature sont listées et importables à la demande. Un courriel Outlook (.msg) est conservé, "
+        "sans extraction des pièces jointes.")
+    d.sec("Menus « Plus »")
+    d.p("La fiche d'un document, une tâche ouverte et l'économie d'une opération n'affichent plus que les actions courantes. Les autres sont dans le "
+        "menu <b>Plus</b>, à deux clics : aucune n'a été retirée. Au clavier : flèches haut et bas, Début et Fin, première lettre d'une action, Entrée "
+        "pour la lancer, Échap pour refermer le menu.")
+    d.table(["Écran", "Toujours visible", "Dans « Plus »"], [
+        ["Fiche d'un document", "Nouvelle version, Télécharger, Transmettre, Annoter", "Créer une tâche, Historique des modifications, Documents similaires, Supprimer (mettre à la corbeille)"],
+        ["Liste des documents", "Le nom (ouvre la fiche), Télécharger", "—"],
+        ["Tâche ouverte", "L'étape suivante habituelle, Valider / Refuser, Modifier", "Autres statuts (motif requis), Saisir du temps, Annuler la tâche"],
+        ["Économie › Honoraires", "+ Contrat, Enregistrer la signature ou Préparer une facture, PDF, Émettre, Encaissement",
+         "Lire un contrat ; Avenant, Proposer / Modifier l'échéancier, Ouvrir le contrat signé ; Avoir, Supprimer le brouillon"]], [22, 38, 40])
+    d.raw('<div class="grid2">')
+    d.img("153_fiche_document_plus", "Fiche d'un document : menu « Plus » ouvert.")
+    d.img("154_tache_plus", "Tâche ouverte : autres statuts, temps, annulation.")
+    d.raw("</div>")
+    d.img("155_economie_plus", "Honoraires : menu « Plus » d'un contrat.", maxh=150)
+    d.sec("Lisibilité")
+    d.p("Les couleurs d'état (danger, attention, information, validé) et les teintes secondaires ont été légèrement ajustées pour que tous les textes et "
+        "pastilles atteignent le contraste recommandé (WCAG 2.1, niveau AA), en thème clair comme en thème sombre. L'apparence générale est inchangée.")
+    d.img("156_accueil_sombre", "Accueil en thème sombre.", maxh=150)
+
     d.part("Nouveautés de la version 1.7 — une navigation plus simple")
     d.p("La barre latérale ne montre plus que six rubriques au lieu de vingt-cinq entrées. Aucune fonction n'a été retirée et toutes les adresses "
         "restent valables : les pages se trouvent un niveau plus bas, en onglets sous le titre de chaque rubrique.")
@@ -547,11 +601,13 @@ def build() -> Doc:
         "avec leur interlocuteur, leur mission et leur part d'honoraires. Le maître d'ouvrage de la fiche projet apparaît sans être recopié.")
     d.img("122_intervenants", "Intervenants de l'opération.")
     d.sec("Honoraires et facturation")
-    d.steps("Onglet <b>Honoraires</b> › <b>Contrat</b> : intitulé, mode (forfait, pourcentage, régie), ventilation par phase et par intervenant ; ou <b>Lire un contrat</b> pour une proposition tirée du document (extraits cités).",
+    d.steps("Onglet <b>Honoraires</b> › <b>Contrat</b> : intitulé, mode (forfait, pourcentage, régie), ventilation par phase et par intervenant ; ou <b>Plus › Lire un contrat</b> pour une proposition tirée du document (extraits cités).",
             "<b>Enregistrer la signature</b> : le montant initial est figé ; les budgets de phase encore vides reçoivent la part de l'agence.",
-            "<b>Avenant</b> : variations positives ou négatives par phase ; une fois signé, il s'ajoute au montant actuel — l'initial ne change jamais.",
-            "<b>Proposer depuis les phases</b> crée l'échéancier ; <b>Facturer</b> une échéance prépare une facture (brouillon, aperçu PDF).",
-            "<b>Émettre</b> (personnes habilitées) attribue le numéro définitif, fige les mentions, range le PDF dans les documents de l'opération ; puis <b>Encaissement</b> ou <b>Avoir</b>.")
+            "<b>Plus › Avenant</b> (menu du contrat) : variations positives ou négatives par phase ; une fois signé, il s'ajoute au montant actuel — l'initial ne change jamais.",
+            "<b>Proposer depuis les phases</b> crée l'échéancier (visible tant qu'il est vide, sinon dans <b>Plus</b>, avec <b>Modifier l'échéancier</b>) ; "
+            "<b>Facturer</b> une échéance prépare une facture (brouillon, aperçu PDF).",
+            "<b>Émettre</b> (personnes habilitées) attribue le numéro définitif, fige les mentions, range le PDF dans les documents de l'opération ; puis <b>Encaissement</b>, "
+            "ou <b>Plus › Avoir</b> sur la ligne de la facture.")
     d.img("125_contrat_honoraires", "Contrat d'honoraires ventilé par phase et par intervenant.")
     d.img("126_honoraires_operation", "Honoraires d'une opération : actuel, facturé, encaissé, reste à facturer, factures.")
     d.note("Avant la première facture réelle, complétez Administration › Agence (SIRET, adresse) et Administration › Réglages des modules › Facturation (forme juridique, TVA intracommunautaire, "
