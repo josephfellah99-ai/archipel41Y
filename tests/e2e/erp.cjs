@@ -221,7 +221,8 @@ async function main() {
   await page.waitForSelector("text=Contrat signé : montant initial figé.");
   let fees = (await api(page, "GET", `/api/projects/${p.id}/fees`)).data;
   check("Contrat signé : initial 34 000 € HT, part agence 30 000 €, ventilation figée", fees.contracts[0].status === "signe" && fees.contracts[0].initial_ht === 34000 && fees.contracts[0].agence_actuel_ht === 30000);
-  await page.getByRole("button", { name: "Avenant", exact: true }).click();
+  await page.locator("[data-testid=contract-plus]").first().click();   // 1.10 lot 3 : « Avenant » est dans le menu « Plus » du contrat
+  await page.getByRole("menuitem", { name: "Avenant", exact: true }).click();
   m = dlg(page);
   await m.locator("label:has-text('Intitulé') input").fill("Extension du préau");
   await m.locator("label:has-text('Motif') textarea").fill("Demande du maître d'ouvrage");
@@ -253,7 +254,8 @@ async function main() {
   check("Encaissement : facture payée, créance nulle, reste à facturer 31 500 € HT", fees.invoices[0].status === "payee" && fees.summary.creances_ttc === 0 && fees.summary.reste_a_facturer_ht === 31500);
   await shot(page, "126_honoraires_operation");
   // audit 1.9 — échéancier modifié en même temps par deux personnes : la seconde est avertie, sa saisie reste affichée
-  await page.locator("div:has(> h4:has-text('Échéancier de facturation')) button:has-text('Modifier')").click();
+  await page.locator("[data-testid=contract-plus]").first().click();   // 1.10 lot 3 : menu « Plus » du contrat
+  await page.getByRole("menuitem", { name: "Modifier l'échéancier" }).click();
   m = dlg(page);
   await m.locator("input[aria-label='Libellé']").first().fill("Libellé saisi à l'écran");
   const open = (await api(page, "GET", `/api/projects/${p.id}/fees`)).data.contracts[0].billing.filter((b) => !b.invoice_id);
@@ -268,7 +270,8 @@ async function main() {
         other.status === 200 && after.some((b) => b.label === "Modifié par un collègue") && !after.some((b) => b.label === "Libellé saisi à l'écran")
         && still === "Libellé saisi à l'écran");
   await dlg(page).locator("button:has-text('Annuler')").click();
-  await page.locator("div:has(> h4:has-text('Échéancier de facturation')) button:has-text('Modifier')").click();
+  await page.locator("[data-testid=contract-plus]").first().click();   // 1.10 lot 3 : menu « Plus » du contrat
+  await page.getByRole("menuitem", { name: "Modifier l'échéancier" }).click();
   await dlg(page).locator("input[aria-label='Libellé']").first().fill("Libellé après rechargement");
   await dlg(page).locator("button:has-text('Enregistrer')").click();
   await page.waitForSelector("text=Échéancier enregistré");

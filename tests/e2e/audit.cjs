@@ -187,9 +187,10 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   await page.setInputFiles("input[aria-label='Fichiers à importer']", [file(files, "Photo chantier.png")]);
   await page.waitForSelector("text=document(s) importé(s)", { timeout: 60000 });
   await page.waitForTimeout(800);
-  await page.locator("tr:has-text('Photo chantier.png') button[title='Ouvrir']").first().click();
+  await page.locator("tr:has-text('Photo chantier.png') button[data-action=ouvrir]").first().click();
   await page.waitForSelector("[role=dialog]");
-  await page.locator("[role=dialog] button:has-text('Supprimer')").click();
+  await page.locator("[data-testid=doc-plus]").click();   // 1.10 lot 3 : suppression dans « Plus »
+  await page.getByRole("menuitem", { name: "Supprimer (mettre à la corbeille)" }).click();
   await page.waitForTimeout(800);
   await page.locator("button[role=tab]:has-text('Corbeille')").click();
   await page.waitForSelector("text=Photo chantier.png");

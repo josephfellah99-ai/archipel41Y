@@ -1,0 +1,450 @@
+{
+ "version": "avant",
+ "ecrans": {
+  "documents": {
+   "onglets": 3,
+   "boutons": 35,
+   "boutons_hors_onglets": 32,
+   "actions_principales": 2,
+   "menus_plus": 0,
+   "liste": [
+    {
+     "nom": "Documents",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "À classer",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Corbeille",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Tous les documents (8)",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Non classés (8)",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Déplier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "1-Administration",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Déplier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "2-Conception",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Déplier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "3-Autorisation",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Déplier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "4-Economie - Appel Offres",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Déplier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "5-Réalisation",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Déplier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "6-Archivage phases",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Importer",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Ouvrir",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Rechercher",
+     "zone": "page",
+     "role": "button"
+    }
+   ],
+   "plus": []
+  },
+  "fiche_document": {
+   "onglets": 7,
+   "boutons": 14,
+   "boutons_hors_onglets": 7,
+   "actions_principales": 1,
+   "menus_plus": 0,
+   "liste": [
+    {
+     "nom": "Fermer",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Aperçu",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Classement",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Versions (1)",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Circulation",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Similaires",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Historique",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Échanges",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Annoter",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Supprimer",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Télécharger",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Créer une tâche",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Transmettre",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Nouvelle version",
+     "zone": "page",
+     "role": "button"
+    }
+   ],
+   "plus": []
+  },
+  "tache": {
+   "onglets": 4,
+   "boutons": 10,
+   "boutons_hors_onglets": 6,
+   "actions_principales": 1,
+   "menus_plus": 0,
+   "liste": [
+    {
+     "nom": "Fermer",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Suivi",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Sous-tâches (0)",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Échanges",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Historique",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Démarrer",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Annuler la tâche",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Modifier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Saisir du temps sur cette tâche",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Fermer",
+     "zone": "page",
+     "role": "button"
+    }
+   ],
+   "plus": []
+  },
+  "economie": {
+   "onglets": 8,
+   "boutons": 22,
+   "boutons_hors_onglets": 14,
+   "actions_principales": 1,
+   "menus_plus": 0,
+   "liste": [
+    {
+     "nom": "Réglages du module",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Devis (5)",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Planning (11)",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Supprimer",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Synthèse",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Mission",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Économie",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Chantier",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Documents",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Honoraires",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Temps",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Coûts et marge",
+     "zone": "onglets",
+     "role": "tab"
+    },
+    {
+     "nom": "Lire un contrat",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Contrat",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Avenant",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Préparer une facture",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Proposer depuis les phases",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Modifier",
+     "zone": "page",
+     "role": "button"
+    },
+    {
+     "nom": "Aperçu (brouillon)",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Émettre",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Supprimer le brouillon",
+     "zone": "tableau",
+     "role": "button"
+    },
+    {
+     "nom": "Coût",
+     "zone": "page",
+     "role": "button"
+    }
+   ],
+   "plus": []
+  }
+ }
+}

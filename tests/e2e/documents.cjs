@@ -43,7 +43,7 @@ async function healthy() {
 }
 const dialog = (page) => page.locator("[role=dialog]");
 async function openDoc(page, name) {
-  await page.locator(`tr:has-text("${name}") button[title='Ouvrir']`).first().click();
+  await page.locator(`tr:has-text("${name}") button[data-action=ouvrir]`).first().click();   // 1.10 lot 3 : le nom ouvre la fiche
   await page.waitForSelector("[role=dialog]");
   await page.waitForTimeout(400);
 }
@@ -214,7 +214,9 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   check("Document classé dans 64_OS après acceptation", osDoc.folder === "5-Réalisation/05_Organisation chantier/64_OS");
   check("Nom conforme appliqué (AAMMJJ, « _ »)", osDoc.name === "261127_A41_XXX_PRJ_ordre de service signe.txt", osDoc.name);
   check("Statut « Validé » et document lié enregistrés", osDoc.status === "valide" && osDoc.related_ids.length === 1);
-  await tab(page, "Similaires");
+  await dialog(page).locator("[data-testid=doc-plus]").click();   // 1.10 lot 3 : « Documents similaires » dans « Plus »
+  await page.getByRole("menuitem", { name: "Documents similaires" }).click();
+  await page.waitForTimeout(500);
   await page.waitForTimeout(1000);
   check("Onglet Similaires affiché", (await dialog(page).locator("text=proximité").count()) + (await dialog(page).locator("text=Aucun document au contenu proche").count()) > 0);
   await closeDoc(page);

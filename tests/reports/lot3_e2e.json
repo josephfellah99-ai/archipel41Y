@@ -1,0 +1,147 @@
+{
+  "date": "2026-12-09T07:48:50.736Z",
+  "total": 28,
+  "ok": 28,
+  "results": [
+    {
+      "name": "Liste Documents : le nom du document ouvre la fiche (bouton clavier)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Liste Documents : ouverture de la fiche au clavier (Entrée)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Fiche document : au plus 4 actions visibles hors onglets",
+      "ok": true,
+      "detail": "Annoter · Télécharger · Transmettre · Nouvelle version"
+    },
+    {
+      "name": "Fiche document : « Plus » contient les actions déplacées",
+      "ok": true,
+      "detail": "Créer une tâche · Historique des modifications · Documents similaires · Supprimer (mettre à la corbeille)"
+    },
+    {
+      "name": "Clavier : flèches, Début, Fin (en boucle)",
+      "ok": true,
+      "detail": "Créer une tâche | Historique des modifications | Supprimer (mettre à la corbeille) | Créer une tâche | Supprimer (mettre à la corbeille)"
+    },
+    {
+      "name": "Clavier : focus visible sur l'élément actif du menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Échap ferme le menu, rend le focus au bouton « Plus » et laisse la fiche ouverte",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Historique du document : 2 clics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Documents similaires : 2 clics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Créer une tâche depuis le document : 2 clics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Tâche ouverte : au plus 4 actions visibles hors onglets",
+      "ok": true,
+      "detail": "Déclarer terminée · Modifier"
+    },
+    {
+      "name": "Tâche : « Plus » contient attente, blocage, temps, annulation",
+      "ok": true,
+      "detail": "En attente d'information (motif requis) · En attente d'un tiers (motif requis) · Signaler un blocage (motif requis) · Saisir du temps sur cette tâche · Annuler la tâche (motif requis)"
+    },
+    {
+      "name": "Signaler un blocage : 2 clics, statut enregistré avec son motif",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Économie : au plus 4 actions visibles hors onglets, hors lignes et hors en-tête de l'opération",
+      "ok": true,
+      "detail": "Contrat · Préparer une facture · Proposer depuis les phases · Coût"
+    },
+    {
+      "name": "Contrat : « Plus » contient avenant et échéancier",
+      "ok": true,
+      "detail": "Avenant · Proposer l'échéancier depuis les phases · Modifier l'échéancier"
+    },
+    {
+      "name": "Avenant : 2 clics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Lire un contrat : 2 clics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Facture brouillon : « Supprimer le brouillon » en 2 clics (dans « Plus »)",
+      "ok": true,
+      "detail": "Supprimer le brouillon"
+    },
+    {
+      "name": "bureau 1440px : aucun débordement sur les 4 écrans",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bureau 1440px : aucune violation axe critique ou sérieuse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bureau 1440px : aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablette 820px : aucun débordement sur les 4 écrans",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablette 820px : aucune violation axe critique ou sérieuse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablette 820px : aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "smartphone 390px : aucun débordement sur les 4 écrans",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "smartphone 390px : aucune violation axe critique ou sérieuse",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "smartphone 390px : aucune erreur JavaScript",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Aucune erreur JavaScript (parcours clavier et souris)",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

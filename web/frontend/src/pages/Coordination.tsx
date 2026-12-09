@@ -12,6 +12,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, blobUrl, download } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
 import { overlayTasks, PendingChip, usePending, useReloadWhenSent, type PendingKind } from "../lib/pending";
+import { MenuPlus } from "../components/MenuPlus";
 import { dateFr, dateTimeFr, OBS_STATUS_TONE, PRIORITY_TONE, TASK_STATUS_TONE, VALIDITY } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { Comments } from "../components/Comments";
@@ -133,13 +134,20 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
           {a.documents.length > 0 && <div><b>Documents :</b> {a.documents.map((d: any) => <Link key={d.id} className="text-sage mr-2" to={`/documents?doc=${d.id}`}>{d.name} (v{d.current_version})</Link>)}</div>}
           {(isResp || isValidator || perms.write) && <div className="border-t border-line pt-3 space-y-2">
             <textarea className="input" rows={2} placeholder="Motif (blocage, attente, refus) ou commentaire de l'étape…" value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Motif" />
+            {/* 1.10, lot 3 : l'étape principale reste visible ; les autres changements de statut et la saisie de temps
+                passent dans « Plus » (aucun retiré ; le motif saisi ci-dessus reste exigé) */}
             <div className="flex flex-wrap gap-2">
-              {(isResp || perms.validate) && (NEXT_STEPS[a.status] || []).map((s) => <button key={s.to + s.label} className={s.primary ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => go(s.to, s.needs)}>{s.label}</button>)}
+              {(isResp || perms.validate) && (NEXT_STEPS[a.status] || []).filter((s) => s.primary).map((s) => <button key={s.to + s.label} className="btn-primary py-1" onClick={() => go(s.to, s.needs)}>{s.label}</button>)}
               {a.status === "a_valider" && isValidator && <><button className="btn-primary py-1" onClick={() => go("accepter")}><CheckCircle2 size={14} /> Valider et clôturer</button>
                 <button className="btn-secondary py-1" onClick={() => go("refuser", true)}>Refuser le résultat</button></>}
-              {a.status !== "annulee" && a.status !== "terminee" && (a.creator_id === user?.id || perms.validate) && <button className="btn-ghost py-1 text-danger" onClick={() => go("annulee", true)}>Annuler la tâche</button>}
+              {perms.write && <button className="btn-secondary py-1" onClick={() => setEdit(true)}>Modifier</button>}
+              <MenuPlus className="py-1" testId="task-plus" items={[
+                ...((isResp || perms.validate) ? (NEXT_STEPS[a.status] || []).filter((s) => !s.primary).map((s) => ({ label: s.label + (s.needs ? " (motif requis)" : ""), onSelect: () => go(s.to, s.needs) })) : []),
+                canModule(perms, "temps", "write") && { label: "Saisir du temps sur cette tâche", onSelect: () => setTime(true) },
+                a.status !== "annulee" && a.status !== "terminee" && (a.creator_id === user?.id || perms.validate) && { label: "Annuler la tâche (motif requis)", danger: true, onSelect: () => go("annulee", true) },
+              ]} />
             </div>
-            <p className="text-[11px] text-muted">Un commentaire ne change jamais le statut. « Déclarer terminée » soumet le résultat au validateur ; seul lui clôt la tâche.</p>
+            <p className="text-mini text-muted">Un commentaire ne change jamais le statut. « Déclarer terminée » soumet le résultat au validateur ; seul lui clôt la tâche.</p>
           </div>}
         </div>
         <dl className="text-xs grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 self-start card p-3">
@@ -152,8 +160,6 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
           <dt className="text-muted">Échéance</dt><dd className={a.overdue ? "text-danger font-medium" : ""}>{dateFr(a.due_date)}</dd>
           {a.closed_at && <><dt className="text-muted">Clôturée</dt><dd>{dateTimeFr(a.closed_at)}</dd></>}
           {a.phase_code && <><dt className="text-muted">Phase</dt><dd>{a.phase_code}</dd></>}
-          {perms.write && <dd className="col-span-2 pt-2"><button className="btn-secondary py-1 w-full" onClick={() => setEdit(true)}>Modifier</button></dd>}
-          {canModule(perms, "temps", "write") && <dd className="col-span-2"><button className="btn-ghost py-1 w-full" onClick={() => setTime(true)}>Saisir du temps sur cette tâche</button></dd>}
         </dl>
       </div>}
       {tab === "sous" && <div>
@@ -175,8 +181,8 @@ function TaskTable({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen:
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
       <thead><tr><th>Tâche</th><th>Opération</th><th>Responsable</th><th>Échéance</th><th>Priorité</th><th>Statut</th></tr></thead>
       <tbody>{rows.map((a) => <tr key={a.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(a.id)}>
-        <td className="font-medium">{a.title}{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-[11px] text-muted">{a.source_label}</div>}
-          {a.blocking?.length > 0 && <div className="text-[11px] text-warn">Dépendances non terminées</div>}</td>
+        <td className="font-medium">{a.title}{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-mini text-muted">{a.source_label}</div>}
+          {a.blocking?.length > 0 && <div className="text-mini text-warn">Dépendances non terminées</div>}</td>
         <td className="text-muted text-xs">{a.project || "—"}</td>
         <td>{a.responsible_name || <span className="text-warn text-xs">à attribuer</span>}</td>
         <td className={a.overdue ? "text-danger font-medium" : ""}>{dateFr(a.due_date)}</td>
@@ -466,7 +472,7 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
           <button className="btn-secondary py-1" onClick={() => state("corrige")}>Version corrigée transmise</button>
           <button className="btn-primary py-1" onClick={() => state("termine")}>Traitement terminé</button>
         </div>
-        <p className="text-[11px] text-muted mt-2">L'accusé de réception atteste la réception, pas la validation du contenu.</p></Card>}
+        <p className="text-mini text-muted mt-2">L'accusé de réception atteste la réception, pas la validation du contenu.</p></Card>}
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "documents", label: `Documents (${t.items.length})` }, { id: "destinataires", label: `Destinataires (${t.recipients.length})` },
         { id: "echanges", label: "Échanges" }, { id: "historique", label: "Historique" }]} />
       {tab === "documents" && <table className="table text-sm"><thead><tr><th>Document</th><th>Indice</th><th>Version transmise</th><th>Motif</th><th>Validité</th></tr></thead>
@@ -509,7 +515,7 @@ export function TransmittalsPage() {
         {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucune transmission">Transmettez des documents depuis cette page ou depuis la fiche d'un document.</Empty> : (
           <table className="table text-sm"><thead><tr><th>N°</th><th>Objet</th><th>Opération</th><th>Émetteur</th><th>Émis le</th><th>Réponse attendue</th><th>En attente</th><th>Statut</th></tr></thead>
             <tbody>{data.map((t) => <tr key={t.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(t.id)}>
-              <td className="font-mono text-xs">{t.number}</td><td className="font-medium">{t.subject}{t.obsolete_items > 0 && <div className="text-[11px] text-warn">version remplacée depuis l'envoi</div>}</td>
+              <td className="font-mono text-xs">{t.number}</td><td className="font-medium">{t.subject}{t.obsolete_items > 0 && <div className="text-mini text-warn">version remplacée depuis l'envoi</div>}</td>
               <td className="text-xs text-muted">{t.project || "—"}</td><td>{t.sender_name}</td><td>{dateFr(t.issued_at)}</td>
               <td className={t.overdue ? "text-danger font-medium" : ""}>{dateFr(t.due_date)}</td><td>{t.pending || "—"}</td><td><Chip>{t.status}</Chip></td></tr>)}</tbody></table>)}
       </Card>
@@ -631,7 +637,7 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
               {decide && ["levee", "close"].includes(o.status) && <button className="btn-ghost py-1" onClick={() => go("rouverte")}>Rouvrir</button>}
               <button className="btn-ghost py-1" onClick={() => setTask(true)}><ListChecks size={14} /> Créer une tâche</button>
             </div>
-            {!decide && <p className="text-[11px] text-muted">La levée, le refus et la clôture sont réservés à la personne habilitée (maîtrise d'œuvre).</p>}
+            {!decide && <p className="text-mini text-muted">La levée, le refus et la clôture sont réservés à la personne habilitée (maîtrise d'œuvre).</p>}
           </div>}
           {o.verified_at && <Notice tone={o.verification_result === "acceptee" ? "ok" : "warn"}>Vérification du {dateTimeFr(o.verified_at)} par {o.verified_by_name} : {o.verification_result === "acceptee" ? "correction acceptée" : "levée refusée"}.</Notice>}
         </div>
@@ -649,7 +655,7 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
         {perms.write && <div className="flex gap-3 mb-3 text-xs">{["constat", "correction", "verification"].map((ph) => <label key={ph} className="btn-secondary py-1 cursor-pointer"><Camera size={13} /> Ajouter ({ph})
           <input type="file" hidden multiple accept="image/*" onChange={(e) => addPhotos(Array.from(e.target.files || []), ph)} /></label>)}</div>}
         {!o.photos.length ? <Empty title="Aucune photo" /> : <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{o.photos.map((p: any) => <PhotoThumb key={p.id} p={p} />)}</div>}
-        <p className="text-[11px] text-muted mt-2">Une photographie documente ; elle ne vaut jamais levée sans vérification par la personne habilitée.</p>
+        <p className="text-mini text-muted mt-2">Une photographie documente ; elle ne vaut jamais levée sans vérification par la personne habilitée.</p>
       </div>}
       {tab === "plan" && (o.anchor_state ? <div>
         {o.anchor_state.outdated && <Notice tone="warn">{o.anchor_state.message}</Notice>}
@@ -727,7 +733,7 @@ export function ReservesPage() {
         <table className="table text-sm"><thead><tr><th>N°</th><th>Catégorie</th><th>Constat</th><th>Localisation</th><th>Entreprise</th><th>Échéance</th><th>Statut</th></tr></thead>
           <tbody>{rows.map((o) => <tr key={o.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(o.id)}>
             <td className="font-mono text-xs">{o.ref}</td><td className="text-xs">{L?.obs_kinds?.[o.kind] || o.kind}</td>
-            <td className="font-medium">{o.title}{o.photo_count > 0 && <span className="text-xs text-muted"> · {o.photo_count} photo(s)</span>}{o.anchor_state?.outdated && <div className="text-[11px] text-warn">repère sur une version antérieure du plan</div>}</td>
+            <td className="font-medium">{o.title}{o.photo_count > 0 && <span className="text-xs text-muted"> · {o.photo_count} photo(s)</span>}{o.anchor_state?.outdated && <div className="text-mini text-warn">repère sur une version antérieure du plan</div>}</td>
             <td className="text-xs text-muted">{[o.building, o.level, o.room].filter(Boolean).join(" · ") || "—"}</td><td>{o.company_name || <span className="text-warn text-xs">à désigner</span>}</td>
             <td className={o.overdue ? "text-danger font-medium" : ""}>{dateFr(o.due_date)}</td><td><Chip cls={OBS_STATUS_TONE[o.status]}>{L?.obs_statuses?.[o.status] || o.status}</Chip></td></tr>)}</tbody></table>)}
       </Card>
@@ -778,7 +784,7 @@ export function MeetingsPage() {
               <button className="btn-secondary py-0.5" onClick={() => { addPoint({ text: p.text, kind: "action", due_date: p.due_date, company_id: p.company_id }); setProps(props.filter((_, j) => j !== i)); }}>Ajouter</button></li>)}</ul>}</Notice>}
           <table className="table text-sm mt-2"><thead><tr><th>N°</th><th>Point</th><th>Nature</th><th>Responsable / échéance</th><th>Suite donnée</th><th>État</th></tr></thead>
             <tbody>{pts.data.points.map((p: any) => <tr key={p.id}>
-              <td className="font-mono text-xs">{String(p.number).padStart(2, "0")}{p.carried && <div className="text-[10px] text-muted">reporté</div>}</td>
+              <td className="font-mono text-xs">{String(p.number).padStart(2, "0")}{p.carried && <div className="text-micro text-muted">reporté</div>}</td>
               <td>{p.text}</td><td className="text-xs">{L?.point_kinds?.[p.kind] || p.kind}</td>
               <td className="text-xs">{p.responsible_name || "—"}{p.due_date ? ` · ${dateFr(p.due_date)}` : ""}</td>
               <td className="text-xs">{p.action ? <Link className="text-sage" to={`/taches?tache=${p.action.id}`}>Tâche : {L?.task_statuses?.[p.action.status]}</Link>

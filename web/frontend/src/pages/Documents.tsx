@@ -1,10 +1,11 @@
-import { Files, Upload, Download, Eye, Search, Lock, Trash2, RefreshCw, Archive, Folder, FolderOpen, ChevronRight, ChevronDown, PenLine, ExternalLink, Link2, Info, Send, ListChecks } from "lucide-react";
+import { Files, Upload, Download, Eye, Search, Lock, Trash2, RefreshCw, Archive, Folder, FolderOpen, ChevronRight, ChevronDown, PenLine, ExternalLink, Link2, Info, Send, ListChecks, History, Copy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ActionForm, TransmitModal } from "./Coordination";
 import { api, blobUrl, download, openNative } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { Comments } from "../components/Comments";
+import { MenuPlus } from "../components/MenuPlus";
 import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS, VALIDITY } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs, useDebounced, AsyncButton } from "../components/ui";
 import { AnnotLayer, AnnotList, StructuredView, useAnnotations, type Annotation } from "../components/DocViewers";
@@ -101,7 +102,7 @@ export function PdfPages({ docId, version, className = "", overlay }: { docId: s
   if (count === null) return <Spinner />;
   return (
     <div className={`space-y-3 ${className}`}>
-      {Array.from({ length: Math.min(count, shown) }, (_, i) => <div key={i}><div className="text-[10px] text-muted mb-1">Page {i + 1} / {count}</div><PageImage docId={docId} n={i + 1} version={version} overlay={overlay?.(i + 1)} /></div>)}
+      {Array.from({ length: Math.min(count, shown) }, (_, i) => <div key={i}><div className="text-micro text-muted mb-1">Page {i + 1} / {count}</div><PageImage docId={docId} n={i + 1} version={version} overlay={overlay?.(i + 1)} /></div>)}
       {count > shown && <button className="btn-secondary w-full" onClick={() => setShown(shown + 6)}>Afficher les pages suivantes ({count - shown})</button>}
     </div>
   );
@@ -127,7 +128,7 @@ export function DocPreview({ doc, version, annot }: { doc: any; version?: number
     return () => { if (u) URL.revokeObjectURL(u); };
   }, [doc.id, version, ext]);
   const layer = (n: number) => annot && <AnnotLayer page={n} items={annot.items} drawing={annot.drawing} highlight={annot.highlight} onCreate={annot.onCreate} />;
-  if (ext === "pdf") return <div className="max-h-[70vh] overflow-y-auto scrollbar-thin pr-1"><PdfPages docId={doc.id} version={version} overlay={annot ? layer : undefined} /></div>;
+  if (ext === "pdf") return <div className="max-h-[70vh] overflow-y-auto scrollbar-thin pr-1 focus-visible:ring-2 focus-visible:ring-forest rounded" tabIndex={0} role="region" aria-label="Aperçu du document (défilement au clavier)"><PdfPages docId={doc.id} version={version} overlay={annot ? layer : undefined} /></div>;
   if (STRUCTURED.has(ext)) return <StructuredView docId={doc.id} version={version} />;
   if (err) return <ErrorBox error={err} />;
   if (url) return <div className="relative inline-block max-w-full mx-auto"><img src={url} alt={doc.name} className="max-h-[70vh] mx-auto rounded-lg select-none" draggable={false} />{layer(1)}</div>;
@@ -222,7 +223,7 @@ function ClassementTab({ doc, full, onSaved }: { doc: any; full: any; onSaved: (
       {perms.write && nm && !nm.conforme && <Notice tone="warn">
         <div><b>Nom hors convention de l'agence :</b> {nm.issues.join(" ")}</div>
         <div className="mt-1">Proposition : <code className="text-xs">{nm.proposition}</code> <button className="underline ml-1" onClick={() => setMeta({ ...meta, name: nm.proposition })}>Utiliser ce nom</button></div>
-        <div className="text-[11px] mt-1">{nm.note}</div></Notice>}
+        <div className="text-mini mt-1">{nm.note}</div></Notice>}
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Nom" className="sm:col-span-2"><input className="input" disabled={!perms.write} value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} /></Field>
         <Field label="Dossier (arborescence du projet)" className="sm:col-span-2" hint={doc.project_id ? "Arborescence ARCHIPEL 41 ; un dossier propre au projet peut être saisi ci-dessous." : "Rattachez d'abord le document à un projet."}>
@@ -349,7 +350,7 @@ function CirculationTab({ docId }: { docId: string }) {
             <td>{i > 0 && <button className="btn-ghost py-0.5 text-xs" onClick={() => setCmp({ a: vs[i - 1].number, b: v.number })}>Comparer à v{vs[i - 1].number}</button>}</td></tr>)}</tbody></table>
         {cmp && <div className="mt-2 card p-3">{!diff.data ? <Spinner /> : !diff.data.comparable ? <Notice tone="info">{diff.data.message}</Notice> : <>
           <div className="text-xs mb-1">v{cmp.a} → v{cmp.b} : {diff.data.added} ligne(s) ajoutée(s), {diff.data.removed} supprimée(s){diff.data.truncated ? " (extrait)" : ""}. Comparaison du texte extrait : à confirmer sur le document.</div>
-          <pre className="text-[11px] max-h-64 overflow-auto whitespace-pre-wrap">{diff.data.diff.map((l: string, i: number) => <div key={i} className={l.startsWith("+") ? "text-ok" : l.startsWith("-") ? "text-danger" : "text-muted"}>{l}</div>)}</pre></>}</div>}
+          <pre className="text-mini max-h-64 overflow-auto whitespace-pre-wrap">{diff.data.diff.map((l: string, i: number) => <div key={i} className={l.startsWith("+") ? "text-ok" : l.startsWith("-") ? "text-danger" : "text-muted"}>{l}</div>)}</pre></>}</div>}
       </div>
       <div><h3 className="font-medium mb-1">Transmissions ({data.transmittals.length})</h3>
         {!data.transmittals.length ? <div className="text-muted">Jamais transmis.</div> : <ul className="space-y-1">{data.transmittals.map((t: any) => <li key={t.id}>
@@ -385,12 +386,17 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
   const d = full.data || doc;
   return (
     <Modal open onClose={onClose} title={d.name} wide footer={<>
-      {perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => {
-        if (!window.confirm("Placer ce document dans la corbeille ? Il restera restaurable avec toutes ses versions.")) return;
-        try { await api.del(`/api/documents/${doc.id}`); toast("Document placé dans la corbeille."); onChanged(); onClose(); } catch (e) { toastError(e); }
-      }}><Trash2 size={15} /> Supprimer</button>}
+      {/* 1.10, lot 3 : 3 actions visibles ; les autres dans « Plus » (aucune retirée) */}
+      <MenuPlus className="mr-auto" testId="doc-plus" items={[
+        perms.write && { label: "Créer une tâche", icon: <ListChecks size={15} />, onSelect: () => setTask(true) },
+        { label: "Historique des modifications", icon: <History size={15} />, onSelect: () => setTab("historique") },
+        { label: "Documents similaires", icon: <Copy size={15} />, onSelect: () => setTab("similaires") },
+        perms.delete && { label: "Supprimer (mettre à la corbeille)", icon: <Trash2 size={15} />, danger: true, onSelect: async () => {
+          if (!window.confirm("Placer ce document dans la corbeille ? Il restera restaurable avec toutes ses versions.")) return;
+          try { await api.del(`/api/documents/${doc.id}`); toast("Document placé dans la corbeille."); onChanged(); onClose(); } catch (e) { toastError(e); }
+        } },
+      ]} />
       <button className="btn-secondary" onClick={() => download(`/api/documents/${doc.id}/download${ver ? `?version=${ver}` : ""}`).catch(toastError)}><Download size={15} /> Télécharger</button>
-      {perms.write && <button className="btn-secondary" onClick={() => setTask(true)}><ListChecks size={15} /> Créer une tâche</button>}
       {perms.write && <button className="btn-secondary" onClick={() => setTransmit(true)}><Send size={15} /> Transmettre</button>}
       {perms.write && <><input ref={fileRef} type="file" hidden onChange={(e) => e.target.files?.[0] && newVersion(e.target.files[0])} />
         <button className="btn-primary" onClick={() => fileRef.current?.click()}><Upload size={15} /> Nouvelle version</button></>}</>}>
@@ -404,7 +410,9 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
       </div>
       <CourrielBlock d={d} onOpen={onOpen} onChanged={() => { full.reload(); hist.reload(); onChanged(); }} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "apercu", label: "Aperçu" }, { id: "infos", label: "Classement" }, { id: "versions", label: `Versions (${full.data?.versions?.length || doc.current_version})` },
-        { id: "circulation", label: "Circulation" }, { id: "similaires", label: "Similaires" }, { id: "historique", label: "Historique" }, { id: "echanges", label: "Échanges" }]} />
+        { id: "circulation", label: "Circulation" }, { id: "echanges", label: "Échanges" },
+        // vues consultées plus rarement : ouvertes depuis « Plus », affichées ici tant qu'elles sont ouvertes
+        ...(tab === "similaires" ? [{ id: "similaires", label: "Similaires" }] : []), ...(tab === "historique" ? [{ id: "historique", label: "Historique" }] : [])]} />
       {tab === "apercu" && <ViewerTab doc={d} version={ver} />}
       {tab === "infos" && (full.data ? <ClassementTab doc={full.data} full={full.data} onSaved={() => { full.reload(); hist.reload(); onChanged(); }} /> : <Spinner />)}
       {tab === "versions" && (full.data ? (<>
@@ -451,8 +459,8 @@ function FolderTree({ projectId, value, onChange }: { projectId: string; value: 
           <button className="p-0.5 opacity-70" aria-label={isOpen ? "Replier" : "Déplier"} disabled={!kids.length} onClick={() => setOpen((o) => { const n = new Set(o); n.has(f.path) ? n.delete(f.path) : n.add(f.path); return n; })}>
             {kids.length ? (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="inline-block w-[13px]" />}</button>
           <button className="flex-1 text-left truncate text-[13px] py-0.5" title={f.fonction} onClick={() => { onChange(value === f.path ? "" : f.path); setInfo(f); }}>
-            {isOpen ? <FolderOpen size={13} className="inline mr-1" /> : <Folder size={13} className="inline mr-1" />}{f.label}{f.custom && <span className="text-[10px] opacity-70"> · projet</span>}</button>
-          {f.total > 0 && <span className={`text-[10px] tabular-nums ${value === f.path ? "" : "text-muted"}`}>{f.total}</span>}
+            {isOpen ? <FolderOpen size={13} className="inline mr-1" /> : <Folder size={13} className="inline mr-1" />}{f.label}{f.custom && <span className="text-micro opacity-70"> · projet</span>}</button>
+          {f.total > 0 && <span className={`text-micro tabular-nums ${value === f.path ? "" : "text-muted"}`}>{f.total}</span>}
         </div>
         {isOpen && kids.length > 0 && <ul className="pl-3 border-l border-line ml-2">{kids.map(node)}</ul>}
       </li>
@@ -462,7 +470,7 @@ function FolderTree({ projectId, value, onChange }: { projectId: string; value: 
   return (
     <Card title="Arborescence du projet" pad={false}>
       <div className="px-3 pb-3">
-        <div className="text-[11px] text-muted mb-2">{tree.data?.name} · {tree.data?.version}</div>
+        <div className="text-mini text-muted mb-2">{tree.data?.name} · {tree.data?.version}</div>
         <button className={`w-full text-left text-[13px] rounded-md px-2 py-0.5 mb-1 ${value === "" ? "bg-forest text-white" : "hover:bg-sunken"}`} onClick={() => { onChange(""); setInfo(null); }}>Tous les documents ({tree.data?.total ?? 0})</button>
         <button className={`w-full text-left text-[13px] rounded-md px-2 py-0.5 mb-2 ${value === "__none__" ? "bg-forest text-white" : "hover:bg-sunken"}`} onClick={() => { onChange("__none__"); setInfo(null); }}>Non classés ({tree.data?.unfiled ?? 0})</button>
         <ul className="max-h-[56vh] overflow-y-auto scrollbar-thin" aria-label="Dossiers">{(children[""] || []).map(node)}</ul>
@@ -534,11 +542,11 @@ function ToFile({ projectId, onDone }: { projectId: string; onDone?: () => void 
                 <td><input type="checkbox" disabled={!perms.write || !choice[it.id]} checked={checked.has(it.id) && !!choice[it.id]} onChange={() => toggle(it.id)}
                   aria-label={`Classer « ${it.name} »`} title={choice[it.id] ? "" : "Choisissez d'abord un dossier"} /></td>
                 <td><span className="chip bg-sunken text-muted uppercase mr-2">{it.extension}</span><span className="font-medium">{it.name}</span>
-                  <div className="text-[11px] text-muted">Déposé le {dateTimeFr(it.created_at)}</div></td>
+                  <div className="text-mini text-muted">Déposé le {dateTimeFr(it.created_at)}</div></td>
                 <td className="min-w-[260px]"><Select className="w-full" disabled={!perms.write} value={choice[it.id] || ""} placeholder="— Choisir un dossier —" options={folderOpts}
                   aria-label={`Dossier pour « ${it.name} »`} onChange={(v) => setChoice({ ...choice, [it.id]: v })} />
-                  {choice[it.id] && <div className="text-[11px] mt-1" data-testid="chemin-dossier">{choice[it.id].split("/").join(" › ")}</div>}
-                  {sug && <div className="text-[11px] text-muted mt-0.5">{choice[it.id] !== sug.folder ? <>Proposition : {sug.folder.split("/").join(" › ")} · </> : null}{sug.reason} · {sug.source}</div>}</td>
+                  {choice[it.id] && <div className="text-mini mt-1" data-testid="chemin-dossier">{choice[it.id].split("/").join(" › ")}</div>}
+                  {sug && <div className="text-mini text-muted mt-0.5">{choice[it.id] !== sug.folder ? <>Proposition : {sug.folder.split("/").join(" › ")} · </> : null}{sug.reason} · {sug.source}</div>}</td>
                 <td>{sug ? <span className={`chip ${CERT_CHIP[sug.certitude] || "bg-sunken"}`}>{sug.certitude}</span> : <span className="text-xs text-muted">Aucune proposition</span>}</td>
                 <td className="text-xs">{it.nommage && !it.nommage.conforme ? <code title={it.nommage.issues.join(" ")}>{it.nommage.proposition}</code> : <span className="text-muted">Nom conforme</span>}</td>
               </tr>);
@@ -616,13 +624,14 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
             <tbody>{data.map((d) => (
               <tr key={d.id} className="hover:bg-sunken/50">
                 <td><input type="checkbox" checked={sel.has(d.id)} onChange={() => setSel((s) => { const n = new Set(s); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })} aria-label="Sélectionner" /></td>
-                <td className="cursor-pointer" onClick={() => setOpen(d)}><span className="chip bg-sunken text-muted uppercase mr-2">{d.extension}</span><span className="font-medium hover:text-sage">{d.name}</span>{d.confidential && <Lock size={12} className="inline ml-1 text-muted" />}
+                <td><span className="chip bg-sunken text-muted uppercase mr-2">{d.extension}</span>
+                  {/* 1.10, lot 3 : le nom ouvre la fiche (bouton atteignable au clavier) ; remplace l'icône « Ouvrir » qui doublait ce geste */}
+                  <button type="button" data-action="ouvrir" className="font-medium text-left hover:text-sage focus-visible:underline" onClick={() => setOpen(d)}>{d.name}</button>{d.confidential && <Lock size={12} className="inline ml-1 text-muted" aria-label="Confidentiel" />}
                   {(d.tags || []).length > 0 && <div className="flex gap-1 mt-1">{d.tags.map((t: string) => <span key={t} className="chip bg-sage/10 text-sage">{t}</span>)}</div>}</td>
                 {projectId && <td className="text-xs text-muted max-w-[220px] truncate" title={d.folder || ""}>{d.folder ? d.folder.split("/").pop() : <span className="text-warn">non classé</span>}</td>}
                 <td><span className={`chip ${STATUS_CHIP[d.status] || "bg-sunken"}`}>{DOC_STATUS[d.status] || d.status}</span></td>
-                <td>{DOC_CATEGORIES[d.category] || d.category}{d.doc_kind && <div className={`text-[11px] ${d.doc_kind_status === "a_valider" ? "text-warn" : "text-muted"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " · à confirmer" : ""}</div>}</td><td className="whitespace-nowrap">v{d.current_version}<div className="text-[11px] text-muted">{bytes(d.size)}</div></td><td className="text-muted whitespace-nowrap">{dateFr(d.updated_at)}</td>
-                <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => setOpen(d)} title="Ouvrir"><Eye size={15} /></button>
-                  <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${d.id}/download`).catch(toastError)} title="Télécharger"><Download size={15} /></button></td>
+                <td>{DOC_CATEGORIES[d.category] || d.category}{d.doc_kind && <div className={`text-mini ${d.doc_kind_status === "a_valider" ? "text-warn" : "text-muted"}`}>{DOC_KINDS[d.doc_kind] || d.doc_kind}{d.doc_kind_status === "a_valider" ? " · à confirmer" : ""}</div>}</td><td className="whitespace-nowrap">v{d.current_version}<div className="text-mini text-muted">{bytes(d.size)}</div></td><td className="text-muted whitespace-nowrap">{dateFr(d.updated_at)}</td>
+                <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => download(`/api/documents/${d.id}/download`).catch(toastError)} title="Télécharger" aria-label={`Télécharger ${d.name}`}><Download size={15} /></button></td>
               </tr>))}</tbody>
           </table></div>)}
       </div>
