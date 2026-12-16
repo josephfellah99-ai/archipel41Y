@@ -73,9 +73,9 @@ function SettingsMenu({ items }: { items: { label: string; tab: string }[] }) {
   );
 }
 
-export function Card({ title, actions, children, className = "", pad = true }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
+export function Card({ title, actions, children, className = "", pad = true, id }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean; id?: string }) {
   return (
-    <section className={`card ${className}`}>
+    <section id={id} className={`card ${className}`}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
@@ -87,15 +87,27 @@ export function Card({ title, actions, children, className = "", pad = true }: {
   );
 }
 
-export function Stat({ label, value, hint, icon, tone = "forest" }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string }) {
-  return (
-    // 1.12 : chiffre d'abord, sans pastille teintée — l'icône (grise, petite) n'est qu'un repère à côté du libellé
-    <div className="card p-4 min-w-0" data-tone={tone}>
-      <div className="flex items-start gap-1.5 text-xs leading-4 text-muted">{icon && <span className="shrink-0 mt-px [&>svg]:w-3.5 [&>svg]:h-3.5" aria-hidden>{icon}</span>}<span className="min-w-0">{label}</span></div>
-      <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5">{value}</div>
-      {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
-    </div>
-  );
+/** Ton d'alerte : la couleur ne s'applique au chiffre que s'il y a réellement quelque chose à traiter (nombre > 0). */
+const STAT_ALERT: Record<string, string> = { danger: "text-danger", warn: "text-warn" };
+
+export function Stat({ label, value, hint, icon, tone = "forest", to, onClick }: {
+  label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string;
+  /** destination ou action : le compteur devient cliquable et mène à la liste qu'il résume */
+  to?: string; onClick?: () => void;
+}) {
+  // 1.12 : chiffre d'abord, sans pastille teintée — l'icône (grise, petite) n'est qu'un repère à côté du libellé.
+  // Un compteur d'alerte non nul ressort (couleur du chiffre et filet) ; à zéro, il reste neutre comme les autres.
+  const actif = typeof value === "number" && value > 0 && !!STAT_ALERT[tone];
+  const inner = <>
+    <div className="flex items-start gap-1.5 text-xs leading-4 text-muted">{icon && <span className="shrink-0 mt-px [&>svg]:w-3.5 [&>svg]:h-3.5" aria-hidden>{icon}</span>}<span className="min-w-0">{label}</span></div>
+    <div className={`text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5 ${actif ? STAT_ALERT[tone] : ""}`}>{value}</div>
+    {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
+  </>;
+  const cls = `card p-4 min-w-0 block text-left ${actif ? (tone === "danger" ? "border-l-2 border-l-danger" : "border-l-2 border-l-warn") : ""}`;
+  const lien = "hover:border-sage focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/40 transition";
+  if (to) return <Link to={to} className={`${cls} ${lien}`} data-tone={tone} data-alerte={actif ? "1" : undefined}>{inner}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={`${cls} ${lien} w-full`} data-tone={tone} data-alerte={actif ? "1" : undefined}>{inner}</button>;
+  return <div className={cls} data-tone={tone} data-alerte={actif ? "1" : undefined}>{inner}</div>;
 }
 
 export function Field({ label, children, hint, className = "", required = false, error, group = false }: {

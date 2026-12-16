@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ShieldCheck, Sparkles } from "lucide-react";
+import { Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { ErrorBox, Field, Notice } from "../components/ui";
@@ -16,7 +16,7 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
           <span className="tracking-[0.25em] font-semibold">ARCHIPEL41</span>
         </div>
         <div>
-          <p className="text-3xl font-light leading-snug max-w-md">L'assistant numérique des agences d'architecture.</p>
+          <p className="text-3xl font-light leading-snug max-w-md">Le logiciel de gestion des agences d'architecture.</p>
           <p className="mt-4 text-white/70 max-w-md text-sm dark:text-bg/70">Projets, chantiers, devis, urbanisme, planning, finances et documents – réunis, analysés et sécurisés.</p>
         </div>
         <p className="text-xs text-white/50 dark:text-bg/60">Version {__APP_VERSION__} · Données hébergées par votre agence</p>
@@ -33,13 +33,16 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
   );
 }
 
-type Mode = "admin" | "collaborateur" | "invite";
+type Mode = "compte" | "invite";
 
 function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boolean; demoLogin?: string | null; demoEnv?: boolean; desktop?: boolean; onSetup?: () => void }) {
   const { login } = useApp();
-  const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).get("invitation") ? "invite" : "collaborateur"));
+  // Un seul formulaire pour les comptes : le serveur connaît le rôle (administrateur ou collaborateur), la personne n'a pas
+  // à le choisir. L'accès invité (code d'invitation, sans compte) reste à part, derrière un lien.
+  const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).get("invitation") ? "invite" : "compte"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [voir, setVoir] = useState(false);
   const [totp, setTotp] = useState("");
   const [remember, setRemember] = useState(false);
   const [needTotp, setNeedTotp] = useState(false);
@@ -56,7 +59,7 @@ function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boo
         const r = await api.call("POST", "/api/guest/redeem", { code });
         await login(r.token);
       } else {
-        const r = await api.call("POST", "/api/auth/login", { email: email.trim(), password, mode, remember, ...(needTotp ? { totp } : {}) });
+        const r = await api.call("POST", "/api/auth/login", { email: email.trim(), password, remember, ...(needTotp ? { totp } : {}) });
         await login(r.token);
       }
     } catch (e: any) {
@@ -71,20 +74,10 @@ function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boo
     const raw = v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
     return raw.match(/.{1,4}/g)?.join("-") || "";
   };
-  const TABS: { id: Mode; label: string; hint: string }[] = [
-    { id: "admin", label: "Administrateur", hint: "Gestion de l'agence, des comptes, des accès et des paramètres." },
-    { id: "collaborateur", label: "Collaborateur", hint: "Votre espace de travail : projets, documents, agenda et tâches." },
-    { id: "invite", label: "Invité", hint: "Vous avez reçu un code d'invitation de l'agence." },
-  ];
+  const changer = (m: Mode) => { setMode(m); setErr(null); };
   return (
-    <Shell title="Connexion" subtitle={TABS.find((t) => t.id === mode)!.hint}>
-      <div className="grid grid-cols-3 border border-line rounded-lg p-1 mb-5 bg-sunken/60" role="tablist" aria-label="Mode de connexion">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={mode === t.id} onClick={() => { setMode(t.id); setErr(null); }}
-            className={`text-sm py-2 rounded-md transition ${mode === t.id ? "bg-surface ring-1 ring-line font-medium text-forest" : "text-muted hover:text-ink"}`}>
-            {t.label}
-          </button>))}
-      </div>
+    <Shell title={mode === "invite" ? "Accès invité" : "Connexion"}
+      subtitle={mode === "invite" ? "Vous avez reçu un code d'invitation de l'agence." : "Votre espace de travail : projets, documents, agenda et tâches."}>
       <form onSubmit={submit} className="space-y-4">
         {mode === "invite" ? (
           <>
@@ -94,21 +87,30 @@ function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boo
             <ErrorBox error={err} />
             <button className="btn-primary w-full" disabled={busy || code.replace(/-/g, "").length !== 12}>{busy ? "Vérification…" : "Accéder en tant qu'invité"}</button>
             <p className="text-xs text-muted">Un accès invité est limité dans le temps et ne donne accès qu'aux éléments que l'agence a choisi de partager.</p>
+            <button type="button" className="text-sm text-sage hover:underline" onClick={() => changer("compte")}>← Se connecter avec un compte de l'agence</button>
           </>
         ) : (
           <>
             <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <Field label="Mot de passe"><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+            {/* champ écrit hors de <Field> (qui est un <label>) : le bouton « afficher » ne doit pas entrer dans le nom du champ */}
+            <div><label htmlFor="connexion-mdp" className="label">Mot de passe</label>
+              <span className="relative block">
+                <input id="connexion-mdp" className="input pr-11" type={voir ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-muted hover:text-ink rounded-r-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/40"
+                  aria-label={voir ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={voir} title={voir ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  onClick={() => setVoir(!voir)}>{voir ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}</button>
+              </span></div>
             {needTotp && <Field label="Code de double authentification" hint="Code à 6 chiffres affiché par votre application d'authentification.">
               <input className="input text-center tracking-[0.3em] font-mono text-lg" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={7}
                 value={totp} onChange={(e) => setTotp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} aria-label="Code de double authentification" /></Field>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
               Rester connecté sur ce poste (30 jours)</label>
             <ErrorBox error={err} />
-            <button className="btn-primary w-full" disabled={busy}>{busy ? "Connexion…" : mode === "admin" ? "Se connecter (administration)" : "Se connecter"}</button>
+            <button className="btn-primary w-full" disabled={busy}>{busy ? "Connexion…" : "Se connecter"}</button>
             <p className="text-xs text-muted" data-testid="aide-mot-de-passe">Mot de passe oublié : un administrateur le réinitialise depuis Équipe › Collaborateurs.
               {desktop ? " Administrateur seul sur ce poste : menu Démarrer › « Archipel41 – Réinitialiser un mot de passe »." : ""}
               {" "}Ne cochez pas « Rester connecté » sur un poste partagé.</p>
+            <div className="border-t border-line pt-3"><button type="button" className="text-sm text-sage hover:underline" onClick={() => changer("invite")}>J'ai un code d'invitation</button></div>
             {onSetup && <button type="button" className="btn-secondary w-full" onClick={onSetup}>Créer mon agence réelle</button>}
             {demoEnv ? <p className="text-xs text-muted" data-testid="demo-env">Environnement de <b>démonstration</b> (données fictives, base séparée) : identifiants dans le fichier IDENTIFIANTS-DEMO.txt du dossier de démonstration.</p>
               : hasDemo && demoLogin && <p className="text-xs text-muted">Espace de démonstration disponible : compte <b>{demoLogin}</b> avec le mot de passe choisi lors de sa création.</p>}

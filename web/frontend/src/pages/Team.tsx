@@ -173,14 +173,15 @@ function Members() {
               <div className="text-xs text-muted truncate">{[POSITIONS[u.position] || u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
             </div>
             <div className="hidden md:block text-xs text-muted text-right w-44 truncate">{u.projects.length ? u.projects.map((p: any) => p.code).join(", ") : "aucun projet"}</div>
-            <div className="text-xs w-20 text-right">{u.open_tasks ? <span className="chip bg-info/15 text-info">{u.open_tasks} tâche(s)</span> : ""}</div>
-            {perms.admin && full[u.id] && <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-              <button className="btn-ghost p-1.5" title="Modifier le compte et les autorisations" onClick={() => setEdit({ ...full[u.id], password: "" })}><ShieldCheck size={15} /></button>
-              {u.id !== user?.id && <button className="btn-delete p-1.5" title="Supprimer le compte" onClick={() => setDel(u)}><UserX size={15} /></button>}
+            {/* tâches du PLANNING de chantier (les tâches de coordination sont comptées dans Pilotage) */}
+            <div className="text-xs w-24 text-right">{u.open_tasks ? <span className="chip bg-info/15 text-info" title="Tâches du planning de chantier non terminées (les tâches de coordination sont dans Pilotage › Tâches)">{u.open_tasks} au planning</span> : ""}</div>
+            {perms.admin && full[u.id] && <div onClick={(e) => e.stopPropagation()}>
+              <button className="btn-ghost px-2 py-1 text-xs" title="Modifier le compte et les autorisations" aria-label={`Modifier le compte de ${u.full_name}`} onClick={() => setEdit({ ...full[u.id], password: "" })}><ShieldCheck size={14} /> Modifier</button>
             </div>}
           </li>))}</ul>
       </Card>
-      <MemberPanel id={sel || user?.id || null} />
+      {/* la suppression (action rare et sensible) n'est plus sur chaque ligne : elle est dans la fiche de la personne */}
+      <MemberPanel id={sel || user?.id || null} onDelete={perms.admin && sel && sel !== user?.id ? () => setDel((team.data || []).find((x) => x.id === sel)) : undefined} />
       {edit && <UserModal edit={edit} onClose={() => setEdit(null)} onSaved={reload} />}
       <Confirm open={!!del} onClose={() => setDel(null)} title="Supprimer le compte" confirmLabel="Supprimer"
         message={<>Le compte de <b>{del?.full_name}</b> sera supprimé : la personne ne pourra plus se connecter. Son historique (journaux, documents, commentaires) est conservé. Pour une suspension temporaire, préférez « désactiver ».</>}
@@ -189,7 +190,7 @@ function Members() {
   );
 }
 
-function MemberPanel({ id }: { id: string | null }) {
+function MemberPanel({ id, onDelete }: { id: string | null; onDelete?: () => void }) {
   const m = useApi<any>(id ? `/api/team/${id}` : null);
   if (!id) return null;
   if (m.loading && !m.data) return <Card><Spinner /></Card>;
@@ -205,10 +206,12 @@ function MemberPanel({ id }: { id: string | null }) {
       </div>
       <div className="label mt-4">Projets attribués</div>
       {u.projects.length ? <ul className="text-sm space-y-1">{u.projects.map((p: any) => <li key={p.id}><Link className="hover:text-sage" to={`/projets/${p.id}`}>{p.label}</Link></li>)}</ul> : <div className="text-sm text-muted">Aucun.</div>}
-      <div className="label mt-4">Tâches et responsabilités</div>
-      {u.tasks.length ? <ul className="text-sm space-y-1">{u.tasks.slice(0, 10).map((t: any) => <li key={t.id} className="flex justify-between gap-2"><span className="truncate">{t.name} <span className="text-muted">· {t.project}</span></span><span className="text-xs text-muted shrink-0">{t.progress} %</span></li>)}</ul> : <div className="text-sm text-muted">Aucune tâche.</div>}
+      <div className="label mt-4">Tâches du planning</div>
+      {u.tasks.length ? <ul className="text-sm space-y-1">{u.tasks.slice(0, 10).map((t: any) => <li key={t.id} className="flex justify-between gap-2"><span className="truncate">{t.name} <span className="text-muted">· {t.project}</span></span><span className="text-xs text-muted shrink-0">{t.progress} %</span></li>)}</ul> : <div className="text-sm text-muted">Aucune tâche au planning.</div>}
       <div className="label mt-4">Activité récente</div>
       <ActivityFeed items={u.activity.slice(0, 8).map((a: any) => ({ ...a, user: u.full_name }))} />
+      {onDelete && <div className="border-t border-line mt-5 pt-3 flex justify-end">
+        <button className="btn-delete text-xs px-2 py-1" onClick={onDelete}><UserX size={14} /> Supprimer le compte de {u.full_name}</button></div>}
     </Card>
   );
 }

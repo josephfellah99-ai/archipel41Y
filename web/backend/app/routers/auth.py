@@ -120,6 +120,9 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
                        reason="compte désactivé", security_event="compte_desactive")
         db.commit()
         raise HTTPException(403, "Ce compte est désactivé. Contactez l'administrateur.")
+    if payload.mode is None:
+        # écran de connexion unique (1.12) : le rôle vient du compte, pas d'un onglet choisi par la personne
+        kind = "admin" if user.role == "admin" else "collaborateur"
     if payload.mode == "admin" and user.role != "admin":
         log_connection(db, kind=kind, success=False, request=request, identity=email, agency_id=user.agency_id, user_id=user.id,
                        reason="accès administrateur demandé sans droits d'administration")

@@ -239,7 +239,6 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   await page.evaluate(() => { localStorage.removeItem("a41.token"); });
   await page.goto(BASE); await page.reload();
   await page.waitForSelector("text=Connexion");
-  await page.locator("button[role=tab]:has-text('Administrateur')").click();
   await page.fill("input[type=email]", EMAIL);
   await page.fill("input[type=password]", PASSWORD);
   await page.locator("form button.btn-primary").click();

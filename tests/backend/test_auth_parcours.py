@@ -62,6 +62,26 @@ def test_wrong_tab_gives_clear_message(client, adm):
     assert _login(client, adm["admin_email"], password=PASSWORD, mode="collaborateur").status_code == 200
 
 
+def test_single_login_screen_role_comes_from_the_account(client, adm):
+    """1.12 : l'écran de connexion n'a plus d'onglet de rôle ; sans « mode », chacun se connecte et le journal
+    des connexions enregistre le rôle réel du compte."""
+    from app.db import SessionLocal
+    from app.models import ConnectionLog
+
+    email = _mail()
+    _create(client, adm["admin"], email)
+    r1 = client.post("/api/auth/login", json={"email": email, "password": PW})
+    r2 = client.post("/api/auth/login", json={"email": adm["admin_email"], "password": PASSWORD})
+    assert r1.status_code == 200 and r2.status_code == 200, (r1.text, r2.text)
+    db = SessionLocal()
+    try:
+        kinds = {row.identity: row.kind for row in db.query(ConnectionLog).filter(ConnectionLog.success.is_(True),
+                 ConnectionLog.identity.in_([email, adm["admin_email"]])).all()}
+    finally:
+        db.close()
+    assert kinds[email] == "collaborateur" and kinds[adm["admin_email"]] == "admin", kinds
+
+
 def test_password_reset_by_admin_then_login(client, adm):
     email = _mail()
     uid = _create(client, adm["admin"], email).json()["id"]

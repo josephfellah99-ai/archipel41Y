@@ -1,5 +1,5 @@
 {
- "at": "2026-12-16T09:30:51.738Z",
+ "at": "2026-12-16T11:01:29.571Z",
  "results": [
   {
    "name": "Agence créée, administrateur connecté",
@@ -18,7 +18,15 @@
    "ok": true
   },
   {
-   "name": "Onglet Administrateur avec un compte collaborateur : message qui indique le bon onglet",
+   "name": "Écran de connexion : aucun onglet de rôle à choisir",
+   "ok": true
+  },
+  {
+   "name": "Bouton « Afficher le mot de passe » : affiche puis masque la saisie",
+   "ok": true
+  },
+  {
+   "name": "Lien « J'ai un code d'invitation » : ouvre l'accès invité, puis retour au formulaire",
    "ok": true
   },
   {
@@ -42,7 +50,7 @@
    "ok": true
   },
   {
-   "name": "Administrateur : connexion possible par l'onglet Collaborateur (adresse en minuscules)",
+   "name": "Administrateur : même formulaire, accès à l'Administration",
    "ok": true
   },
   {

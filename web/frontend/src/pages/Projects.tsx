@@ -9,6 +9,7 @@ import { api } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, STATUS_PROJECT_TONE, toNum } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Progress, Select, Spinner, Tabs } from "../components/ui";
+import { MenuPlus } from "../components/MenuPlus";
 import { DocumentsTable } from "./Documents";
 import { Comments } from "../components/Comments";
 import { confirmer } from "../lib/confirm";
@@ -313,7 +314,8 @@ export function ProjectDetail() {
         actions={<>
           <Link className="btn-secondary" to="/devis">Devis ({data.counts.quotes})</Link>
           <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
-          {perms.delete && <button aria-label="Supprimer" className="btn-delete" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
+          {/* action rare et sensible : rangée dans le menu « … », loin des raccourcis Devis / Planning */}
+          {perms.delete && <MenuPlus testId="projet-plus" items={[{ label: "Supprimer l'opération…", icon: <Trash2 size={14} />, danger: true, onSelect: () => setDel(true) }]} />}
         </>} />
       {(p.status === "suspendu" || p.status === "abandonne") && <div className="mb-4" data-testid="project-situation"><Notice tone={p.status === "suspendu" ? "warn" : "danger"}>
         {p.status === "suspendu" ? "Opération suspendue : elle reste comptée parmi les opérations actives (indicateur « dont suspendues ») ; changez son statut dans la fiche à la reprise."
@@ -355,7 +357,7 @@ export function ProjectDetail() {
       {tab === "incidents" && <Incidents projectId={p.id} incidents={data.incidents} reload={reload} />}
       {tab === "documents" && <DocumentsTable projectId={p.id} />}
       {tab === "echanges" && <Card title="Échanges sur le projet"><Comments entity="projects" entityId={p.id} /></Card>}
-      <Confirm open={del} onClose={() => setDel(false)} title="Supprimer le projet" confirmLabel="Supprimer"
+      <Confirm open={del} onClose={() => setDel(false)} title={`Supprimer l'opération ${p.code} ?`} confirmLabel={`Supprimer ${p.code}`}
         message={<>Le projet <b>{p.name}</b> sera supprimé (suppression logique, conservée dans l'historique et les sauvegardes).</>}
         onConfirm={async () => { try { await api.del(`/api/projects/${p.id}?version=${p.version}`); await reloadProjects(); setProjectId(null); nav("/projets"); } catch (e) { toastError(e); } }} />
     </div>

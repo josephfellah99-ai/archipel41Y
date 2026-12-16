@@ -83,9 +83,23 @@ function DailySummary() {
 
 /** Lot 4 : premier démarrage guidé (administrateurs). Chaque étape est cochée d'après les données réelles. */
 function Demarrage({ data, onHide }: { data: any; onHide: () => void }) {
+  // Agence déjà bien engagée (≥ 3 étapes sur 5) : la liste est repliée en une ligne pour laisser la place aux indicateurs.
+  const [ouvert, setOuvert] = useState(data.done < Math.min(3, data.total));
+  const reste = data.steps.filter((st: any) => !st.done);
+  if (!ouvert) return (
+    <div className="card px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="demarrage" data-replie="1">
+      <span className="flex items-center gap-2 text-sm font-semibold"><ListChecks size={15} className="text-sage" /> Premiers pas : {data.done} / {data.total}</span>
+      <div className="w-32"><Progress value={Math.round((100 * data.done) / data.total)} /></div>
+      {reste.length > 0 && <span className="text-xs text-muted min-w-0 truncate">Reste : {reste.map((st: any) => st.label.split(" (")[0].toLowerCase()).join(", ")}</span>}
+      <span className="ml-auto flex gap-1">
+        <button className="btn-ghost text-xs px-2 py-1" onClick={() => setOuvert(true)} aria-expanded={false}>Voir les étapes</button>
+        <button className="btn-ghost text-xs px-2 py-1" onClick={onHide}>Masquer</button>
+      </span>
+    </div>);
   return (
     <Card title={<span className="flex items-center gap-2"><ListChecks size={15} className="text-sage" /> Premiers pas : {data.done} / {data.total}</span>}
-      actions={<button className="btn-ghost text-xs px-2 py-1" onClick={onHide}>Masquer la liste</button>}>
+      actions={<>{data.done >= Math.min(3, data.total) && <button className="btn-ghost text-xs px-2 py-1" onClick={() => setOuvert(false)} aria-expanded>Replier</button>}
+        <button className="btn-ghost text-xs px-2 py-1" onClick={onHide}>Masquer la liste</button></>}>
       <div data-testid="demarrage">
         <Progress value={Math.round((100 * data.done) / data.total)} />
         <ul className="mt-3 divide-y divide-line">
@@ -149,12 +163,12 @@ function Charge({ s }: { s: any }) {
 }
 
 export default function Dashboard() {
-  const { user, projectId, projects, perms, toast, toastError } = useApp();
+  const { user, projectId, perms, toast, toastError } = useApp();
   const users = useApi<any[]>("/api/users");
   const [period, setPeriod] = useState("30");
-  const [pid, setPid] = useState<string>(projectId || "");
+  // le projet est celui du sélecteur de la barre du haut (une seule source de vérité, pas de second sélecteur ici)
+  const pid = projectId || "";
   const [uid, setUid] = useState("");
-  useEffect(() => { setPid(projectId || ""); }, [projectId]);
   const q = new URLSearchParams({ period, ...(pid ? { project_id: pid } : {}), ...(uid ? { user_id: uid } : {}) });
   const { data, error, loading } = useApi<any>(`/api/dashboard?${q}`);
   const synth = useApi<any>(`/api/dashboard/synthese${pid ? `?project_id=${pid}` : ""}`);
@@ -207,7 +221,7 @@ export default function Dashboard() {
       case "economie": return <AgencyEconomy key={id} />;
       case "synthese_jour": return <DailySummary key={id} />;
       case "alertes": return (
-        <Card key={id} title="Alertes" actions={<span className="text-xs text-muted">{data.alerts.length}</span>}>
+        <Card key={id} id="bloc-alertes" title="Alertes" actions={<span className="text-xs text-muted">{data.alerts.length}</span>}>
           {data.alerts.length === 0 ? <Empty title="Aucune alerte">Tout est sous contrôle.</Empty> : (
             <ul className="divide-y divide-line">
               {data.alerts.slice(0, 10).map((a: any, i: number) => (
@@ -226,7 +240,7 @@ export default function Dashboard() {
             <tbody>{data.budgets.map((b: any) => (
               <tr key={b.project_id}><td>{b.code} – {b.name}</td><td className="text-right tabular-nums">{eur(b.budget, 0)}</td>
                 <td className="text-right tabular-nums">{eur(b.engage, 0)}</td><td className="text-right tabular-nums">{eur(b.facture, 0)}</td>
-                <td className={`text-right tabular-nums ${b.ecart_pct > 0 ? "text-danger" : "text-muted"}`}>{b.ecart_pct === null ? "—" : `${b.ecart_pct > 0 ? "+" : ""}${b.ecart_pct} %`}</td></tr>))}</tbody>
+                <td className={`text-right tabular-nums ${b.ecart_pct > 0 ? "text-danger" : "text-muted"}`}>{!b.engage || b.ecart_pct === null ? "—" : `${b.ecart_pct > 0 ? "+" : ""}${b.ecart_pct} %`}</td></tr>))}</tbody>
           </table></div>
         </Card>);
       case "meteo": return <Card key={id} title="Météo des chantiers"><Weather /></Card>;
@@ -263,6 +277,11 @@ export default function Dashboard() {
     }
   };
   const details = Object.keys(blocks).filter((b) => !main.includes(b));
+  // le compteur « Alertes » ouvre le bloc des alertes (s'il est replié dans les vues détaillées) et y fait défiler la page
+  const voirAlertes = () => {
+    if (details.includes("alertes") && !opened.includes("alertes")) setOpened([...opened, "alertes"]);
+    setTimeout(() => document.getElementById("bloc-alertes")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
   const na = (v: any) => (s && s.available ? v : "—");
   const naHint = s && !s.available ? "hors de vos accès" : undefined;
   return (
@@ -272,8 +291,6 @@ export default function Dashboard() {
         actions={<>
           <Select className="h-9 py-1 w-40" value={period} onChange={setPeriod} aria-label="Période"
             options={[{ value: "7", label: "7 prochains jours" }, { value: "30", label: "30 jours" }, { value: "90", label: "90 jours" }]} />
-          <Select className="h-9 py-1 w-48" value={pid} onChange={setPid} placeholder="Tous les projets" aria-label="Projet"
-            options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} />
           <Select className="h-9 py-1 w-52" value={uid} onChange={setUid} placeholder="Tous les collaborateurs" aria-label="Collaborateur"
             options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} />
           <button className="btn-ghost h-9" onClick={() => setCustom([...main])} disabled={!layout.data}><Settings2 size={15} /> Personnaliser</button>
@@ -283,12 +300,12 @@ export default function Dashboard() {
         <div className="space-y-6">
           {demarrage.data && !demarrage.data.masque && <Demarrage data={demarrage.data} onHide={() => setDemarrage(true)} />}
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" data-testid="kpis">
-            <Stat label="Projets actifs" value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
+            <Stat label="Projets actifs" to="/projets" value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
             <Stat label="Chantiers en cours" value={data.kpis.chantiers} icon={<HardHat size={18} />} tone="sage" />
-            <Stat label="Tâches en retard" value={na(s?.counts?.retard ?? "…")} hint={naHint} icon={<AlertTriangle size={18} />} tone="danger" />
+            <Stat label="Tâches en retard" to="/taches?vue=retard" value={na(s?.counts?.retard ?? "…")} hint={naHint} icon={<AlertTriangle size={18} />} tone="danger" />
             <Stat label="Échéance sous 7 jours" value={na(s?.counts?.semaine ?? "…")} hint={naHint} icon={<CalendarClock size={18} />} tone="warn" />
-            <Stat label="À valider par moi" value={na(s?.counts?.a_valider_moi ?? "…")} hint={naHint || (s?.counts?.bloquees ? `${s.counts.bloquees} tâche(s) bloquée(s)` : undefined)} icon={<ListChecks size={18} />} tone="info" />
-            <Stat label="Alertes" value={data.kpis.alertes} icon={<ShieldAlert size={18} />} tone="danger" />
+            <Stat label="À valider par moi" to="/taches?vue=a_valider" value={na(s?.counts?.a_valider_moi ?? "…")} hint={naHint || (s?.counts?.bloquees ? `${s.counts.bloquees} tâche(s) bloquée(s)` : undefined)} icon={<ListChecks size={18} />} tone="info" />
+            <Stat label="Alertes" value={data.kpis.alertes} icon={<ShieldAlert size={18} />} tone="danger" onClick={voirAlertes} />
           </div>
           <div className="grid lg:grid-cols-2 gap-6 items-start" data-testid="blocs-principaux">{main.map(render)}</div>
           {details.length > 0 && (

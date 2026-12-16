@@ -7,6 +7,10 @@ import { dateFr, eur, FIN_ATTACHABLE, FIN_STATUS, FINANCE_KINDS, parseNum, toNum
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
 
+/** Écart engagé / budget : sans aucun marché signé, il n'y a pas encore d'écart à mesurer (« — », et non « −100 % »). */
+export const ecartTxt = (r: { engage?: number | null; ecart_pct: number | null }) =>
+  !r.engage || r.ecart_pct === null ? "—" : `${r.ecart_pct > 0 ? "+" : ""}${r.ecart_pct} %`;
+
 function LotBars({ lots }: { lots: any[] }) {
   const max = Math.max(1, ...lots.map((l) => Math.max(l.budget || 0, l.engage || 0)));
   return (
@@ -14,7 +18,7 @@ function LotBars({ lots }: { lots: any[] }) {
       {lots.map((l) => (
         <div key={l.lot_id}>
           <div className="flex justify-between text-xs mb-1"><span className="font-medium">Lot {l.code} – {l.name}</span>
-            <span className={l.ecart > 0 ? "text-danger" : "text-muted"}>{eur(l.engage, 0)} / {eur(l.budget, 0)}{l.ecart_pct !== null ? ` (${l.ecart_pct > 0 ? "+" : ""}${l.ecart_pct} %)` : ""}</span></div>
+            <span className={l.ecart > 0 ? "text-danger" : "text-muted"}>{eur(l.engage, 0)} / {eur(l.budget, 0)}{ecartTxt(l) !== "—" ? ` (${ecartTxt(l)})` : ""}</span></div>
           <div className="relative h-3 rounded-full bg-sunken overflow-hidden" title={`Budget ${eur(l.budget)} · engagé ${eur(l.engage)} · facturé ${eur(l.facture)}`}>
             <div className="absolute inset-y-0 left-0 bg-sand dark:bg-line" style={{ width: `${(l.budget / max) * 100}%` }} />
             <div className={`absolute inset-y-0 left-0 ${l.ecart > 0 ? "bg-danger/70" : "bg-sage"}`} style={{ width: `${(l.engage / max) * 100}%`, height: "50%" }} />
@@ -166,7 +170,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
       {tab === "synthese" && <div className="grid lg:grid-cols-2 gap-6">
         <Card title="Budget, engagements et facturation par lot">{d.by_lot.length ? <LotBars lots={d.by_lot} /> : <Empty title="Aucun lot" />}</Card>
         <Card title="Détail par lot (HT)" pad={false}><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
-          <thead><tr><th>Lot</th><th className="text-right">Budget</th><th className="text-right">Marché</th><th className="text-right">TS</th><th className="text-right">Facturé</th><th className="text-right">Écart</th></tr></thead>
+          <thead><tr><th>Lot</th><th className="text-right">Budget</th><th className="text-right">Marché</th><th className="text-right">TS</th><th className="text-right">Facturé</th><th className="text-right" title="Engagé comparé au budget actualisé ; « — » tant qu'aucun marché n'est signé">Écart</th></tr></thead>
           <tbody>{!d.by_lot.length && <tr><td colSpan={6} className="text-center text-muted py-6">Aucun lot défini pour cette opération.</td></tr>}{d.by_lot.map((l: any) => <tr key={l.lot_id}><td>{l.code} {l.name}<div className="text-muted">{l.company || "non attribué"}</div></td><td className="text-right tabular-nums">{eur(l.budget, 0)}</td>
             <td className="text-right tabular-nums">{eur(l.marche, 0)}</td><td className="text-right tabular-nums">{eur(l.travaux_supp, 0)}</td><td className="text-right tabular-nums">{eur(l.facture, 0)}</td>
             <td className={`text-right tabular-nums ${l.ecart > 0 ? "text-danger" : ""}`}>{eur(l.ecart, 0)}</td></tr>)}</tbody></table></div></Card>
@@ -215,7 +219,7 @@ export default function Finances() {
             <tbody>{ov.data.map((p) => <tr key={p.project_id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setProjectId(p.project_id)}>
               <td className="font-medium">{p.code} – {p.name}</td><td className="text-right tabular-nums">{eur(p.budget_actualise, 0)}</td><td className="text-right tabular-nums">{eur(p.engage, 0)}</td>
               <td className="text-right tabular-nums">{eur(p.facture, 0)}</td><td className="text-right tabular-nums">{eur(p.paye, 0)}</td>
-              <td className={`text-right tabular-nums ${p.ecart_pct > 0 ? "text-danger" : ""}`}>{p.ecart_pct === null ? "—" : `${p.ecart_pct} %`}</td><td>{p.alerts || ""}</td></tr>)}</tbody></table></div>}
+              <td className={`text-right tabular-nums ${p.ecart_pct > 0 ? "text-danger" : "text-muted"}`} title={!p.engage ? "Aucun marché signé : pas encore d'écart à mesurer" : "Engagé comparé au budget actualisé"}>{ecartTxt(p)}</td><td>{p.alerts || ""}</td></tr>)}</tbody></table></div>}
         </Card>)}
       {projectId && <ProjectFinances projectId={projectId} />}
     </div>

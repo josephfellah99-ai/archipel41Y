@@ -460,16 +460,24 @@ export function WorkloadPage() {
 // ============================================================================================== HONORAIRES (agence)
 export function HonorairesPage() {
   const { data, error } = useApi<any>("/api/fees/overview");
+  const { projects, projectId, perms } = useApp();
+  const nav = useNavigate();
+  const [cible, setCible] = useState<string>(projectId || "");
   return (
     <div>
       <PageHeader title="Honoraires" icon={<Receipt size={22} />} subtitle="Contrats, facturé, encaissé et reste à facturer de chaque opération." />
       <ErrorBox error={error} />
       {!data ? <Spinner /> : <>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+        {/* sans aucun contrat, les cinq totaux valent zéro : on ne les affiche pas (le message vide suffit) */}
+        {data.rows.length > 0 && <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
           <Stat label="Honoraires actuels" value={money(data.totals.actuel_ht)} /><Stat label="Facturé HT" value={money(data.totals.facture_ht)} tone="info" />
           <Stat label="Encaissé TTC" value={money(data.totals.encaisse_ttc)} tone="ok" /><Stat label="Reste à facturer" value={money(data.totals.reste_a_facturer_ht)} tone="warn" />
-          <Stat label="Créances TTC" value={money(data.totals.creances_ttc)} tone="danger" /></div>
-        <Card pad={false}>{!data.rows.length ? <Empty title="Aucun contrat d'honoraires">Ouvrez une opération, onglet « Économie », puis « Honoraires ».</Empty> :
+          <Stat label="Créances TTC" value={money(data.totals.creances_ttc)} tone="danger" /></div>}
+        <Card pad={false}>{!data.rows.length ? <Empty title="Aucun contrat d'honoraires">Le contrat se saisit dans l'opération concernée (onglet « Économie › Honoraires »).
+          {perms.write && projects.length > 0 && <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Select className="w-64" value={cible} onChange={setCible} placeholder="— Choisir l'opération —" aria-label="Opération du contrat"
+              options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} />
+            <button className="btn-primary" disabled={!cible} onClick={() => nav(`/projets/${cible}?onglet=honoraires`)}><Plus size={15} /> Créer le contrat</button></div>}</Empty> :
           <table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right">Actuel HT</th><th className="text-right">Facturé HT</th><th className="text-right">Encaissé TTC</th><th className="text-right">Reste à facturer</th><th className="text-right">Créances</th><th>Retards</th></tr></thead>
             <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="hover:text-sage" to={`/projets/${r.project_id}?onglet=honoraires`}>{r.project}</Link></td>
               <td className="text-right tabular-nums">{money(r.actuel_ht)}</td><td className="text-right tabular-nums">{money(r.facture_ht)}</td><td className="text-right tabular-nums">{money(r.encaisse_ttc)}</td>

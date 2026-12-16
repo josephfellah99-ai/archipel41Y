@@ -194,13 +194,15 @@ function TaskTable({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen:
 }
 
 export function TasksPage() {
-  const { projectId, projects, perms } = useApp();
+  const { projectId, setProjectId, projects, perms } = useApp();
   const [params, setParams] = useSearchParams();
   const L = useLabels();
   const users = useApi<any[]>("/api/users");
   const [mode, setMode] = useState("liste");
   const [view, setView] = useState(params.get("vue") || "mes");
-  const [scope, setScope] = useState(projectId || "");
+  // l'opération filtrée est celle du sélecteur global : la changer ici la change aussi dans la barre du haut
+  const scope = projectId || "";
+  const setScope = (v: string) => setProjectId(v || null);
   const [status, setStatus] = useState("");
   const [resp, setResp] = useState("");
   const [prio, setPrio] = useState("");
@@ -496,10 +498,11 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
 }
 
 export function TransmittalsPage() {
-  const { projectId, projects, perms } = useApp();
+  const { projectId, setProjectId, projects, perms } = useApp();
   const [params, setParams] = useSearchParams();
   const [box, setBox] = useState("recus");
-  const [scope, setScope] = useState(projectId || "");
+  const scope = projectId || "";
+  const setScope = (v: string) => setProjectId(v || null);
   const [create, setCreate] = useState(false);
   const { data, loading, reload } = useApi<any[]>(`/api/transmittals?box=${box === "toutes" ? "" : box}${scope ? `&project_id=${scope}` : ""}`);
   const open = params.get("bordereau");
@@ -825,24 +828,29 @@ export function MeetingsPage() {
 export function CoordinationPanel({ projectId }: { projectId?: string | null }) {
   const { data } = useApi<any>(`/api/coordination/overview${projectId ? `?project_id=${projectId}` : ""}`);
   if (!data) return <Spinner />;
-  const List = ({ title, rows, link, empty, render }: any) => <Card title={`${title} (${rows.length})`}>{!rows.length ? <div className="text-sm text-muted">{empty}</div> :
-    <ul className="space-y-1 text-sm">{rows.slice(0, 8).map((r: any, i: number) => <li key={r.id || i}><Link className="hover:text-sage" to={link(r)}>{render(r)}</Link></li>)}</ul>}</Card>;
+  const c = (k: string, list: string) => data.compteurs?.[k] ?? data[list].length;
+  // une seule rangée de compteurs (cliquables vers la liste filtrée), puis seulement les listes qui contiennent quelque chose
+  const lists = [
+    { title: "À faire", rows: data.mes_taches, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <>{r.title} <span className="text-xs text-muted">· {dateFr(r.due_date)}</span></> },
+    { title: "En retard", rows: data.taches_en_retard, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <><span className="text-danger">{dateFr(r.due_date)}</span> {r.title} <span className="text-xs text-muted">· {r.responsible || "à attribuer"}</span></> },
+    { title: "Bloqué", rows: data.taches_bloquees, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <>{r.title} <span className="text-xs text-muted">· {r.reason}</span></> },
+    { title: "En attente de réponse", rows: data.transmissions_en_attente, link: (r: any) => `/transmissions?bordereau=${r.id}`, render: (r: any) => <>{r.number} {r.subject} <span className={`text-xs ${r.overdue ? "text-danger" : "text-muted"}`}>· {r.pending} en attente</span></> },
+    { title: "À valider", rows: [...data.a_valider_par_moi, ...data.documents_a_valider.map((d: any) => ({ ...d, doc: true }))], link: (r: any) => r.doc ? `/documents?doc=${r.id}` : `/taches?tache=${r.id}`, render: (r: any) => r.doc ? <>Document : {r.name}</> : <>Tâche : {r.title}</> },
+    { title: "Échéances (14 jours)", rows: data.echeances, link: (r: any) => r.kind === "tache" ? `/taches?tache=${r.id}` : r.kind === "reserve" ? `/reserves?obs=${r.id}` : `/transmissions?bordereau=${r.id}`, render: (r: any) => <><CalendarClock size={12} className="inline" /> {dateFr(r.date)} · {r.label}</> },
+  ].filter((l) => l.rows.length > 0);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-        <Stat label="Mes tâches" value={data.compteurs?.mes_taches ?? data.mes_taches.length} /><Stat label="À valider par moi" value={data.compteurs?.a_valider_par_moi ?? data.a_valider_par_moi.length} />
-        <Stat label="En retard" value={data.compteurs?.taches_en_retard ?? data.taches_en_retard.length} tone="danger" /><Stat label="Bloquées" value={data.compteurs?.taches_bloquees ?? data.taches_bloquees.length} tone="danger" />
-        <Stat label="Sans responsable" value={data.compteurs?.taches_sans_responsable ?? data.taches_sans_responsable.length} tone="warn" /><Stat label="Réponses attendues" value={data.compteurs?.transmissions_en_attente ?? data.transmissions_en_attente.length} />
-        <Stat label="Réserves à vérifier" value={data.reserves.a_verifier} tone="warn" /><Stat label="Réserves ouvertes" value={data.reserves.ouvertes + data.reserves.en_traitement} />
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3" data-testid="coordination-compteurs">
+        <Stat label="Mes tâches" value={c("mes_taches", "mes_taches")} to={`/taches?vue=mes`} /><Stat label="À valider par moi" value={c("a_valider_par_moi", "a_valider_par_moi")} to={`/taches?vue=a_valider`} />
+        <Stat label="En retard" value={c("taches_en_retard", "taches_en_retard")} tone="danger" to={`/taches?vue=retard`} /><Stat label="Bloquées" value={c("taches_bloquees", "taches_bloquees")} tone="danger" to={`/taches?vue=bloquees`} />
+        <Stat label="Sans responsable" value={c("taches_sans_responsable", "taches_sans_responsable")} tone="warn" to={`/taches?vue=sans_responsable`} /><Stat label="Réponses attendues" value={c("transmissions_en_attente", "transmissions_en_attente")} to="/transmissions" />
+        <Stat label="Réserves à vérifier" value={data.reserves.a_verifier} tone="warn" to="/reserves" /><Stat label="Réserves ouvertes" value={data.reserves.ouvertes + data.reserves.en_traitement} to="/reserves" />
       </div>
-      <div className="grid lg:grid-cols-3 gap-4">
-        <List title="À faire" rows={data.mes_taches} empty="Rien en attente." link={(r: any) => `/taches?tache=${r.id}`} render={(r: any) => <>{r.title} <span className="text-xs text-muted">· {dateFr(r.due_date)}</span></>} />
-        <List title="En retard" rows={data.taches_en_retard} empty="Aucun retard." link={(r: any) => `/taches?tache=${r.id}`} render={(r: any) => <><span className="text-danger">{dateFr(r.due_date)}</span> {r.title} <span className="text-xs text-muted">· {r.responsible || "à attribuer"}</span></>} />
-        <List title="Bloqué" rows={data.taches_bloquees} empty="Rien de bloqué." link={(r: any) => `/taches?tache=${r.id}`} render={(r: any) => <>{r.title} <span className="text-xs text-muted">· {r.reason}</span></>} />
-        <List title="En attente de réponse" rows={data.transmissions_en_attente} empty="Aucune réponse attendue." link={(r: any) => `/transmissions?bordereau=${r.id}`} render={(r: any) => <>{r.number} {r.subject} <span className={`text-xs ${r.overdue ? "text-danger" : "text-muted"}`}>· {r.pending} en attente</span></>} />
-        <List title="À valider" rows={[...data.a_valider_par_moi, ...data.documents_a_valider.map((d: any) => ({ ...d, doc: true }))]} empty="Rien à valider." link={(r: any) => r.doc ? `/documents?doc=${r.id}` : `/taches?tache=${r.id}`} render={(r: any) => r.doc ? <>Document : {r.name}</> : <>Tâche : {r.title}</>} />
-        <List title="Échéances (14 jours)" rows={data.echeances} empty="Aucune échéance proche." link={(r: any) => r.kind === "tache" ? `/taches?tache=${r.id}` : r.kind === "reserve" ? `/reserves?obs=${r.id}` : `/transmissions?bordereau=${r.id}`} render={(r: any) => <><CalendarClock size={12} className="inline" /> {dateFr(r.date)} · {r.label}</>} />
-      </div>
+      {lists.length === 0 ? <Card><Empty title="Rien à traiter pour l'instant">Aucune tâche, réponse, validation ou échéance dans les 14 prochains jours{projectId ? " sur cette opération" : ""}.</Empty></Card> : (
+        <div className="grid lg:grid-cols-3 gap-4" data-testid="coordination-listes">
+          {lists.map((l) => <Card key={l.title} title={`${l.title} (${l.rows.length})`}>
+            <ul className="space-y-1 text-sm">{l.rows.slice(0, 8).map((r: any, i: number) => <li key={r.id || i}><Link className="hover:text-sage" to={l.link(r)}>{l.render(r)}</Link></li>)}</ul></Card>)}
+        </div>)}
     </div>
   );
 }
@@ -853,11 +861,14 @@ export function PilotagePage() {
     <div>
       <PageHeader title="Coordination" icon={<Gauge size={22} />} subtitle="À faire, bloqué, en attente et à valider, par opération et par personne." />
       <CoordinationPanel />
-      {data && <div className="grid lg:grid-cols-2 gap-4 mt-4">
-        <Card title="Par opération" pad={false}><table className="table text-sm"><thead><tr><th>Opération</th><th>Tâches ouvertes</th><th>En retard</th><th>Bloquées</th><th>Réserves ouvertes</th><th>Réponses attendues</th></tr></thead>
-          <tbody>{(data.par_operation || []).map((r: any) => <tr key={r.project_id || "none"}><td>{r.project}</td><td>{r.taches}</td><td className={r.retard ? "text-danger" : ""}>{r.retard}</td><td>{r.bloquees}</td><td>{r.reserves_ouvertes}</td><td>{r.transmissions}</td></tr>)}</tbody></table></Card>
-        <Card title="Par collaborateur" pad={false}><table className="table text-sm"><thead><tr><th>Collaborateur</th><th>Tâches</th><th>En retard</th><th>À valider</th></tr></thead>
-          <tbody>{(data.par_collaborateur || []).map((r: any) => <tr key={r.user_id}><td>{r.user}</td><td>{r.taches}</td><td className={r.retard ? "text-danger" : ""}>{r.retard}</td><td>{r.a_valider}</td></tr>)}</tbody></table></Card>
+      {/* sans aucune ligne, le message « Rien à traiter » du panneau suffit : pas de deux tableaux vides en plus */}
+      {data && ((data.par_operation || []).length > 0 || (data.par_collaborateur || []).length > 0) && <div className="grid lg:grid-cols-2 gap-4 mt-4">
+        <Card title="Par opération" pad={false}>{!(data.par_operation || []).length ? <Empty title="Aucune opération à suivre">Aucune tâche ouverte, réserve ou réponse attendue.</Empty> :
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Par opération (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right" title="Tâches ouvertes">Tâches</th><th className="text-right">Retard</th><th className="text-right">Bloquées</th><th className="text-right" title="Réserves ouvertes">Réserves</th><th className="text-right" title="Réponses attendues">Réponses</th></tr></thead>
+          <tbody>{(data.par_operation || []).map((r: any) => <tr key={r.project_id || "none"}><td>{r.project}</td><td className="text-right tabular-nums">{r.taches}</td><td className={`text-right tabular-nums ${r.retard ? "text-danger" : ""}`}>{r.retard}</td><td className="text-right tabular-nums">{r.bloquees}</td><td className="text-right tabular-nums">{r.reserves_ouvertes}</td><td className="text-right tabular-nums">{r.transmissions}</td></tr>)}</tbody></table></div>}</Card>
+        <Card title="Par collaborateur" pad={false}>{!(data.par_collaborateur || []).length ? <Empty title="Aucune tâche attribuée">Les tâches de coordination ouvertes apparaissent ici par responsable.</Empty> :
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Par collaborateur (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Collaborateur</th><th className="text-right">Tâches</th><th className="text-right">Retard</th><th className="text-right">À valider</th></tr></thead>
+          <tbody>{(data.par_collaborateur || []).map((r: any) => <tr key={r.user_id}><td>{r.user}</td><td className="text-right tabular-nums">{r.taches}</td><td className={`text-right tabular-nums ${r.retard ? "text-danger" : ""}`}>{r.retard}</td><td className="text-right tabular-nums">{r.a_valider}</td></tr>)}</tbody></table></div>}</Card>
       </div>}
     </div>
   );

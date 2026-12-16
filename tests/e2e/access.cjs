@@ -55,7 +55,7 @@ async function loginAs(page, mode, email, password) {
   await page.goto("about:blank");
   await page.goto(BASE);
   await page.waitForSelector("text=Connexion");
-  await page.click(`button[role=tab]:has-text('${mode}')`);
+  // 1.12 : un seul formulaire, sans onglet de rôle (le paramètre « mode » ne sert plus qu'à la lisibilité du test)
   await page.fill("input[type=email]", email);
   await page.fill("input[type=password]", password);
   await page.click("form button.btn-primary");
@@ -126,15 +126,15 @@ async function main() {
 
   // ---------------------------------------------------------- Connexion administrateur refusée à un collaborateur
   await page.evaluate(() => localStorage.removeItem("a41.token"));
-  await loginAs(page, "Administrateur", "lea@atelier-acces.fr", "LeaPetit#2026");
-  await page.waitForSelector("text=n'a pas les droits d'administration");
-  check("Connexion : un collaborateur est refusé sur l'accès « Administrateur »", true);
-  await shot(page, "59_connexion_modes");
+  // 1.12 : plus d'onglet de rôle ; l'API refuse toujours un accès « admin » explicite à un compte collaborateur
+  const refus = await fetch(BASE + "api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "lea@atelier-acces.fr", password: "LeaPetit#2026", mode: "admin" }) });
+  check("Connexion (API) : un collaborateur est refusé sur l'accès « admin » explicite", refus.status === 403);
 
   // ---------------------------------------------------------- Connexion collaborateur : modules masqués et refusés
-  await page.click("button[role=tab]:has-text('Collaborateur')");
-  await page.fill("input[type=password]", "LeaPetit#2026");
-  await page.click("form button.btn-primary");
+  await loginAs(page, "Collaborateur", "lea@atelier-acces.fr", "LeaPetit#2026");
+  check("Connexion : un seul formulaire, sans choix de rôle", (await page.locator("[role=tablist][aria-label='Mode de connexion']").count()) === 0);
+  await shot(page, "59_connexion_modes");
   // 1.7 : mot de passe fixé par l'administratrice → la collaboratrice choisit le sien avant d'accéder à l'application
   await page.waitForSelector("text=Choisissez votre mot de passe");
   r = await api(page, "GET", "/api/projects");
@@ -162,7 +162,7 @@ async function main() {
   await page.goto("about:blank");
   await page.goto(BASE);
   await page.waitForSelector("text=Connexion");
-  await page.click("button[role=tab]:has-text('Invité')");
+  await page.click("button:has-text(\"J'ai un code d'invitation\")");
   await page.fill("input[aria-label=\"Code d'invitation\"]", code.toLowerCase().replace(/-/g, ""));
   check("Invité : saisie tolérante (minuscules, sans tirets) reformatée", (await page.inputValue("input[aria-label=\"Code d'invitation\"]")) === code);
   await page.click("form button.btn-primary");

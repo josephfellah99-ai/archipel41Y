@@ -5,6 +5,21 @@ Version de travail sur la branche `evolution-environnement` (non fusionnée). Do
 (architecture, flux, modules, authentification ; chiffres lus dans tests/reports). Point de sauvegarde avant l'audit : a7325ca.
 Aucune nouvelle bibliothèque ; aucune règle de classement validée modifiée ; 13_Classement et 14_Communication restent provisoires.
 
+### Corrections issues de la critique de conception (5 priorités)
+- Chiffres fiables : l'Équipe affichait « N tâche(s) » (tâches du planning) quand la Coordination affichait 0 (tâches de
+  coordination) ; ce sont deux registres distincts, désormais nommés « N au planning » / « Tâches du planning ». Un écart
+  budgétaire sans montant engagé s'affiche « — » au lieu de « −100 % » (accueil, budget des travaux ; calcul serveur inchangé).
+- Un seul sélecteur de projet : les sélecteurs locaux de l'accueil, des tâches et des transmissions sont retirés ou reliés
+  au sélecteur de la barre du haut.
+- Moins de zéros : Coordination en une rangée de compteurs cliquables, listes vides masquées, un seul état vide quand rien
+  n'est à suivre ; Honoraires sans totaux à zéro, avec « Créer le contrat » ; compteurs d'alerte en rouge lorsqu'ils sont
+  supérieurs à zéro ; « Premiers pas » replié dès 3 étapes sur 5 ; compteurs de l'accueil cliquables.
+- Connexion : un seul formulaire, le rôle vient du compte (le serveur vérifie toujours ; mode « admin » explicite refusé à un
+  collaborateur, 403) ; bouton afficher / masquer le mot de passe ; accès invité par le lien « J'ai un code d'invitation ».
+- Actions destructrices éloignées : suppression d'une opération dans un menu « Plus », confirmation qui nomme le code ;
+  suppression d'un compte depuis le panneau du collaborateur seulement (jamais son propre compte).
+- Tests : test_auth_parcours.py (+1, connexion sans mode) ; connexion.cjs, access.cjs, accueil.cjs, audit.cjs adaptés.
+
 ### Connexion (problème « il me demande à chaque fois l'utilisateur et le mot de passe »)
 - Cause trouvée : l'application de bureau ouvrait le moteur local sur un port tiré au hasard à chaque lancement ; l'adresse
   de l'interface changeait, et avec elle le stockage du navigateur intégré (jeton de session, préférences, file hors

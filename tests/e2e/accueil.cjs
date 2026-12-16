@@ -46,7 +46,9 @@ async function login(browser, email, vp = { width: 1280, height: 860 }) {
   await page.waitForSelector("[aria-haspopup=menu]", { timeout: 15000, state: "attached" });
   return page;
 }
-const done = async (page) => page.locator("[data-testid=demarrage] [data-step]").evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute("data-step"), e.getAttribute("data-done") === "1"])));
+// à partir de 3 étapes sur 5, la liste est repliée en une ligne : on la déplie pour lire les étapes
+const deplier = async (page) => { if (await page.locator("[data-testid=demarrage][data-replie='1']").count()) await page.locator("[data-testid=demarrage] button:has-text('Voir les étapes')").click(); };
+const done = async (page) => (await deplier(page), page).locator("[data-testid=demarrage] [data-step]").evaluateAll((els) => Object.fromEntries(els.map((e) => [e.getAttribute("data-step"), e.getAttribute("data-done") === "1"])));
 async function home(page) { await page.goto(BASE + "#/"); await page.reload(); await page.waitForSelector("[data-testid=kpis]"); }
 
 async function main() {
@@ -69,6 +71,7 @@ async function main() {
   const targets = { identite: "onglet=agence", collaborateur: "#/equipe", projet: "#/projets", document: "#/documents", sauvegarde: "onglet=sauvegardes" };
   for (const [id, frag] of Object.entries(targets)) {
     await home(page);
+    await deplier(page);
     await page.locator(`[data-step=${id}] a`).click();
     check(`Étape « ${id} » : ouvre son écran en un clic`, await waitFor(async () => page.url().includes(frag)), page.url());
   }
@@ -100,6 +103,9 @@ async function main() {
   await call(A, "POST", "/api/backups");
   await home(page); d = await done(page);
   check("Sauvegarde réalisée → étape cochée, 5 / 5", Object.values(d).every(Boolean) && (await page.locator("text=Premiers pas : 5 / 5").count()) === 1, JSON.stringify(d));
+  await home(page);
+  check("Agence engagée (≥ 3 / 5) : « Premiers pas » replié en une ligne au-dessus des indicateurs",
+    (await page.locator("[data-testid=demarrage][data-replie='1']").count()) === 1 && (await page.locator("[data-testid=demarrage] [data-step]").count()) === 0);
 
   // indicateurs réels
   const today = new Date();
@@ -133,7 +139,7 @@ async function main() {
   check("Disposition enregistrée pour la personne", lay.principal.join(",") === "projets,urgences,charge,economie" && (await page.locator("[data-bloc=activite]").count()) === 1, lay.principal.join(","));
 
   // masquage mémorisé après reconnexion
-  await page.locator("main button:has-text('Masquer la liste')").click();
+  await page.locator("[data-testid=demarrage] button:text-matches('^Masquer')").click();
   await waitFor(async () => (await page.locator("[data-testid=demarrage]").count()) === 0);
   await page.context().close();
   const page2 = await login(browser, "alice@atelier-test.fr");

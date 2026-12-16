@@ -53,8 +53,7 @@ async function logout(page) {
   await page.goto(BASE);
   await page.waitForSelector("text=Connexion");
 }
-async function fillLogin(page, tab, email, password, remember = false) {
-  await page.click(`button[role=tab]:has-text('${tab}')`);
+async function fillLogin(page, email, password, remember = false) {
   await page.fill("input[type=email]", email);
   await page.fill("input[type=password]", password);
   const box = page.getByRole("checkbox", { name: /Rester connecté/ });
@@ -103,13 +102,20 @@ async function main() {
     !(await page.getByRole("checkbox", { name: /Rester connecté sur ce poste \(30 jours\)/ }).isChecked()));
   await shot(page, "connexion_ecran");
 
-  // 4. mauvais onglet : message clair
-  await fillLogin(page, "Administrateur", "lea.test@atelier-connexion.fr", INITIAL_PW);
-  await page.waitForSelector("text=utilisez l'accès « Collaborateur »");
-  check("Onglet Administrateur avec un compte collaborateur : message qui indique le bon onglet", true);
+  // 4. un seul formulaire (le rôle vient du compte) ; le mot de passe peut être affiché pour vérifier la saisie
+  check("Écran de connexion : aucun onglet de rôle à choisir", (await page.locator("[role=tab]").count()) === 0);
+  await page.fill("#connexion-mdp", "Essai-Affichage");
+  await page.click("button[aria-label='Afficher le mot de passe']");
+  const visible = (await page.getAttribute("#connexion-mdp", "type")) === "text";
+  await page.click("button[aria-label='Masquer le mot de passe']");
+  check("Bouton « Afficher le mot de passe » : affiche puis masque la saisie", visible && (await page.getAttribute("#connexion-mdp", "type")) === "password");
+  await page.click("button:has-text(\"J'ai un code d'invitation\")");
+  const inviteOk = (await page.locator("input[aria-label=\"Code d'invitation\"]").count()) === 1;
+  await page.click("button:has-text(\"Se connecter avec un compte de l'agence\")");
+  check("Lien « J'ai un code d'invitation » : ouvre l'accès invité, puis retour au formulaire", inviteOk && (await page.locator("input[type=email]").count()) === 1);
 
-  // 5. bon onglet, adresse saisie autrement (majuscules, espaces) : connexion, puis mot de passe personnel
-  await fillLogin(page, "Collaborateur", "  LEA.TEST@atelier-connexion.FR ", INITIAL_PW);
+  // 5. adresse saisie autrement (majuscules, espaces) : connexion, puis mot de passe personnel
+  await fillLogin(page, "  LEA.TEST@atelier-connexion.FR ", INITIAL_PW);
   await page.waitForSelector("text=Mot de passe reçu");
   check("Connexion avec l'adresse en majuscules et espaces ; changement du mot de passe initial demandé", true);
   await field(page, "Mot de passe reçu").fill(INITIAL_PW);
@@ -123,7 +129,7 @@ async function main() {
 
   // 6. « Rester connecté » : session de 30 jours, conservée après fermeture et réouverture de la fenêtre
   await logout(page);
-  await fillLogin(page, "Collaborateur", "lea.test@atelier-connexion.fr", OWN_PW, true);
+  await fillLogin(page, "lea.test@atelier-connexion.fr", OWN_PW, true);
   await page.waitForSelector("text=/Bon(jour|soir) Léa/");
   const t2 = claims(await token(page));
   check("« Rester connecté » : session de 30 jours", t2.rem === 1 && t2.exp - t2.iat >= 29 * 86400, `${Math.round((t2.exp - t2.iat) / 86400)} jours`);
@@ -136,11 +142,11 @@ async function main() {
   await p2.waitForSelector("text=/Bon(jour|soir) Léa/", { timeout: 15000 });
   check("Fenêtre fermée puis rouverte (même adresse) : toujours connectée, sans ressaisie", true);
 
-  // 7. l'administrateur passe aussi par l'onglet Collaborateur
+  // 7. l'administrateur se connecte par le même formulaire et retrouve l'Administration
   await logout(p2);
-  await fillLogin(p2, "Collaborateur", "camille.test@atelier-connexion.fr", ADMIN_PW);
+  await fillLogin(p2, "camille.test@atelier-connexion.fr", ADMIN_PW);
   await p2.waitForSelector("text=/Bon(jour|soir) Camille/");
-  check("Administrateur : connexion possible par l'onglet Collaborateur (adresse en minuscules)", true);
+  check("Administrateur : même formulaire, accès à l'Administration", (await p2.locator("aside >> text=Administration").count()) > 0);
 
   check("Aucune erreur JavaScript", errors.length === 0, errors.slice(0, 3).join(" | "));
   await browser.close();

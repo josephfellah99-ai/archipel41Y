@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-16T09:30:15.781Z",
-  "total": 36,
-  "ok": 36,
+  "date": "2026-12-16T11:00:53.579Z",
+  "total": 37,
+  "ok": 37,
   "results": [
     {
       "name": "Nouvelle agence : 5 étapes, toutes décochées",
@@ -11,27 +11,27 @@
     {
       "name": "Étape « identite » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29843/#/parametres?onglet=agence"
+      "detail": "http://127.0.0.1:29824/#/parametres?onglet=agence"
     },
     {
       "name": "Étape « collaborateur » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29843/#/equipe"
+      "detail": "http://127.0.0.1:29824/#/equipe"
     },
     {
       "name": "Étape « projet » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29843/#/projets"
+      "detail": "http://127.0.0.1:29824/#/projets"
     },
     {
       "name": "Étape « document » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29843/#/documents"
+      "detail": "http://127.0.0.1:29824/#/documents"
     },
     {
       "name": "Étape « sauvegarde » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29843/#/parametres?onglet=sauvegardes"
+      "detail": "http://127.0.0.1:29824/#/parametres?onglet=sauvegardes"
     },
     {
       "name": "Identité complétée → étape cochée (les autres non)",
@@ -57,6 +57,11 @@
       "name": "Sauvegarde réalisée → étape cochée, 5 / 5",
       "ok": true,
       "detail": "{\"identite\":true,\"collaborateur\":true,\"projet\":true,\"document\":true,\"sauvegarde\":true}"
+    },
+    {
+      "name": "Agence engagée (≥ 3 / 5) : « Premiers pas » replié en une ligne au-dessus des indicateurs",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "6 indicateurs affichés",
