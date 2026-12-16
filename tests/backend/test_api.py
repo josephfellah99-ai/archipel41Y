@@ -6,7 +6,6 @@ import zipfile
 from datetime import date, datetime, timedelta, timezone
 
 import httpx
-import pytest
 
 from conftest import DEMO, PASSWORD, new_agency, upload
 

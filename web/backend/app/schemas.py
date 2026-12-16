@@ -500,6 +500,7 @@ class LoginIn(BaseModel):
     mode: Literal["admin", "collaborateur"] | None = None
     totp: str | None = Field(default=None, max_length=12)  # code de double authentification, si activée
     device: str | None = Field(default=None, max_length=120)  # nom du poste synchronisé (session d'appareil)
+    remember: bool = False  # « Rester connecté sur ce poste » : session de 30 jours, fermée à la déconnexion
 
 
 class InvitationIn(Strict):

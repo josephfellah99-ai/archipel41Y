@@ -16,7 +16,7 @@ export function useMissionMeta() { return useApi<any>("/api/mission/meta").data;
 
 const STATUS_TONE: Record<string, string> = { a_venir: "bg-sunken text-muted", en_cours: "bg-info/15 text-info", terminee: "bg-ok/15 text-ok", validee: "bg-forest/15 text-forest" };
 
-function PhaseEditor({ ph, projectId, users, docs, onSaved, canEdit }: { ph: any; projectId: string; users: any[]; docs: any[]; onSaved: () => void; canEdit: boolean }) {
+function PhaseEditor({ ph, users, docs, onSaved, canEdit }: { ph: any; projectId: string; users: any[]; docs: any[]; onSaved: () => void; canEdit: boolean }) {
   const { perms, toast, toastError } = useApp();
   const [f, setF] = useState<any>(() => ({ ...ph, members: ph.members.map((m: any) => ({ user_id: m.user_id, planned_hours: m.planned_hours ?? "" })),
     deliverables: ph.deliverables.map((d: any) => ({ label: d.label, due_date: d.due_date || "", document_ids: d.document_ids || [], done: !!d.done })) }));

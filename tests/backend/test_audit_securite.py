@@ -1,7 +1,6 @@
 """Audit 2026-11 — sécurité des sessions, liens directs, double authentification, accès aux fichiers synchronisés."""
 from datetime import timedelta
 
-import pytest
 from conftest import PASSWORD, new_agency
 
 

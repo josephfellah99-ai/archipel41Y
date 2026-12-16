@@ -260,5 +260,4 @@ def test_place_image_and_long_format_labels(client, agency, project):
                     data={"bounds": json.dumps([1.149, 49.079, 1.152, 49.081])}, headers=agency["admin"])
     assert r.status_code in (200, 201), r.text
     assert r.json()["source_format"] == "Plan positionné"
-    from app.services import geoformats
     assert len("MNT ESRI ASCII") <= 20 and all(len(f) <= 20 for f in ("GeoJSON", "KML", "GPX", "GeoPackage", "Shapefile", "DXF", "Image calée", "Plan positionné"))

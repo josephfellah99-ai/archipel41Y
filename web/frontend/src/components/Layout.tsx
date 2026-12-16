@@ -8,7 +8,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, blobUrl, flushOutbox, onSyncChange, SYNC_LABELS, syncMessage, syncStatus, type SyncStatus } from "../lib/api";
 import { helpFor } from "../lib/help";
 import { canModule, useApp } from "../lib/app";
-import { ACCOUNT_TABS, MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
+import { MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
 import { dateTimeFr } from "../lib/format";
 import logo from "../logo.svg";
 import { AssistantDrawer } from "../pages/Assistant";

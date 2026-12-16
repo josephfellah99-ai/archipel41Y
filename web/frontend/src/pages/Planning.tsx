@@ -1,4 +1,4 @@
-import { GanttChartSquare, Plus, CloudRain, Wind, Thermometer, Check, X, Flag, AlertTriangle, Link2, Snowflake } from "lucide-react";
+import { GanttChartSquare, Plus, CloudRain, Wind, Thermometer, Check, X, Flag, AlertTriangle, Link2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";

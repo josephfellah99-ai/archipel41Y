@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from app.main import create_app
 from app.db import SessionLocal
 from app import models as M
-from app.security import hash_password
 
 random.seed(41)
 N_PROJ = int(os.environ.get("N_PROJ", 200))

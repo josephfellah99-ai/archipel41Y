@@ -1,4 +1,4 @@
-import { Plus, Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
+import { Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { MissionCatalogTab } from "./Mission";
@@ -7,8 +7,8 @@ import { canModule } from "../lib/app";
 import { adoptOutboxItem, api, conflictItems, download, flushOutbox, onSyncChange, outboxSummary, syncMessage } from "../lib/api";
 import { ConflictResolver } from "../components/ConflictResolver";
 import { useApi, useApp } from "../lib/app";
-import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
-import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
+import { bytes, dateTimeFr, toNum } from "../lib/format";
+import { AsyncButton, Card, Empty, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
 
 function useSetting(key: string) {

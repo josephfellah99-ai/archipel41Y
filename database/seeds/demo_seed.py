@@ -123,7 +123,7 @@ def seed_demo(db: Session, password: str) -> dict:
         doc, ex = docsvc.add_document(db, admin, name, data, project_id=p1.id, category=category, linked={"lot_id": lot.id if lot else None})
         return doc, ex
 
-    from app.models import CctpRequirement, DpgfItem, QuoteLine
+    from app.models import CctpRequirement, DpgfItem
     doc, ex = add_file("DPGF_Lot02_GrosOeuvre.xlsx", "dpgf", lots["02"])
     for it in parse_dpgf(ex):
         create_obj(db, DpgfItem, {**it, "project_id": p1.id, "lot_id": lots["02"].id, "source_document_id": doc.id}, admin)

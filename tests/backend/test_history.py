@@ -87,7 +87,6 @@ def test_restore_backup_from_previous_version(client):
     r = client.post("/api/backups", headers=h).json()
     data = client.get(f"/api/backups/{r['name']}", headers=h).content
     # retire les tables apparues depuis la 1.0 et recalcule le manifeste
-    import hashlib
     import json
 
     src = zipfile.ZipFile(io.BytesIO(data))

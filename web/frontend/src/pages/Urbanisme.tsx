@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr } from "../lib/format";
-import { Card, Empty, ErrorBox, Field, Markdown, Notice, PageHeader, Select, Spinner } from "../components/ui";
+import { Card, Empty, Field, Markdown, Notice, PageHeader, Select, Spinner } from "../components/ui";
 import { confirmer } from "../lib/confirm";
 
 function ParcelShape({ geometry }: { geometry: any }) {
@@ -33,8 +33,8 @@ function Section({ title, icon, items, render, emptyText }: { title: string; ico
 }
 
 function AnalysisView({ id, onDeleted }: { id: string; onDeleted: () => void }) {
-  const { perms, toast, toastError, projectId } = useApp();
-  const { data: a, loading, reload, setData } = useApi<any>(`/api/urbanisme/analyses/${id}`);
+  const { perms, toast, toastError } = useApp();
+  const { data: a, loading, setData } = useApi<any>(`/api/urbanisme/analyses/${id}`);
   const docs = useApi<any[]>("/api/documents?category=urbanisme");
   const ai = useApi<any>("/api/assistant/status");
   const [docId, setDocId] = useState("");

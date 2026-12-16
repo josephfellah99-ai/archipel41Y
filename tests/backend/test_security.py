@@ -1,12 +1,11 @@
 """Tests de sécurité."""
 import re
 import time
-from pathlib import Path
 
 import jwt
 import pytest
 
-from conftest import DEMO, PASSWORD, ROOT, new_agency
+from conftest import PASSWORD, ROOT, new_agency
 
 
 def test_auth_required_everywhere(client):

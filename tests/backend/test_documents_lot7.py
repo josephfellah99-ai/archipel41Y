@@ -3,7 +3,6 @@ import hashlib
 import io
 from pathlib import Path
 
-import pytest
 
 from conftest import upload
 
@@ -158,7 +157,7 @@ def test_tree_suggestion_and_naming(client, agency, project, tmp_path):
     _up(client, h, tmp_path, "Sans classement.txt", b"x", project["id"])
     t = client.get(f"/api/documents/tree?project_id={project['id']}", headers=agency["viewer"]).json()
     by = {f["path"]: f for f in t["folders"]}
-    assert t["name"] == "Arborescence projet ARCHIPEL 41" and len([f for f in t["folders"] if not f.get("custom")]) == 143
+    assert t["name"] == "Arborescence projet ARCHIPEL 41" and len([f for f in t["folders"] if not f.get("custom")]) == 142   # v8 : 06_PRO retiré (gabarit A41_PROJET)
     assert by["5-Réalisation/05_Organisation chantier/64_OS"]["count"] == 1 and by["5-Réalisation"]["total"] == 2
     assert by["5-Réalisation/Lot 6 - Platrerie (variable)"]["custom"] is True
     assert t["unfiled"] == 1 and "Classer ici" in (by["5-Réalisation/05_Organisation chantier/64_OS"]["note"] or "")
@@ -206,23 +205,27 @@ def test_naming_rules_unit():
     assert suggest_folder("Guide pedagogique CCTC.pdf")["folder"] == "4-Economie - Appel Offres/02_CCAG-CCAP"
 
 
-def test_template_v7_keeps_every_v4_folder():
-    """La v7 garde tous les dossiers de la v4 (renumérotations mises à part). Par rapport à la v5 (réponses du 04/12/2026) :
+def test_template_v8_keeps_every_v4_folder():
+    """La v8 garde tous les dossiers de la v4, renumérotations mises à part. Par rapport à la v5 (réponses du 04/12/2026) :
     13_Données-Projet supprimé, 14_Classement renuméroté 13, 15_Communication renuméroté 14, Existant-Relevé ajouté
-    (migrations 0012 et 0013 pour les pièces) ; par rapport à la v6, seul 15_Communication change de numéro."""
+    (migrations 0012 et 0013). v8 (16/12/2026, migration 0015) : retour au gabarit A41_PROJET pour 03_Livrables
+    (05_PCG, 06_DCE, 07_DOE, sans 06_PRO) et 12_Comptes-rendus/MO-MOE."""
     import json
     from app.services.referentiel import DATA, folder_paths, template
     hist = DATA.parent / "historique"
-    v4 = json.loads((hist / "arborescence_a41_v4.json").read_text(encoding="utf-8"))
-    v5 = json.loads((hist / "arborescence_a41_v5.json").read_text(encoding="utf-8"))
-    v6 = json.loads((hist / "arborescence_a41_v6.json").read_text(encoding="utf-8"))
+    v = {n: json.loads((hist / f"arborescence_a41_v{n}.json").read_text(encoding="utf-8")) for n in (4, 5, 6, 7)}
     paths = folder_paths()
-    assert {d["path"] for d in v4["dossiers"]} - paths == {"1-Administration/15_Communication"}
-    assert {d["path"] for d in v5["dossiers"]} - paths == {"1-Administration/13_Données-Projet", "1-Administration/14_Classement",
-                                                         "1-Administration/15_Communication"}
-    assert paths - {d["path"] for d in v5["dossiers"]} == {"1-Administration/13_Classement", "1-Administration/14_Communication",
-                                                         "2-Conception/01_Données d'entrée/Existant-Relevé"}
-    assert {d["path"] for d in v6["dossiers"]} ^ paths == {"1-Administration/15_Communication", "1-Administration/14_Communication"}
+    L, CR = "2-Conception/03_Livrables", "1-Administration/12_Comptes-rendus"
+    v8_changes_old = {f"{L}/06_PRO", f"{L}/07_DCE", f"{L}/08_DOE", f"{CR}/MOA-MOE"}
+    v8_changes_new = {f"{L}/06_DCE", f"{L}/07_DOE", f"{CR}/MO-MOE"}
+    assert {d["path"] for d in v[4]["dossiers"]} - paths == {"1-Administration/15_Communication"} | v8_changes_old
+    assert {d["path"] for d in v[5]["dossiers"]} - paths == {"1-Administration/13_Données-Projet", "1-Administration/14_Classement",
+                                                           "1-Administration/15_Communication"} | v8_changes_old
+    assert paths - {d["path"] for d in v[5]["dossiers"]} == {"1-Administration/13_Classement", "1-Administration/14_Communication",
+                                                           "2-Conception/01_Données d'entrée/Existant-Relevé"} | v8_changes_new
+    assert {d["path"] for d in v[6]["dossiers"]} ^ paths == {"1-Administration/15_Communication", "1-Administration/14_Communication"} \
+        | v8_changes_old | v8_changes_new
+    assert {d["path"] for d in v[7]["dossiers"]} ^ paths == v8_changes_old | v8_changes_new
     order = [d["path"] for d in template()["dossiers"]]
     assert order.index("1-Administration/12_Comptes-rendus") < order.index("1-Administration/13_Classement") \
         < order.index("1-Administration/14_Communication")
@@ -232,9 +235,36 @@ def test_template_v7_keeps_every_v4_folder():
     assert order.index("2-Conception/01_Données d'entrée/Contexte-Existant/Plan parcellaire") \
         < order.index("2-Conception/01_Données d'entrée/Existant-Relevé")
     t = template()
-    assert t["version"].startswith("modèles v7") and t["conventions"]["date"] == "AAMMJJ"
+    assert t["version"].startswith("modèles v8") and t["conventions"]["date"] == "AAMMJJ"
     assert {s["sigle"] for s in t["sigles"]} >= {"MAT", "SHE", "VBI", "PCG", "CCTC"}
     assert all("AAAA" not in (d.get("gabarit_sous_dossier") or "") for d in t["dossiers"])
+
+
+def test_template_follows_initial_a41_projet_gabarit():
+    """Arborescence de référence = gabarit A41_PROJET fourni par l'agence (27/11/2026). Les seuls écarts sont ceux que
+    l'agence a demandés : 13_Classement et 14_Communication (02/12 et 04/12), Existant-Relevé (04/12) ; les sous-dossiers
+    modèles datés du gabarit (DATE-PHASE-INDICE, AAMMJJ-DESTINATAIRE-CONTENU, XXXX-XX-XX) sont portés par
+    « gabarit_sous_dossier » au format AAMMJJ_… demandé le 02/12."""
+    from app.services.referentiel import folder_paths, template
+    L = "2-Conception/03_Livrables"
+    livrables = [d["path"].rsplit("/", 1)[1] for d in template()["dossiers"] if d["path"].startswith(L + "/") and d["path"].count("/") == 2]
+    assert livrables == ["01_DIAG", "02_ESQ", "03_APS", "04_APD", "05_PCG", "06_DCE", "07_DOE"]
+    paths = folder_paths()
+    assert "1-Administration/12_Comptes-rendus/MO-MOE" in paths and "1-Administration/12_Comptes-rendus/MOA-MOE" not in paths
+    assert {p.split("/")[0] for p in paths} == {"1-Administration", "2-Conception", "3-Autorisation", "4-Economie - Appel Offres",
+                                               "5-Réalisation", "6-Archivage phases"}
+    gab = {d["path"]: d.get("gabarit_sous_dossier") for d in template()["dossiers"]}
+    assert all(gab[f"{L}/{x}"] == "AAMMJJ_PHASE_INDICE" for x in livrables)
+
+
+def test_phase_folders_follow_gabarit():
+    from app.services.mission import DEFAULT_CATALOG
+    from app.services.referentiel import PHASES, folder_paths
+    paths = folder_paths()
+    assert all(c["folder"] in paths for c in DEFAULT_CATALOG if c["folder"])
+    f = {c["code"]: c["folder"] for c in DEFAULT_CATALOG}
+    assert f["PRO"].endswith("/05_PCG") and f["DCE"].endswith("/06_DCE") and f["DOE"].endswith("/07_DOE")
+    assert PHASES["dce"] == "06_DCE" and PHASES["pro"] == PHASES["pcg"] == "05_PCG"
 
 
 def test_similar_documents(client, agency, project, tmp_path):

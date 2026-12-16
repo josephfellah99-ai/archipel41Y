@@ -4,7 +4,7 @@
  * Le processus principal :
  *  1. affiche un écran de démarrage ;
  *  2. lance le moteur local Archipel41 (Python/FastAPI embarqué, base SQLite locale)
- *     sur un port libre de la boucle locale 127.0.0.1 ;
+ *     sur la boucle locale 127.0.0.1, toujours sur le même port (port.js : la session reste ouverte d'un lancement à l'autre) ;
  *  3. attend qu'il réponde, puis ouvre l'interface dans une fenêtre indépendante ;
  *  4. fournit à l'interface les fonctions natives : notifications Windows,
  *     enregistrement de fichiers, ouverture de liens et de dossiers ;
@@ -16,6 +16,7 @@
 const { app, BrowserWindow, ipcMain, dialog, Notification, shell, Menu, nativeTheme } = require("electron");
 const { decide } = require("./links");
 const { BLOCKED, trustedSender, permissionAllowed } = require("./policy");
+const { stablePort } = require("./port");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -65,18 +66,6 @@ function pythonPath() {
   return candidates.find((p) => fs.existsSync(p)) || "python3";
 }
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.unref();
-    srv.on("error", reject);
-    srv.listen(0, "127.0.0.1", () => {
-      const { port } = srv.address();
-      srv.close(() => resolve(port));
-    });
-  });
-}
-
 function waitForHealth(port, timeoutMs = 90000) {
   const started = Date.now();
   return new Promise((resolve, reject) => {
@@ -102,7 +91,11 @@ async function startBackend() {
   const root = resourcesRoot();
   const backendRoot = path.join(root, "backend");
   // Même port lors d'un redémarrage : l'interface (et la session ouverte) reste valide.
-  if (!backendPort) backendPort = await freePort();
+  if (!backendPort) {
+    const r = await stablePort(path.join(userData, "port.json"));
+    backendPort = r.port;
+    log(`Port du moteur local : ${r.port} (${r.source})${r.changed ? " — port précédent occupé : la session ouverte devra être reprise" : ""}`);
+  }
   const env = {
     ...process.env,
     ARCHIPEL_MODE: "desktop",

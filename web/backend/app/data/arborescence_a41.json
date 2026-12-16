@@ -1,7 +1,7 @@
 {
  "nom": "Arborescence projet ARCHIPEL 41",
- "version": "modèles v7 (04/12/2026)",
- "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires). v6 : réponse du 04/12/2026 (13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, notices en Pièces écrites, sous-dossier Existant-Relevé). v7 : réponse du 04/12/2026 (arbitrages A6 et A7) : 15_Communication renuméroté 14_Communication, numérotation continue de 1-Administration (10 à 14) ; Existant-Relevé confirmé (visite de l'agence ou document reçu décrivant l'existant) ; diagnostics et relevés du géomètre confirmés dans Contexte-Existant ; comptes rendus de visite de chantier dans 09_CR.",
+ "version": "modèles v8 (16/12/2026)",
+ "source": "Gabarit A41_PROJET adapté et validé par l'agence ; fonctions issues de l'audit documentaire ; notes « Classer ici » de l'agence. v5 : réponses de l'agence du 02/12/2026 (dossiers 13 et 14, PCG, DOE, archives, courrier, factures, CCTC, dates, MO/MOA, sigles, formulaires). v6 : réponse du 04/12/2026 (13_Données-Projet supprimé, 14_Classement renuméroté 13_Classement, notices en Pièces écrites, sous-dossier Existant-Relevé). v7 : réponse du 04/12/2026 (arbitrages A6 et A7) : 15_Communication renuméroté 14_Communication, numérotation continue de 1-Administration (10 à 14) ; Existant-Relevé confirmé (visite de l'agence ou document reçu décrivant l'existant) ; diagnostics et relevés du géomètre confirmés dans Contexte-Existant ; comptes rendus de visite de chantier dans 09_CR. v8 : restauration de l'arborescence initiale du gabarit A41_PROJET (16/12/2026) : 03_Livrables redevient 05_PCG, 06_DCE, 07_DOE (le dossier 06_PRO, absent du gabarit, est retiré : le PRO s'appelle PCG), et 12_Comptes-rendus/MO-MOE reprend son nom d'origine.",
  "conventions": {
   "separateur": "_",
   "date": "AAMMJJ",
@@ -235,8 +235,8 @@
    "gabarit_sous_dossier": null
   },
   {
-   "path": "1-Administration/12_Comptes-rendus/MOA-MOE",
-   "label": "MOA-MOE",
+   "path": "1-Administration/12_Comptes-rendus/MO-MOE",
+   "label": "MO-MOE",
    "fonction": "Réunions entre maîtrise d'ouvrage et maîtrise d'œuvre.",
    "note": null,
    "gabarit_sous_dossier": null
@@ -592,22 +592,15 @@
    "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
-   "path": "2-Conception/03_Livrables/06_PRO",
-   "label": "06_PRO",
-   "fonction": "Non utilisé à l'agence : le PRO s'appelle PCG. Classer les livrables dans 05_PCG.",
-   "note": "Dossier conservé uniquement pour les documents qui y seraient déjà classés.\nClasser les livrables du PRO dans 05_PCG.",
-   "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
-  },
-  {
-   "path": "2-Conception/03_Livrables/07_DCE",
-   "label": "07_DCE",
+   "path": "2-Conception/03_Livrables/06_DCE",
+   "label": "06_DCE",
    "fonction": "Livrables du DCE.",
    "note": null,
    "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"
   },
   {
-   "path": "2-Conception/03_Livrables/08_DOE",
-   "label": "08_DOE",
+   "path": "2-Conception/03_Livrables/07_DOE",
+   "label": "07_DOE",
    "fonction": "DOE produits par l'agence, lorsque la mission en prévoit un.",
    "note": "Classer ici\n- les DOE produits par l'agence.\nLes DOE des entreprises vont dans 5-Réalisation/13_Fin Travaux/141_DOE.",
    "gabarit_sous_dossier": "AAMMJJ_PHASE_INDICE"

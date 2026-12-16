@@ -1,0 +1,396 @@
+{
+ "sqlite": {
+  "avant (0014)": {
+   "version": "0014",
+   "documents": {
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/06_PRO",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/06_PRO/261110_PRO_A",
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/07_DCE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/07_DCE/261201_DCE_0",
+    "DOE agence.pdf": "2-Conception/03_Livrables/08_DOE",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MOA-MOE",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/07_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/06_PRO"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/07_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/08_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 10,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 0
+  },
+  "montée (0015)": {
+   "version": "0015",
+   "documents": {
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/05_PCG",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/05_PCG/261110_PRO_A",
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/06_DCE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/06_DCE/261201_DCE_0",
+    "DOE agence.pdf": "2-Conception/03_Livrables/07_DOE",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MO-MOE",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/06_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/05_PCG"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/06_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/07_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 20,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 10
+  },
+  "retour arrière (0014)": {
+   "version": "0014",
+   "documents": {
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/06_PRO",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/06_PRO/261110_PRO_A",
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/07_DCE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/07_DCE/261201_DCE_0",
+    "DOE agence.pdf": "2-Conception/03_Livrables/08_DOE",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MOA-MOE",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/07_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/06_PRO"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/07_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/08_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 30,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 20
+  },
+  "nouvelle montée (0015)": {
+   "version": "0015",
+   "documents": {
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/05_PCG",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/05_PCG/261110_PRO_A",
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/06_DCE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/06_DCE/261201_DCE_0",
+    "DOE agence.pdf": "2-Conception/03_Livrables/07_DOE",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MO-MOE",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/06_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/05_PCG"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/06_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/07_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 40,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 30
+  },
+  "controles": {
+   "montée : dossiers attendus": true,
+   "montée : phases au gabarit": true,
+   "montée : catalogue enregistré au gabarit": true,
+   "montée : aucune pièce perdue": true,
+   "montée : une entrée de journal par déplacement": true,
+   "montée : journal intact": true,
+   "retour : dossiers d'origine (06_PRO distingué de 05_PCG)": true,
+   "retour : phases rétablies": true,
+   "retour : catalogue rétabli": true,
+   "retour : journal intact": true,
+   "nouvelle montée : dossiers attendus": true,
+   "nouvelle montée : journal intact": true
+  },
+  "_ok": true
+ },
+ "postgresql": {
+  "avant (0014)": {
+   "version": "0014",
+   "documents": {
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/06_PRO",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/06_PRO/261110_PRO_A",
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/07_DCE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/07_DCE/261201_DCE_0",
+    "DOE agence.pdf": "2-Conception/03_Livrables/08_DOE",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MOA-MOE",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/07_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/06_PRO"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/07_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/08_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 10,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 0
+  },
+  "montée (0015)": {
+   "version": "0015",
+   "documents": {
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/06_DCE",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/05_PCG/261110_PRO_A",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MO-MOE",
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/05_PCG",
+    "DOE agence.pdf": "2-Conception/03_Livrables/07_DOE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/06_DCE/261201_DCE_0"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/06_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/05_PCG"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/06_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/07_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 20,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 10
+  },
+  "retour arrière (0014)": {
+   "version": "0014",
+   "documents": {
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/07_DCE",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/06_PRO/261110_PRO_A",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MOA-MOE",
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/06_PRO",
+    "DOE agence.pdf": "2-Conception/03_Livrables/08_DOE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/07_DCE/261201_DCE_0"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/07_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/06_PRO"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/07_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/08_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 30,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 20
+  },
+  "nouvelle montée (0015)": {
+   "version": "0015",
+   "documents": {
+    "PCG plans indice B.pdf": "2-Conception/03_Livrables/05_PCG",
+    "CR MOE.pdf": "1-Administration/12_Comptes-rendus/MOE",
+    "Sans dossier.pdf": null,
+    "Faux ami.pdf": "2-Conception/03_Livrables/07_DCE-bis",
+    "DOE agence.pdf": "2-Conception/03_Livrables/07_DOE",
+    "DCE émission.pdf": "2-Conception/03_Livrables/06_DCE/261201_DCE_0",
+    "DCE pièces écrites.pdf": "2-Conception/03_Livrables/06_DCE",
+    "PRO émission 261110.pdf": "2-Conception/03_Livrables/05_PCG/261110_PRO_A",
+    "CR MOA MOE 3.pdf": "1-Administration/12_Comptes-rendus/MO-MOE",
+    "PRO plans indice A.pdf": "2-Conception/03_Livrables/05_PCG"
+   },
+   "phases": {
+    "Phase DCE": "2-Conception/03_Livrables/06_DCE",
+    "Phase PRO": "2-Conception/03_Livrables/05_PCG"
+   },
+   "catalogue": [
+    {
+     "code": "PRO",
+     "label": "PCG",
+     "folder": "2-Conception/03_Livrables/05_PCG",
+     "default": true
+    },
+    {
+     "code": "DCE",
+     "label": "DCE",
+     "folder": "2-Conception/03_Livrables/06_DCE",
+     "default": true
+    },
+    {
+     "code": "DOE",
+     "label": "DOE",
+     "folder": "2-Conception/03_Livrables/07_DOE",
+     "default": false
+    }
+   ],
+   "journal": {
+    "entries": 40,
+    "intact": true,
+    "anomalies": []
+   },
+   "entrees_migration": 30
+  },
+  "controles": {
+   "montée : dossiers attendus": true,
+   "montée : phases au gabarit": true,
+   "montée : catalogue enregistré au gabarit": true,
+   "montée : aucune pièce perdue": true,
+   "montée : une entrée de journal par déplacement": true,
+   "montée : journal intact": true,
+   "retour : dossiers d'origine (06_PRO distingué de 05_PCG)": true,
+   "retour : phases rétablies": true,
+   "retour : catalogue rétabli": true,
+   "retour : journal intact": true,
+   "nouvelle montée : dossiers attendus": true,
+   "nouvelle montée : journal intact": true
+  },
+  "_ok": true
+ }
+}

@@ -182,13 +182,23 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def open_session(db: Session, user: User, request: Request | None = None, device: str | None = None):
-    """Ouvre une session révocable (aucun jeton n'est conservé en base)."""
+def normalize_email(email: str | None) -> str:
+    """Forme unique d'une adresse de connexion (création, connexion, réinitialisation) : sans espaces, en minuscules."""
+    return (email or "").strip().lower()
+
+
+def open_session(db: Session, user: User, request: Request | None = None, device: str | None = None, remember: bool = False):
+    """Ouvre une session révocable (aucun jeton n'est conservé en base). `remember` : « Rester connecté sur ce poste »."""
     from .models import UserSession
 
     s = get_settings()
     now = _now()
-    life = timedelta(days=s.device_session_days) if device else timedelta(minutes=s.access_token_minutes)
+    if device:
+        life = timedelta(days=s.device_session_days)
+    elif remember:
+        life = timedelta(days=s.remember_session_days)
+    else:
+        life = timedelta(minutes=s.access_token_minutes)
     ua = (request.headers.get("user-agent", "") if request else "")[:250]
     sess = UserSession(agency_id=user.agency_id, user_id=user.id, created_at=now, last_seen_at=now, expires_at=now + life,
                        ip=(request.client.host if request and request.client else None),
@@ -198,7 +208,8 @@ def open_session(db: Session, user: User, request: Request | None = None, device
     return sess
 
 
-def create_access_token(user: User, db: Session | None = None, request: Request | None = None, device: str | None = None) -> str:
+def create_access_token(user: User, db: Session | None = None, request: Request | None = None, device: str | None = None,
+                        remember: bool = False) -> str:
     """Jeton signé lié à une session. Sans session de base fournie, une session est ouverte dans sa propre transaction."""
     s = get_settings()
     own = db is None
@@ -207,13 +218,15 @@ def create_access_token(user: User, db: Session | None = None, request: Request 
 
         db = SessionLocal()
     try:
-        sess = open_session(db, user, request, device)
+        sess = open_session(db, user, request, device, remember=remember and not device)
         if own:
             db.commit()
         payload = {"sub": user.id, "agency": user.agency_id, "role": user.role, "sid": sess.id,
                    "iat": int(sess.created_at.timestamp()), "exp": int(_aware(sess.expires_at).timestamp()), "typ": "access"}
         if device:
             payload["dev"] = 1
+        elif remember:
+            payload["rem"] = 1
         return jwt.encode(payload, s.secret_key, algorithm="HS256")
     finally:
         if own:
@@ -256,7 +269,12 @@ def _check_session(db: Session, payload: dict) -> None:
     if _aware(sess.expires_at) < now:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expirée, veuillez vous reconnecter.")
     s = get_settings()
-    idle = timedelta(days=s.device_idle_days) if payload.get("dev") else timedelta(minutes=s.session_idle_minutes)
+    if payload.get("dev"):
+        idle = timedelta(days=s.device_idle_days)
+    elif payload.get("rem"):
+        idle = timedelta(days=s.remember_session_days)   # « Rester connecté » : fermée seulement à l'échéance ou à la déconnexion
+    else:
+        idle = timedelta(minutes=s.session_idle_minutes)
     if now - _aware(sess.last_seen_at) > idle:
         sess.revoked_at, sess.revoked_reason = now, "inactivite"
         db.commit()

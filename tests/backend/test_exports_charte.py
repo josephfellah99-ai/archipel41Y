@@ -8,12 +8,10 @@ Si A41_EXPORTS_DIR est défini, les fichiers produits y sont déposés (exemples
 """
 import io
 import os
-import re
 import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 
-import pytest
 from conftest import DEMO, new_agency
 
 OUT = os.environ.get("A41_EXPORTS_DIR")
@@ -187,7 +185,6 @@ def test_bordereau_et_journal(client):
 def test_liste_observations_vide_garde_ses_colonnes(client):
     """Une liste vide n'est pas un document sans tableau : colonnes présentes et message explicite, en PDF comme en Excel."""
     import openpyxl
-    import pdfplumber
 
     a, h, p = setup_operation(client)
     r = client.get(f"/api/observations/export/xlsx?project_id={p['id']}", headers=h)

@@ -497,7 +497,6 @@ export function ComparisonView() {
   if (error || !c) return <ErrorBox error={error} />;
   const r = c.result;
   const S = r.summaries;
-  const rank = Object.fromEntries(r.ranking.map((x: any) => [x.quote_id, x]));
   const rows = r.rows.filter((row: any) => {
     const st = S.map((s: any) => row.cells[s.quote_id].status);
     if (filter === "ecarts") return S.some((s: any) => row.cells[s.quote_id].flag) || new Set(st).size > 1;

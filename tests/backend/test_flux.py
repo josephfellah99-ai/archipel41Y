@@ -1,6 +1,6 @@
 """Flux de coordination — scénarios obligatoires A à E, de bout en bout, avec plusieurs utilisateurs et plusieurs opérations."""
 import io
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from conftest import new_agency
 from PIL import Image

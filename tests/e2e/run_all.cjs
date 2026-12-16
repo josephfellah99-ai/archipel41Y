@@ -19,6 +19,7 @@ const SUITES = [
   ["horsligne_travail.cjs", "1.10 refonte : travail hors connexion (tâches, statuts, messages, reprise, conflits et fusion, indicateur)"],
   ["accueil.cjs", "1.10 refonte : accueil synthétique, disposition personnelle et premiers pas (lot 4)"],
   ["lot3.cjs", "1.10 refonte : écrans allégés, menu « Plus » au clavier, actions déplacées en 2 clics (lot 3)"],
+  ["connexion.cjs", "accès : compte créé puis connexion (adresse, onglet, premier mot de passe, « Rester connecté »)"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

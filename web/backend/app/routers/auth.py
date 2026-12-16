@@ -14,7 +14,7 @@ from ..models import Agency, GuestSession, User, UserSession
 from ..schemas import LoginIn, SetupIn, UserCreate, UserUpdate
 from ..security import (LEVEL_LABELS, MODULES, PERMISSIONS, ROLE_DEFAULT_LEVEL, ROLE_LABELS, ROLES, _extract_token,
                         create_access_token, create_media_token, decode_token, effective_permissions, get_current_user,
-                        get_principal, hash_password, require, revoke_sessions, validate_password_strength, verify_password)
+                        get_principal, hash_password, normalize_email, require, revoke_sessions, validate_password_strength, verify_password)
 from ..services import crypto, totp
 from ..services.journal import log_connection
 
@@ -73,12 +73,13 @@ def setup(payload: SetupIn, request: Request, db: Session = Depends(get_db)):
     if db.query(Agency).filter(Agency.is_demo.is_(False)).count():
         raise HTTPException(409, "L'application est déjà configurée.")
     validate_password_strength(payload.admin_password)
-    if db.query(User).filter(User.email == payload.admin_email.lower()).first():
+    admin_email = normalize_email(payload.admin_email)
+    if db.query(User).filter(User.email == admin_email).first():
         raise HTTPException(409, "Cette adresse e-mail est déjà utilisée.")
     agency = Agency(name=payload.agency_name, siret=payload.agency_siret, address=payload.agency_address, is_demo=demo_env)
     db.add(agency)
     db.flush()
-    admin = User(agency_id=agency.id, email=payload.admin_email.lower(), full_name=payload.admin_name, role="admin",
+    admin = User(agency_id=agency.id, email=admin_email, full_name=payload.admin_name, role="admin",
                  password_hash=hash_password(payload.admin_password), color="#253A33")
     db.add(admin)
     db.flush()
@@ -95,7 +96,7 @@ def setup(payload: SetupIn, request: Request, db: Session = Depends(get_db)):
 @router.post("/auth/login")
 def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
     ip = request.client.host if request.client else "?"
-    email = payload.email.lower().strip()
+    email = normalize_email(payload.email)
     key, ipkey = f"{email}|{ip}", f"ip|{ip}"
     kind = "admin" if payload.mode == "admin" else "collaborateur"
     try:
@@ -138,8 +139,9 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
     _FAILS.pop(key, None)
     user.last_login_at = utcnow()
     audit(db, user, "login", "users", user.id, f"poste synchronisé : {payload.device}" if payload.device else None, request)
-    log_connection(db, kind=kind, success=True, request=request, identity=email, agency_id=user.agency_id, user_id=user.id)
-    token = create_access_token(user, db, request, device=payload.device)
+    log_connection(db, kind=kind, success=True, request=request, identity=email, agency_id=user.agency_id, user_id=user.id,
+                   reason="session « Rester connecté » (30 jours)" if payload.remember and not payload.device else None)
+    token = create_access_token(user, db, request, device=payload.device, remember=payload.remember)
     db.commit()
     agency = db.get(Agency, user.agency_id)
     return {"token": token, "user": user_out(user),
@@ -336,10 +338,11 @@ def permissions_catalog(user: User = Depends(get_current_user)):
 @router.post("/users", status_code=201)
 def create_user(payload: UserCreate, request: Request, admin: User = Depends(require("admin")), db: Session = Depends(get_db)):
     validate_password_strength(payload.password)
-    if db.query(User).filter(User.email == payload.email.lower()).first():
+    email = normalize_email(payload.email)
+    if db.query(User).filter(User.email == email).first():
         raise HTTPException(409, "Cette adresse e-mail est déjà utilisée.")
     data = payload.model_dump()
-    data["email"] = data["email"].lower()
+    data["email"] = email
     data["password_hash"] = hash_password(data.pop("password"))
     data["permissions"] = data.get("permissions") or {}
     u = create_obj(db, User, data, admin, request)

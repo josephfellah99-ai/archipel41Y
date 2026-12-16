@@ -1,5 +1,5 @@
 """Résumé avant/après de l'audit ergonomique (tests/reports/ergonomie_avant.json et ergonomie.json) → ergonomie_resume.json."""
-import json, pathlib, sys
+import json, pathlib
 R = pathlib.Path(__file__).resolve().parents[1] / "reports"
 av, ap = json.loads((R / "ergonomie_avant.json").read_text()), json.loads((R / "ergonomie.json").read_text())
 def summary(r):

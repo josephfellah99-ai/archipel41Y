@@ -15,7 +15,6 @@ import json
 import re
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
 from conftest import PASSWORD, ROOT
 from test_audit16_securite import MARK, SKIP_MUTATING, _dataset, _fill, _lenient, _routes, _snapshot

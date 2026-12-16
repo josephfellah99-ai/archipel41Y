@@ -35,12 +35,13 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
 
 type Mode = "admin" | "collaborateur" | "invite";
 
-function Login({ hasDemo, demoLogin, demoEnv, onSetup }: { hasDemo: boolean; demoLogin?: string | null; demoEnv?: boolean; onSetup?: () => void }) {
+function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boolean; demoLogin?: string | null; demoEnv?: boolean; desktop?: boolean; onSetup?: () => void }) {
   const { login } = useApp();
   const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(window.location.search).get("invitation") ? "invite" : "collaborateur"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
+  const [remember, setRemember] = useState(false);
   const [needTotp, setNeedTotp] = useState(false);
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("invitation") || "");
   const [err, setErr] = useState<string | null>(null);
@@ -55,7 +56,7 @@ function Login({ hasDemo, demoLogin, demoEnv, onSetup }: { hasDemo: boolean; dem
         const r = await api.call("POST", "/api/guest/redeem", { code });
         await login(r.token);
       } else {
-        const r = await api.call("POST", "/api/auth/login", { email, password, mode, ...(needTotp ? { totp } : {}) });
+        const r = await api.call("POST", "/api/auth/login", { email: email.trim(), password, mode, remember, ...(needTotp ? { totp } : {}) });
         await login(r.token);
       }
     } catch (e: any) {
@@ -101,8 +102,13 @@ function Login({ hasDemo, demoLogin, demoEnv, onSetup }: { hasDemo: boolean; dem
             {needTotp && <Field label="Code de double authentification" hint="Code à 6 chiffres affiché par votre application d'authentification.">
               <input className="input text-center tracking-[0.3em] font-mono text-lg" inputMode="numeric" autoComplete="one-time-code" autoFocus required maxLength={7}
                 value={totp} onChange={(e) => setTotp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} aria-label="Code de double authentification" /></Field>}
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              Rester connecté sur ce poste (30 jours)</label>
             <ErrorBox error={err} />
             <button className="btn-primary w-full" disabled={busy}>{busy ? "Connexion…" : mode === "admin" ? "Se connecter (administration)" : "Se connecter"}</button>
+            <p className="text-xs text-muted" data-testid="aide-mot-de-passe">Mot de passe oublié : un administrateur le réinitialise depuis Équipe › Collaborateurs.
+              {desktop ? " Administrateur seul sur ce poste : menu Démarrer › « Archipel41 – Réinitialiser un mot de passe »." : ""}
+              {" "}Ne cochez pas « Rester connecté » sur un poste partagé.</p>
             {onSetup && <button type="button" className="btn-secondary w-full" onClick={onSetup}>Créer mon agence réelle</button>}
             {demoEnv ? <p className="text-xs text-muted" data-testid="demo-env">Environnement de <b>démonstration</b> (données fictives, base séparée) : identifiants dans le fichier IDENTIFIANTS-DEMO.txt du dossier de démonstration.</p>
               : hasDemo && demoLogin && <p className="text-xs text-muted">Espace de démonstration disponible : compte <b>{demoLogin}</b> avec le mot de passe choisi lors de sa création.</p>}
@@ -113,7 +119,7 @@ function Login({ hasDemo, demoLogin, demoEnv, onSetup }: { hasDemo: boolean; dem
   );
 }
 
-function Setup({ onDone }: { onDone: () => void }) {
+function Setup() {
   const { login } = useApp();
   const [f, setF] = useState({ agency_name: "", agency_siret: "", agency_address: "", admin_name: "", admin_email: "", admin_password: "", confirm: "" });
   const [err, setErr] = useState<string | null>(null);
@@ -233,7 +239,7 @@ export default function AuthGate() {
     <p className="text-sm text-muted">Vos modifications non envoyées restent enregistrées sur cet appareil.</p>
     <button className="btn-secondary" onClick={load}>Réessayer</button></div>;
   if (!status) return null;
-  if (status.needs_setup || forceSetup) return <Setup onDone={load} />;
-  return <Login hasDemo={status.has_demo} demoLogin={status.demo_login} demoEnv={status.demo_environment}
+  if (status.needs_setup || forceSetup) return <Setup />;
+  return <Login hasDemo={status.has_demo} demoLogin={status.demo_login} demoEnv={status.demo_environment} desktop={status.mode === "desktop"}
     onSetup={!status.has_real_agency && !status.demo_environment ? () => setForceSetup(true) : undefined} />;
 }

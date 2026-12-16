@@ -113,8 +113,8 @@ RULES: list[tuple[str, str, str, str]] = [
     # réponse de l'agence (04/12/2026, arbitrage A6) : 15_Communication renuméroté 14_Communication (numérotation continue)
     (r"publication|communique|presse", "1-Administration/14_Communication", "Note « Classer ici » de 14_Communication", "À confirmer"),
 ]
-# PRO : à l'agence, cette phase s'appelle PCG (Plans de Conception Générale) ; 06_PRO n'est plus utilisé.
-PHASES = {"esq": "02_ESQ", "aps": "03_APS", "apd": "04_APD", "pcg": "05_PCG", "pro": "05_PCG", "dce": "07_DCE", "diag": "01_DIAG"}
+# PRO : à l'agence, cette phase s'appelle PCG (Plans de Conception Générale) ; il n'y a pas de dossier 06_PRO (gabarit A41_PROJET : 05_PCG, 06_DCE, 07_DOE).
+PHASES = {"esq": "02_ESQ", "aps": "03_APS", "apd": "04_APD", "pcg": "05_PCG", "pro": "05_PCG", "dce": "06_DCE", "diag": "01_DIAG"}
 # repli par catégorie lorsque aucun mot-clé ne s'applique
 IMAGE_EXT = ("jpg", "jpeg", "png", "heic", "webp", "tif", "tiff")
 

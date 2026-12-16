@@ -1,7 +1,6 @@
 """1.12 — relevé objectif des exports produits (PDF, Excel, Word) : format de page, pagination, polices intégrées,
 en-têtes et pieds, nombres réels dans Excel. Lecture seule.
     .venv/bin/python -I scripts/build/mesure_exports.py DOSSIER [DOSSIER…] > tests/reports/exports_charte_1.12.json"""
-import io
 import json
 import re
 import sys

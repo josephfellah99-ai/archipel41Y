@@ -1,5 +1,41 @@
 # Journal des versions
 
+## 1.12.0 – 16/12/2026 : architecture restaurée, connexion fiabilisée, refonte suisse, charte des exports
+Version de travail sur la branche `evolution-environnement` (non fusionnée). Document : docs/ARCHITECTURE_ET_FONCTIONNEMENT_ARCHIPEL41.pdf
+(architecture, flux, modules, authentification ; chiffres lus dans tests/reports). Point de sauvegarde avant l'audit : a7325ca.
+Aucune nouvelle bibliothèque ; aucune règle de classement validée modifiée ; 13_Classement et 14_Communication restent provisoires.
+
+### Connexion (problème « il me demande à chaque fois l'utilisateur et le mot de passe »)
+- Cause trouvée : l'application de bureau ouvrait le moteur local sur un port tiré au hasard à chaque lancement ; l'adresse
+  de l'interface changeait, et avec elle le stockage du navigateur intégré (jeton de session, préférences, file hors
+  connexion). Le port est désormais fixe (41041), mémorisé dans le profil (port.json), avec repli sur un port libre
+  conservé ensuite (desktop/electron/port.js ; tests/desktop/port.cjs). Au premier lancement après la mise à jour,
+  une dernière reconnexion est nécessaire.
+- Case « Rester connecté sur ce poste (30 jours) », décochée par défaut (remember_session_days = 30) ; la session reste
+  révocable (déconnexion, changement de mot de passe, réinitialisation par un administrateur).
+- Adresse électronique normalisée par une fonction unique (security.normalize_email) à la création de l'agence, à la
+  connexion, à la création d'un compte et dans l'outil de réinitialisation ; adresse protégée par des guillemets dans le .bat.
+- Raccourci « Archipel41 – Réinitialiser un mot de passe » dans le menu Démarrer (retiré à la désinstallation) ; aide
+  « mot de passe oublié » sur l'écran de connexion.
+- Tests : tests/backend/test_auth_parcours.py (10), tests/e2e/connexion.cjs (création → connexion → 30 jours).
+
+### Arborescence documentaire (modèles v8, retour au gabarit A41_PROJET)
+- 2-Conception/03_Livrables : plus de dossier 06_PRO (le PRO s'appelle PCG) ; 07_DCE → 06_DCE ; 08_DOE → 07_DOE.
+- 1-Administration/12_Comptes-rendus : MOA-MOE → MO-MOE. Référentiel v7 conservé dans data/historique.
+- Migration 0015 (données seulement, réversible, journalisée) : pièces, phases de mission et catalogue déplacés ;
+  retour arrière qui distingue les pièces venues de 06_PRO. Testée sur SQLite et PostgreSQL (tests/reports/migration_0015.json).
+
+### Nettoyage du code
+- Code mort et imports inutilisés retirés (8 pages de l'interface, tests, jeu de démonstration, mesure des exports) ;
+  contrôle TypeScript --noUnusedLocals --noUnusedParameters sans avertissement.
+- Activité récente de l'équipe : requête inutile supprimée (le filtre unique des projets confidentiels s'applique déjà).
+- pypdf retiré des dépendances livrées (utilisé seulement par les tests et la mesure des exports).
+
+### Interface et exports (refonte suisse)
+- Jetons de design (rayons, ombres, titres), cartes et tableaux sans effets, badges harmonisés.
+- Confirmations et saisies dans l'application à la place des fenêtres du navigateur.
+- Charte commune des exports PDF, Excel et Word (polices intégrées, pagination, en-têtes, A4/A3).
+
 ## 1.11.0 – 09/12/2026 : vérification, correction des bugs, audit de sécurité, installateur Windows
 Version de travail sur la branche `evolution-environnement` (non fusionnée). Rapport : docs/RAPPORT_SECURITE_ARCHIPEL41_1.11.pdf
 (chiffres lus dans tests/reports ; ce qui n'a pas été exécuté y est déclaré « non exécuté »). État de référence avant

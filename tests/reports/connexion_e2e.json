@@ -1,0 +1,53 @@
+{
+ "at": "2026-12-16T09:30:51.738Z",
+ "results": [
+  {
+   "name": "Agence créée, administrateur connecté",
+   "ok": true
+  },
+  {
+   "name": "Compte enregistré sous une adresse unique en minuscules",
+   "ok": true
+  },
+  {
+   "name": "Écran de connexion : aide « mot de passe oublié »",
+   "ok": true
+  },
+  {
+   "name": "Écran de connexion : case « Rester connecté sur ce poste (30 jours) », décochée par défaut",
+   "ok": true
+  },
+  {
+   "name": "Onglet Administrateur avec un compte collaborateur : message qui indique le bon onglet",
+   "ok": true
+  },
+  {
+   "name": "Connexion avec l'adresse en majuscules et espaces ; changement du mot de passe initial demandé",
+   "ok": true
+  },
+  {
+   "name": "Mot de passe personnel enregistré, espace de travail ouvert",
+   "ok": true
+  },
+  {
+   "name": "Session normale : 12 h au plus, sans « Rester connecté »",
+   "ok": true
+  },
+  {
+   "name": "« Rester connecté » : session de 30 jours",
+   "ok": true
+  },
+  {
+   "name": "Fenêtre fermée puis rouverte (même adresse) : toujours connectée, sans ressaisie",
+   "ok": true
+  },
+  {
+   "name": "Administrateur : connexion possible par l'onglet Collaborateur (adresse en minuscules)",
+   "ok": true
+  },
+  {
+   "name": "Aucune erreur JavaScript",
+   "ok": true
+  }
+ ]
+}

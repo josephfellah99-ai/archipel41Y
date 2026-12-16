@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-APP_VERSION = "1.11.0"
+APP_VERSION = "1.12.0"
 ROOT_DIR = Path(__file__).resolve().parents[3]  # .../ARCHIPEL41
 
 
@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Fermeture d'une session sans activité (minutes) ; postes synchronisés : durée et inactivité propres
     session_idle_minutes: int = 240
     device_session_days: int = 30
+    # « Rester connecté sur ce poste » (case de l'écran de connexion, décision de l'agence du 16/12/2026)
+    remember_session_days: int = 30
     device_idle_days: int = 14
     media_token_minutes: int = 15
     cors_origins: str = ""

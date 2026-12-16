@@ -1,6 +1,5 @@
 """Lots 2 et 3 : modes de connexion, autorisations par module et par projet, comptes, invitations,
 accès invité (isolement), commentaires et notifications. Toutes les vérifications sont faites côté serveur."""
-import io
 
 import pytest
 

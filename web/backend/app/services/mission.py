@@ -28,14 +28,14 @@ DEFAULT_CATALOG = [
     # réponse de l'agence (02/12/2026) : le PRO s'appelle PCG (Plans de Conception Générale) ; le permis relève de 3-Autorisation
     {"code": "PC", "label": "Dossier de permis de construire", "folder": "3-Autorisation", "default": True},
     {"code": "PRO", "label": "Projet (PCG – Plans de Conception Générale)", "folder": "2-Conception/03_Livrables/05_PCG", "default": True},
-    {"code": "DCE", "label": "Dossier de consultation des entreprises", "folder": "2-Conception/03_Livrables/07_DCE", "default": True},
+    {"code": "DCE", "label": "Dossier de consultation des entreprises", "folder": "2-Conception/03_Livrables/06_DCE", "default": True},
     {"code": "ACT", "label": "Assistance aux contrats de travaux", "folder": "4-Economie - Appel Offres/06_Analyse", "default": True},
     {"code": "EXE", "label": "Études d'exécution", "folder": "5-Réalisation/06_EXE entreprises", "default": False},
     {"code": "VISA", "label": "Visa des études d'exécution", "folder": "5-Réalisation/08_Visa", "default": True},
     {"code": "DET", "label": "Direction de l'exécution des travaux", "folder": "5-Réalisation/09_CR", "default": True},
     {"code": "OPC", "label": "Ordonnancement, pilotage et coordination", "folder": "5-Réalisation/02_Planning", "default": False},
     {"code": "AOR", "label": "Assistance aux opérations de réception", "folder": "5-Réalisation/12_OPR-Réception", "default": True},
-    {"code": "DOE", "label": "Dossier des ouvrages exécutés", "folder": "2-Conception/03_Livrables/08_DOE", "default": False},
+    {"code": "DOE", "label": "Dossier des ouvrages exécutés", "folder": "2-Conception/03_Livrables/07_DOE", "default": False},
 ]
 LEGACY_CODES = {"EXE/VISA": "VISA"}  # liste historique : « EXE/VISA » devient VISA (libellé d'origine conservé)
 

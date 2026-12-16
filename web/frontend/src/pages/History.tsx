@@ -1,4 +1,4 @@
-import { History as HistoryIcon, Download, ShieldCheck, ShieldAlert, AlertTriangle, CheckCircle2, LogIn, Bug, Search, ChevronRight, ChevronDown } from "lucide-react";
+import { Download, ShieldCheck, ShieldAlert, AlertTriangle, CheckCircle2, LogIn, Bug, Search, ChevronRight, ChevronDown } from "lucide-react";
 import { Fragment, useState } from "react";
 import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";

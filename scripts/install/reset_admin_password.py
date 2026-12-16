@@ -24,7 +24,7 @@ pw = getpass.getpass("Nouveau mot de passe : ")
 if len(pw) < 10:
     sys.exit("Le mot de passe doit contenir au moins 10 caractères.")
 db = SessionLocal()
-u = db.query(User).filter(User.email == a.email.lower()).first()
+u = db.query(User).filter(User.email == a.email.strip().lower()).first()
 if not u:
     sys.exit("Compte introuvable.")
 u.password_hash = hash_password(pw)

@@ -252,7 +252,6 @@ def member(user_id: str, user: User = Depends(require("read")), db: Session = De
 def recent_activity(days: int = 14, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     """Activité récente visible par l'utilisateur (projets autorisés uniquement)."""
     since = utcnow() - timedelta(days=max(1, min(days, 90)))
-    allowed = accessible_project_ids(db, user)
     rows = (db.query(AuditLog).filter(AuditLog.agency_id == user.agency_id, AuditLog.at >= since,
                                       AuditLog.action.in_(["create", "update", "delete", "commentaire", "invitation_creee"]))
             .order_by(AuditLog.at.desc()).limit(400).all())
