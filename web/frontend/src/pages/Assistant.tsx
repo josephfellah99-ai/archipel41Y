@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr } from "../lib/format";
 import { Card, Markdown, Notice, PageHeader, Select, Spinner } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 const SUGGESTIONS = [
   "Quels sont les risques principaux du projet en cours ?",
@@ -54,7 +55,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
           <ul className="max-h-[60vh] overflow-y-auto scrollbar-thin">{(convs.data || []).map((c) => (
             <li key={c.id} className={`flex items-center group ${cid === c.id ? "bg-sunken" : ""}`}>
               <button className="flex-1 text-left px-4 py-2 text-sm min-w-0" onClick={() => open(c.id)}><div className="truncate">{c.title}</div><div className="text-mini text-muted">{dateFr(c.updated_at)} · {c.count} message(s)</div></button>
-              <button className="opacity-0 group-hover:opacity-100 p-2 text-muted hover:text-danger" onClick={async () => { await api.del(`/api/conversations/${c.id}`); if (cid === c.id) { setCid(null); setMsgs([]); } convs.reload(); }} aria-label="Supprimer"><Trash2 size={13} /></button>
+              <button className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 btn-delete p-2" onClick={async () => { if (!(await confirmer("La conversation et ses messages seront supprimés.", { title: "Supprimer cette conversation ?", action: "Supprimer" }))) return; await api.del(`/api/conversations/${c.id}`); if (cid === c.id) { setCid(null); setMsgs([]); } convs.reload(); }} aria-label="Supprimer"><Trash2 size={13} /></button>
             </li>))}</ul>
         </Card>
       )}
@@ -71,7 +72,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
           )}
           {msgs.map((m, i) => (
             <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-              {m.role === "user" ? <div className="bg-forest text-white dark:text-bg rounded-xl rounded-br-sm px-3.5 py-2 text-sm max-w-[85%] whitespace-pre-wrap">{m.content}</div> : (
+              {m.role === "user" ? <div className="bg-forest text-white dark:text-bg rounded-xl rounded-br-md px-3.5 py-2 text-sm max-w-[85%] whitespace-pre-wrap">{m.content}</div> : (
                 <div className="max-w-full">
                   <div className="flex items-center gap-1.5 text-xs text-muted mb-1"><Sparkles size={12} className="text-sage" /> Assistant {m.mode === "extractif" && "· mode extractif"}</div>
                   <Markdown text={m.content} />
@@ -111,7 +112,7 @@ export function AssistantDrawer() {
   return (
     <div className="fixed inset-0 z-[60] no-print" onClick={() => setAssistantOpen(false)}>
       <div className="absolute inset-0 bg-black/20" />
-      <aside className="absolute right-0 top-0 bottom-0 w-full sm:w-[480px] bg-bg border-l border-line shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <aside className="absolute right-0 top-0 bottom-0 w-full sm:w-[480px] bg-bg border-l border-line shadow-pop flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="h-14 flex items-center justify-between px-4 border-b border-line"><div className="font-semibold flex items-center gap-2"><Sparkles size={16} className="text-sage" /> Assistant Archipel41</div>
           <button className="btn-ghost p-1.5" onClick={() => setAssistantOpen(false)} aria-label="Fermer"><X size={18} /></button></div>
         <div className="flex-1 min-h-0 p-4"><Chat compact /></div>

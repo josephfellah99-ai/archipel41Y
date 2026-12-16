@@ -12,6 +12,7 @@ import { dropConflict, resolveConflict, type ConflictItem } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
 import { AsyncButton } from "./ui";
+import { confirmer } from "../lib/confirm";
 
 const FIELD_LABELS: Record<string, string> = {
   title: "Titre", name: "Nom", description: "Description", expected_result: "Résultat attendu", due_date: "Échéance",
@@ -82,7 +83,7 @@ export function ConflictResolver({ c, onDone }: { c: ConflictItem; onDone: () =>
     } catch (e) { toastError(e); }
   };
   const abandon = async () => {
-    if (!window.confirm("Abandonner votre modification ? La version du serveur est conservée telle quelle.")) return;
+    if (!(await confirmer("La version du serveur est conservée telle quelle.", { title: "Abandonner votre modification ?", action: "Abandonner" }))) return;
     await dropConflict(c.id);
     onDone();
   };

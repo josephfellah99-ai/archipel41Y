@@ -4,6 +4,11 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { parseNum } from "../lib/format";
 import { canModule, useApp } from "../lib/app";
 import { MODULE_SETTINGS, locate, visibleSections } from "../lib/nav";
+import { _brancherHote, _marquerOuverte, confirmer, type ConfirmRequest } from "../lib/confirm";
+
+/** Pile des fenêtres ouvertes, dans l'ordre d'ouverture : seule la dernière traite la touche Échap,
+ *  quel que soit l'ordre d'inscription des écouteurs (fenêtres imbriquées, confirmation par-dessus). */
+const pileFenetres: object[] = [];
 
 /** En-tête de page : fil d'Ariane, titre, action(s) principale(s), réglages du module (⚙), puis les sous-pages de la
  *  rubrique en onglets. Fil d'Ariane et onglets sont déduits de l'adresse (lib/nav.ts) : aucune page ne les déclare. */
@@ -29,7 +34,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink truncate">{title}</h1>
+          <h1 className="text-title font-semibold text-ink truncate">{title}</h1>
           {subtitle && <div className="text-sm text-muted mt-1 max-w-3xl">{subtitle}</div>}
         </div>
         {(actions || settings.length > 0) && <div className="flex flex-wrap items-center gap-2">
@@ -61,7 +66,7 @@ function SettingsMenu({ items }: { items: { label: string; tab: string }[] }) {
   return (
     <div className="relative" ref={ref}>
       <button className="btn-ghost h-9 w-9 p-0" aria-label="Réglages du module" title="Réglages du module" aria-expanded={open} onClick={() => setOpen(!open)}><Settings2 size={17} /></button>
-      {open && <div className="absolute right-0 top-10 z-30 w-56 card p-1.5 shadow-soft" role="menu">
+      {open && <div className="absolute right-0 top-10 z-30 w-56 card p-1.5 shadow-pop" role="menu">
         {items.map((m) => <Link key={m.tab} role="menuitem" to={`/parametres?onglet=${m.tab}`} className="block rounded-md px-3 py-2 text-sm hover:bg-sunken" onClick={() => setOpen(false)}>{m.label}</Link>)}
       </div>}
     </div>
@@ -84,13 +89,11 @@ export function Card({ title, actions, children, className = "", pad = true }: {
 
 export function Stat({ label, value, hint, icon, tone = "forest" }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: string }) {
   return (
-    <div className="card p-4 flex items-start gap-3">
-      {icon && <div className={`rounded-lg p-2 bg-${tone}/10 text-${tone}`}>{icon}</div>}
-      <div className="min-w-0">
-        <div className="text-xs text-muted">{label}</div>
-        <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-0.5">{value}</div>
-        {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
-      </div>
+    // 1.12 : chiffre d'abord, sans pastille teintée — l'icône (grise, petite) n'est qu'un repère à côté du libellé
+    <div className="card p-4 min-w-0" data-tone={tone}>
+      <div className="flex items-start gap-1.5 text-xs leading-4 text-muted">{icon && <span className="shrink-0 mt-px [&>svg]:w-3.5 [&>svg]:h-3.5" aria-hidden>{icon}</span>}<span className="min-w-0">{label}</span></div>
+      <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5">{value}</div>
+      {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
     </div>
   );
 }
@@ -164,7 +167,8 @@ export function AsyncButton({ onClick, children, className = "btn-primary", disa
 }
 
 export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?: "ok" | "danger" | "warn" | "info" | "muted" | "forest" | "sage" }) {
-  return <span className={`chip bg-${tone}/12 text-${tone} ${tone === "muted" ? "bg-sunken" : ""}`} style={{ backgroundColor: undefined }}>{children}</span>;
+  // 1.12 : même pastille que les « chip » des pages (fond /15, texte de la teinte) ; « muted » sur fond creusé
+  return <span className={`chip ${tone === "muted" ? "bg-sunken text-muted" : `bg-${tone}/15 text-${tone}`}`}>{children}</span>;
 }
 
 export function Spinner({ label = "Chargement…" }: { label?: string }) {
@@ -194,27 +198,46 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
   return <div className={`rounded-lg border border-${tone}/30 bg-${tone}/10 text-sm px-4 py-3`}>{children}</div>;
 }
 
-export function Modal({ open, onClose, title, children, footer, wide = false, dismissable }: {
+export function Modal({ open, onClose, title, children, footer, wide = false, dismissable, top = false }: {
   open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean; dismissable?: boolean;
+  /** top : au-dessus de toute autre fenêtre (confirmation) */
+  top?: boolean;
 }) {
   // Une fenêtre de formulaire (avec pied de page) ne se ferme pas sur un clic extérieur :
   // un clic involontaire ne doit jamais faire perdre la saisie.
   const outsideCloses = dismissable ?? !footer;
+  const jeton = useRef({}).current;
+  const actuel = useRef({ onClose, outsideCloses });
+  actuel.current = { onClose, outsideCloses };
+  // « sale » : quelque chose a été saisi dans la fenêtre depuis son ouverture ; sans saisie, Échap ferme sans rien demander
+  const sale = useRef(false);
+  const cadre = useRef<HTMLDivElement>(null);
+  // seule une saisie dans CETTE fenêtre compte (pas dans une fenêtre ouverte par-dessus, imbriquée dans le DOM)
+  const marquer = (e: { target: EventTarget }) => { if ((e.target as HTMLElement).closest?.("[role=dialog]") === cadre.current) sale.current = true; };
   useEffect(() => {
     if (!open) return;
+    sale.current = false;
+    pileFenetres.push(jeton);
     const h = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (outsideCloses || window.confirm("Fermer cette fenêtre ? Les informations non enregistrées seront perdues.")) onClose();
+      if (e.key !== "Escape" || pileFenetres[pileFenetres.length - 1] !== jeton) return; // une fenêtre est ouverte par-dessus
+      const { onClose: fermer, outsideCloses: libre } = actuel.current;
+      if (libre || !sale.current) { fermer(); return; }
+      confirmer("Les informations non enregistrées seront perdues.", { title: "Fermer cette fenêtre ?", action: "Fermer sans enregistrer" })
+        .then((ok) => ok && actuel.current.onClose());
     };
     window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose, outsideCloses]);
+    return () => {
+      window.removeEventListener("keydown", h);
+      const i = pileFenetres.lastIndexOf(jeton);
+      if (i >= 0) pileFenetres.splice(i, 1);
+    };
+  }, [open, jeton]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4" onMouseDown={() => outsideCloses && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title}
+    <div className={`fixed inset-0 ${top ? "z-[90]" : "z-[70]"} flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4`} onMouseDown={() => outsideCloses && onClose()}>
+      <div ref={cadre} role="dialog" aria-modal="true" aria-label={title}
         className={`card w-full ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"} max-h-[92vh] flex flex-col rounded-b-none sm:rounded-xl`}
-        onMouseDown={(e) => e.stopPropagation()}>
+        onMouseDown={(e) => e.stopPropagation()} onInput={marquer} onChange={marquer}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="font-semibold">{title}</h2>
           <button className="btn-ghost p-1.5" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
@@ -233,7 +256,7 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
       <div className="inline-flex gap-0.5 rounded-lg bg-sunken p-0.5" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-            className={`px-3 py-1.5 text-[13px] rounded-md whitespace-nowrap transition ${value === t.id ? "bg-surface text-ink font-medium shadow-sm" : "text-muted hover:text-ink"}`}>
+            className={`px-3 py-1.5 text-[13px] rounded-md whitespace-nowrap transition ${value === t.id ? "bg-surface text-ink font-medium ring-1 ring-line" : "text-muted hover:text-ink"}`}>
             {t.label}
           </button>
         ))}
@@ -258,6 +281,42 @@ export function Confirm({ open, title, message, onConfirm, onClose, danger = tru
       footer={<><button className="btn-secondary" onClick={onClose}>Annuler</button>
         <button className={danger ? "btn-danger" : "btn-primary"} onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</button></>}>
       <div className="text-sm">{message}</div>
+    </Modal>
+  );
+}
+
+/** Hôte unique des confirmations demandées par `confirmer()` (lib/confirm.ts) — monté une fois dans main.tsx. */
+export function ConfirmHost() {
+  const [req, setReq] = useState<ConfirmRequest | null>(null);
+  const [valeur, setValeur] = useState("");
+  useEffect(() => {
+    _brancherHote((r) => { setValeur(r.saisie?.defaut ?? ""); setReq((prev) => { prev?.resolve(false); _marquerOuverte(true); return r; }); });
+    // une déconnexion pendant une confirmation l'annule : aucune action ne part sans session
+    const sortie = () => setReq((prev) => { prev?.resolve(false); _marquerOuverte(false); return null; });
+    window.addEventListener("a41:logout", sortie);
+    return () => { _brancherHote(null); window.removeEventListener("a41:logout", sortie); };
+  }, []);
+  // ne ferme que SA demande : si une nouvelle confirmation l'a remplacée entre-temps, celle-ci reste affichée
+  const close = (ok: boolean) => {
+    req?.resolve(ok, valeur);
+    setReq((prev) => { if (prev !== req) return prev; _marquerOuverte(false); return null; });
+  };
+  if (!req) return null;
+  const danger = req.danger !== false;
+  const saisie = req.saisie;
+  const champ = { "data-confirm-input": true, autoFocus: true, value: valeur,
+    onChange: (e: any) => setValeur(e.target.value), className: "input mt-2 w-full" };
+  // action destructive : le focus va sur « Annuler », Entrée ne déclenche donc jamais la suppression par mégarde
+  return (
+    <Modal open top onClose={() => close(false)} title={req.title || (saisie ? "Saisie" : "Confirmation")} dismissable
+      footer={<><button className="btn-secondary" autoFocus={danger && !saisie} onClick={() => close(false)}>Annuler</button>
+        <button className={danger ? "btn-danger" : "btn-primary"} autoFocus={!danger && !saisie} data-confirm-ok onClick={() => close(true)}>{req.action || "Confirmer"}</button></>}>
+      {saisie
+        ? <form onSubmit={(e) => { e.preventDefault(); close(true); }}>
+            <label className="block text-sm">{req.message}
+              {saisie.long ? <textarea rows={3} {...champ} /> : <input {...champ} />}</label>
+          </form>
+        : <div className="text-sm">{req.message}</div>}
     </Modal>
   );
 }

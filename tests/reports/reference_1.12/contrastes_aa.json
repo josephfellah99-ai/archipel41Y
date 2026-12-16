@@ -1,0 +1,871 @@
+{
+ "total": 96,
+ "conformes": 96,
+ "sous_le_seuil": [],
+ "combinaisons": [
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "ink",
+   "bg": "bg",
+   "ratio": 12.12,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "ink",
+   "bg": "surface",
+   "ratio": 13.0,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "ink",
+   "bg": "sunken",
+   "ratio": 11.11,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "muted",
+   "bg": "bg",
+   "ratio": 5.56,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "muted",
+   "bg": "surface",
+   "ratio": 5.96,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "muted",
+   "bg": "sunken",
+   "ratio": 5.1,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "sage",
+   "bg": "bg",
+   "ratio": 5.57,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "sage",
+   "bg": "surface",
+   "ratio": 5.98,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "sage",
+   "bg": "sunken",
+   "ratio": 5.11,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "forest",
+   "bg": "bg",
+   "ratio": 11.31,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "forest",
+   "bg": "surface",
+   "ratio": 12.13,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "forest",
+   "bg": "sunken",
+   "ratio": 10.37,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "danger",
+   "bg": "bg",
+   "ratio": 5.76,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "danger",
+   "bg": "surface",
+   "ratio": 6.18,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "danger",
+   "bg": "sunken",
+   "ratio": 5.28,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "warn",
+   "bg": "bg",
+   "ratio": 5.6,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "warn",
+   "bg": "surface",
+   "ratio": 6.01,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "warn",
+   "bg": "sunken",
+   "ratio": 5.14,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "info",
+   "bg": "bg",
+   "ratio": 5.63,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "info",
+   "bg": "surface",
+   "ratio": 6.04,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "info",
+   "bg": "sunken",
+   "ratio": 5.16,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "ok",
+   "bg": "bg",
+   "ratio": 5.6,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "ok",
+   "bg": "surface",
+   "ratio": 6.01,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "texte",
+   "fg": "ok",
+   "bg": "sunken",
+   "ratio": 5.14,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "danger",
+   "bg": "danger/10 sur surface",
+   "ratio": 5.33,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "danger",
+   "bg": "danger/15 sur surface",
+   "ratio": 4.92,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "danger",
+   "bg": "danger/20 sur surface",
+   "ratio": 4.56,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "warn",
+   "bg": "warn/10 sur surface",
+   "ratio": 5.24,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "warn",
+   "bg": "warn/15 sur surface",
+   "ratio": 4.85,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "warn",
+   "bg": "warn/20 sur surface",
+   "ratio": 4.51,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "info",
+   "bg": "info/10 sur surface",
+   "ratio": 5.27,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "info",
+   "bg": "info/15 sur surface",
+   "ratio": 4.9,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "info",
+   "bg": "info/20 sur surface",
+   "ratio": 4.55,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "ok",
+   "bg": "ok/10 sur surface",
+   "ratio": 5.21,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "ok",
+   "bg": "ok/15 sur surface",
+   "ratio": 4.86,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "ok",
+   "bg": "ok/20 sur surface",
+   "ratio": 4.52,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "sage",
+   "bg": "sage/10 sur surface",
+   "ratio": 5.22,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "sage",
+   "bg": "sage/15 sur surface",
+   "ratio": 4.86,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "sage",
+   "bg": "sage/20 sur surface",
+   "ratio": 4.54,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "forest",
+   "bg": "forest/10 sur surface",
+   "ratio": 10.13,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "forest",
+   "bg": "forest/15 sur surface",
+   "ratio": 9.21,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "forest",
+   "bg": "forest/20 sur surface",
+   "ratio": 8.41,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "muted",
+   "bg": "muted/10 sur surface",
+   "ratio": 5.22,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "muted",
+   "bg": "muted/15 sur surface",
+   "ratio": 4.86,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "pastille",
+   "fg": "muted",
+   "bg": "muted/20 sur surface",
+   "ratio": 4.51,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "bouton",
+   "fg": "blanc",
+   "bg": "forest",
+   "ratio": 12.13,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "non textuel",
+   "fg": "sage",
+   "bg": "surface",
+   "ratio": 5.98,
+   "seuil": 3.0,
+   "ok": true
+  },
+  {
+   "theme": "clair",
+   "kind": "non textuel",
+   "fg": "forest",
+   "bg": "surface",
+   "ratio": 12.13,
+   "seuil": 3.0,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "ink",
+   "bg": "bg",
+   "ratio": 13.89,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "ink",
+   "bg": "surface",
+   "ratio": 12.64,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "ink",
+   "bg": "sunken",
+   "ratio": 13.34,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "muted",
+   "bg": "bg",
+   "ratio": 7.11,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "muted",
+   "bg": "surface",
+   "ratio": 6.47,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "muted",
+   "bg": "sunken",
+   "ratio": 6.82,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "sage",
+   "bg": "bg",
+   "ratio": 7.18,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "sage",
+   "bg": "surface",
+   "ratio": 6.53,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "sage",
+   "bg": "sunken",
+   "ratio": 6.89,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "forest",
+   "bg": "bg",
+   "ratio": 7.15,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "forest",
+   "bg": "surface",
+   "ratio": 6.51,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "forest",
+   "bg": "sunken",
+   "ratio": 6.86,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "danger",
+   "bg": "bg",
+   "ratio": 6.99,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "danger",
+   "bg": "surface",
+   "ratio": 6.36,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "danger",
+   "bg": "sunken",
+   "ratio": 6.71,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "warn",
+   "bg": "bg",
+   "ratio": 8.47,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "warn",
+   "bg": "surface",
+   "ratio": 7.71,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "warn",
+   "bg": "sunken",
+   "ratio": 8.14,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "info",
+   "bg": "bg",
+   "ratio": 7.2,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "info",
+   "bg": "surface",
+   "ratio": 6.55,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "info",
+   "bg": "sunken",
+   "ratio": 6.91,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "ok",
+   "bg": "bg",
+   "ratio": 7.82,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "ok",
+   "bg": "surface",
+   "ratio": 7.12,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "texte",
+   "fg": "ok",
+   "bg": "sunken",
+   "ratio": 7.51,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "danger",
+   "bg": "danger/10 sur surface",
+   "ratio": 5.45,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "danger",
+   "bg": "danger/15 sur surface",
+   "ratio": 4.94,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "danger",
+   "bg": "danger/20 sur surface",
+   "ratio": 4.5,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "warn",
+   "bg": "warn/10 sur surface",
+   "ratio": 6.37,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "warn",
+   "bg": "warn/15 sur surface",
+   "ratio": 5.78,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "warn",
+   "bg": "warn/20 sur surface",
+   "ratio": 5.16,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "info",
+   "bg": "info/10 sur surface",
+   "ratio": 5.54,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "info",
+   "bg": "info/15 sur surface",
+   "ratio": 5.02,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "info",
+   "bg": "info/20 sur surface",
+   "ratio": 4.53,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "ok",
+   "bg": "ok/10 sur surface",
+   "ratio": 5.95,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "ok",
+   "bg": "ok/15 sur surface",
+   "ratio": 5.35,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "ok",
+   "bg": "ok/20 sur surface",
+   "ratio": 4.85,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "sage",
+   "bg": "sage/10 sur surface",
+   "ratio": 5.47,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "sage",
+   "bg": "sage/15 sur surface",
+   "ratio": 5.02,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "sage",
+   "bg": "sage/20 sur surface",
+   "ratio": 4.52,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "forest",
+   "bg": "forest/10 sur surface",
+   "ratio": 5.46,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "forest",
+   "bg": "forest/15 sur surface",
+   "ratio": 4.96,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "forest",
+   "bg": "forest/20 sur surface",
+   "ratio": 4.53,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "muted",
+   "bg": "muted/10 sur surface",
+   "ratio": 5.46,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "muted",
+   "bg": "muted/15 sur surface",
+   "ratio": 4.95,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "pastille",
+   "fg": "muted",
+   "bg": "muted/20 sur surface",
+   "ratio": 4.51,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "bouton",
+   "fg": "bg",
+   "bg": "forest",
+   "ratio": 7.15,
+   "seuil": 4.5,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "non textuel",
+   "fg": "sage",
+   "bg": "surface",
+   "ratio": 6.53,
+   "seuil": 3.0,
+   "ok": true
+  },
+  {
+   "theme": "sombre",
+   "kind": "non textuel",
+   "fg": "forest",
+   "bg": "surface",
+   "ratio": 6.51,
+   "seuil": 3.0,
+   "ok": true
+  }
+ ]
+}

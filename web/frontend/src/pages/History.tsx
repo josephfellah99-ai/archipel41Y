@@ -4,6 +4,7 @@ import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 const SEV: Record<string, { label: string; cls: string }> = {
   info: { label: "Information", cls: "bg-info/15 text-info" },
@@ -157,7 +158,7 @@ function Diagnostic() {
       </div>
       <div className="grid lg:grid-cols-3 gap-6">
         <Card title="Erreurs sur 7 jours"><div className="flex items-end gap-2 h-28">{x.daily.map((v: any) => (
-          <div key={v.date} className="flex-1 flex flex-col items-center gap-1"><div className="w-full bg-danger/60 rounded-t" style={{ height: `${(v.n / max) * 90}%`, minHeight: v.n ? 3 : 0 }} title={`${v.n} erreur(s)`} />
+          <div key={v.date} className="flex-1 flex flex-col items-center gap-1"><div className="w-full bg-danger/60 rounded-t-lg" style={{ height: `${(v.n / max) * 90}%`, minHeight: v.n ? 3 : 0 }} title={`${v.n} erreur(s)`} />
             <span className="text-micro text-muted">{new Date(v.date).toLocaleDateString("fr-FR", { weekday: "short" })}</span></div>))}</div></Card>
         <Card title="Par gravité et par origine"><ul className="text-sm space-y-1">{Object.entries(x.by_severity).map(([k, n]: any) => <li key={k} className="flex justify-between"><span className={`chip ${SEV[k].cls}`}>{SEV[k].label}</span><b>{n}</b></li>)}</ul>
           <ul className="text-xs text-muted mt-3 space-y-0.5">{Object.entries(x.by_source).map(([k, n]: any) => <li key={k} className="flex justify-between"><span>{SRC[k] || k}</span><span>{n}</span></li>)}</ul></Card>
@@ -217,7 +218,7 @@ function Integrity() {
           <p className="text-xs text-muted mt-2">Les entrées plus anciennes sont supprimées lors de la purge (une entrée de journal la consigne). Aucun mot de passe, jeton ou secret n'est jamais enregistré dans les journaux.</p>
           <div className="flex gap-2 mt-3">
             <AsyncButton onClick={async () => { try { await api.call("PUT", "/api/history/retention", r); toast("Durées de conservation enregistrées."); d.reload(); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton>
-            <AsyncButton className="btn-secondary" onClick={async () => { try { const x = await api.call("POST", "/api/history/purge"); toast(`Purge : ${x.activity} activité(s), ${x.connections} connexion(s), ${x.errors} erreur(s).`); integ.reload(); } catch (e) { toastError(e); } }}>Purger maintenant</AsyncButton>
+            <AsyncButton className="btn-secondary" onClick={async () => { if (!(await confirmer("Les entrées plus anciennes que les durées de conservation enregistrées seront supprimées définitivement.", { title: "Purger les journaux maintenant ?", action: "Purger" }))) return; try { const x = await api.call("POST", "/api/history/purge"); toast(`Purge : ${x.activity} activité(s), ${x.connections} connexion(s), ${x.errors} erreur(s).`); integ.reload(); } catch (e) { toastError(e); } }}>Purger maintenant</AsyncButton>
           </div></>)}
       </Card>
     </div>

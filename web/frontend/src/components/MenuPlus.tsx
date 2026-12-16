@@ -90,7 +90,7 @@ export function MenuPlus({ items, label = "Plus", className = "", testId }: { it
       </button>
       {open && createPortal(
         <div ref={menu} id={id} role="menu" aria-label={`${label} : autres actions`} onKeyDown={onMenuKey} onMouseDown={(e) => e.stopPropagation()}
-          className="fixed z-[80] min-w-[220px] max-w-[320px] rounded-lg border border-line bg-surface shadow-soft py-1"
+          className="fixed z-[80] min-w-[220px] max-w-[320px] rounded-lg border border-line bg-surface shadow-pop py-1"
           style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}>
           {list.map((it, i) => (
             <button key={it.label} ref={(el) => { refs.current[i] = el; }} type="button" role="menuitem" tabIndex={i === active ? 0 : -1}

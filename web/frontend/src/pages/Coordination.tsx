@@ -18,6 +18,7 @@ import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, S
 import { Comments } from "../components/Comments";
 import { PdfPages } from "./Documents";
 import { QuickTimeModal } from "./Erp";
+import { confirmer } from "../lib/confirm";
 
 const today = () => new Date().toISOString().slice(0, 10);
 function useLabels() { return useApi<any>("/api/coordination/labels").data; }
@@ -65,7 +66,7 @@ export function ActionForm({ initial, onClose, onSaved }: { initial: any; onClos
         <Field label="Responsable de l'exécution" hint="Une seule personne, clairement identifiée."><Select value={f.responsible_id || ""} onChange={(v) => setF({ ...f, responsible_id: v })} placeholder="— À attribuer —" options={uopts} /></Field>
         <Field label="Validateur du résultat" hint="Par défaut : le créateur de la tâche."><Select value={f.validator_id || ""} onChange={(v) => setF({ ...f, validator_id: v })} placeholder="— Créateur —" options={uopts} /></Field>
         <Field label="Collaborateurs associés" className="sm:col-span-2" group>
-          <div className="flex flex-wrap gap-2">{uopts.map((u) => <label key={u.value} className="text-xs flex items-center gap-1 border border-line rounded px-2 py-1">
+          <div className="flex flex-wrap gap-2">{uopts.map((u) => <label key={u.value} className="text-xs flex items-center gap-1 border border-line rounded-lg px-2 py-1">
             <input type="checkbox" checked={(f.assignees || []).includes(u.value)} onChange={(e) => setF({ ...f, assignees: e.target.checked ? [...(f.assignees || []), u.value] : f.assignees.filter((x: string) => x !== u.value) })} />{u.label}</label>)}</div></Field>
         <Field label="Entreprise concernée"><Select value={f.company_id || ""} onChange={(v) => setF({ ...f, company_id: v })} placeholder="—" options={(companies.data || []).map((c) => ({ value: c.id, label: c.name }))} /></Field>
         <Field label="Destinataire de l'information"><input className="input" value={f.recipient || ""} onChange={(e) => setF({ ...f, recipient: e.target.value })} placeholder="ex. MOA, BET structure" /></Field>
@@ -343,9 +344,9 @@ function MonthCalendar({ rows, onOpen }: { rows: any[]; onOpen: (id: string) => 
         <button className="btn-secondary py-1" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() + 1, 1))}>→</button>
         <span className="text-xs text-muted ml-2">Tâches placées à leur échéance.</span></div>
       <div className="grid grid-cols-7 gap-1 text-xs">{["lun", "mar", "mer", "jeu", "ven", "sam", "dim"].map((d) => <div key={d} className="text-muted text-center">{d}</div>)}
-        {cells.map((d, i) => <div key={i} className={`min-h-[76px] rounded border border-line p-1 ${d < 1 || d > days ? "opacity-30" : ""} ${d >= 1 && d <= days && iso(d) === today() ? "ring-1 ring-sage" : ""}`}>
+        {cells.map((d, i) => <div key={i} className={`min-h-[76px] rounded-lg border border-line p-1 ${d < 1 || d > days ? "opacity-30" : ""} ${d >= 1 && d <= days && iso(d) === today() ? "ring-1 ring-sage" : ""}`}>
           {d >= 1 && d <= days && <><div className="text-muted">{d}</div>
-            {rows.filter((a) => a.due_date === iso(d)).map((a) => <button key={a.id} onClick={() => onOpen(a.id)} className={`block w-full text-left truncate rounded px-1 mt-0.5 ${a.overdue ? "bg-danger/15 text-danger" : "bg-sage/15"}`}>{a.title}</button>)}</>}
+            {rows.filter((a) => a.due_date === iso(d)).map((a) => <button key={a.id} onClick={() => onOpen(a.id)} className={`block w-full text-left truncate rounded-lg px-1 mt-0.5 ${a.overdue ? "bg-danger/15 text-danger" : "bg-sage/15"}`}>{a.title}</button>)}</>}
         </div>)}</div>
     </div>
   );
@@ -364,8 +365,8 @@ function Timeline({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen: 
         <span className="absolute -translate-x-1/2 text-sage" style={{ left: `${pct(Date.now())}%` }}>aujourd'hui</span><span className="absolute right-0">{dateFr(new Date(max).toISOString())}</span></div>
       {dated.map((a) => <div key={a.id} className="flex items-center gap-2 cursor-pointer" onClick={() => onOpen(a.id)}>
         <div className="w-56 truncate">{a.title}</div>
-        <div className="relative flex-1 h-4 bg-sunken rounded">
-          <div className={`absolute h-4 rounded ${a.overdue ? "bg-danger/60" : a.status === "terminee" ? "bg-ok/50" : "bg-sage/60"}`}
+        <div className="relative flex-1 h-4 bg-sunken rounded-lg">
+          <div className={`absolute h-4 rounded-lg ${a.overdue ? "bg-danger/60" : a.status === "terminee" ? "bg-ok/50" : "bg-sage/60"}`}
             style={{ left: `${pct(start(a))}%`, width: `${Math.max(1, pct(new Date(a.due_date).getTime() + 86400000) - pct(start(a)))}%` }} title={labels?.task_statuses?.[a.status]} />
           <div className="absolute top-0 bottom-0 w-px bg-sage" style={{ left: `${pct(Date.now())}%` }} /></div>
       </div>)}
@@ -417,10 +418,10 @@ export function TransmitModal({ initial, onClose, onDone }: { initial: { project
         <Select value={it.document_id} onChange={(v) => setItems(items.map((x, j) => j === i ? { ...x, document_id: v } : x))} options={docOpts} placeholder="Document…" aria-label="Document" />
         <Select value={it.purpose} onChange={(v) => setItems(items.map((x, j) => j === i ? { ...x, purpose: v } : x))} options={Object.entries(L?.purposes || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Motif" />
         <input className="input" placeholder="Observation" value={it.observation} onChange={(e) => setItems(items.map((x, j) => j === i ? { ...x, observation: e.target.value } : x))} />
-        <button className="btn-ghost text-danger" onClick={() => setItems(items.filter((_, j) => j !== i))} aria-label="Retirer">×</button></div>)}
+        <button className="btn-delete" onClick={() => setItems(items.filter((_, j) => j !== i))} aria-label="Retirer">×</button></div>)}
       <button className="btn-secondary py-1" disabled={!pid && !docOpts.length} onClick={() => setItems([...items, { document_id: "", purpose: "information", observation: "" }])}><Plus size={14} /> Document</button>
       <h3 className="font-medium mt-4 mb-2">Destinataires internes</h3>
-      <div className="flex flex-wrap gap-2">{(users.data || []).filter((u) => u.active).map((u) => <label key={u.id} className="text-xs flex items-center gap-1 border border-line rounded px-2 py-1">
+      <div className="flex flex-wrap gap-2">{(users.data || []).filter((u) => u.active).map((u) => <label key={u.id} className="text-xs flex items-center gap-1 border border-line rounded-lg px-2 py-1">
         <input type="checkbox" checked={rec.includes(u.id)} onChange={(e) => setRec(e.target.checked ? [...rec, u.id] : rec.filter((x) => x !== u.id))} />{u.full_name}</label>)}</div>
       <h3 className="font-medium mt-4 mb-1">Destinataires externes</h3>
       <p className="text-xs text-muted mb-2">Ils reçoivent un lien sécurisé limité à ce bordereau (consultation, accusé de réception, réponse), révocable et valable {f.share_days} jours. Ils n'accèdent jamais au reste de l'application.</p>
@@ -456,7 +457,7 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
   return (
     <Modal open onClose={onClose} title={`${t.number} – ${t.subject}`} wide footer={<>
       <button className="btn-secondary mr-auto" onClick={() => download(`/api/transmittals/${t.id}/pdf`, `Bordereau_${t.number}.pdf`).catch(toastError)}><FileDown size={15} /> Bordereau PDF</button>
-      {isSender && !["clos", "annule"].includes(t.status) && <button className="btn-secondary" onClick={async () => { await api.call("POST", `/api/transmittals/${t.id}/close`, {}); reload(); onChanged(); }}>Clore</button>}
+      {isSender && !["clos", "annule"].includes(t.status) && <button className="btn-secondary" onClick={async () => { if (!(await confirmer("Le bordereau passera à l'état « clos » : plus aucune réponse ni relance n'y sera attendue.", { title: "Clore cette transmission ?", action: "Clore", danger: false }))) return; try { await api.call("POST", `/api/transmittals/${t.id}/close`, {}); reload(); onChanged(); } catch (e) { toastError(e); } }}>Clore</button>}
       <button className="btn-secondary" onClick={onClose}>Fermer</button></>}>
       <div className="flex flex-wrap gap-1.5 mb-3 text-xs"><Chip>{t.kind === "externe" ? "Externe" : "Interne"}</Chip><Chip cls="bg-info/15 text-info">{t.status}</Chip>
         {t.project && <Chip>{t.project}</Chip>}<Chip>Émis par {t.sender_name} {t.issued_at ? `le ${dateFr(t.issued_at)}` : ""}</Chip>
@@ -486,7 +487,7 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
             <td><Chip cls={["termine", "corrige"].includes(r.state) ? "bg-ok/15 text-ok" : ["refuse", "precision"].includes(r.state) ? "bg-warn/15 text-warn" : ""}>{L?.recipient_states?.[r.state] || r.state}</Chip></td>
             <td>{r.ack_at ? dateTimeFr(r.ack_at) : "—"}</td><td className="text-xs max-w-[240px]">{r.response || "—"}</td>
             <td className="text-xs">{r.share ? <div><Chip cls={r.share.state === "actif" ? "bg-ok/15 text-ok" : "bg-sunken text-muted"}>{r.share.state}</Chip> <span className="text-muted">jusqu'au {dateFr(r.share.expires_at)} · {r.share.access_count} accès</span>
-              {perms.write && <div className="flex gap-1 mt-1">{r.share.state === "actif" && <button className="btn-ghost py-0.5 text-danger" onClick={() => link(r.id, "revoke")}><Ban size={12} /> Révoquer</button>}
+              {perms.write && <div className="flex gap-1 mt-1">{r.share.state === "actif" && <button className="btn-delete py-0.5" onClick={() => link(r.id, "revoke")}><Ban size={12} /> Révoquer</button>}
                 <button className="btn-ghost py-0.5" onClick={() => link(r.id, "renew")}><RefreshCw size={12} /> Nouveau lien</button></div>}</div> : "—"}</td></tr>)}</tbody></table></div>}
       {tab === "echanges" && <Comments entity="transmittals" entityId={t.id} allowExternal={t.kind === "externe"} />}
       {tab === "historique" && <ul className="space-y-1 text-xs">{t.history.map((h: any, i: number) => <li key={i}><b>{h.user}</b> · {dateTimeFr(h.at)} — {h.summary}</li>)}</ul>}
@@ -537,7 +538,7 @@ function AnchorPicker({ projectId, value, onChange }: { projectId: string; value
   return (
     <div>
       <Select value={value?.document_id || ""} onChange={(v) => onChange(v ? { document_id: v } : null)} placeholder="— Aucun plan —" options={plans.map((d) => ({ value: d.id, label: `${d.name} (v${d.current_version})` }))} aria-label="Plan" />
-      {doc && (doc.extension || "").toLowerCase() === "pdf" && <div className="mt-2 max-h-[420px] overflow-y-auto border border-line rounded p-2">
+      {doc && (doc.extension || "").toLowerCase() === "pdf" && <div className="mt-2 max-h-[420px] overflow-y-auto border border-line rounded-lg p-2">
         <p className="text-xs text-muted mb-1">Cliquez sur le plan pour placer le repère.</p>
         <PdfPages docId={doc.id} overlay={(n) => <div className="absolute inset-0 cursor-crosshair" onClick={place(n)} aria-label={`Placer un repère page ${n}`}>
           {value?.page === n && value?.x != null && <MapPin size={22} className="absolute -translate-x-1/2 -translate-y-full text-danger drop-shadow" style={{ left: `${value.x * 100}%`, top: `${value.y * 100}%` }} />}</div>} /></div>}
@@ -681,7 +682,7 @@ function PhotoThumb({ p }: { p: any }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => { let u: string | null = null; blobUrl(`/api/documents/${p.document_id}/download?inline=true`).then((x) => { u = x; setUrl(x); }).catch(() => {});
     return () => { if (u) URL.revokeObjectURL(u); }; }, [p.document_id]);
-  return <figure className="text-xs"><div className="aspect-square bg-sunken rounded overflow-hidden">{url && <img src={url} alt={p.caption || "photo"} className="w-full h-full object-cover" />}</div>
+  return <figure className="text-xs"><div className="aspect-square bg-sunken rounded-lg overflow-hidden">{url && <img src={url} alt={p.caption || "photo"} className="w-full h-full object-cover" />}</div>
     <figcaption className="mt-1"><Chip>{p.phase}</Chip> {p.caption}<div className="text-muted">{p.taken_at ? `Pris le ${dateTimeFr(p.taken_at)}` : "Date de prise de vue inconnue"} · {p.uploaded_by}</div></figcaption></figure>;
 }
 
@@ -744,7 +745,7 @@ export function ReservesPage() {
             setShare(window.location.origin + window.location.pathname + r.url.slice(1)); links.reload(); reload(); } catch (e) { toastError(e); } }}><Link2 size={14} /> Créer le lien</AsyncButton></div>
         {share && <Notice tone="warn"><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={share} aria-label="Lien de l'entreprise" /><button aria-label="Copier" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(share)}><Copy size={14} /></button></div></Notice>}
         <table className="table text-xs mt-2"><tbody>{(links.data || []).map((l) => <tr key={l.id}><td>{l.company}</td><td><Chip cls={l.state === "actif" ? "bg-ok/15 text-ok" : "bg-sunken text-muted"}>{l.state}</Chip></td>
-          <td>jusqu'au {dateFr(l.expires_at)} · {l.access_count} accès</td><td>{l.state === "actif" && <button className="btn-ghost py-0.5 text-danger" onClick={async () => { await api.call("POST", `/api/observations-links/${l.id}/revoke`); links.reload(); }}><Ban size={12} /> Révoquer</button>}</td></tr>)}</tbody></table>
+          <td>jusqu'au {dateFr(l.expires_at)} · {l.access_count} accès</td><td>{l.state === "actif" && <button className="btn-delete py-0.5" onClick={async () => { if (!(await confirmer(`Le lien de ${l.company} cessera aussitôt de fonctionner. Il faudra en créer un nouveau pour rétablir l'accès.`, { title: "Révoquer ce lien ?", action: "Révoquer" }))) return; try { await api.call("POST", `/api/observations-links/${l.id}/revoke`); links.reload(); } catch (e) { toastError(e); } }}><Ban size={12} /> Révoquer</button>}</td></tr>)}</tbody></table>
       </Card>}
       {create && <ObservationForm projectId={projectId} onClose={() => setCreate(false)} onSaved={(o) => { reload(); setOpen(o.id); }} />}
       {open && <ObservationDetail id={open} onClose={() => setOpen(null)} onChanged={reload} />}

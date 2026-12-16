@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, ROLE_LABELS } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 export const POSITIONS: Record<string, string> = { direction: "Direction", associe: "Associé(e)", chef_projet: "Chef(fe) de projet", architecte: "Architecte",
   assistant: "Assistant(e)", raf: "Responsable administratif et financier", externe: "Collaborateur externe", autre: "Autre" };
@@ -15,6 +16,8 @@ const ROLE_HELP: Record<string, string> = {
   member: "Consulte et modifie selon les droits accordés.",
   viewer: "Consulte sans modifier.",
 };
+/** Un résumé réduit à un identifiant technique (UUID) n'apprend rien à la personne : il n'est pas affiché. */
+const sansIdentifiant = (t: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(t.trim()) ? "" : t);
 const ACTION_LABELS: Record<string, string> = { create: "a créé", update: "a modifié", delete: "a supprimé", commentaire: "a commenté", invitation_creee: "a créé une invitation" };
 const ENTITY_LABELS: Record<string, string> = {
   projects: "le projet", documents: "le document", tasks: "la tâche", events: "le rendez-vous", quotes: "le devis", lots: "le lot",
@@ -35,7 +38,8 @@ export function ActivityFeed({ items }: { items: any[] }) {
     <ul className="divide-y divide-line">{items.map((a, i) => (
       <li key={i} className="py-2.5 text-sm flex gap-3">
         <span className="text-xs text-muted w-28 shrink-0 tabular-nums">{dateTimeFr(a.at)}</span>
-        <span><b className="font-medium">{a.user}</b> {ACTION_LABELS[a.action] || a.action} {ENTITY_LABELS[a.entity] || ""} <span className="text-muted">{(a.summary || "").split(" : ")[0]}</span></span>
+        {/* 1.12 : un nom de fichier long revient à la ligne au lieu de déborder ; un identifiant technique n'est pas affiché */}
+        <span className="min-w-0 [overflow-wrap:anywhere]"><b className="font-medium">{a.user}</b> {ACTION_LABELS[a.action] || (a.action || "").replace(/_/g, " ")} {ENTITY_LABELS[a.entity] || ""} <span className="text-muted">{sansIdentifiant((a.summary || "").split(" : ")[0])}</span></span>
       </li>))}</ul>
   );
 }
@@ -138,8 +142,8 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           {f.id && f.id !== user?.id && <label className="text-sm flex items-center gap-2 self-end pb-2"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Compte actif (décochez pour désactiver sans supprimer)</label>}
           {f.id && <div className="sm:col-span-2 border-t border-line pt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted mr-auto">Sécurité du compte : la désactivation et le changement de mot de passe ferment aussi ses sessions.</span>
-            <button type="button" className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", `/api/users/${f.id}/sessions/revoke`); toast(`${r.revoked} session(s) fermée(s).`); } catch (e) { toastError(e); } }}>Fermer toutes ses sessions</button>
-            <button type="button" className="btn-secondary" title="Téléphone perdu : désactive la double authentification de ce compte" onClick={async () => { if (!window.confirm("Désactiver la double authentification de ce compte ? La personne devra la reconfigurer.")) return; try { await api.call("POST", `/api/users/${f.id}/totp/reset`); toast("Double authentification réinitialisée."); } catch (e) { toastError(e); } }}>Réinitialiser la double authentification</button>
+            <button type="button" className="btn-secondary" onClick={async () => { if (!(await confirmer("La personne sera déconnectée sur tous ses appareils et devra se reconnecter.", { title: "Fermer toutes ses sessions ?", action: "Fermer les sessions" }))) return; try { const r = await api.call("POST", `/api/users/${f.id}/sessions/revoke`); toast(`${r.revoked} session(s) fermée(s).`); } catch (e) { toastError(e); } }}>Fermer toutes ses sessions</button>
+            <button type="button" className="btn-secondary" title="Téléphone perdu : désactive la double authentification de ce compte" onClick={async () => { if (!(await confirmer("La personne devra la reconfigurer à sa prochaine connexion.", { title: "Désactiver la double authentification de ce compte ?", action: "Désactiver" }))) return; try { await api.call("POST", `/api/users/${f.id}/totp/reset`); toast("Double authentification réinitialisée."); } catch (e) { toastError(e); } }}>Réinitialiser la double authentification</button>
           </div>}
         </div>
       ) : <PermissionsEditor value={f.permissions} role={f.role} onChange={(p) => setF({ ...f, permissions: p })} />}
@@ -172,7 +176,7 @@ function Members() {
             <div className="text-xs w-20 text-right">{u.open_tasks ? <span className="chip bg-info/15 text-info">{u.open_tasks} tâche(s)</span> : ""}</div>
             {perms.admin && full[u.id] && <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
               <button className="btn-ghost p-1.5" title="Modifier le compte et les autorisations" onClick={() => setEdit({ ...full[u.id], password: "" })}><ShieldCheck size={15} /></button>
-              {u.id !== user?.id && <button className="btn-ghost p-1.5 text-danger" title="Supprimer le compte" onClick={() => setDel(u)}><UserX size={15} /></button>}
+              {u.id !== user?.id && <button className="btn-delete p-1.5" title="Supprimer le compte" onClick={() => setDel(u)}><UserX size={15} /></button>}
             </div>}
           </li>))}</ul>
       </Card>
@@ -242,7 +246,7 @@ function Invitations() {
                 <td className="font-mono text-xs">{i.code_masque}</td>
                 <td>{dateFr(i.expires_at)}</td><td className="tabular-nums">{i.uses} / {i.max_uses}</td>
                 <td><span className={`chip ${ST[i.status]}`}>{SL[i.status]}</span></td>
-                <td>{i.status === "active" && <button className="btn-ghost text-danger py-1" onClick={() => setRev(i)}><Ban size={14} /> Révoquer</button>}</td>
+                <td>{i.status === "active" && <button className="btn-delete py-1" onClick={() => setRev(i)}><Ban size={14} /> Révoquer</button>}</td>
               </tr>))}</tbody></table></div>)}
       </Card>
       {f && (

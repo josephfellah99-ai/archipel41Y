@@ -8,6 +8,7 @@
  *   node tests/e2e/lot3.cjs
  * Résultats : tests/reports/lot3_e2e.json
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const path = require("path");
@@ -69,6 +70,7 @@ async function main() {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
   await page.goto(BASE + "#/");
   await page.evaluate(([t, pid]) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", pid); }, [tok, p.id]);
 
@@ -159,6 +161,7 @@ async function main() {
     const errs = [];
     pg.on("pageerror", (e) => errs.push(e.message));
     pg.on("dialog", (d) => d.accept());
+    await autoConfirm(pg); // 1.12 : confirmation dans l'application
     await pg.goto(BASE + "#/");
     await pg.evaluate(([t, pid]) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", pid); }, [tok, p.id]);
     const screens = [

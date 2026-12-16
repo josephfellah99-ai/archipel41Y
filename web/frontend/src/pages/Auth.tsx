@@ -80,7 +80,7 @@ function Login({ hasDemo, demoLogin, demoEnv, onSetup }: { hasDemo: boolean; dem
       <div className="grid grid-cols-3 border border-line rounded-lg p-1 mb-5 bg-sunken/60" role="tablist" aria-label="Mode de connexion">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={mode === t.id} onClick={() => { setMode(t.id); setErr(null); }}
-            className={`text-sm py-2 rounded-md transition ${mode === t.id ? "bg-surface shadow-sm font-medium text-forest" : "text-muted hover:text-ink"}`}>
+            className={`text-sm py-2 rounded-md transition ${mode === t.id ? "bg-surface ring-1 ring-line font-medium text-forest" : "text-muted hover:text-ink"}`}>
             {t.label}
           </button>))}
       </div>

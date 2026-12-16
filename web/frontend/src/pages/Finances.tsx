@@ -5,6 +5,7 @@ import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, FIN_ATTACHABLE, FIN_STATUS, FINANCE_KINDS, parseNum, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 function LotBars({ lots }: { lots: any[] }) {
   const max = Math.max(1, ...lots.map((l) => Math.max(l.budget || 0, l.engage || 0)));
@@ -20,7 +21,7 @@ function LotBars({ lots }: { lots: any[] }) {
             <div className="absolute bottom-0 left-0 bg-forest" style={{ width: `${(l.facture / max) * 100}%`, height: "50%" }} />
           </div>
         </div>))}
-      <div className="flex gap-4 text-mini text-muted"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-sand dark:bg-line" /> budget</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-sage" /> engagé</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded bg-forest" /> facturé</span></div>
+      <div className="flex gap-4 text-mini text-muted"><span className="flex items-center gap-1"><span className="h-2 w-4 rounded-lg bg-sand dark:bg-line" /> budget</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded-lg bg-sage" /> engagé</span><span className="flex items-center gap-1"><span className="h-2 w-4 rounded-lg bg-forest" /> facturé</span></div>
     </div>
   );
 }
@@ -44,7 +45,7 @@ function EntryModal({ entry, projectId, lots, companies, contracts, onClose, onS
   };
   return (
     <Modal open onClose={onClose} title={f.id ? f.label : "Nouvelle écriture"} footer={<>
-      {f.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { try { await api.del(`/api/finance-entries/${f.id}`); onSaved(); onClose(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
+      {f.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { if (!(await confirmer("L'écriture sera retirée du suivi financier.", { title: "Supprimer cette écriture ?", action: "Supprimer" }))) return; try { await api.del(`/api/finance-entries/${f.id}`); onSaved(); onClose(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
       <button className="btn-secondary" onClick={onClose}>Annuler</button>{perms.write && <AsyncButton onClick={save} disabled={!f.label?.trim() || parseNum(f.amount_ht) === null}>Enregistrer</AsyncButton>}</>}>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Nature"><Select value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={Object.entries(FINANCE_KINDS).map(([v, l]) => ({ value: v, label: l }))} /></Field>

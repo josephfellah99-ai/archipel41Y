@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import time
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
@@ -39,7 +40,24 @@ ACTION_LABELS = {
     "sessions_revoked": "Sessions fermées", "role_change": "Changement de rôle", "totp_enabled": "Double authentification activée",
     "totp_disabled": "Double authentification désactivée", "totp_reset": "Double authentification réinitialisée",
     "new_version": "Nouvelle version", "sync_link": "Raccordement d'un poste", "signalement": "Signalement (extraction / analyse)",
+    # 1.12 : codes encore affichés bruts dans l'historique et ses exports
+    "partage_cree": "Lien de partage créé", "partage_revoque": "Lien de partage révoqué", "document_status": "Statut du document",
+    "consultation_externe": "Consultation externe", "transmission_emise": "Bordereau émis", "transmission_traitement": "Bordereau traité",
+    "transmission_close": "Bordereau clos", "accuse_reception": "Accusé de réception", "reponse_externe": "Réponse externe",
+    "document_remplace": "Document remplacé", "sync_resolve": "Conflit de synchronisation résolu", "statut_tache": "Statut de tâche",
+    "reserve_declaree": "Observation déclarée", "reserve_statut": "Statut d'observation", "report_points": "Points reportés",
+    "phase_reouverte": "Phase rouverte", "opportunite_convertie": "Opportunité convertie", "facture_emise": "Facture émise",
+    "echeance_modifiee": "Échéance modifiée", "contrat_signe": "Contrat signé", "avenant_signe": "Avenant signé",
+    "absence": "Absence", "settings": "Réglages modifiés",
 }
+RESULT_LABELS = {"succes": "Réussi", "echec": "Échec", "refuse": "Refusé", "erreur": "Erreur"}
+
+
+def action_label(code: str | None) -> str:
+    """Libellé lisible d'une opération ; un code inconnu reste lisible (« mon_code » → « Mon code »)."""
+    if not code:
+        return ""
+    return ACTION_LABELS.get(code) or code.replace("_", " ").capitalize()
 MODULE_LABELS = {**MODULES, "parametres": "Paramètres", "invites": "Accès invités", "equipe": "Équipe et collaboration"}
 SEVERITIES = ("info", "avertissement", "erreur", "critique")
 RETENTION_DEFAULT = {"activity_days": 1095, "connections_days": 365, "errors_days": 180}
@@ -124,7 +142,7 @@ def _names(db: Session, agency_id: str):
 
 def _activity_row(a: AuditLog, users: dict, projects: dict) -> dict:
     return {"id": a.id, "at": a.at.isoformat(), "user_id": a.user_id, "user": users.get(a.user_id) or a.actor_label or "Système",
-            "action": a.action, "action_label": ACTION_LABELS.get(a.action, a.action), "module": a.module,
+            "action": a.action, "action_label": action_label(a.action), "module": a.module,
             "module_label": MODULE_LABELS.get(a.module or "", a.module or "—"), "entity": a.entity, "entity_id": a.entity_id,
             "project_id": a.project_id, "project": projects.get(a.project_id), "summary": a.summary, "changes": a.changes,
             "result": a.result or "succes", "ip": a.ip}
@@ -145,15 +163,29 @@ def activity(user_id: str | None = None, project_id: str | None = None, module: 
                         "levels": {"sensible": "Actions sensibles", "echec": "Échecs"}}}
 
 
-def _fmt_changes(ch: dict | None) -> str:
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+
+
+def _fmt_changes(ch: dict | None, lisible: bool = False) -> str:
+    """Modifications d'un événement. `lisible` (PDF) : sans identifiants techniques ni champs vides des deux côtés —
+    le CSV et l'Excel gardent tout, pour l'archivage et l'analyse."""
     if not ch:
         return ""
     parts = []
     for k, v in ch.items():
         if isinstance(v, dict) and ("avant" in v or "apres" in v):
-            parts.append(f"{k} : {_short(v.get('avant'))} → {_short(v.get('apres'))}")
+            av, ap = v.get("avant"), v.get("apres")
+            if lisible and (k == "id" or k.endswith("_id") or (av in (None, "") and ap in (None, ""))
+                            or any(isinstance(x, str) and _UUID.match(x) for x in (av, ap))):
+                continue
+            if lisible and av in (None, ""):
+                parts.append(f"{k.replace('_', ' ')} : {_short(ap)}")
+            else:
+                parts.append(f"{k.replace('_', ' ') if lisible else k} : {_short(av)} → {_short(ap)}")
         else:
-            parts.append(f"{k} : {_short(v)}")
+            if lisible and (k == "id" or k.endswith("_id") or v in (None, "") or (isinstance(v, str) and _UUID.match(v))):
+                continue
+            parts.append(f"{k.replace('_', ' ') if lisible else k} : {_short(v)}")
     return " ; ".join(parts)
 
 
@@ -172,13 +204,19 @@ def _export(rows: list[list], header: list[str], title: str, fmt: str, filename:
         w.writerows([[safe_cell(v) for v in r] for r in rows])  # audit 1.9 : pas de formule injectée par un libellé
         return Response(("﻿" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{filename}.csv"'})
-    if fmt == "pdf":
+    if fmt in ("pdf", "xlsx"):
         from ..services import exports
 
-        data, mime = exports.render("pdf", title, [{"type": "table", "columns": header, "rows": [[str(c) if c is not None else "" for c in r] for r in rows]}],
-                                    {"landscape": True})
-        return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"'})
-    raise HTTPException(422, "Format d'export inconnu (csv ou pdf).")
+        # 1.12 : le PDF se lit, il ne s'archive pas — plafonné à 2 000 lignes (au-delà : Excel ou CSV, complets)
+        cap = 2000 if fmt == "pdf" else len(rows)
+        blocks = [{"type": "table", "columns": header, "rows": [[str(c) if c is not None else "" for c in r] for r in rows[:cap]],
+                   "raw_rows": rows[:cap]}]
+        if len(rows) > cap:
+            blocks.append({"type": "note", "text": f"{len(rows) - cap} ligne(s) supplémentaire(s) non reproduite(s) ici : "
+                                                   "exportez au format Excel ou CSV pour la totalité, ou filtrez la période."})
+        data, mime = exports.render(fmt, title, blocks, {"landscape": True})
+        return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{filename}.{fmt}"'})
+    raise HTTPException(422, "Format d'export inconnu (csv, xlsx ou pdf).")
 
 
 @router.get("/activity/export")
@@ -190,8 +228,9 @@ def activity_export(fmt: str = "csv", user_id: str | None = None, project_id: st
     rows = qy.order_by(AuditLog.at.desc()).limit(20000).all()
     users, projects = _names(db, user.agency_id)
     out = [[aware(a.at).astimezone().strftime("%d/%m/%Y %H:%M:%S"), users.get(a.user_id) or a.actor_label or "Système",
-            MODULE_LABELS.get(a.module or "", a.module or ""), projects.get(a.project_id, ""), ACTION_LABELS.get(a.action, a.action),
-            a.summary or "", _fmt_changes(a.changes), a.result or "succes"] for a in rows]
+            MODULE_LABELS.get(a.module or "", a.module or ""), projects.get(a.project_id, ""), action_label(a.action),
+            a.summary or "", _fmt_changes(a.changes, lisible=fmt == "pdf"),
+            RESULT_LABELS.get(a.result or "succes", a.result) if fmt != "csv" else (a.result or "succes")] for a in rows]
     audit(db, user, "export", "audit_logs", None, f"Export de l'historique d'activité ({len(out)} lignes, {fmt.upper()})", request, module="parametres")
     db.commit()
     return _export(out, ["Date et heure", "Auteur", "Module", "Projet", "Opération", "Élément", "Ancienne → nouvelle valeur", "Résultat"],

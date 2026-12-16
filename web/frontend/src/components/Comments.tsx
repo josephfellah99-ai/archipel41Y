@@ -5,6 +5,7 @@ import { useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
 import { PendingChip, pendingComments, usePending, useReloadWhenSent } from "../lib/pending";
 import { AsyncButton, Empty, Spinner } from "./ui";
+import { confirmer } from "../lib/confirm";
 
 /** Fil d'échanges rattaché à un élément (projet, document, tâche, rendez-vous).
  *  Mentionnez un collaborateur avec « @Prénom » ou « @Prénom Nom » : il reçoit une notification. */
@@ -40,7 +41,7 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
       setEdit(null); list.reload(); } catch (e) { toastError(e); }
   };
   const del = async (id: string) => {
-    if (!window.confirm("Supprimer ce commentaire ?")) return;
+    if (!(await confirmer("Le commentaire sera retiré de la discussion.", { title: "Supprimer ce commentaire ?", action: "Supprimer" }))) return;
     try { const r = await api.del(`/api/comments/${id}`, "Suppression d'un commentaire");
       if (r?.__queued) toast("Suppression enregistrée sur cet appareil : elle partira au retour du réseau.", "info");
       list.reload(); } catch (e) { toastError(e); }
@@ -70,7 +71,7 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
             {!guest && (c.mine || perms.admin) && edit?.id !== c.id && (
               <div className="flex gap-1 shrink-0">
                 {c.mine && <button className="btn-ghost p-1.5" aria-label="Modifier" onClick={() => setEdit({ id: c.id, body: c.body })}><Pencil size={13} /></button>}
-                <button className="btn-ghost p-1.5 text-danger" aria-label="Supprimer" onClick={() => del(c.id)}><Trash2 size={13} /></button>
+                <button className="btn-delete p-1.5" aria-label="Supprimer" onClick={() => del(c.id)}><Trash2 size={13} /></button>
               </div>)}
           </li>))}</ul>
       )}

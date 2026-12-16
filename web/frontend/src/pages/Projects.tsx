@@ -11,6 +11,7 @@ import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, STATUS_PROJECT_TONE, toNum } f
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Progress, Select, Spinner, Tabs } from "../components/ui";
 import { DocumentsTable } from "./Documents";
 import { Comments } from "../components/Comments";
+import { confirmer } from "../lib/confirm";
 
 const emptyProject = { code: "", name: "", client_id: "", status: "etude", address: "", postal_code: "", city: "", program: "", description: "",
   budget_initial: "", surface_m2: "", start_date: "", end_date: "", confidential: false, fee_rate: "" };
@@ -133,7 +134,7 @@ function Lots({ projectId, companies }: { projectId: string; companies: any[] })
         </table></div>
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Lot ${edit.code}` : "Nouveau lot"}
-        footer={<>{edit?.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { try { await api.del(`/api/lots/${edit.id}`); setEdit(null); reload(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
+        footer={<>{edit?.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { if (!(await confirmer("Le lot sera retiré de l'opération.", { title: `Supprimer le lot ${edit.code || ""} ?`.replace("  ", " "), action: "Supprimer" }))) return; try { await api.del(`/api/lots/${edit.id}`); setEdit(null); reload(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
           <button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.code?.trim() || !edit?.name?.trim()}>Enregistrer</AsyncButton></>}>
         {edit && <div className="grid sm:grid-cols-2 gap-3">
           <Field label="N° de lot *"><input className="input" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value })} /></Field>
@@ -198,7 +199,7 @@ function Team({ project, users, onSave, canEdit }: { project: any; users: any[];
           <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#58675D" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
           <div className="flex-1"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
           <input className="input w-56" placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
-          {canEdit && <button className="btn-ghost p-1.5 text-danger" onClick={() => setTeam(team.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={15} /></button>}
+          {canEdit && <button className="btn-delete p-1.5" onClick={() => setTeam(team.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={15} /></button>}
         </li>))}</ul>
       {canEdit && free.length > 0 && <div className="mt-3 max-w-xs"><Select value="" onChange={(v) => v && setTeam([...team, { user_id: v, role: "" }])} placeholder="+ Ajouter un collaborateur" options={free.map((u) => ({ value: u.id, label: u.full_name }))} /></div>}
     </Card>
@@ -312,7 +313,7 @@ export function ProjectDetail() {
         actions={<>
           <Link className="btn-secondary" to="/devis">Devis ({data.counts.quotes})</Link>
           <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
-          {perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
+          {perms.delete && <button aria-label="Supprimer" className="btn-delete" onClick={() => setDel(true)}><Trash2 size={15} /></button>}
         </>} />
       {(p.status === "suspendu" || p.status === "abandonne") && <div className="mb-4" data-testid="project-situation"><Notice tone={p.status === "suspendu" ? "warn" : "danger"}>
         {p.status === "suspendu" ? "Opération suspendue : elle reste comptée parmi les opérations actives (indicateur « dont suspendues ») ; changez son statut dans la fiche à la reprise."

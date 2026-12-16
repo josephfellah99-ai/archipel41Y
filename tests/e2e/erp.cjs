@@ -12,6 +12,7 @@
  *  E. accès externe : commentaires internes jamais visibles, aucun accès à l'application, révocation effective.
  *   node tests/e2e/flux.cjs [--shots dossier]
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn, execFileSync } = require("child_process");
 const path = require("path");
@@ -62,6 +63,7 @@ async function loginContext(browser, email, projectId) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: "fr-FR", timezoneId: "Europe/Paris" });
   const page = await ctx.newPage();
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
   await page.goto(BASE + "#/");
   const r = await page.evaluate(async ({ email, pw }) => (await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password: pw, mode: "collaborateur" }) })).json(), { email, pw: PASSWORD });
@@ -76,6 +78,7 @@ async function loginContext(browser, email, projectId) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, locale: "fr-FR", timezoneId: "Europe/Paris" });
   const page = await ctx.newPage();
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
   await page.goto(BASE + "#/");
   const r = await page.evaluate(async ({ email, pw }) => (await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password: pw, mode: "collaborateur" }) })).json(), { email, pw: PASSWORD });
@@ -97,6 +100,7 @@ async function main() {
   const errors = [];
   page.on("pageerror", (e) => { errors.push(e.message); console.log("PAGEERROR", e.message); });
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
   await page.goto(BASE);
   await page.waitForSelector("text=Bienvenue dans Archipel41");
   await page.fill("input[placeholder='Atelier …']", "Atelier ERP");

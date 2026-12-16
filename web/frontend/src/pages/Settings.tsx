@@ -9,6 +9,7 @@ import { ConflictResolver } from "../components/ConflictResolver";
 import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, ROLE_LABELS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 function useSetting(key: string) {
   const s = useApi<any>(`/api/settings/${key}`);
@@ -434,7 +435,7 @@ function CalendarAccounts() {
               <AsyncButton className="btn-primary py-1" disabled={a.status === "suspendu"} onClick={async () => { try { const r = await api.call("POST", `/api/calendar/accounts/${a.id}/sync`); toast(r.message || "Synchronisé.", r.success ? "ok" : "error"); d.reload(); } catch (e) { toastError(e); } }}><RefreshCw size={14} /> Synchroniser maintenant</AsyncButton>
               <button className="btn-secondary py-1" onClick={() => upd(a.id, { status: a.status === "suspendu" ? "actif" : "suspendu" })}>{a.status === "suspendu" ? "Reprendre" : "Suspendre"}</button>
               <button className="btn-secondary py-1" onClick={async () => setLogs({ id: a.id, rows: await api.get(`/api/calendar/accounts/${a.id}/logs`) })}>Historique</button>
-              <button className="btn-ghost text-danger py-1 ml-auto" onClick={async () => { if (!window.confirm("Déconnecter ce compte ? Les rendez-vous restent dans Archipel41.")) return; try { await api.call("DELETE", `/api/calendar/accounts/${a.id}`); d.reload(); } catch (e) { toastError(e); } }}>Déconnecter</button>
+              <button className="btn-delete py-1 ml-auto" onClick={async () => { if (!(await confirmer("Les rendez-vous restent dans Archipel41.", { title: "Déconnecter ce compte d'agenda ?", action: "Déconnecter" }))) return; try { await api.call("DELETE", `/api/calendar/accounts/${a.id}`); d.reload(); } catch (e) { toastError(e); } }}>Déconnecter</button>
             </div>
           </div>))}</div>
       </Card>
@@ -443,7 +444,7 @@ function CalendarAccounts() {
         {ics && <div className="mt-3 flex gap-2"><input className="input font-mono text-xs" readOnly value={ics} onFocus={(e) => e.target.select()} aria-label="Adresse ICS" />
           <button className="btn-secondary" onClick={() => { navigator.clipboard?.writeText(ics); toast("Adresse copiée."); }}><Check size={14} /> Copier</button></div>}
         <div className="flex gap-2 mt-3"><AsyncButton className="btn-secondary" onClick={async () => { try { setIcs((await api.call("POST", "/api/calendar/ics-token")).url); } catch (e) { toastError(e); } }}>{ics ? "Renouveler l'adresse" : "Générer mon adresse d'abonnement"}</AsyncButton>
-          <button className="btn-ghost text-danger" onClick={async () => { try { await api.call("DELETE", "/api/calendar/ics-token"); setIcs(null); toast("Abonnement révoqué."); } catch (e) { toastError(e); } }}>Révoquer</button></div>
+          <button className="btn-delete" onClick={async () => { if (!(await confirmer("Les agendas abonnés à ce lien ne recevront plus les rendez-vous.", { title: "Révoquer le lien d'abonnement ?", action: "Révoquer" }))) return; try { await api.call("DELETE", "/api/calendar/ics-token"); setIcs(null); toast("Abonnement révoqué."); } catch (e) { toastError(e); } }}>Révoquer</button></div>
       </Card>
       {logs && <Modal open onClose={() => setLogs(null)} title="Historique des synchronisations" wide dismissable>
         {!logs.rows.length ? <Empty title="Aucune synchronisation" /> : <ul className="divide-y divide-line">{logs.rows.map((r, i) => (

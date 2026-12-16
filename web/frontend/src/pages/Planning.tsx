@@ -5,6 +5,7 @@ import { useApi, useApp } from "../lib/app";
 import { ACTIVITY_LABELS, addDays, dateFr, isoDate, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { NeedProject } from "./Quotes";
+import { confirmer } from "../lib/confirm";
 
 const DAY_MS = 86400000;
 const parse = (s: string) => new Date(s + "T00:00:00");
@@ -31,7 +32,7 @@ function TaskModal({ task, tasks, projectId, onClose, onSaved }: { task: any; ta
   };
   return (
     <Modal open onClose={onClose} title={f.id ? f.name : "Nouvelle tâche"} footer={<>
-      {f.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { try { await api.del(`/api/tasks/${f.id}`); onSaved(); onClose(); } catch (e) { toastError(e); } }}>Supprimer</button>}
+      {f.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { if (!(await confirmer("La tâche sera retirée du planning.", { title: "Supprimer cette tâche ?", action: "Supprimer" }))) return; try { await api.del(`/api/tasks/${f.id}`); onSaved(); onClose(); } catch (e) { toastError(e); } }}>Supprimer</button>}
       <button className="btn-secondary" onClick={onClose}>Annuler</button>{can && <AsyncButton onClick={save} disabled={!f.name?.trim()}>Enregistrer</AsyncButton>}</>}>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="Intitulé *" className="sm:col-span-2"><input className="input" disabled={!can} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
@@ -95,10 +96,10 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
     <div>
       <div className="flex items-center gap-3 px-5 pb-3 text-xs text-muted flex-wrap">
         <span>Zoom</span><input type="range" min={8} max={44} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" />
-        <span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-sage" /> tâche</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded border-2 border-danger" /> chemin critique</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-warn" /> en retard</span>
-        <span className="flex items-center gap-1"><span className="h-1.5 w-5 rounded bg-muted/40" /> référence</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded-lg bg-sage" /> tâche</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded-lg border-2 border-danger" /> chemin critique</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded-lg bg-warn" /> en retard</span>
+        <span className="flex items-center gap-1"><span className="h-1.5 w-5 rounded-lg bg-muted/40" /> référence</span>
         {canEdit && <span>· Glissez une barre pour la déplacer, son bord droit pour changer la durée.</span>}
       </div>
       <div className="flex border-t border-line">
@@ -138,7 +139,7 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
               const be = t.baseline_end ? (diffDays(parse(t.baseline_end), start) + 1) * zoom : null;
               return (
                 <div key={t.id} className="absolute border-b border-line/40" style={{ top: y, height: row, left: 0, right: 0 }}>
-                  {bs !== null && be !== null && !t.milestone && <div className="absolute h-1 rounded bg-muted/35" style={{ left: bs, width: Math.max(4, be - bs), top: row - 9 }} />}
+                  {bs !== null && be !== null && !t.milestone && <div className="absolute h-1 rounded-lg bg-muted/35" style={{ left: bs, width: Math.max(4, be - bs), top: row - 9 }} />}
                   {t.milestone ? (
                     <div className="absolute h-3.5 w-3.5 rotate-45 bg-forest cursor-pointer" style={{ left: g.x - 7, top: row / 2 - 7 }} onClick={() => onEdit(t)}
                       onPointerDown={(e) => canEdit && setDrag({ id: t.id, mode: "move", x0: e.clientX, dd: 0 })} title={`${t.name} – ${dateFr(t.start_date)}`} />

@@ -523,21 +523,25 @@ def _invoice_pdf(inv: FeeInvoice, p: Project, c: FeeContract | None) -> bytes:
     iss, cus = inv.issuer, inv.customer
     title = f"{'Avoir' if inv.kind == 'avoir' else 'Facture'} n° {inv.number}"
     eur = lambda v: f"{float(v):,.2f} €".replace(",", " ").replace(".", ",")  # noqa: E731
-    blocks = [{"type": "kv", "items": [
-        ["Émetteur", " · ".join(x for x in (iss.get("name"), iss.get("legal_form"), iss.get("address")) if x) or "—"],
-        ["SIRET / TVA intracommunautaire", " · ".join(x for x in (iss.get("siret"), iss.get("vat_number")) if x) or "non renseignés"],
-        ["Destinataire", " · ".join(x for x in (cus.get("name"), cus.get("address")) if x) or "non renseigné"],
-        ["Opération", f"{p.code} – {p.name}"],
-        ["Contrat", f"{c.title}{' – réf. ' + c.reference if c and c.reference else ''}" if c else "—"],
-        ["Date d'émission", inv.issue_date.strftime("%d/%m/%Y")],
-        ["Échéance de paiement", inv.due_date.strftime("%d/%m/%Y") if inv.due_date else "—"],
-    ]}]
+    # 1.12 : mise en page de facture — émetteur et destinataire côte à côte, références, lignes, totaux alignés à droite
+    blocks = [{"type": "parties",
+               "left": ("Émetteur", [iss.get("name"), iss.get("legal_form"), iss.get("address"),
+                                     " · ".join(x for x in (f"SIRET {iss['siret']}" if iss.get("siret") else None,
+                                                            f"TVA {iss['vat_number']}" if iss.get("vat_number") else None) if x)
+                                     or "SIRET / TVA intracommunautaire non renseignés"]),
+               "right": ("Destinataire", [cus.get("name") or "non renseigné", cus.get("address")])},
+              {"type": "kv", "items": [
+                  ["Opération", f"{p.code} – {p.name}"],
+                  ["Contrat", f"{c.title}{' – réf. ' + c.reference if c and c.reference else ''}" if c else "—"],
+                  ["Date d'émission", inv.issue_date.strftime("%d/%m/%Y")],
+                  ["Échéance de paiement", inv.due_date.strftime("%d/%m/%Y") if inv.due_date else "—"]]}]
     if inv.kind == "avoir" and inv.notes:
         blocks.append({"type": "p", "text": inv.notes})
     blocks.append({"type": "table", "columns": ["Désignation", "Phase", "Montant HT"], "widths": [0.6, 0.15, 0.25],
                    "rows": [[l["label"], l.get("phase_code") or "—", eur(l["amount_ht"])] for l in inv.lines]})
-    blocks.append({"type": "kv", "items": [["Total HT", eur(inv.amount_ht)], [f"TVA {float(inv.vat_rate):g} %".replace(".", ","), eur(inv.vat_amount)],
-                                           ["Total TTC", eur(inv.amount_ttc)]]})
+    blocks.append({"type": "totals", "items": [["Total HT", eur(inv.amount_ht)],
+                                               [f"TVA {float(inv.vat_rate):g} %".replace(".", ","), eur(inv.vat_amount)],
+                                               ["Total TTC", eur(inv.amount_ttc)]]})
     if iss.get("iban"):
         blocks.append({"type": "p", "text": f"Règlement par virement : {iss['iban']}"})
     blocks.append({"type": "note", "text": iss.get("penalty_text") or ""})

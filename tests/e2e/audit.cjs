@@ -8,6 +8,7 @@
  *  - sécurité : images servies par jeton court, sessions, double authentification de bout en bout.
  *   node tests/e2e/audit.cjs [--shots dossier]
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn, execFileSync } = require("child_process");
 const path = require("path");
@@ -90,6 +91,7 @@ Image.new("RGB", (320, 200), (90, 120, 100)).save(d / "Photo chantier.png")
   const errors = [];
   page.on("pageerror", (e) => { errors.push(e.message); if (process.env.A41_STACK) console.log("STACK", e.stack); });
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
 
   await page.goto(BASE);
   await page.waitForSelector("text=Bienvenue dans Archipel41");

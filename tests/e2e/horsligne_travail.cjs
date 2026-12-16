@@ -8,6 +8,7 @@
  *   node tests/e2e/horsligne_travail.cjs
  * Résultats dans tests/reports/horsligne_travail_e2e.json.
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const path = require("path");
@@ -72,6 +73,7 @@ async function main() {
   const watch = (pg) => pg.on("pageerror", (e) => errors.push(e.message));
   watch(page);
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
 
   await page.goto(BASE + "#/");
   await page.fill("input[type=email]", "alice@atelier-test.fr");
@@ -125,6 +127,7 @@ async function main() {
   const page2 = await ctx.newPage();
   watch(page2);
   page2.on("dialog", (d) => d.accept());
+  await autoConfirm(page2); // 1.12 : confirmation dans l'application
   await page2.route("**/api/**", (r) => r.abort("internetdisconnected"));
   await page2.goto(BASE + "#/taches?vue=toutes");
   const seen = await waitFor(async () => (await page2.locator("tr", { hasText: "Tâche saisie sur le chantier" }).count()) === 1);

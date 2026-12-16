@@ -155,14 +155,14 @@ function Notifications() {
         {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-micro leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-10 z-[60] w-[min(92vw,380px)] card shadow-xl">
+        <div className="absolute right-0 top-10 z-[60] w-[min(92vw,380px)] card shadow-pop">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-line">
             <span className="text-sm font-semibold">Notifications</span>
             {data.unread > 0 && <button className="text-xs text-sage flex items-center gap-1" onClick={markAll}><CheckCheck size={13} /> Tout marquer comme lu</button>}
           </div>
           <div className="flex gap-1 px-3 py-1.5 border-b border-line text-mini" role="tablist" aria-label="Type de notification">
             {[["", "Toutes"], ["urgent", "Urgentes"], ["action", "Action requise"], ["info", "Informations"], ["systeme", "Système"]].map(([v, l]) =>
-              <button key={v} role="tab" aria-selected={level === v} className={`px-2 py-0.5 rounded ${level === v ? "bg-sage/15 text-sage font-medium" : "text-muted hover:bg-sunken"}`} onClick={() => setLevel(v)}>{l}</button>)}
+              <button key={v} role="tab" aria-selected={level === v} className={`px-2 py-0.5 rounded-lg ${level === v ? "bg-sage/15 text-sage font-medium" : "text-muted hover:bg-sunken"}`} onClick={() => setLevel(v)}>{l}</button>)}
           </div>
           <div className="max-h-[60vh] overflow-y-auto scrollbar-thin">
             {reminders.map((r) => (
@@ -213,7 +213,7 @@ function HelpPanel() {
     <div className="relative" ref={ref}>
       <button className="btn-ghost h-8 w-8 p-0" aria-label="Aide sur cet écran" title="Aide sur cet écran" aria-expanded={open} onClick={() => setOpen(!open)}><HelpCircle size={16} /></button>
       {open && (
-        <div role="dialog" aria-label={`Aide — ${h.title}`} className="absolute right-0 top-10 z-[60] w-[min(92vw,400px)] card shadow-xl">
+        <div role="dialog" aria-label={`Aide — ${h.title}`} className="absolute right-0 top-10 z-[60] w-[min(92vw,400px)] card shadow-pop">
           <div className="px-4 pt-3 pb-2 border-b border-line">
             <div className="text-micro uppercase tracking-[0.14em] text-muted">Aide{rubrique ? ` · ${rubrique}` : ""}</div>
             <div className="text-base font-semibold">{h.title}</div>
@@ -258,7 +258,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
   useEffect(() => setI(0), [q]);
   return (
     <div className="fixed inset-0 z-[60] bg-black/30 flex items-start justify-center pt-[12vh] px-4" onMouseDown={onClose}>
-      <div className="w-full max-w-xl card shadow-soft overflow-hidden" role="dialog" aria-label="Aller à une fonction ou rechercher" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-xl card shadow-pop overflow-hidden" role="dialog" aria-label="Aller à une fonction ou rechercher" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 px-4 border-b border-line">
           <Search size={16} className="text-muted" />
           <input autoFocus className="flex-1 h-12 bg-transparent outline-none text-[15px]" placeholder="Aller à… ou rechercher un projet, un document, une personne"
@@ -269,7 +269,7 @@ function CommandPalette({ onClose }: { onClose: () => void }) {
               else if (e.key === "ArrowUp") { e.preventDefault(); setI((v) => Math.max(v - 1, 0)); }
               else if (e.key === "Enter" && rows[i]) go(rows[i].to);
             }} />
-          <kbd className="text-mini text-muted border border-line rounded px-1.5">Échap</kbd>
+          <kbd className="text-mini text-muted border border-line rounded-lg px-1.5">Échap</kbd>
         </div>
         <ul className="max-h-[50vh] overflow-y-auto py-1" role="listbox" aria-label="Résultats">
           {rows.map((r, k) => (
@@ -308,7 +308,7 @@ function UserMenu({ mini, onNavigate }: { mini: boolean; onNavigate: () => void 
         {!mini && <span className="min-w-0 flex-1 leading-tight text-left"><span className="block text-sm truncate">{user?.full_name}</span><span className="block text-mini text-muted">{user?.role_label}</span></span>}
       </button>
       {open && (
-        <div className={`absolute bottom-12 z-40 w-60 card p-1.5 shadow-soft ${mini ? "left-1" : "left-0"}`} role="menu">
+        <div className={`absolute bottom-12 z-40 w-60 card p-1.5 shadow-pop ${mini ? "left-1" : "left-0"}`} role="menu">
           <Link role="menuitem" className={item} to="/parametres?onglet=compte" onClick={go}><UserCircle size={16} /> Mon compte et sécurité</Link>
           <Link role="menuitem" className={item} to="/parametres?onglet=agendas" onClick={go}><CalendarDays size={16} /> Agendas externes</Link>
           {mode === "desktop" && <Link role="menuitem" className={item} to="/parametres?onglet=sync" onClick={go}><RefreshCcw size={16} /> Synchronisation du poste</Link>}
@@ -325,7 +325,7 @@ export function NotFound() {
   const loc = useLocation();
   return (
     <div className="max-w-xl py-16">
-      <h1 className="text-[28px] font-semibold tracking-tight">Page introuvable</h1>
+      <h1 className="text-title font-semibold">Page introuvable</h1>
       <p className="text-muted mt-2">L'adresse <code className="text-ink">{loc.pathname}</code> ne correspond à aucune page de l'application. Le lien est peut-être ancien ou incomplet.</p>
       <div className="flex gap-2 mt-6"><Link className="btn-primary" to="/">Revenir à l'accueil</Link><button className="btn-secondary" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}>Chercher une fonction (Ctrl K)</button></div>
     </div>
@@ -387,7 +387,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {mobile && (
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setMobile(false)}>
           <div className="absolute inset-0 bg-black/40" />
-          <aside className="absolute left-0 top-0 bottom-0 w-72 bg-surface shadow-xl" onClick={(e) => e.stopPropagation()}>{side(false)}</aside>
+          <aside className="absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-line shadow-pop" onClick={(e) => e.stopPropagation()}>{side(false)}</aside>
         </div>
       )}
       <div className="flex-1 min-w-0 flex flex-col">
@@ -396,11 +396,11 @@ export function Layout({ children }: { children: ReactNode }) {
             ESPACE DE DÉMONSTRATION – données entièrement fictives, séparées de vos données réelles
           </div>
         )}
-        <header className="relative z-40 h-14 shrink-0 border-b border-line bg-surface/80 backdrop-blur flex items-center gap-2 px-3 sm:px-5 no-print">
+        <header className="relative z-40 h-14 shrink-0 border-b border-line bg-surface flex items-center gap-2 px-3 sm:px-5 no-print">
           <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><Menu size={19} /></button>
           <ProjectPicker />
           <button className="min-w-0 flex-1 max-w-md h-8 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-sm text-muted hover:border-sage/60" onClick={() => setPalette(true)} aria-label="Rechercher ou aller à… Ctrl K" aria-keyshortcuts="Control+K">
-            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-mini border border-line rounded px-1.5">Ctrl K</kbd>
+            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-mini border border-line rounded-lg px-1.5">Ctrl K</kbd>
           </button>
           <div className="hidden sm:block flex-1" />
           <ConnectionBadge />

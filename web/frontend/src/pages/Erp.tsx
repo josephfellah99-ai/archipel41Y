@@ -11,6 +11,7 @@ import { canModule, useApi, useApp } from "../lib/app";
 import { dateFr, eur } from "../lib/format";
 import { MenuPlus } from "../components/MenuPlus";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const h = (v: any) => (v == null ? "—" : `${Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} h`);
@@ -39,7 +40,7 @@ function LinesEditor({ lines, setLines, phases, parties, allowNegative = false, 
           {withKind && <td className="w-40"><Select value={l.kind || "base"} onChange={(v) => upd(i, "kind", v)} options={[{ value: "base", label: "Mission de base" }, { value: "complementaire", label: "Complémentaire" }]} aria-label="Nature" /></td>}
           <td><input className="input" value={l.label || ""} onChange={(e) => upd(i, "label", e.target.value)} aria-label="Libellé" /></td>
           <td className="w-40"><input className="input text-right" inputMode="decimal" value={l.amount_ht ?? ""} onChange={(e) => upd(i, "amount_ht", e.target.value)} aria-label="Montant HT" placeholder={allowNegative ? "± montant" : ""} /></td>
-          <td><button className="btn-ghost text-danger" onClick={() => setLines(lines.filter((_: any, j: number) => j !== i))} aria-label="Retirer la ligne"><Trash2 size={14} /></button></td></tr>)}</tbody></table></div>
+          <td><button className="btn-delete" onClick={() => setLines(lines.filter((_: any, j: number) => j !== i))} aria-label="Retirer la ligne"><Trash2 size={14} /></button></td></tr>)}</tbody></table></div>
       <div className="flex items-center gap-3 mt-2"><button className="btn-secondary py-1" onClick={() => setLines([...lines, { phase_code: "", party_id: "", label: "", amount_ht: "" }])}><Plus size={13} /> Ligne</button>
         <span className="ml-auto text-sm">Total : <b className="tabular-nums">{eur(total)}</b> HT</span></div>
     </div>
@@ -159,7 +160,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
               <span>n°{a.number} – {a.title}</span><Chip>{a.kind_label}</Chip><span className="tabular-nums">{Number(a.amount_ht) > 0 ? "+" : ""}{money(a.amount_ht)} HT</span>
               <Chip cls={a.status === "signe" ? "bg-ok/15 text-ok" : a.status === "annule" ? "bg-sunken text-muted" : "bg-warn/15 text-warn"}>{a.status === "signe" ? `signé le ${dateFr(a.signed_at)}` : a.status}</Chip>
               {a.status === "brouillon" && decide && <AsyncButton className="btn-ghost py-0.5" onClick={() => call(() => api.call("POST", `/api/fee-amendments/${a.id}/sign`, {}), "Avenant signé : l'initial du contrat est conservé.")}>Signer</AsyncButton>}
-              {a.status === "brouillon" && write && <AsyncButton className="btn-ghost py-0.5 text-danger" onClick={() => call(() => api.call("POST", `/api/fee-amendments/${a.id}/cancel`, {}))}>Annuler</AsyncButton>}</li>)}</ul></div>}
+              {a.status === "brouillon" && write && <AsyncButton className="btn-delete py-0.5" onClick={async () => { if (await confirmer("L'avenant brouillon sera annulé ; le contrat reste inchangé.", { title: "Annuler cet avenant ?", action: "Annuler l'avenant" })) await call(() => api.call("POST", `/api/fee-amendments/${a.id}/cancel`, {})); }}>Annuler</AsyncButton>}</li>)}</ul></div>}
             {c.status !== "brouillon" && <div className="mt-4"><div className="flex items-center gap-2 mb-1"><h4 className="text-sm font-medium">Échéancier de facturation</h4>
               {write && !c.billing.length && <AsyncButton className="btn-ghost py-0.5 text-xs" onClick={() => call(() => api.call("POST", `/api/fee-contracts/${c.id}/billing-plan/from-phases`), "Échéances proposées depuis les phases.")}>Proposer depuis les phases</AsyncButton>}</div>
               {!c.billing.length ? <div className="text-xs text-muted">Aucune échéance.</div> : <table className="table text-sm"><tbody>{c.billing.map((b: any) => <tr key={b.id}>
@@ -177,18 +178,18 @@ export function FeesPanel({ projectId }: { projectId: string }) {
             <td><Chip cls={INV_TONE[i.status]}>{i.status_label}</Chip></td>
             <td className="whitespace-nowrap">
               <button className="btn-ghost p-1" title={i.number ? "PDF émis" : "Aperçu (brouillon)"} onClick={() => download(`/api/fee-invoices/${i.id}/pdf`).catch(toastError)}><FileDown size={14} /></button>
-              {i.status === "brouillon" && decide && <AsyncButton className="btn-ghost py-0.5" onClick={async () => { if (window.confirm("Émettre cette pièce ? Le numéro est définitif et la pièce ne sera plus modifiable (correction par avoir).")) await call(() => api.call("POST", `/api/fee-invoices/${i.id}/issue`, {}), "Pièce émise."); }}><Send size={13} /> Émettre</AsyncButton>}
+              {i.status === "brouillon" && decide && <AsyncButton className="btn-ghost py-0.5" onClick={async () => { if (await confirmer("Le numéro est définitif et la pièce ne sera plus modifiable (correction par avoir).", { title: "Émettre cette pièce ?", action: "Émettre", danger: false })) await call(() => api.call("POST", `/api/fee-invoices/${i.id}/issue`, {}), "Pièce émise."); }}><Send size={13} /> Émettre</AsyncButton>}
               {i.kind === "facture" && ["emise", "payee_partiellement"].includes(i.status) && write && <button className="btn-ghost py-0.5" onClick={() => setPay({ invoice: i, amount_ttc: String(i.remaining_ttc).replace(".", ","), paid_on: today() })}>Encaissement</button>}
               {write && <MenuPlus className="py-0.5 ml-1" label="Plus" items={[
                 i.kind === "facture" && ["emise", "payee_partiellement"].includes(i.status) && { label: "Avoir", onSelect: () => setCredit({ invoice: i, reason: "", amount_ht: "" }) },
-                i.status === "brouillon" && { label: "Supprimer le brouillon", icon: <Trash2 size={13} />, danger: true, onSelect: () => call(() => api.del(`/api/fee-invoices/${i.id}`)) },
+                i.status === "brouillon" && { label: "Supprimer le brouillon", icon: <Trash2 size={13} />, danger: true, onSelect: async () => { if (!(await confirmer("Le brouillon n'a pas encore de numéro ; il sera supprimé.", { title: "Supprimer ce brouillon ?", action: "Supprimer" }))) return; await call(() => api.del(`/api/fee-invoices/${i.id}`)); } },
               ]} />}</td></tr>)}</tbody></table></div>}
         <div className="px-4 py-2 text-mini text-muted">Numérotation continue ({st?.prefix || "FA"}-AAAA-NNNN) ; une pièce émise est conservée en PDF dans les documents de l'opération et ne se modifie plus.</div>
       </Card>
       <Card title="Coûts externes de l'agence" actions={write && <button className="btn-secondary py-1" onClick={() => setCost({ kind: "sous_traitance", label: "", amount_ht: "", cost_date: today(), status: "prevu" })}><Plus size={13} /> Coût</button>}>
         {!data.external_costs.length ? <div className="text-sm text-muted">Sous-traitance, frais, reprographie… rattachés à l'opération et à une phase.</div> :
           <table className="table text-sm"><tbody>{data.external_costs.map((x: any) => <tr key={x.id}><td>{dateFr(x.cost_date)}</td><td>{x.label}</td><td>{st?.cost_kinds?.[x.kind]}</td><td>{x.phase_code || "—"}</td>
-            <td className="text-right tabular-nums">{money(x.amount_ht)}</td><td>{x.status}</td><td>{write && <button className="btn-ghost text-danger p-1" onClick={() => call(() => api.del(`/api/external-costs/${x.id}`))} aria-label="Supprimer le coût"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
+            <td className="text-right tabular-nums">{money(x.amount_ht)}</td><td>{x.status}</td><td>{write && <button className="btn-delete p-1" onClick={async () => { if (!(await confirmer("Le coût sera retiré du suivi de l'opération.", { title: "Supprimer ce coût externe ?", action: "Supprimer" }))) return; await call(() => api.del(`/api/external-costs/${x.id}`)); }} aria-label="Supprimer le coût"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
       </Card>
       {contract && <ContractModal initial={contract} data={data} onClose={() => setContract(null)} onSaved={reload} />}
       {read && <ProposeFromDocument data={data} onClose={() => setRead(false)} onUse={(r: any) => { setRead(false); setContract({ client_id: data.project.client_id, works_amount_ht: r.works_amount?.value, rate_percent: r.rate_percent?.value, mode: r.rate_percent ? "pourcentage" : "forfait",
@@ -213,7 +214,7 @@ export function FeesPanel({ projectId }: { projectId: string }) {
           <Select value={x.phase_code || ""} onChange={(v) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, phase_code: v } : y) })} placeholder="—" options={data.phases.map((p: any) => ({ value: p.code, label: p.code }))} aria-label="Phase" />
           <input className="input" value={x.label || ""} onChange={(e) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, label: e.target.value } : y) })} aria-label="Libellé" />
           <input className="input text-right" value={x.amount_ht ?? ""} onChange={(e) => setPlan({ ...plan, items: plan.items.map((y: any, j: number) => j === i ? { ...y, amount_ht: e.target.value } : y) })} aria-label="Montant HT" />
-          <button className="btn-ghost text-danger" onClick={() => setPlan({ ...plan, items: plan.items.filter((_: any, j: number) => j !== i) })} aria-label="Retirer"><Trash2 size={14} /></button></div>)}
+          <button className="btn-delete" onClick={() => setPlan({ ...plan, items: plan.items.filter((_: any, j: number) => j !== i) })} aria-label="Retirer"><Trash2 size={14} /></button></div>)}
         <button className="btn-secondary py-1" onClick={() => setPlan({ ...plan, items: [...plan.items, { planned_date: "", phase_code: "", label: "", amount_ht: "" }] })}><Plus size={13} /> Échéance</button>
         <p className="text-mini text-muted mt-2">Les échéances déjà facturées sont conservées telles quelles.</p></Modal>}
       {invoice && <Modal open onClose={() => setInvoice(null)} title="Préparer une facture (brouillon)" wide footer={<><button className="btn-secondary" onClick={() => setInvoice(null)}>Annuler</button>
@@ -277,7 +278,7 @@ export function ProductionPanel({ projectId }: { projectId: string }) {
         <tbody>{data.phases.map((p: any) => [<tr key={p.code} className="cursor-pointer hover:bg-sunken/40" onClick={() => setOpen(open === p.code ? null : p.code)}>
           <td><b>{p.code}</b> <span className="text-muted">{p.label}</span></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
           <td className="text-right tabular-nums">{h(p.validated_hours)}</td><td className={`text-right tabular-nums ${p.overrun ? "text-danger font-medium" : ""}`}>{h(p.remaining_hours)}</td>
-          <td className="w-40">{p.consumed_pct != null ? <><div className="h-1.5 bg-sunken rounded"><div className={`h-1.5 rounded ${p.overrun ? "bg-danger" : p.consumed_pct > 90 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, p.consumed_pct)}%` }} /></div>
+          <td className="w-40">{p.consumed_pct != null ? <><div className="h-1.5 bg-sunken rounded-lg"><div className={`h-1.5 rounded-lg ${p.overrun ? "bg-danger" : p.consumed_pct > 90 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, p.consumed_pct)}%` }} /></div>
             <span className="text-mini text-muted">{p.consumed_pct} % du temps · avancement {p.progress} %</span></> : <span className="text-xs text-muted">pas de temps prévu</span>}</td></tr>,
           open === p.code && <tr key={p.code + "m"}><td colSpan={6} className="bg-sunken/40 text-xs">{!p.members.length ? "Aucune personne affectée ni temps saisi." : p.members.map((m: any) => <span key={m.user_id} className="mr-4">{m.name} : {h(m.spent_hours)} / {h(m.planned_hours)}</span>)}</td></tr>])}</tbody></table></div>
       {data.unassigned_hours > 0 && <div className="px-4 py-2 text-xs text-muted">{h(data.unassigned_hours)} saisies sur l'opération sans phase.</div>}
@@ -348,7 +349,7 @@ function WeekSheet() {
           <td className="w-32">{r.project_id ? <Select value={r.phase_code || ""} onChange={(v) => upd(i, { phase_code: v })} placeholder="—" options={(phases[r.project_id] || []).map((p: any) => ({ value: p.code, label: p.code }))} aria-label="Phase" /> : "—"}</td>
           {r.days.map((d: string, k: number) => <td key={k}><input className={`input text-center px-1 ${r.statuses?.[k] === "valide" ? "bg-ok/10" : r.statuses?.[k] === "soumis" ? "bg-info/10" : ""}`} value={d} inputMode="decimal"
             disabled={["soumis", "valide"].includes(r.statuses?.[k])} onChange={(e) => upd(i, { days: r.days.map((x: string, j: number) => (j === k ? e.target.value : x)) })} aria-label={`Heures jour ${k + 1}`} /></td>)}
-          <td><button className="btn-ghost text-danger" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Retirer la ligne"><Trash2 size={13} /></button></td></tr>)}
+          <td><button className="btn-delete" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label="Retirer la ligne"><Trash2 size={13} /></button></td></tr>)}
           <tr className="font-medium"><td colSpan={2}>Total ({week.toLocaleString("fr-FR")} h / {data.capacity_hours} h)</td>{totals.map((t: number, i: number) => <td key={i} className={`text-center tabular-nums ${t > 10 ? "text-warn" : ""}`}>{t ? t.toLocaleString("fr-FR") : ""}</td>)}<td /></tr></tbody></table></div>
       {data.absences.length > 0 && <Notice tone="info">Absence validée cette semaine : {data.absences.map((a: any) => `${dateFr(a.start_date)} → ${dateFr(a.end_date)}`).join(", ")}.</Notice>}
       <div className="flex flex-wrap gap-2 mt-3">
@@ -390,7 +391,7 @@ function MyEntries() {
       {!data.length ? <Empty title="Aucun temps saisi" /> : <table className="table text-sm"><thead><tr><th>Date</th><th>Opération</th><th>Phase</th><th className="text-right">Durée</th><th>Statut</th><th>Commentaire</th><th /></tr></thead>
         <tbody>{data.map((e) => <tr key={e.id}><td>{dateFr(e.work_date)}</td><td className="text-xs">{e.project || e.category}</td><td>{e.phase_code || "—"}</td><td className="text-right tabular-nums">{h(e.hours)}</td>
           <td><Chip cls={e.status === "valide" ? "bg-ok/15 text-ok" : e.status === "refuse" ? "bg-danger/15 text-danger" : e.status === "soumis" ? "bg-info/15 text-info" : ""}>{e.status}</Chip>{e.refusal_reason && <div className="text-mini text-danger">{e.refusal_reason}</div>}</td>
-          <td className="text-xs">{e.comment || ""}</td><td>{["saisi", "refuse"].includes(e.status) && <button className="btn-ghost text-danger p-1" onClick={async () => { try { await api.del(`/api/time-entries/${e.id}`); reload(); } catch (x) { toastError(x); } }} aria-label="Supprimer"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
+          <td className="text-xs">{e.comment || ""}</td><td>{["saisi", "refuse"].includes(e.status) && <button className="btn-delete p-1" onClick={async () => { if (!(await confirmer("La saisie de temps sera supprimée.", { title: "Supprimer cette saisie ?", action: "Supprimer" }))) return; try { await api.del(`/api/time-entries/${e.id}`); reload(); } catch (x) { toastError(x); } }} aria-label="Supprimer"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
       {add && <QuickTimeModal initial={{}} onClose={() => setAdd(false)} onSaved={reload} />}
     </Card>
   );
@@ -410,7 +411,7 @@ function Absences() {
         <tbody>{data.map((a) => <tr key={a.id}><td>{a.user}</td><td>{a.kind_label}{a.half_day ? " (demi-journée)" : ""}</td><td>{dateFr(a.start_date)}</td><td>{dateFr(a.end_date)}</td>
           <td><Chip cls={a.status === "validee" ? "bg-ok/15 text-ok" : a.status === "refusee" ? "bg-danger/15 text-danger" : ""}>{a.status}</Chip></td>
           <td className="whitespace-nowrap">{manager && a.status === "demandee" && a.user_id !== user?.id && <><button className="btn-ghost py-0.5" onClick={() => act(a.id, "valider")}>Valider</button><button className="btn-ghost py-0.5" onClick={() => act(a.id, "refuser")}>Refuser</button></>}
-            {["demandee", "validee"].includes(a.status) && (a.user_id === user?.id || manager) && <button className="btn-ghost py-0.5 text-danger" onClick={() => act(a.id, "annuler")}>Annuler</button>}</td></tr>)}</tbody></table>}
+            {["demandee", "validee"].includes(a.status) && (a.user_id === user?.id || manager) && <button className="btn-delete py-0.5" onClick={() => act(a.id, "annuler")}>Annuler</button>}</td></tr>)}</tbody></table>}
       {f && <Modal open onClose={() => setF(null)} title="Demande d'absence" footer={<><button className="btn-secondary" onClick={() => setF(null)}>Annuler</button>
         <AsyncButton onClick={async () => { try { await api.call("POST", "/api/absences", f); toast("Demande transmise."); setF(null); reload(); } catch (e) { toastError(e); } }}>Envoyer</AsyncButton></>}>
         <div className="grid grid-cols-2 gap-3"><Field label="Nature" className="col-span-2"><Select value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={Object.entries(meta?.absence_kinds || {}).map(([value, label]: any) => ({ value, label }))} /></Field>
@@ -449,7 +450,7 @@ export function WorkloadPage() {
         <table className="table text-sm"><thead><tr><th>Collaborateur</th><th className="text-right">Capacité</th><th className="text-right">Absences</th><th className="text-right">Prévu</th><th className="text-right">Saisi</th><th>Charge</th><th>Par opération</th></tr></thead>
           <tbody>{data.users.map((u: any) => <tr key={u.user_id}><td className="font-medium">{u.name}</td><td className="text-right tabular-nums">{h(u.capacity_hours)}</td><td className="text-right">{u.absence_days ? `${u.absence_days} j` : "—"}</td>
             <td className="text-right tabular-nums">{h(u.planned_hours)}</td><td className="text-right tabular-nums">{h(u.spent_hours)}</td>
-            <td className="w-48"><div className="h-2 bg-sunken rounded"><div className={`h-2 rounded ${u.overload ? "bg-danger" : (u.load_pct || 0) > 85 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, u.load_pct || 0)}%` }} /></div>
+            <td className="w-48"><div className="h-2 bg-sunken rounded-lg"><div className={`h-2 rounded-lg ${u.overload ? "bg-danger" : (u.load_pct || 0) > 85 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, u.load_pct || 0)}%` }} /></div>
               <span className={`text-mini ${u.overload ? "text-danger font-medium" : "text-muted"}`}>{u.load_pct != null ? `${u.load_pct} %` : "—"}{u.overload ? " · surcharge" : ""}</span></td>
             <td className="text-xs">{Object.entries(u.by_project).map(([k, v]: any) => `${k} ${String(v).replace(".", ",")} h`).join(" · ") || "—"}</td></tr>)}</tbody></table></Card>}
     </div>
@@ -652,7 +653,7 @@ export function CostRatesTab() {
       <p className="text-sm text-muted mb-3">Utilisés pour valoriser les temps passés. Un nouveau coût s'applique à partir de sa date d'effet : les temps antérieurs gardent le coût en vigueur à leur date. Accès réservé (module « Coûts et rentabilité »).</p>
       {!data ? <Spinner /> : <table className="table text-sm"><thead><tr><th>Collaborateur</th><th>À partir du</th><th className="text-right">Coût horaire</th><th>Note</th><th /></tr></thead>
         <tbody>{data.map((r) => <tr key={r.id}><td>{r.user}</td><td>{dateFr(r.valid_from)}</td><td className="text-right tabular-nums">{eur(Number(r.hourly_cost))}</td><td className="text-xs">{r.notes || ""}</td>
-          <td>{perms.delete && <button className="btn-ghost text-danger p-1" onClick={async () => { try { await api.del(`/api/cost-rates/${r.id}`); reload(); } catch (e) { toastError(e); } }} aria-label="Supprimer"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
+          <td>{perms.delete && <button className="btn-delete p-1" onClick={async () => { if (!(await confirmer("Les temps déjà valorisés gardent leur montant.", { title: "Supprimer ce taux ?", action: "Supprimer" }))) return; try { await api.del(`/api/cost-rates/${r.id}`); reload(); } catch (e) { toastError(e); } }} aria-label="Supprimer"><Trash2 size={13} /></button>}</td></tr>)}</tbody></table>}
       {canModule(perms, "couts", "write") && <div className="grid sm:grid-cols-[1fr_160px_160px_auto] gap-2 mt-3 items-end">
         <Field label="Collaborateur"><Select value={f.user_id} onChange={(v) => setF({ ...f, user_id: v })} placeholder="—" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} /></Field>
         <Field label="Coût horaire"><NumberInput min={0} suffix="€/h" value={f.hourly_cost} onChange={(v) => setF({ ...f, hourly_cost: v })} /></Field>

@@ -10,6 +10,7 @@ import { AsyncButton, Card, Empty, ErrorBox, Field, Notice, NumberInput, PageHea
 import { NeedProject } from "./Quotes";
 import { StaleNotice } from "./Projects";
 import Urbanisme from "./Urbanisme";
+import { confirmer, saisir } from "../lib/confirm";
 
 const R = 6371008.8;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -140,9 +141,9 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
   const saveAnnotation = async (geometry: any, extra: any = {}) => {
     try {
       const layer = ann || (await api.call("POST", `/api/projects/${project.id}/geo/annotations`));
-      const label = window.prompt("Intitulé du repère ou de l'observation :", extra.label || "");
+      const label = await saisir("Intitulé du repère ou de l'observation :", { title: "Nouvelle annotation", action: "Continuer", defaut: extra.label || "" });
       if (label === null) return;
-      const note = window.prompt("Observation (facultatif) :", "") || "";
+      const note = (await saisir("Observation (facultatif) :", { title: "Nouvelle annotation", action: "Enregistrer", long: true })) || "";
       const fc = layer.data || { type: "FeatureCollection", features: [] };
       fc.features = [...(fc.features || []), { type: "Feature", geometry, properties: { label, note, auteur: "", date: new Date().toISOString().slice(0, 10), ...extra } }];
       await api.call("PUT", `/api/geo/layers/${layer.id}`, { data: fc, version: layer.version });
@@ -241,7 +242,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
               <li key={l.id} className="flex items-center gap-2 text-sm">
                 <button className="btn-ghost p-1" aria-label={l.visible ? "Masquer" : "Afficher"} onClick={async () => { try { await api.call("PUT", `/api/geo/layers/${l.id}`, { visible: !l.visible }); onChanged(); } catch (e) { toastError(e); } }}>
                   {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-muted" />}</button>
-                <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: l.style?.color || "#58675D" }} />
+                <span className="h-2.5 w-2.5 rounded-md shrink-0" style={{ background: l.style?.color || "#58675D" }} />
                 <span className={`flex-1 truncate ${l.visible ? "" : "text-muted"}`} title={l.notes || ""}>{l.name}</span>
                 <span className="text-micro text-muted">{l.kind === "image" ? "image" : l.kind === "wms" || l.kind === "wmts" ? l.kind.toUpperCase() : `${l.feature_count}`}</span>
                 <button className="btn-ghost p-1" aria-label="Cadrer" onClick={() => l.bounds && map.current?.fitBounds([[l.bounds[1], l.bounds[0]], [l.bounds[3], l.bounds[2]]], { padding: [30, 30] })}><Crosshair size={13} /></button>
@@ -399,7 +400,7 @@ function Imports({ project, layers, onChanged }: { project: any; layers: any[]; 
           <tbody>{layers.map((l) => (
             <tr key={l.id}><td className="font-medium">{l.name}</td><td>{l.source_format || l.kind}</td><td>{l.kind === "image" ? "image" : l.feature_count || "—"}</td>
               <td className="text-xs text-muted">{l.crs_source || "—"}</td><td className="text-xs text-muted max-w-[360px] whitespace-pre-line">{l.notes || ""}</td>
-              <td>{perms.write && <button className="btn-ghost text-danger p-1" aria-label="Supprimer la couche" onClick={async () => { if (!window.confirm(`Supprimer la couche « ${l.name} » ?`)) return; try { await api.call("DELETE", `/api/geo/layers/${l.id}`); onChanged(); } catch (e) { toastError(e); } }}><Trash2 size={14} /></button>}</td></tr>))}</tbody></table></div>)}
+              <td>{perms.write && <button className="btn-delete p-1" aria-label="Supprimer la couche" onClick={async () => { if (!(await confirmer(`La couche « ${l.name} » sera retirée de la carte.`, { title: "Supprimer la couche ?", action: "Supprimer" }))) return; try { await api.call("DELETE", `/api/geo/layers/${l.id}`); onChanged(); } catch (e) { toastError(e); } }}><Trash2 size={14} /></button>}</td></tr>))}</tbody></table></div>)}
       </Card>
     </div>
   );

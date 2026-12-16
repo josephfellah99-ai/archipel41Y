@@ -11,6 +11,7 @@
  *   node tests/e2e/horsligne.cjs
  * Résultats dans tests/reports/horsligne_e2e.json.
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const path = require("path");
@@ -90,6 +91,7 @@ async function main() {
   page.on("pageerror", (e) => errors.push(e.message));
   let dialogText = "";
   page.on("dialog", (d) => { dialogText = d.message(); d.accept(); });
+  await autoConfirm(page, (t) => { dialogText = t; }); // 1.12 : confirmation dans l'application
 
   // ---------------------------------------------------------------- mise à jour v1 → v2 (avant toute ouverture de l'application)
   await page.goto(BASE + "api/health");

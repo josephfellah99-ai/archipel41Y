@@ -6,6 +6,7 @@
  *  - suggestion de classement acceptée, contrôle de nommage appliqué, statut, documents liés, similaires.
  *   node tests/e2e/documents.cjs [--shots dossier]
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn, execFileSync } = require("child_process");
 const path = require("path");
@@ -101,6 +102,7 @@ shutil.copy(demo / "CCTP_Lot02_GrosOeuvre.pdf", d / "CCTP Lot 02 Gros oeuvre.pdf
   page.on("pageerror", (e) => errors.push(e.message));
   const answers = [];
   page.on("dialog", async (d) => { if (d.type() === "prompt") await d.accept(answers.shift() ?? ""); else await d.accept(); });
+  await autoConfirm(page, null, () => answers.shift() ?? ""); // 1.12 : confirmations et saisies dans l'application
 
   await page.goto(BASE);
   await page.waitForSelector("text=Bienvenue dans Archipel41");

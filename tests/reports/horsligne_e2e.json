@@ -1,10 +1,10 @@
 {
- "date": "2026-12-09T08:41",
+ "date": "2026-12-09T14:40",
  "verifications": [
   {
    "name": "Mise à jour v2 : l'ancien cache commun est effacé",
    "ok": true,
-   "detail": "e43c6d25-2b8b-4436-a441-76387e859c19|/api/auth/me, e43c6d25-2b8b-4436-a441-76387e859c19|/api/clients, e43c6d25-2b8b-4436-a441-76387e859c19|/api/dashboard/synthese"
+   "detail": "b25c4cbe-c48e-4c86-94e7-f239cea84df6|/api/auth/me, b25c4cbe-c48e-4c86-94e7-f239cea84df6|/api/clients, b25c4cbe-c48e-4c86-94e7-f239cea84df6|/api/dashboard/synthese"
   },
   {
    "name": "Mise à jour v2 : la modification en attente est conservée",
@@ -29,7 +29,7 @@
   {
    "name": "Déconnexion : la personne est prévenue que des modifications restent sur l'appareil",
    "ok": true,
-   "detail": "1 modification(s) ne sont pas encore envoyées au serveur. Elles restent enregist"
+   "detail": "Se déconnecter ?\n1 modification(s) ne sont pas encore envoyées au serveur. Elles"
   },
   {
    "name": "C1 : le cache d'Alice est effacé à sa déconnexion",
@@ -59,7 +59,7 @@
   {
    "name": "C2 : à la reconnexion d'Alice, sa modification part sous son nom",
    "ok": true,
-   "detail": "e43c6d25-2b8b-4436-a441-76387e859c19"
+   "detail": "b25c4cbe-c48e-4c86-94e7-f239cea84df6"
   },
   {
    "name": "M2 : session expirée → la modification reste en attente (pas « refusée »)",

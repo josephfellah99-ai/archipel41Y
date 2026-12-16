@@ -197,7 +197,7 @@ export default function Dashboard() {
         <Card key={id} title="Activité récente" actions={<Link to="/historique" className="text-xs text-sage">Historique</Link>}>
           {data.activity.length === 0 ? <Empty title="Aucune activité récente" /> : (
             <ul className="space-y-2">{data.activity.slice(0, 8).map((a: any, i: number) => (
-              <li key={i} className="text-xs"><span className="font-medium">{a.user}</span> {ACTIONS[a.action] || a.action} {ENTITIES[a.entity] || ""} <span className="text-ink/80">{(a.summary || "").split(" : ")[0]}</span>
+              <li key={i} className="text-xs [overflow-wrap:anywhere]"><span className="font-medium">{a.user}</span> {ACTIONS[a.action] || (a.action || "").replace(/_/g, " ")} {ENTITIES[a.entity] || ""} <span className="text-ink/80">{/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test((a.summary || "").trim()) ? "" : (a.summary || "").split(" : ")[0]}</span>
                 <div className="text-muted">{dateFr(a.at)} {timeFr(a.at)}</div></li>))}</ul>)}
         </Card>);
       case "coordination": return (

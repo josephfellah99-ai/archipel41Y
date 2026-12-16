@@ -4,6 +4,7 @@ import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Markdown, Notice, PageHeader, Select, Spinner } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 function ParcelShape({ geometry }: { geometry: any }) {
   if (!geometry) return <div className="text-xs text-muted">Géométrie de la parcelle non disponible.</div>;
@@ -62,7 +63,7 @@ function AnalysisView({ id, onDeleted }: { id: string; onDeleted: () => void }) 
         <Card title="Terrain" className="lg:col-span-2" actions={<>
           {gpu && a.mode !== "demo" && <a className="btn-secondary" href={gpu} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Géoportail</a>}
           <button className="btn-primary" onClick={report}><FileText size={15} /> Rapport de faisabilité</button>
-          {perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={async () => { await api.del(`/api/urbanisme/analyses/${id}`); onDeleted(); }}><Trash2 size={15} /></button>}</>}>
+          {perms.delete && <button aria-label="Supprimer" className="btn-delete" onClick={async () => { if (!(await confirmer("L'analyse et ses résultats seront supprimés.", { title: "Supprimer cette analyse ?", action: "Supprimer" }))) return; try { await api.del(`/api/urbanisme/analyses/${id}`); onDeleted(); } catch (e) { toastError(e); } }}><Trash2 size={15} /></button>}</>}>
           <div className="grid sm:grid-cols-[1fr_auto] gap-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
               <dt className="text-muted">Localisation</dt><dd>{loc.label || a.query}</dd>

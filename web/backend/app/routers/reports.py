@@ -29,6 +29,17 @@ STATUS = {"etude": "Études", "consultation": "Consultation", "chantier": "Chant
           "suspendu": "Suspendu", "abandonne": "Abandonné"}
 
 
+# 1.12 : libellés lisibles dans les documents remis (jamais les codes internes « a_venir », « en_cours »…)
+LABELS = {"a_venir": "À venir", "en_cours": "En cours", "terminee": "Terminée", "validee": "Validée",
+          "a_consulter": "À consulter", "consultation": "Consultation", "attribue": "Attribué", "receptionne": "Réceptionné",
+          "faible": "Faible", "moyenne": "Moyenne", "haute": "Haute", "critique": "Critique", "ouvert": "Ouvert", "clos": "Clos",
+          "a_verifier": "À vérifier", "valide": "Vérifié", "retenu": "Retenu", "rejete": "Rejeté"}
+
+
+def _lbl(v) -> str:
+    return LABELS.get(v or "", (v or "—").replace("_", " "))
+
+
 def _d(v) -> str:
     if not v:
         return "—"
@@ -61,12 +72,12 @@ def blocks_chantier(db: Session, user: User, p: Project) -> list[dict]:
     if lots:
         b += [{"type": "h2", "text": "Lots et entreprises"},
               {"type": "table", "columns": ["Lot", "Désignation", "Entreprise", "Statut", "Avancement"],
-               "rows": [[l.code, l.name, companies.get(l.company_id, "—"), l.status.replace("_", " "), f"{l.progress} %"] for l in lots]}]
+               "rows": [[l.code, l.name, companies.get(l.company_id, "—"), _lbl(l.status), f"{l.progress} %"] for l in lots]}]
     inc = scoped_query(db, Incident, user).filter(Incident.project_id == p.id).order_by(Incident.date.desc()).all()
     b.append({"type": "h2", "text": "Incidents et observations"})
     b.append({"type": "table", "columns": ["Date", "Gravité", "Statut", "Intitulé", "Description"],
               "widths": [0.1, 0.1, 0.1, 0.25, 0.45],
-              "rows": [[_d(i.date), i.severity, i.status, i.title, i.description or ""] for i in inc]} if inc
+              "rows": [[_d(i.date), _lbl(i.severity), _lbl(i.status), i.title, i.description or ""] for i in inc]} if inc
              else {"type": "p", "text": "Aucun incident enregistré."})
     return b
 
@@ -76,7 +87,7 @@ def blocks_financier(db: Session, user: User, p: Project) -> tuple[list[dict], d
     b = project_header(db, p) + [{"type": "h2", "text": "Synthèse budgétaire (montants HT)"}, {"type": "kv", "items": [
         ("Budget initial", eur(s["budget_initial"])), ("Budget actualisé", eur(s["budget_actualise"])),
         ("Marchés signés", eur(s["marches"])), ("Travaux supplémentaires", eur(s["travaux_supp"])),
-        ("Total engagé", eur(s["engage"])), ("Écart engagé / budget", f"{eur(s['ecart'])} ({s['ecart_pct'] if s['ecart_pct'] is not None else '—'} %)"),
+        ("Total engagé", eur(s["engage"])), ("Écart engagé / budget", f"{eur(s['ecart'])} ({str(s['ecart_pct']).replace('.', ',') + ' %' if s['ecart_pct'] is not None else '—'})"),
         ("Facturé (situations, factures, acomptes)", eur(s["facture"])), ("Payé", eur(s["paye"])),
         ("Reste à payer", eur(s["reste_a_payer"])), ("Dépenses diverses", eur(s["depenses"])), ("Honoraires", eur(s["honoraires"]))]}]
     b += [{"type": "h2", "text": "Détail par lot"},
@@ -99,11 +110,11 @@ def blocks_synthese(db: Session, user: User, p: Project) -> list[dict]:
         b += [{"type": "h2", "text": "Phases de la mission"},
               {"type": "table", "columns": ["Phase", "Intitulé", "Début", "Fin", "Statut", "Avancement"],
                "rows": [[ph["code"], ph.get("label") or PHASE_LABELS.get(ph["code"], ""), _d(ph.get("start")), _d(ph.get("end")),
-                         ph.get("status", "").replace("_", " "), f"{ph.get('progress', 0)} %"] for ph in p.phases if ph.get("enabled", True)]}]
+                         _lbl(ph.get("status")), f"{ph.get('progress', 0)} %"] for ph in p.phases if ph.get("enabled", True)]}]
     quotes = scoped_query(db, Quote, user).filter(Quote.project_id == p.id).all()
     if quotes:
         b += [{"type": "h2", "text": "Devis"}, {"type": "table", "columns": ["Référence", "Entreprise", "Total HT (recalculé)", "Statut", "Anomalies"],
-              "rows": [[q.reference or "—", q.company_name_raw or "—", eur((q.computed or {}).get("total_ht")), q.status.replace("_", " "),
+              "rows": [[q.reference or "—", q.company_name_raw or "—", eur((q.computed or {}).get("total_ht")), _lbl(q.status),
                         str(len(q.anomalies or []))] for q in quotes]}]
     fb, _ = blocks_financier(db, user, p)
     b += [x for x in fb[1:] if x["type"] != "kv" or x is fb[2]]
@@ -225,6 +236,10 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
     filename = re.sub(r"[^\w\-]+", "_", title)[:100].strip("_") + "." + fmt
     doc, _ = docsvc.add_document(db, user, filename, data, project_id=project.id if project else None, category="rapport",
                                  confidential=bool(project and project.confidential))
+    # 1.12 : un rapport édité par l'application a une nature connue ; l'analyse automatique (devis, facture…) ne s'applique
+    # pas — elle lisait « Facturé » dans le rapport financier et proposait « Facture à confirmer ».
+    doc.doc_kind, doc.doc_kind_status = None, None
+    doc.classification = {"origine": "Rapport édité par Archipel41 : nature connue, sans analyse automatique."}
     rep = create_obj(db, Report, {"project_id": project.id if project else None, "kind": kind, "title": title, "fmt": fmt,
                                   "document_id": doc.id, "params": {k: v for k, v in payload.items() if k.endswith("_id")}}, user, request)
     db.commit()

@@ -5,6 +5,7 @@ import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { addDays, EVENT_COLORS, EVENT_KINDS, isoDate, startOfWeek, timeFr } from "../lib/format";
 import { AsyncButton, Field, Markdown, Modal, Notice, PageHeader, Select, Spinner } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 type View = "jour" | "semaine" | "mois";
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 7); // 7h → 19h
@@ -65,7 +66,7 @@ function EventModal({ ev, onClose, onSaved }: { ev: any; onClose: () => void; on
   };
   return (
     <Modal open onClose={onClose} title={f.id ? f.title : "Nouveau rendez-vous"} wide footer={<>
-      {f.id && perms.write && <button className="btn-ghost text-danger mr-auto" onClick={async () => { try { await api.del(`/api/events/${f.id}`); onSaved(); onClose(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
+      {f.id && perms.write && <button className="btn-ghost text-danger mr-auto" onClick={async () => { if (!(await confirmer("Le rendez-vous sera retiré de l'agenda.", { title: "Supprimer ce rendez-vous ?", action: "Supprimer" }))) return; try { await api.del(`/api/events/${f.id}`); onSaved(); onClose(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
       {f.id && <button className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", "/api/reports", { kind: "compte_rendu", fmt: "pdf", event_id: f.id }); await download(r.download_url); } catch (e) { toastError(e); } }}><FileText size={15} /> Compte rendu PDF</button>}
       <button className="btn-secondary" onClick={onClose}>Fermer</button>
       {canEdit && <AsyncButton onClick={save} disabled={!f.title?.trim() || !!dateError}>Enregistrer</AsyncButton>}</>}>
@@ -171,7 +172,7 @@ export default function Agenda() {
         <Select className="w-56" value={who} onChange={setWho} placeholder="Tous les collaborateurs" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} />
         {projectId && <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={onlyProject} onChange={(e) => setOnlyProject(e.target.checked)} /> Projet actif uniquement</label>}
         <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={deadlines} onChange={(e) => setDeadlines(e.target.checked)} /> Échéances (tâches, remises de phase)</label>
-        <div className="flex flex-wrap gap-2 text-xs">{Object.entries(EVENT_KINDS).map(([k, l]) => <span key={k} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: EVENT_COLORS[k] }} />{l}</span>)}</div>
+        <div className="flex flex-wrap gap-2 text-xs">{Object.entries(EVENT_KINDS).map(([k, l]) => <span key={k} className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-md" style={{ background: EVENT_COLORS[k] }} />{l}</span>)}</div>
         {overlapping.size > 0 && <span className="chip bg-warn/15 text-warn"><AlertTriangle size={12} /> {overlapping.size} rendez-vous en conflit</span>}
       </div>
       {loading && !data ? <Spinner /> : view === "mois" ? (

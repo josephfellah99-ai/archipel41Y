@@ -1,0 +1,52 @@
+[
+ [
+  "smartphone — erreurs JavaScript / débordements",
+  "0 / 0",
+  "0 / 0"
+ ],
+ [
+  "smartphone — éléments sans nom accessible",
+  "41",
+  "0"
+ ],
+ [
+  "smartphone — éléments en violation axe critique/sérieuse",
+  "110 (aria-progressbar-name, button-name, color-contrast, scrollable-region-focusable, select-name)",
+  "0 (aucune)"
+ ],
+ [
+  "tablette — erreurs JavaScript / débordements",
+  "0 / 0",
+  "0 / 0"
+ ],
+ [
+  "tablette — éléments sans nom accessible",
+  "10",
+  "0"
+ ],
+ [
+  "tablette — éléments en violation axe critique/sérieuse",
+  "110 (aria-progressbar-name, button-name, color-contrast, link-in-text-block, scrollable-region-focusable, select-name)",
+  "0 (aucune)"
+ ],
+ [
+  "bureau — erreurs JavaScript / débordements",
+  "0 / 0",
+  "0 / 0"
+ ],
+ [
+  "bureau — éléments sans nom accessible",
+  "10",
+  "0"
+ ],
+ [
+  "bureau — éléments en violation axe critique/sérieuse",
+  "399 (aria-progressbar-name, button-name, color-contrast, link-in-text-block, select-name)",
+  "0 (aucune)"
+ ],
+ [
+  "Clavier (bureau) — éléments atteints / sans focus visible",
+  "—",
+  "25 / 0"
+ ]
+]

@@ -7,6 +7,7 @@
  *   node tests/e2e/terrain.cjs [--shots dossier]
  */
 const { chromium } = require("playwright");
+const { autoConfirm } = require("./confirmer.cjs");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -78,6 +79,7 @@ async function main() {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const prompts = [];
+  await autoConfirm(page, null, () => prompts.shift() ?? ""); // 1.12 : confirmations et saisies dans l'application
   page.on("dialog", async (d) => {
     if (d.type() === "prompt") { const v = prompts.shift() ?? ""; await d.accept(v); } else await d.accept();
   });

@@ -124,7 +124,7 @@ function Reserves({ data, base, act }: { data: any; base: string; act: Act }) {
           <span className="chip bg-info/15 text-info text-xs">{o.status_label}</span>{o.due_date && <span className="text-xs text-muted">échéance {dateFr(o.due_date)}</span>}</div>
         {o.location && <div className="text-xs text-muted mt-1">{o.location}</div>}
         {o.description && <p className="text-sm mt-2 whitespace-pre-wrap">{o.description}</p>}
-        {o.photos.length > 0 && <div className="flex gap-2 mt-2 flex-wrap">{o.photos.map((p: any) => <img key={p.id} src={`${apiBase}${base}/photos/${p.id}`} alt={p.caption || "photo"} className="h-24 w-24 object-cover rounded border border-line" />)}</div>}
+        {o.photos.length > 0 && <div className="flex gap-2 mt-2 flex-wrap">{o.photos.map((p: any) => <img key={p.id} src={`${apiBase}${base}/photos/${p.id}`} alt={p.caption || "photo"} className="h-24 w-24 object-cover rounded-lg border border-line" />)}</div>}
         {o.comments.map((c: any, i: number) => <div key={i} className="text-xs mt-2"><b>{c.author}</b> · {dateTimeFr(c.at)} — {c.body}</div>)}
         {declarable.has(o.status) && (open === o.id ? <div className="mt-3 grid gap-2">
           <textarea className="input" rows={3} placeholder="Travaux réalisés, date d'intervention…" value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Description de la correction" />

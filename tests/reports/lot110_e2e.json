@@ -1,9 +1,9 @@
 {
- "date": "2026-12-09T08:41",
+ "date": "2026-12-09T14:40",
  "mesures": {
   "classement_20": {
    "clics_apres_depot": 2,
-   "duree_ms": 288,
+   "duree_ms": 320,
    "pieces": 20
   }
  },

@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { dateTimeFr, num } from "../lib/format";
 import { Empty, ErrorBox, Notice, Spinner, Tabs } from "./ui";
+import { confirmer } from "../lib/confirm";
 
 /* ------------------------------------------------------------------------------------------ visionneuses */
 
@@ -144,12 +145,12 @@ export function AnnotLayer({ page, items, drawing, onCreate, highlight }: {
         const n = items.indexOf(a) + 1;
         const on = highlight === a.id;
         return a.geometry.w > 0 || a.geometry.h > 0 ? (
-          <div key={a.id} title={a.text} className={`absolute border-2 rounded-sm ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4 ring-offset-1" : ""}`}
+          <div key={a.id} title={a.text} className={`absolute border-2 rounded-md ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4 ring-offset-1" : ""}`}
             style={{ left: `${a.geometry.x * 100}%`, top: `${a.geometry.y * 100}%`, width: `${a.geometry.w * 100}%`, height: `${a.geometry.h * 100}%`, borderColor: a.color, background: a.color + "1f" }}>
             <span className="absolute -top-2.5 -left-2.5 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center" style={{ background: a.color }}>{n}</span>
           </div>
         ) : (
-          <span key={a.id} title={a.text} className={`absolute -translate-x-1/2 -translate-y-1/2 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center shadow ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4" : ""}`}
+          <span key={a.id} title={a.text} className={`absolute -translate-x-1/2 -translate-y-1/2 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4" : ""}`}
             style={{ left: `${a.geometry.x * 100}%`, top: `${a.geometry.y * 100}%`, background: a.color }}>{n}</span>
         );
       })}
@@ -174,8 +175,8 @@ export function AnnotList({ items, onChanged, onFocus }: { items: Annotation[]; 
               <button className="btn-ghost p-1" title={a.resolved ? "Rouvrir" : "Marquer comme traitée"} aria-label={a.resolved ? "Rouvrir" : "Marquer comme traitée"}
                 onClick={async () => { try { await api.call("PUT", `/api/documents/annotations/${a.id}`, { resolved: !a.resolved, version: a.version }); onChanged(); } catch (e) { toastError(e); } }}>
                 {a.resolved ? <Circle size={14} /> : <CheckCircle2 size={14} />}</button>
-              <button className="btn-ghost p-1 text-danger" title="Supprimer l'annotation" aria-label="Supprimer l'annotation"
-                onClick={async () => { if (!window.confirm("Supprimer cette annotation ?")) return; try { await api.del(`/api/documents/annotations/${a.id}`); onChanged(); } catch (e) { toastError(e); } }}><Trash2 size={14} /></button></>}
+              <button className="btn-delete p-1" title="Supprimer l'annotation" aria-label="Supprimer l'annotation"
+                onClick={async () => { if (!(await confirmer("L'annotation sera retirée du document.", { title: "Supprimer cette annotation ?", action: "Supprimer" }))) return; try { await api.del(`/api/documents/annotations/${a.id}`); onChanged(); } catch (e) { toastError(e); } }}><Trash2 size={14} /></button></>}
           </div>
         </li>))}
     </ol>

@@ -6,6 +6,7 @@
  * d'Ariane. Données : espace de démonstration (fictif) + quelques éléments créés par l'API.
  * Résultat : tests/reports/parcours_<version>.json
  */
+const { autoConfirm } = require("./confirmer.cjs");
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const path = require("path");
@@ -81,6 +82,7 @@ async function main() {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR", timezoneId: "Europe/Paris" });
   const page = await ctx.newPage();
   page.on("dialog", (d) => d.accept());
+  await autoConfirm(page); // 1.12 : confirmation dans l'application
   await page.goto(BASE + "#/");
   await page.evaluate(([t, pid]) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", pid); }, [tok, p.id]);
   const out = { version: VERSION, parcours: [], accueil: null };

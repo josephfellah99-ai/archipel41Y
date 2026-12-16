@@ -9,6 +9,7 @@ import { MenuPlus } from "../components/MenuPlus";
 import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS, VALIDITY } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs, useDebounced, AsyncButton } from "../components/ui";
 import { AnnotLayer, AnnotList, StructuredView, useAnnotations, type Annotation } from "../components/DocViewers";
+import { confirmer, saisir } from "../lib/confirm";
 
 const PREVIEWABLE = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "txt", "md"]);
 const STRUCTURED = new Set(["xlsx", "xlsm", "xls", "csv", "tsv", "docx", "dxf", "ifc"]);
@@ -90,7 +91,7 @@ export function PageImage({ docId, n, version, overlay }: { docId: string; n: nu
   }, [docId, n, version, attempt]);
   if (failed) return <div className="aspect-[1/1.41] w-full rounded-md bg-sunken flex flex-col items-center justify-center gap-2 text-sm text-muted">
     Aperçu de la page indisponible.<button className="btn-secondary py-1" onClick={() => setAttempt(attempt + 1)}>Réessayer</button></div>;
-  return url ? <div className="relative"><img src={url} alt={`Page ${n}`} className="w-full rounded-md border border-line bg-white shadow-sm select-none" draggable={false} loading="lazy" />{overlay}</div>
+  return url ? <div className="relative"><img src={url} alt={`Page ${n}`} className="w-full rounded-md border border-line bg-white select-none" draggable={false} loading="lazy" />{overlay}</div>
     : <div className="aspect-[1/1.41] w-full rounded-md bg-sunken animate-pulse" />;
 }
 
@@ -128,7 +129,7 @@ export function DocPreview({ doc, version, annot }: { doc: any; version?: number
     return () => { if (u) URL.revokeObjectURL(u); };
   }, [doc.id, version, ext]);
   const layer = (n: number) => annot && <AnnotLayer page={n} items={annot.items} drawing={annot.drawing} highlight={annot.highlight} onCreate={annot.onCreate} />;
-  if (ext === "pdf") return <div className="max-h-[70vh] overflow-y-auto scrollbar-thin pr-1 focus-visible:ring-2 focus-visible:ring-forest rounded" tabIndex={0} role="region" aria-label="Aperçu du document (défilement au clavier)"><PdfPages docId={doc.id} version={version} overlay={annot ? layer : undefined} /></div>;
+  if (ext === "pdf") return <div className="max-h-[70vh] overflow-y-auto scrollbar-thin pr-1 focus-visible:ring-2 focus-visible:ring-forest rounded-lg" tabIndex={0} role="region" aria-label="Aperçu du document (défilement au clavier)"><PdfPages docId={doc.id} version={version} overlay={annot ? layer : undefined} /></div>;
   if (STRUCTURED.has(ext)) return <StructuredView docId={doc.id} version={version} />;
   if (err) return <ErrorBox error={err} />;
   if (url) return <div className="relative inline-block max-w-full mx-auto"><img src={url} alt={doc.name} className="max-h-[70vh] mx-auto rounded-lg select-none" draggable={false} />{layer(1)}</div>;
@@ -152,7 +153,7 @@ function ViewerTab({ doc, version }: { doc: any; version?: number }) {
   const [highlight, setHighlight] = useState<string | null>(null);
   const desktop = !!(window as any).archipelDesktop?.openFile;
   const create = async (page: number, g: any) => {
-    const text = window.prompt(g.w || g.h ? "Observation sur la zone sélectionnée :" : "Observation au repère :", "");
+    const text = await saisir(g.w || g.h ? "Observation sur la zone sélectionnée :" : "Observation au repère :", { title: "Nouvelle annotation", action: "Enregistrer", long: true });
     if (!text || !text.trim()) return;
     try {
       await api.call("POST", `/api/documents/${doc.id}/annotations`, { page, geometry: g, kind: g.w || g.h ? "zone" : "repere", text, version_number: version });
@@ -194,7 +195,7 @@ function ClassementTab({ doc, full, onSaved }: { doc: any; full: any; onSaved: (
   const save = async (extra: any = {}) => {
     let reason: string | undefined;
     if (meta.status === "refuse" && doc.status !== "refuse") {
-      reason = window.prompt("Motif du refus (communiqué et conservé dans l'historique) :") || "";
+      reason = (await saisir("Motif du refus (communiqué et conservé dans l'historique) :", { title: "Refuser ce document", action: "Refuser", long: true })) || "";
       if (!reason.trim()) { toast("Un refus doit être motivé.", "error"); return; }
     }
     try {
@@ -313,7 +314,7 @@ function Trash({ projectId }: { projectId?: string | null }) {
             <td>{d.deleted_by}</td><td className="text-muted">{dateTimeFr(d.deleted_at)}</td>
             <td className="whitespace-nowrap text-right">
               {perms.write && <AsyncButton className="btn-secondary py-1" onClick={async () => { try { await api.call("POST", `/api/documents/${d.id}/restore`); toast("Document restauré."); reload(); } catch (e) { toastError(e); } }}><RefreshCw size={14} /> Restaurer</AsyncButton>}
-              {perms.admin && <button className="btn-ghost py-1 text-danger ml-1" onClick={() => { setForm({ reason: "", confirm: "", retention_checked: false }); setPurge(d); }}>Supprimer définitivement</button>}
+              {perms.admin && <button className="btn-delete py-1 ml-1" onClick={() => { setForm({ reason: "", confirm: "", retention_checked: false }); setPurge(d); }}>Supprimer définitivement</button>}
             </td></tr>)}</tbody></table></div>)}
       {purge && <Modal open onClose={() => setPurge(null)} title="Suppression définitive" footer={<>
         <button className="btn-secondary" onClick={() => setPurge(null)}>Annuler</button>
@@ -375,9 +376,9 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
   const [transmit, setTransmit] = useState(false);
   const [task, setTask] = useState(false);
   const newVersion = async (f: File) => {
-    const rev = window.prompt("Indice de la nouvelle version (laisser vide pour l'indice suivant automatique) :", "");
+    const rev = await saisir("Indice de la nouvelle version (laisser vide pour l'indice suivant automatique) :", { title: "Nouvelle version", action: "Continuer" });
     if (rev === null) return;
-    const comment = window.prompt("Nature de la modification (facultatif) :", "") || "";
+    const comment = (await saisir("Nature de la modification (facultatif) :", { title: "Nouvelle version", action: "Ajouter la version", long: true })) || "";
     const fd = new FormData(); fd.append("file", f);
     if (rev.trim()) fd.append("revision", rev.trim());
     if (comment.trim()) fd.append("comment", comment.trim());
@@ -392,7 +393,7 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
         { label: "Historique des modifications", icon: <History size={15} />, onSelect: () => setTab("historique") },
         { label: "Documents similaires", icon: <Copy size={15} />, onSelect: () => setTab("similaires") },
         perms.delete && { label: "Supprimer (mettre à la corbeille)", icon: <Trash2 size={15} />, danger: true, onSelect: async () => {
-          if (!window.confirm("Placer ce document dans la corbeille ? Il restera restaurable avec toutes ses versions.")) return;
+          if (!(await confirmer("Il restera restaurable avec toutes ses versions.", { title: "Placer ce document dans la corbeille ?", action: "Mettre à la corbeille" }))) return;
           try { await api.del(`/api/documents/${doc.id}`); toast("Document placé dans la corbeille."); onChanged(); onClose(); } catch (e) { toastError(e); }
         } },
       ]} />

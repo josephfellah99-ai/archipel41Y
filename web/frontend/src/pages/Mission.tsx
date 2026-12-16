@@ -10,6 +10,7 @@ import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, Field, Modal, Notice, NumberInput, Select, Spinner } from "../components/ui";
+import { confirmer } from "../lib/confirm";
 
 export function useMissionMeta() { return useApi<any>("/api/mission/meta").data; }
 
@@ -55,18 +56,18 @@ function PhaseEditor({ ph, projectId, users, docs, onSaved, canEdit }: { ph: any
           {f.members.map((m: any, i: number) => <div key={i} className="flex gap-2 mb-1.5">
             <Select className="flex-1" disabled={locked} value={m.user_id} onChange={(v) => setF({ ...f, members: f.members.map((x: any, j: number) => j === i ? { ...x, user_id: v } : x) })} placeholder="Collaborateur…" options={uopts} aria-label="Collaborateur" />
             <NumberInput className="w-28" disabled={locked} min={0} suffix="h" value={m.planned_hours} onChange={(v) => setF({ ...f, members: f.members.map((x: any, j: number) => j === i ? { ...x, planned_hours: v } : x) })} aria-label="Heures prévues" />
-            {!locked && <button className="btn-ghost text-danger" onClick={() => setF({ ...f, members: f.members.filter((_: any, j: number) => j !== i) })} aria-label="Retirer"><Trash2 size={14} /></button>}</div>)}
+            {!locked && <button className="btn-delete" onClick={() => setF({ ...f, members: f.members.filter((_: any, j: number) => j !== i) })} aria-label="Retirer"><Trash2 size={14} /></button>}</div>)}
           {!locked && <button className="btn-secondary py-1" onClick={() => setF({ ...f, members: [...f.members, { user_id: "", planned_hours: "" }] })}><Plus size={13} /> Collaborateur</button>}
           <p className="text-mini text-muted mt-1">Une personne affectée rejoint l'équipe du projet et reçoit une notification.</p></div>
         <div><div className="text-sm font-medium mb-1">Livrables</div>
-          {f.deliverables.map((d: any, i: number) => <div key={i} className="border border-line rounded p-2 mb-2 bg-surface">
+          {f.deliverables.map((d: any, i: number) => <div key={i} className="border border-line rounded-lg p-2 mb-2 bg-surface">
             <div className="flex gap-2"><input className="input flex-1" disabled={locked} placeholder="Livrable (ex. plans PRO, notice)" value={d.label} onChange={(e) => setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, label: e.target.value } : x) })} aria-label="Livrable" />
               <input type="date" className="input w-40" disabled={locked} value={d.due_date} onChange={(e) => setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, due_date: e.target.value } : x) })} aria-label="Échéance du livrable" />
               <label className="text-xs flex items-center gap-1"><input type="checkbox" disabled={locked} checked={d.done} onChange={(e) => setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, done: e.target.checked } : x) })} /> remis</label>
-              {!locked && <button className="btn-ghost text-danger" onClick={() => setF({ ...f, deliverables: f.deliverables.filter((_: any, j: number) => j !== i) })} aria-label="Retirer le livrable"><Trash2 size={14} /></button>}</div>
+              {!locked && <button className="btn-delete" onClick={() => setF({ ...f, deliverables: f.deliverables.filter((_: any, j: number) => j !== i) })} aria-label="Retirer le livrable"><Trash2 size={14} /></button>}</div>
             <div className="flex flex-wrap gap-1 mt-1.5">{d.document_ids.map((id: string) => { const doc = docs.find((x) => x.id === id);
               return <span key={id} className="chip bg-sunken text-xs"><Link className="hover:text-sage" to={`/documents?doc=${id}`}>{doc?.name || "document"}</Link>
-                {!locked && <button className="ml-1 text-danger" onClick={() => setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, document_ids: x.document_ids.filter((y: string) => y !== id) } : x) })} aria-label="Retirer le document">×</button>}</span>; })}
+                {!locked && <button className="btn-delete ml-1 p-0 px-0.5" onClick={() => setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, document_ids: x.document_ids.filter((y: string) => y !== id) } : x) })} aria-label="Retirer le document">×</button>}</span>; })}
               {!locked && <Select className="w-56 py-0.5 text-xs" value="" onChange={(v) => v && setF({ ...f, deliverables: f.deliverables.map((x: any, j: number) => j === i ? { ...x, document_ids: [...x.document_ids, v] } : x) })}
                 placeholder="+ Relier un document…" options={docs.filter((x) => !d.document_ids.includes(x.id)).map((x) => ({ value: x.id, label: x.name }))} aria-label="Relier un document" />}</div>
           </div>)}
@@ -123,7 +124,7 @@ export function MissionPhases({ projectId }: { projectId: string }) {
             <td className={`text-xs whitespace-nowrap ${p.late ? "text-danger font-medium" : ""}`}>{p.start_date ? dateFr(p.start_date) : "—"} → {p.end_date ? dateFr(p.end_date) : "—"}</td>
             <td className="tabular-nums">{p.planned_hours_total ? `${Number(p.planned_hours_total).toLocaleString("fr-FR")} h` : "—"}</td>
             <td className="tabular-nums">{p.budget_ht != null ? eur(Number(p.budget_ht), 0) : "—"}</td>
-            <td className="w-24"><div className="h-1.5 bg-sunken rounded"><div className="h-1.5 bg-sage rounded" style={{ width: `${p.progress}%` }} /></div><span className="text-mini text-muted whitespace-nowrap">{p.progress} %</span></td>
+            <td className="w-24"><div className="h-1.5 bg-sunken rounded-lg"><div className="h-1.5 bg-sage rounded-lg" style={{ width: `${p.progress}%` }} /></div><span className="text-mini text-muted whitespace-nowrap">{p.progress} %</span></td>
             <td><span className={`chip text-xs ${STATUS_TONE[p.status]}`}>{meta?.phase_statuses?.[p.status] || p.status}</span></td>
             <td className="whitespace-nowrap">{perms.write && <>
               <label className="text-xs mr-2" title="Phase incluse dans la mission"><input type="checkbox" checked={p.enabled} onChange={() => toggle(p)} aria-label={`Activer ${p.code}`} /> active</label>
@@ -172,7 +173,7 @@ export function PartiesPanel({ projectId }: { projectId: string }) {
             <td className="tabular-nums">{x.share_percent != null ? `${String(x.share_percent).replace(".", ",")} %` : "—"}</td>
             <td className="text-xs max-w-[260px]">{x.mission || "—"}</td>
             <td className="whitespace-nowrap">{perms.write && !x.virtual && <><button className="btn-ghost py-0.5" onClick={() => setF({ ...x, share_percent: x.share_percent ?? "" })}>Modifier</button>
-              <button className="btn-ghost py-0.5 text-danger" onClick={async () => { if (!window.confirm("Retirer cet intervenant de l'opération ?")) return; try { await api.del(`/api/project-parties/${x.id}`); reload(); } catch (e) { toastError(e); } }} aria-label="Retirer"><Trash2 size={13} /></button></>}</td></tr>)}</tbody></table></div>)}
+              <button className="btn-delete py-0.5" onClick={async () => { if (!(await confirmer("La fiche reste dans l'annuaire.", { title: "Retirer cet intervenant de l'opération ?", action: "Retirer" }))) return; try { await api.del(`/api/project-parties/${x.id}`); reload(); } catch (e) { toastError(e); } }} aria-label="Retirer"><Trash2 size={13} /></button></>}</td></tr>)}</tbody></table></div>)}
       <div className="px-4 py-2 text-mini text-muted">Total des parts renseignées : {String(data.share_total).replace(".", ",")} %. Les fiches restent celles de l'annuaire (aucune copie).</div>
       {f && <Modal open onClose={() => setF(null)} title={f.id ? "Modifier l'intervenant" : "Nouvel intervenant"} wide footer={<><button className="btn-secondary" onClick={() => setF(null)}>Annuler</button><AsyncButton onClick={save}>Enregistrer</AsyncButton></>}>
         <div className="grid sm:grid-cols-2 gap-3">
@@ -212,7 +213,7 @@ export function MissionCatalogTab() {
           <td><input className="input py-1 text-xs" value={c.folder || ""} onChange={(e) => upd(i, "folder", e.target.value)} aria-label="Dossier" /></td>
           <td><input type="checkbox" checked={c.default !== false} onChange={(e) => upd(i, "default", e.target.checked)} aria-label={`Active par défaut ${c.code}`} /></td>
           <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => mv(i, -1)} aria-label="Monter"><ArrowUp size={13} /></button><button className="btn-ghost p-1" onClick={() => mv(i, 1)} aria-label="Descendre"><ArrowDown size={13} /></button>
-            <button className="btn-ghost p-1 text-danger" onClick={() => setItems(list.filter((_: any, j: number) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button></td></tr>)}</tbody></table></div>
+            <button className="btn-delete p-1" onClick={() => setItems(list.filter((_: any, j: number) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button></td></tr>)}</tbody></table></div>
       <div className="flex gap-2 mt-3">
         <button className="btn-secondary" onClick={() => setItems([...list, { code: "", label: "", folder: "", default: true }])}><Plus size={14} /> Phase</button>
         <button className="btn-ghost" onClick={() => setItems(meta.default_catalog)}>Revenir au catalogue ARCHIPEL 41</button>

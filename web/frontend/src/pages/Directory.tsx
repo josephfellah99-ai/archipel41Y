@@ -17,7 +17,7 @@ function Contacts({ value, onChange, disabled }: { value: any[]; onChange: (v: a
         <div key={i} className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2">
           {["name", "role", "email", "phone"].map((k) => <input key={k} className="input py-1.5" disabled={disabled} placeholder={{ name: "Nom", role: "Fonction", email: "E-mail", phone: "Téléphone" }[k]}
             value={c[k] || ""} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />)}
-          {!disabled && <button className="btn-ghost text-danger p-1.5" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={14} /></button>}
+          {!disabled && <button className="btn-delete p-1.5" onClick={() => onChange(value.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={14} /></button>}
         </div>))}</div>
       {!disabled && <button className="btn-ghost text-sage text-xs mt-1 px-0" onClick={() => onChange([...value, { name: "" }])}><Plus size={13} /> Ajouter un contact</button>}
     </div>
@@ -118,7 +118,7 @@ function Detail({ kind }: { kind: "client" | "company" }) {
   return (
     <div>
       <PageHeader title={f.name} icon={kind === "client" ? <User size={22} /> : <Building2 size={22} />} subtitle={kind === "client" ? KINDS[f.kind] : (f.specialties || []).join(" · ")}
-        actions={<><Link className="btn-secondary" to="/annuaire">← Annuaire</Link>{perms.delete && <button aria-label="Supprimer" className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 size={15} /></button>}</>} />
+        actions={<><Link className="btn-secondary" to="/annuaire">← Annuaire</Link>{perms.delete && <button aria-label="Supprimer" className="btn-delete" onClick={() => setDel(true)}><Trash2 size={15} /></button>}</>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "fiche", label: "Fiche" }, { id: "projets", label: `Projets (${r.projects?.length || 0})` },
         ...(kind === "company" ? [{ id: "devis", label: `Devis (${r.quotes?.length || 0})` }, { id: "marches", label: `Marchés (${(r.lots?.length || 0) + (r.markets?.length || 0)})` }] : []),
         { id: "documents", label: `Documents (${r.documents?.length || 0})` }, { id: "historique", label: "Historique" }]} />

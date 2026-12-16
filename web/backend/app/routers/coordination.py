@@ -1137,6 +1137,12 @@ def revoke_reserve_link(lid: str, request: Request, user: User = Depends(require
     return co.share_state(link)
 
 
+
+def _jj_mm_aaaa(v) -> str:
+    """Date ISO (« 2026-12-09… ») écrite à la française ; l'export Excel la reconnaît alors comme une vraie date."""
+    v = str(v or "")[:10]
+    return f"{v[8:10]}/{v[5:7]}/{v[:4]}" if len(v) == 10 and v[4] == "-" and v[7] == "-" else v
+
 @router.get("/observations/export/{fmt}")
 def export_observations(fmt: str, project_id: str, group: str = "lot", scope: str = "toutes", reception: bool = False,
                         user: User = Depends(require("read")), db: Session = Depends(get_db)):
@@ -1170,12 +1176,14 @@ def export_observations(fmt: str, project_id: str, group: str = "lot", scope: st
         for r in items:
             line = [r["ref"], labels["obs_kinds"].get(r["kind"], r["kind"]),
                     " · ".join(x for x in (r.get("building"), r.get("level"), r.get("room"), r.get("location_text")) if x) or "—",
-                    r["title"], r.get("company_name") or "—", (r.get("observed_at") or "")[:10],
-                    (r.get("due_date") or "")[:10] or "—", labels["obs_statuses"].get(r["status"], r["status"])]
+                    r["title"], r.get("company_name") or "—", _jj_mm_aaaa(r.get("observed_at")),
+                    _jj_mm_aaaa(r.get("due_date")) or "—", labels["obs_statuses"].get(r["status"], r["status"])]
             if scope == "levees":
-                line += [r.get("verified_by_name") or "—", (r.get("verified_at") or "")[:10]]
+                line += [r.get("verified_by_name") or "—", _jj_mm_aaaa(r.get("verified_at"))]
             tab.append(line)
         blocks.append({"type": "table", "sheet": g[:28], "columns": cols, "rows": tab, "raw_rows": tab})
+    if not groups:  # 1.12 : une liste vide garde ses colonnes et le dit, au lieu d'un document sans tableau
+        blocks.append({"type": "table", "columns": cols, "rows": [], "empty": "Aucune observation pour ce filtre."})
     agency = db.get(Agency, user.agency_id)
     data, mime = exports.render(fmt, title, blocks, {"agency": agency.name, "landscape": True, "subtitle": _proj_label(db, project_id),
                                                      "demo": agency.is_demo})

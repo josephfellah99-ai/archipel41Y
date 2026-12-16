@@ -8,6 +8,7 @@ import "./index.css";
 import App from "./App";
 import { AppProvider } from "./lib/app";
 import { installErrorReporting } from "./lib/errors";
+import { ConfirmHost } from "./components/ui";
 
 installErrorReporting();
 
@@ -21,6 +22,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <HashRouter>
       <AppProvider>
         <App />
+        <ConfirmHost />
       </AppProvider>
     </HashRouter>
   </React.StrictMode>,

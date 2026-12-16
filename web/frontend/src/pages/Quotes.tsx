@@ -293,7 +293,7 @@ function ListEditor({ label, items, onChange, disabled }: { label: string; items
       <div className="label">{label}</div>
       <ul className="space-y-1">{items.map((it, i) => (
         <li key={i} className="flex items-start gap-2 text-sm bg-sunken rounded-md px-2.5 py-1.5"><span className="flex-1">{it}</span>
-          {!disabled && <button className="text-muted hover:text-danger" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button>}</li>))}
+          {!disabled && <button className="btn-delete p-1" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button>}</li>))}
         {!items.length && <li className="text-xs text-muted">Aucun élément détecté.</li>}</ul>
       {!disabled && <div className="flex gap-2 mt-1.5"><input className="input py-1" value={v} onChange={(e) => setV(e.target.value)} placeholder="Ajouter…"
         onKeyDown={(e) => { if (e.key === "Enter" && v.trim()) { onChange([...items, v.trim()]); setV(""); } }} />
@@ -463,7 +463,7 @@ export function QuoteReview() {
                     <td><Select className="py-1 w-28" disabled={!canEdit} value={l.status} onChange={(v) => upd(i, "status", v)} options={Object.entries(LINE_STATUS).map(([v, lb]) => ({ value: v, label: lb }))} /></td>
                     <td><Select className="py-1 w-36" disabled={!canEdit} value={l.dpgf_item_id || ""} onChange={(v) => upd(i, "dpgf_item_id", v || null)} placeholder="Auto" options={(dpgf.data || []).map((d) => ({ value: d.id, label: `${d.code || ""} ${d.designation}`.slice(0, 50) }))} /></td>
                     <td className="text-muted whitespace-nowrap">{l.corrected ? <span className="text-ok">corrigée</span> : l.confidence !== undefined && l.confidence !== null ? `${Math.round(l.confidence * 100)} %` : ""}</td>
-                    <td>{canEdit && <button className="text-muted hover:text-danger" onClick={() => { setLines(lines.filter((_, j) => j !== i)); setDirty(true); }} aria-label="Supprimer la ligne"><Trash2 size={14} /></button>}</td>
+                    <td>{canEdit && <button className="btn-delete p-1" onClick={() => { setLines(lines.filter((_, j) => j !== i)); setDirty(true); }} aria-label="Supprimer la ligne"><Trash2 size={14} /></button>}</td>
                   </tr>);
               })}</tbody>
             </table></div>
