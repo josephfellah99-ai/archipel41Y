@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, blobUrl, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { CMP_STATUS, dateFr, DOC_KINDS, eur, LINE_STATUS, num, OFFER_KINDS, parseNum, QUOTE_STATUS, toNum } from "../lib/format";
-import { Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
+import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { PdfPages } from "./Documents";
 
 export function NeedProject({ what }: { what: string }) {
@@ -124,6 +124,241 @@ function Specs({ projectId, lotId, lots }: { projectId: string; lotId: string; l
   );
 }
 
+/* ---------------------------------------------------------------- phase 2 : lot de chaque ligne */
+const MOTIF_TONE: Record<string, string> = {
+  confiance_insuffisante: "bg-warn/15 text-warn", ambigue: "bg-warn/15 text-warn", lot_different: "bg-danger/15 text-danger",
+  commune: "bg-info/15 text-info", sans_lot: "bg-sunken text-muted", non_reconnue: "bg-sunken text-muted",
+};
+const pct = (x: number | null | undefined) => (x === null || x === undefined ? "—" : `${Math.round(x * 100)} %`);
+const Key = ({ k }: { k: string }) => <kbd className="text-mini border border-line rounded-lg px-1.5">{k}</kbd>;
+const lotLabel = (l: any) => `Lot ${l.code} – ${l.name}`;
+
+/** Puce du lot d'une ligne de devis : classée par le moteur, à valider, confirmée ou rejetée par une personne. */
+function LotChip({ l, lots }: { l: any; lots: Record<string, any> }) {
+  const c = l.lot_classification;
+  if (!c) return <span className="text-muted">—</span>;
+  const lot = l.lot_id ? lots[l.lot_id] : null;
+  const prop = c.proposition;
+  const v = c.validation;
+  if (c.statut === "rejetee") return <span className="chip bg-sunken text-muted" title={v?.note || ""}>Aucun lot</span>;
+  if (c.statut === "confirmee" && lot) return <span className="chip bg-ok/15 text-ok" title={`Confirmé le ${dateFr(v?.le)}`}>Lot {lot.code} · confirmé</span>;
+  if (c.statut === "classee" && lot) return <span className="chip bg-sunken text-muted" title={c.explication}>Lot {lot.code} · {pct(c.confiance)}</span>;
+  return <span><span className="chip bg-warn/15 text-warn" title={c.explication}>À valider</span>
+    {prop?.code && <div className="text-micro text-muted mt-0.5">proposé : lot {prop.code}</div>}</span>;
+}
+
+/** File « À valider » : J/K suivant/précédent, A accepter, C corriger, R rejeter, S passer ; Ctrl Z annule la dernière décision. */
+function LotQueue({ projectId, lotId, lots, onChanged }: { projectId: string; lotId: string; lots: any[]; onChanged: () => void }) {
+  const { perms, toast, toastError } = useApp();
+  const items = useApi<any[]>(`/api/analysis/a-valider?project_id=${projectId}${lotId ? `&lot_id=${lotId}` : ""}`);
+  const [idx, setIdx] = useState(0);
+  const [corr, setCorr] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; label: string } | null>(null);
+  const [batch, setBatch] = useState<{ min: string; apercu?: any } | null>(null);
+  const undoTimer = useRef<number | null>(null);
+  const list = items.data || [];
+  const cur = list[Math.min(idx, Math.max(0, list.length - 1))];
+  const lotName = lots.find((l) => l.id === lotId);
+  const after = (label: string, it: any) => {
+    if (undoTimer.current) window.clearTimeout(undoTimer.current);
+    setUndo({ id: it.line_id, label });
+    undoTimer.current = window.setTimeout(() => setUndo(null), 10000);
+    setCorr(null);
+    items.reload(); onChanged();
+  };
+  const act = async (action: string, extra: any = {}) => {
+    if (!cur || !perms.write) return;
+    try {
+      await api.call("POST", `/api/analysis/lignes/${cur.line_id}/lot`, { action, version: cur.version, ...extra });
+      const lot = lots.find((l) => l.id === (extra.lot_id || cur.classement.proposition?.lot_id));
+      after(action === "rejeter" ? "Rejeté : la ligne ne relève d'aucun lot" : `${action === "corriger" ? "Corrigé" : "Accepté"} : lot ${lot?.code ?? ""}`, cur);
+    } catch (e) { toastError(e); }
+  };
+  const cancel = async () => {
+    if (!undo) return;
+    try {
+      await api.call("POST", `/api/analysis/lignes/${undo.id}/lot`, { action: "annuler" });
+      if (undoTimer.current) window.clearTimeout(undoTimer.current);
+      setUndo(null); toast("Décision annulée : la ligne est de nouveau à valider."); items.reload(); onChanged();
+    } catch (e) { toastError(e); }
+  };
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && undo && !["INPUT", "TEXTAREA"].includes(t.tagName)) { e.preventDefault(); cancel(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable || document.querySelector("[role=dialog]")) return;
+    const k = e.key.toLowerCase();
+    if (k === "j") setIdx((i) => Math.min(i + 1, list.length - 1));
+    else if (k === "k") setIdx((i) => Math.max(i - 1, 0));
+    else if (k === "s") setIdx((i) => (i + 1 < list.length ? i + 1 : 0));
+    else if (k === "a" && cur?.classement.proposition?.lot_id) act("accepter");
+    else if (k === "r") act("rejeter");
+    else if (k === "c" && perms.write) setCorr(cur?.classement.proposition?.lot_id || "");
+    else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", h);
+    return () => { window.removeEventListener("keydown", h); if (undoTimer.current) window.clearTimeout(undoTimer.current); };
+  }, []);
+  useEffect(() => { setIdx(0); setBatch(null); }, [lotId]);
+  useEffect(() => { document.querySelector("[data-lot-queue] [aria-current=true]")?.scrollIntoView({ block: "nearest" }); }, [idx, list.length]);
+  const preview = async () => {
+    try {
+      const r = await api.call("POST", "/api/analysis/a-valider/accepter-en-lot", { project_id: projectId, lot_id: lotId, confiance_min: (parseNum(batch?.min || "") ?? 90) / 100, apercu: true });
+      setBatch({ min: batch?.min || "90", apercu: r });
+    } catch (e) { toastError(e); }
+  };
+  const runBatch = async () => {
+    try {
+      const r = await api.call("POST", "/api/analysis/a-valider/accepter-en-lot", { project_id: projectId, lot_id: lotId, confiance_min: (parseNum(batch?.min || "") ?? 90) / 100 });
+      toast(`${r.nombre} ligne(s) acceptée(s) en lot ${lotName?.code}.`); setBatch(null); items.reload(); onChanged();
+    } catch (e) { toastError(e); }
+  };
+  if (items.loading && !items.data) return <Spinner />;
+  if (!list.length) return <Card><Empty title={lotId ? "Tout est validé pour ce lot" : "Tout est validé pour ce projet"} icon={<CheckCircle2 size={20} />}>
+    Aucune ligne n'attend de décision sur son lot. Les lignes classées par le moteur restent modifiables depuis la fiche de chaque devis.</Empty></Card>;
+  const c = cur.classement;
+  return (
+    <div className="space-y-4">
+      {undo && <Notice tone="ok"><span>{undo.label}.</span><button className="underline ml-2" onClick={cancel}>Annuler (Ctrl Z)</button></Notice>}
+      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6">
+        <Card title={`${list.length} ligne(s) à valider${lotName ? ` – Lot ${lotName.code}` : ""}`} pad={false}
+          actions={perms.write && lotId && <button className="btn-secondary py-1" onClick={() => setBatch(batch ? null : { min: "90" })}>Accepter en lot…</button>}>
+          {batch && <div className="p-3 border-b border-line space-y-2">
+            <div className="text-xs text-muted">Seules les lignes proposées au lot {lotName?.code} pour une confiance inférieure au seuil sont concernées : jamais une ligne ambiguë, commune, sans lot ou d'un autre lot que celui de sa pièce.</div>
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="Confiance minimale"><NumberInput className="w-24" value={batch.min} onChange={(v) => setBatch({ min: v })} min={50} max={100} integer suffix="%" /></Field>
+              <AsyncButton className="btn-secondary" onClick={preview}>Compter</AsyncButton>
+              {batch.apercu && (batch.apercu.nombre > 0
+                ? <AsyncButton className="btn-primary" onClick={runBatch}>{batch.apercu.message}</AsyncButton>
+                : <span className="text-xs text-muted">Aucune ligne ne remplit ces conditions.</span>)}
+            </div></div>}
+          <ul data-lot-queue className="divide-y divide-line max-h-[32rem] overflow-y-auto scrollbar-thin">{list.map((it, i) => (
+            <li key={it.line_id}><button className={`w-full text-left px-4 py-2 ${it === cur ? "bg-sunken" : "hover:bg-sunken/50"}`} aria-current={it === cur} onClick={() => setIdx(i)}>
+              <div className="text-sm truncate">{it.designation}</div>
+              <div className="flex flex-wrap items-center gap-1 mt-0.5 text-micro text-muted"><span className={`chip ${MOTIF_TONE[it.classement.motif_file] || "bg-sunken text-muted"}`}>{it.classement.motif_libelle}</span>
+                <span>{it.company || "Entreprise non identifiée"}</span>{it.classement.proposition?.code && <span>· proposé : lot {it.classement.proposition.code} ({pct(it.classement.confiance)})</span>}</div>
+            </button></li>))}</ul>
+          <div className="p-3 text-mini text-muted flex flex-wrap gap-x-3 gap-y-1"><span><Key k="J" /> <Key k="K" /> suivante / précédente</span><span><Key k="A" /> accepter</span>
+            <span><Key k="C" /> corriger</span><span><Key k="R" /> rejeter</span><span><Key k="S" /> passer</span></div>
+        </Card>
+        <Card title={cur.designation} actions={<span className={`chip ${MOTIF_TONE[c.motif_file] || "bg-sunken text-muted"}`}>{c.motif_libelle}</span>}>
+          <div className="space-y-4">
+            <div className="grid sm:grid-cols-3 gap-3 text-sm">
+              <div><div className="label">Proposition</div>{c.proposition ? <span className="font-medium">{lotLabel(c.proposition)}</span> : <span className="text-muted">Aucune</span>}</div>
+              <div><div className="label">Confiance</div><span className="tabular-nums">{c.proposition ? pct(c.confiance) : "—"}</span> <span className="text-xs text-muted">seuil {pct(c.seuil)}</span></div>
+              <div><div className="label">Provenance</div><span className="text-muted">Moteur de règles, à partir du libellé{c.famille ? ` (« ${c.famille.libelle} »)` : ""}</span></div>
+            </div>
+            <p className="text-sm">{c.explication}</p>
+            {(c.candidats || []).length > 0 && <div><div className="label">Indices par lot</div>
+              <ul className="space-y-1">{c.candidats.map((k: any) => (
+                <li key={k.lot_id} className="text-xs"><span className="font-medium">Lot {k.code}</span> <span className="text-muted">({pct(k.score)})</span> : {(k.indices || []).map((x: any) => x.texte).join(" ; ")}</li>))}</ul></div>}
+            <div><div className="label">Extrait du document source</div>
+              <pre className="text-xs whitespace-pre-wrap bg-sunken rounded-md p-3">{cur.raw || cur.designation}</pre>
+              <div className="text-xs text-muted mt-1">{[cur.company, cur.quote_reference, cur.page ? `p. ${cur.page}` : null].filter(Boolean).join(" · ")} · <Link className="text-sage" to={`/devis/${cur.quote_id}`}>ouvrir le devis</Link></div></div>
+            {perms.write && (corr !== null ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Lot de la ligne" className="w-72"><Select autoFocus value={corr} onChange={setCorr} placeholder="Choisir le lot…" options={lots.map((l) => ({ value: l.id, label: lotLabel(l) }))} /></Field>
+                <AsyncButton disabled={!corr} onClick={() => act("corriger", { lot_id: corr })}>Confirmer ce lot</AsyncButton>
+                <button className="btn-secondary" onClick={() => setCorr(null)}>Annuler</button>
+              </div>) : (
+              <div className="flex flex-wrap gap-2">
+                <AsyncButton disabled={!c.proposition?.lot_id} onClick={() => act("accepter")} title={c.proposition ? "" : "Aucune proposition : corrigez ou rejetez"}>Accepter <Key k="A" /></AsyncButton>
+                <button className="btn-secondary" onClick={() => setCorr(c.proposition?.lot_id || "")}>Corriger <Key k="C" /></button>
+                <AsyncButton className="btn-secondary" onClick={() => act("rejeter")}>Aucun lot <Key k="R" /></AsyncButton>
+                <button className="btn-ghost" onClick={() => setIdx((i) => (i + 1 < list.length ? i + 1 : 0))}>Passer <Key k="S" /></button>
+              </div>))}
+          </div>
+          <div className="mt-4 text-mini text-muted">Le classement est une proposition du moteur de règles : la ligne n'est rattachée à un lot qu'une fois acceptée ou corrigée. Chaque décision est tracée (auteur, date) et peut être annulée.</div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+/** Référentiel des lots du projet : catégories, mots-clés, exclusions de chaque lot et seuil de confiance. */
+function LotReferential({ projectId, onChanged }: { projectId: string; onChanged: () => void }) {
+  const { perms, toast, toastError } = useApp();
+  const ref = useApi<any>(`/api/analysis/referentiel-lots?project_id=${projectId}`);
+  const [seuil, setSeuil] = useState<string>("");
+  const [add, setAdd] = useState<Record<string, string>>({});
+  useEffect(() => { if (ref.data) setSeuil(String(Math.round(ref.data.seuil * 100))); }, [ref.data?.seuil]);
+  if (ref.loading && !ref.data) return <Spinner />;
+  if (!ref.data) return <ErrorBox error={ref.error} />;
+  const d = ref.data;
+  const nodes: any[] = d.noeuds || [];
+  const root = nodes.find((n) => n.level === "projet");
+  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const saveNode = async (n: any, body: any) => {
+    try { await api.call("PUT", `/api/analysis/referentiel-lots/noeuds/${n.id}`, { ...body, version: n.version }); ref.reload(); }
+    catch (e) { toastError(e); ref.reload(); }
+  };
+  const generate = async () => {
+    try {
+      const r = await api.call("POST", "/api/analysis/referentiel-lots/generer", { project_id: projectId });
+      const k = r.crees;
+      toast(k.lot + k.poste + k.sous_lot + k.projet ? `Référentiel complété : ${k.lot} lot(s), ${k.sous_lot} chapitre(s), ${k.poste} poste(s) ajoutés.` : "Le référentiel était déjà complet : rien n'a été ajouté.");
+      ref.reload();
+    } catch (e) { toastError(e); }
+  };
+  const reclass = async () => {
+    try {
+      const r = await api.call("POST", "/api/analysis/classer", { project_id: projectId });
+      toast(`${r.pieces} pièce(s) reclassée(s) : ${r.classee} ligne(s) classée(s), ${r.a_valider} à valider. Les décisions déjà prises sont conservées.`);
+      onChanged();
+    } catch (e) { toastError(e); }
+  };
+  const childrenOf = (id: string) => nodes.filter((n) => n.parent_id === id);
+  const postesOf = (id: string): any[] => childrenOf(id).flatMap((n) => (n.level === "poste" ? [n] : postesOf(n.id)));
+  return (
+    <div className="space-y-6">
+      <Card title="Classement des lignes par lot" actions={perms.write && <div className="flex gap-2">
+        <AsyncButton className="btn-secondary" onClick={generate}>Compléter depuis les lots et la DPGF</AsyncButton>
+        <AsyncButton onClick={reclass}>Reclasser les lignes</AsyncButton></div>}>
+        <div className="grid sm:grid-cols-3 gap-3 items-end">
+          <Field label="Seuil de confiance" hint={`Sous ce seuil, une ligne attend une personne (${Math.round(d.seuil_min * 100)} à ${Math.round(d.seuil_max * 100)} %).`}>
+            <NumberInput value={seuil} onChange={setSeuil} min={Math.round(d.seuil_min * 100)} max={Math.round(d.seuil_max * 100)} integer suffix="%" disabled={!perms.write || !root} /></Field>
+          {perms.write && root && <AsyncButton className="btn-secondary w-fit" disabled={parseNum(seuil) === Math.round(d.seuil * 100)}
+            onClick={async () => { await saveNode(root, { seuil_confiance: (parseNum(seuil) ?? 80) / 100 }); toast("Seuil enregistré : reclassez les lignes pour l'appliquer."); }}>Enregistrer le seuil</AsyncButton>}
+        </div>
+        {!root && <div className="mt-3"><Notice tone="info">Le référentiel n'est pas encore créé : les lots sont reconnus d'après leur intitulé et les postes de la DPGF. « Compléter depuis les lots et la DPGF » permet de régler chaque lot et le seuil.</Notice></div>}
+      </Card>
+      <Card title={`Lots du projet (${d.lots.length})`} pad={false}>
+        {!d.lots.length ? <Empty title="Aucun lot">Créez les lots du projet : le classement des lignes s'appuie sur eux.</Empty> : (
+          <ul className="divide-y divide-line">{d.lots.map((l: any) => {
+            const n = l.noeud_id ? byId[l.noeud_id] : null;
+            const edit = perms.write && !!n;
+            const postes = n ? postesOf(n.id) : [];
+            return (
+              <li key={l.id} className="p-4 space-y-3">
+                <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{lotLabel(l)}</span>
+                  <span className="text-xs text-muted">{l.postes} poste(s) de référence</span></div>
+                <div><div className="label">Catégories de prestations</div>
+                  <div className="flex flex-wrap items-center gap-1">{l.categories.map((c: string) => (
+                    <span key={c} className="chip bg-sunken text-muted">{d.categories[c] || c}
+                      {edit && <button className="ml-1" aria-label={`Retirer ${d.categories[c] || c}`} onClick={() => saveNode(n, { categories: l.categories.filter((x: string) => x !== c) })}>×</button>}</span>))}
+                    {!l.categories.length && <span className="text-xs text-muted">Aucune catégorie reconnue dans l'intitulé : ajoutez-en une, sans quoi les lignes de ce lot iront en validation.</span>}
+                    {edit && <Select className="py-1 w-56" value={add[l.id] || ""} placeholder="Ajouter une catégorie…"
+                      onChange={(v) => { setAdd({ ...add, [l.id]: "" }); if (v) saveNode(n, { categories: [...l.categories, v] }); }}
+                      options={Object.entries(d.categories).filter(([k]) => !l.categories.includes(k)).map(([k, v]) => ({ value: k, label: String(v) }))} />}</div>
+                  {(l.categories_postes || []).filter((c: string) => !l.categories.includes(c)).length > 0 && <div className="text-micro text-muted mt-1">
+                    Reconnues aussi par ses postes : {l.categories_postes.filter((c: string) => !l.categories.includes(c)).map((c: string) => d.categories[c] || c).join(", ")}</div>}</div>
+                {n && <div className="grid md:grid-cols-2 gap-4">
+                  <ListEditor label="Mots-clés propres au lot" items={n.keywords || []} empty="Aucun mot-clé." disabled={!edit} onChange={(v) => saveNode(n, { keywords: v })} />
+                  <ListEditor label="Exclusions (ne relève pas de ce lot)" items={n.exclusions || []} empty="Aucune exclusion." disabled={!edit} onChange={(v) => saveNode(n, { exclusions: v })} /></div>}
+                {postes.length > 0 && <details><summary className="text-xs text-muted cursor-pointer">Postes du référentiel ({postes.length})</summary>
+                  <ul className="mt-2 space-y-0.5 text-xs">{postes.map((p) => <li key={p.id}><span className="text-muted">{p.code}</span> {p.name}{p.unit ? <span className="text-muted"> ({p.unit})</span> : null}
+                    {p.parent_id && byId[p.parent_id]?.level === "sous_lot" ? <span className="text-micro text-muted"> · {byId[p.parent_id].name}</span> : null}</li>)}</ul></details>}
+              </li>);
+          })}</ul>)}
+        <div className="p-3 text-mini text-muted">Les catégories viennent du lexique d'Archipel41 ; l'agence les ajuste pour chaque lot. Un mot-clé rapproche une ligne du lot, une exclusion l'en écarte. Le moteur ne classe seul une ligne qu'au-dessus du seuil ; les décisions prises sur la file « À valider » ne sont jamais recalculées.</div>
+      </Card>
+    </div>
+  );
+}
+
 /** Signaler une mauvaise extraction, une nature erronée ou une analyse incorrecte (tracé, transmis aux responsables). */
 function FeedbackButton({ entity, id }: { entity: "quotes" | "comparisons"; id: string }) {
   const { toast, toastError } = useApp();
@@ -193,6 +428,7 @@ export function QuotesPage() {
   const lots = useApi<any[]>(projectId ? `/api/lots?project_id=${projectId}` : null);
   const quotes = useApi<any[]>(projectId ? `/api/quotes?project_id=${projectId}${lotId ? `&lot_id=${lotId}` : ""}` : null);
   const cmps = useApi<any[]>(projectId ? `/api/comparisons?project_id=${projectId}` : null);
+  const cnt = useApi<any>(projectId ? `/api/analysis/a-valider/compteurs?project_id=${projectId}` : null);
   const ai = useApi<any>("/api/assistant/status");
   const [importLot, setImportLot] = useState("");
   const [method, setMethod] = useState("regles");
@@ -217,7 +453,7 @@ export function QuotesPage() {
       setReport(r);
       const nq = r.filter((x) => x.quote).length, nf = r.filter((x) => x.redirected).length;
       toast(`${nq} devis importé(s)${nf ? `, ${nf} pièce(s) financière(s) orientée(s) vers le suivi financier` : ""} – vérifiez les données extraites avant validation.`);
-      quotes.reload();
+      quotes.reload(); cnt.reload();
     } catch (e) { toastError(e); } finally { setBusy(null); }
   };
   const compareNow = async () => {
@@ -233,7 +469,7 @@ export function QuotesPage() {
       <PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />}
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={<Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />
       {busy && <div className="mb-4"><Notice><span className="flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> {busy}</span></Notice></div>}
       {tab === "devis" && (
         <div className="space-y-6">
@@ -301,6 +537,8 @@ export function QuotesPage() {
           </Card>
         </div>
       )}
+      {tab === "valider" && <LotQueue projectId={projectId} lotId={lotId} lots={lots.data || []} onChanged={cnt.reload} />}
+      {tab === "lots" && <LotReferential projectId={projectId} onChanged={cnt.reload} />}
       {tab === "ref" && <Specs projectId={projectId} lotId={lotId} lots={lots.data || []} />}
       {tab === "cmp" && (
         <Card title="Comparatifs enregistrés" pad={false}>
@@ -316,7 +554,7 @@ export function QuotesPage() {
   );
 }
 
-function ListEditor({ label, items, onChange, disabled }: { label: string; items: string[]; onChange: (v: string[]) => void; disabled?: boolean }) {
+function ListEditor({ label, items, onChange, disabled, empty = "Aucun élément détecté." }: { label: string; items: string[]; onChange: (v: string[]) => void; disabled?: boolean; empty?: string }) {
   const [v, setV] = useState("");
   return (
     <div>
@@ -324,7 +562,7 @@ function ListEditor({ label, items, onChange, disabled }: { label: string; items
       <ul className="space-y-1">{items.map((it, i) => (
         <li key={i} className="flex items-start gap-2 text-sm bg-sunken rounded-md px-2.5 py-1.5"><span className="flex-1">{it}</span>
           {!disabled && <button className="btn-delete p-1" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button>}</li>))}
-        {!items.length && <li className="text-xs text-muted">Aucun élément détecté.</li>}</ul>
+        {!items.length && <li className="text-xs text-muted">{empty}</li>}</ul>
       {!disabled && <div className="flex gap-2 mt-1.5"><input className="input py-1" value={v} onChange={(e) => setV(e.target.value)} placeholder="Ajouter…"
         onKeyDown={(e) => { if (e.key === "Enter" && v.trim()) { onChange([...items, v.trim()]); setV(""); } }} />
         <button aria-label="Ajouter" className="btn-secondary py-1" onClick={() => { if (v.trim()) { onChange([...items, v.trim()]); setV(""); } }}><Plus size={14} /></button></div>}
@@ -346,6 +584,8 @@ export function QuoteReview() {
   const [showDoc, setShowDoc] = useState(true);
   const [busy, setBusy] = useState(false);
   const dpgf = useApi<any[]>(q ? `/api/dpgf-items?project_id=${q.project_id}${q.lot_id ? `&lot_id=${q.lot_id}` : ""}` : null);
+  const projectLots = useApi<any[]>(q ? `/api/lots?project_id=${q.project_id}` : null);
+  const lotById = Object.fromEntries((projectLots.data || []).map((l) => [l.id, l]));
   const dirtyRef = useRef(false);
   useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
   const [newer, setNewer] = useState(false);
@@ -474,7 +714,7 @@ export function QuoteReview() {
           {q.clauses?.clauses && <Clauses c={q.clauses} />}
           <Card title={`Lignes extraites (${lines.length})`} pad={false} actions={canEdit && <button className="btn-secondary" onClick={() => { setLines([...lines, { designation: "", status: "inclus", quantity: "", unit: "", unit_price: "", total_ht: "", vat_rate: q.computed?.by_rate?.[0]?.rate ?? 20 }]); setDirty(true); }}><Plus size={15} /> Ligne</button>}>
             <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
-              <thead><tr><th>N°</th><th className="min-w-[260px]">Désignation</th><th>Qté</th><th>U</th><th>PU HT</th><th>Montant HT</th><th>TVA %</th><th>Statut</th><th>DPGF</th><th>Fiab.</th><th></th></tr></thead>
+              <thead><tr><th>N°</th><th className="min-w-[260px]">Désignation</th><th>Qté</th><th>U</th><th>PU HT</th><th>Montant HT</th><th>TVA %</th><th>Statut</th><th>Lot</th><th>DPGF</th><th>Fiab.</th><th></th></tr></thead>
               <tbody>{lines.map((l, i) => {
                 const qn = parseNum(String(l.quantity ?? "")), pu = parseNum(String(l.unit_price ?? "")), t = parseNum(String(l.total_ht ?? ""));
                 const calc = qn !== null && pu !== null ? Math.round(qn * pu * 100) / 100 : null;
@@ -492,13 +732,14 @@ export function QuoteReview() {
                       {!mismatch && calc !== null && t !== null && <div className="text-micro text-ok" title="Quantité × prix unitaire = montant : les trois nombres sont cohérents">✓ {num(qn)} × {num(pu)}</div>}</td>
                     <td><input className="input py-1 w-14 text-right" disabled={!canEdit} value={l.vat_rate ?? ""} onChange={(e) => upd(i, "vat_rate", e.target.value)} /></td>
                     <td><Select className="py-1 w-28" disabled={!canEdit} value={l.status} onChange={(v) => upd(i, "status", v)} options={Object.entries(LINE_STATUS).map(([v, lb]) => ({ value: v, label: lb }))} /></td>
+                    <td className="whitespace-nowrap"><LotChip l={l} lots={lotById} /></td>
                     <td><Select className="py-1 w-36" disabled={!canEdit} value={l.dpgf_item_id || ""} onChange={(v) => upd(i, "dpgf_item_id", v || null)} placeholder="Auto" options={(dpgf.data || []).map((d) => ({ value: d.id, label: `${d.code || ""} ${d.designation}`.slice(0, 50) }))} /></td>
                     <td className="text-muted whitespace-nowrap">{l.corrected ? <span className="text-ok">corrigée</span> : l.confidence !== undefined && l.confidence !== null ? `${Math.round(l.confidence * 100)} %` : ""}</td>
                     <td>{canEdit && <button className="btn-delete p-1" onClick={() => { setLines(lines.filter((_, j) => j !== i)); setDirty(true); }} aria-label="Supprimer la ligne"><Trash2 size={14} /></button>}</td>
                   </tr>);
               })}</tbody>
             </table></div>
-            <div className="px-5 py-3 text-xs text-muted border-t border-line">Survolez une ligne pour voir le texte source. Les lignes surlignées ont une fiabilité d'extraction inférieure à 70 %. Statut « Exclu » : uniquement pour une prestation expressément exclue par l'entreprise.</div>
+            <div className="px-5 py-3 text-xs text-muted border-t border-line">Survolez une ligne pour voir le texte source. Les lignes surlignées ont une fiabilité d'extraction inférieure à 70 %. Statut « Exclu » : uniquement pour une prestation expressément exclue par l'entreprise. Lot : proposé par le moteur d'après le libellé ; une ligne « À valider » se décide dans l'onglet « À valider » de la page Devis et marchés.</div>
           </Card>
         </div>
         {showDoc && preview && (

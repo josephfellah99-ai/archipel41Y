@@ -488,6 +488,75 @@ class Builder:
         self.anomaly("facture_en_double", "07+08", dup, "Même facture (n° F-2027-014, même montant) remise une seconde fois en scan.",
                      doublon_de=d["fichier"])
 
+    def tce(self):
+        """Devis « tous corps d'état » d'une entreprise générale (phase 2) : SES propres libellés, sans chapitre ni lot déclaré.
+        Chaque ligne porte le classement attendu : un code de lot, ou « commune », « ambigue », « sans_lot », « non_reconnue »."""
+        name = "Entreprise Générale Tanneurs Bâtiment"
+        doc = {"kind": "devis_tce", "lot": None, "entreprise": name, "siret": siret(name), "format": "pdf",
+               "reference": "TCE-2027-008", "date": "18/01/2027", "validite": "2 mois", "delai": "5 mois",
+               "paiement": "Situations mensuelles à 30 jours", "exclusions": [], "reserves": [],
+               "mentions": ["Assurance décennale : attestation jointe."], "fichier": "Devis_TCE_EntrepriseGenerale.pdf"}
+        rows = [  # code, désignation, unité, quantité, PU, attendu
+            ("A.01", "Installation de chantier, clôture et base vie", "ft", 1, 6200, "commune"),
+            ("A.02", "Protection des sols et des ouvrages conservés pendant travaux", "ft", 1, 2400, "commune"),
+            ("A.03", "Évacuation des gravats en benne, tri sélectif", "ft", 1, 5100, "commune"),
+            ("B.01", "Dépose soignée des cloisons existantes en carreaux de plâtre", "m2", 150, 30, "01"),
+            ("B.02", "Arrachage des revêtements de sols collés", "m2", 400, 9, "01"),
+            ("C.01", "Percement en mur porteur avec pose d'un linteau béton", "u", 6, 1900, "02"),
+            ("C.02", "Chape ciment de ravoirage, épaisseur 50 mm", "m2", 380, 25, "02"),
+            ("C.03", "Dalle béton armé sur hérisson, ép. 12 cm, béton C25/30", "m2", 42, 80, "02"),
+            ("C.04", "Enduit monocouche sur façade arrière", "m2", 210, 46, "02"),
+            ("D.01", "Révision de la couverture ardoise, remplacement des ardoises cassées", "m2", 310, 88, "03"),
+            ("D.02", "Chéneaux et descentes en zinc", "ml", 86, 61, "03"),
+            ("D.03", "Changement de chevrons abîmés", "ml", 140, 36, "03"),
+            ("D.04", "Châssis de toit 78 x 118 avec raccord d'étanchéité", "u", 6, 1150, "03"),
+            ("E.01", "Menuiserie PVC double vitrage 2 vantaux, Uw 1,3", "u", 24, 900, "04"),
+            ("E.02", "Volet roulant motorisé en aluminium", "u", 32, 540, "04"),
+            ("E.03", "Bloc-porte d'entrée de hall en aluminium", "u", 1, 4700, "04"),
+            ("E.04", "Habillage et calfeutrement des menuiseries neuves", "u", 32, 130, "04"),
+            ("F.01", "Cloison de distribution en plaques de plâtre 72/48", "m2", 380, 50, "05"),
+            ("F.02", "Contre-cloison isolante laine de verre 120 mm", "m2", 160, 44, "05"),
+            ("F.03", "Plafond suspendu en plaques sur ossature métallique", "m2", 420, 40, "05"),
+            ("F.04", "Laine soufflée en combles perdus, 300 mm", "m2", 120, 27, "05"),
+            ("F.05", "Traitement des joints entre plaques, finition soignée", "ft", 1, 5000, "05"),
+            ("G.01", "Porte de distribution isoplane 83 x 204", "u", 48, 300, "06"),
+            ("G.02", "Placard à portes coulissantes", "u", 16, 600, "06"),
+            ("G.03", "Plinthes en sapin à peindre", "ml", 640, 8.5, "06"),
+            ("H.01", "Ensemble WC suspendu avec bâti-support", "u", 8, 690, "07"),
+            ("H.02", "Receveur extra-plat et paroi de douche", "u", 8, 980, "07"),
+            ("H.03", "Chauffe-eau thermodynamique 200 litres", "u", 8, 2300, "07"),
+            ("H.04", "Alimentations EF/EC en multicouche", "ft", 1, 9500, "07"),
+            ("H.05", "Évier inox et raccordements", "u", 8, 410, "07"),
+            ("J.01", "Radiateur acier à panneaux, robinet thermostatique", "u", 40, 400, "08"),
+            ("J.02", "Chaudière à condensation gaz, collective", "u", 1, 14200, "08"),
+            ("J.03", "Ventilation hygro B : bouches et caisson", "u", 8, 1300, "08"),
+            ("J.04", "Tuyauterie cuivre de distribution chauffage", "ml", 420, 37, "08"),
+            ("J.05", "Réseau de distribution en cuivre, parties communes", "ml", 60, 37, "ambigue"),
+            ("K.01", "Tableau électrique de logement avec disjoncteurs", "u", 8, 1400, "09"),
+            ("K.02", "Prises de courant 16 A encastrées", "u", 240, 52, "09"),
+            ("K.03", "Luminaires LED à détection, parties communes", "ft", 1, 4400, "09"),
+            ("K.04", "Visiophone et contrôle d'accès du hall", "ft", 1, 3800, "09"),
+            ("L.01", "Carrelage grès cérame 30 x 60 des pièces humides", "m2", 80, 60, "10"),
+            ("L.02", "Faïence murale 20 x 40 des salles d'eau", "m2", 140, 56, "10"),
+            ("L.03", "Revêtement stratifié avec sous-couche acoustique", "m2", 300, 37, "10"),
+            ("L.04", "Plinthes carrelées assorties", "ml", 120, 13, "10"),
+            ("M.01", "Mise en peinture des murs, finition velours", "m2", 1500, 10.5, "11"),
+            ("M.02", "Peinture des plafonds, mat, 2 couches", "m2", 420, 11.5, "11"),
+            ("M.03", "Lessivage, rebouchage et ponçage des supports", "m2", 1900, 6, "11"),
+            ("M.04", "Laque sur portes et huisseries", "m2", 180, 17, "11"),
+            ("N.01", "Fourniture et plantation d'arbres tiges", "u", 4, 380, "sans_lot"),
+            ("N.02", "Arrosage automatique des jardinières", "ft", 1, 1900, "sans_lot"),
+            ("N.03", "Sujétions diverses d'exécution", "ft", 1, 2500, "non_reconnue"),
+            ("N.04", "Nettoyage de fin de chantier, toutes zones", "ft", 1, 1700, "commune"),
+        ]
+        doc["lines"] = [{"code": c, "designation": d, "unit": u, "quantity": q, "unit_price": Decimal(str(pu)),
+                         "total": money(Decimal(str(q)) * Decimal(str(pu))), "attendu": att} for c, d, u, q, pu, att in rows]
+        doc["declared_ht"] = sum((ln["total"] for ln in doc["lines"]), Decimal("0"))
+        doc["declared_tva"] = money(doc["declared_ht"] * TVA / 100)
+        doc["declared_ttc"] = doc["declared_ht"] + doc["declared_tva"]
+        self.table_pdf(self.out / doc["fichier"], doc, f"DEVIS N° {doc['reference']}", "TOUS CORPS D'ÉTAT")
+        return doc
+
     def build(self):
         self.out.mkdir(parents=True, exist_ok=True)
         self.references()
@@ -496,7 +565,9 @@ class Builder:
         manifest = {"objet": "Vérité terrain du jeu fictif d'analyse des marchés (phase 0).", "fictif": True, "projet": PROJET,
                     "tva": str(TVA), "lots": [{"code": c, "name": t} for c, t, _ in LOTS],
                     "entreprises": {c: [company(n) for n in ns] for c, ns in ENTREPRISES.items()},
-                    "pieces": self.docs, "anomalies": self.anomalies}
+                    "pieces": self.docs, "anomalies": self.anomalies,
+                    # phase 2 : devis tous corps d'état, hors des pièces de la phase 0 (que le chargeur de la phase 0 importe)
+                    "devis_tce": self.tce()}
         (self.out / "manifeste.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
         return manifest
 

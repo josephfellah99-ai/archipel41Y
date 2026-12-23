@@ -423,6 +423,33 @@ class QuoteLine(SyncMixin, Base):
     # Place dans le document : {"page", "bbox"} (fractions 0–1) ou {"feuille", "ligne"} ; provenance de chaque valeur
     location: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     provenance: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # Lot de la ligne (ai/analysis/lots.py) : rempli seulement si la ligne est classée avec assez de confiance ou
+    # confirmée par une personne ; sinon la proposition attend dans lot_classification (file « À valider »)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    lot_node_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    lot_classification: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+
+
+class LotNode(SyncMixin, Base):
+    """Référentiel des lots d'un projet : nomenclature Projet → Lot → Sous-lot → Poste → Sous-poste → Prestation.
+    Le niveau « lot » est rattaché à la table lots, qui reste la référence des lots du projet. Les catégories, mots-clés,
+    exclusions et le seuil de confiance (niveau « projet ») sont saisis par l'agence et guident le classement des lignes."""
+
+    __tablename__ = "lot_nodes"
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id"), index=True)
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    level: Mapped[str] = mapped_column(String(20))  # projet|lot|sous_lot|poste|sous_poste|prestation
+    code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    name: Mapped[str] = mapped_column(String(300))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    categories: Mapped[list] = mapped_column(JSONType, default=list)  # catégories du lexique (lot)
+    keywords: Mapped[list] = mapped_column(JSONType, default=list)
+    exclusions: Mapped[list] = mapped_column(JSONType, default=list)
+    unit: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    dpgf_item_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    source: Mapped[str] = mapped_column(String(20), default="saisie")  # lots|dpgf|saisie
+    settings: Mapped[dict] = mapped_column(JSONType, default=dict)  # niveau projet : {"seuil_confiance": 0.8}
 
 
 class DpgfItem(SyncMixin, Base):
@@ -1247,6 +1274,7 @@ SYNC_MODELS: dict[str, type] = {
     "quotes": Quote,
     "quote_lines": QuoteLine,
     "dpgf_items": DpgfItem,
+    "lot_nodes": LotNode,
     "cctp_requirements": CctpRequirement,
     "analysis_observations": AnalysisObservation,
     "comparisons": Comparison,

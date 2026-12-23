@@ -164,6 +164,19 @@ def apply_parsed(db: Session, user: User, q: Quote, parsed: ParsedQuote, replace
     recompute(db, q)
     q.version += 1
     record_change(db, q, "update", user, {"extraction": parsed.method})
+    classer(db, user, q)
+
+
+def classer(db: Session, user: User, q: Quote, request: Request | None = None) -> None:
+    """Analyse des marchés, phase 2 : lot de chaque ligne (services/classement_lots.py). Une erreur du classement
+    n'empêche jamais l'import : elle est signalée dans les avertissements de l'extraction."""
+    from ..services import classement_lots
+
+    try:
+        classement_lots.classer_devis(db, user, q, request=request)
+    except Exception as exc:  # noqa: BLE001 — l'import reste utilisable, la cause est montrée
+        q.extraction = {**(q.extraction or {}), "warnings": list((q.extraction or {}).get("warnings") or [])
+                        + [f"Classement des lignes par lot impossible ({type(exc).__name__}) : relancez-le depuis « À valider »."]}
 
 
 # ------------------------------------------------------------------ devis
@@ -382,8 +395,11 @@ def update_quote(quote_id: str, payload: dict, request: Request, user: User = De
         raise HTTPException(403, "La validation d'un devis est réservée aux chefs de projet et administrateurs.")
     current = {k: v for k, v in to_dict(q).items() if k in QuoteIn.model_fields}
     current.update({k: v for k, v in payload.items() if k in QuoteIn.model_fields})
+    lot_before = q.lot_id
     update_obj(db, q, QuoteIn.model_validate(current).model_dump(), user, version, request)
     recompute(db, q)
+    if q.lot_id != lot_before:  # le lot déclaré est un indice du classement des lignes
+        classer(db, user, q, request)
     db.commit()
     return quote_out(db, q)
 
@@ -461,6 +477,7 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
     recompute(db, q)
     q.version += 1
     record_change(db, q, "update", user, {"lignes": "corrigées"})
+    classer(db, user, q, request)
     db.commit()
     return quote_out(db, q)
 

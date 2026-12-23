@@ -1,5 +1,105 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 2 : reconnaissance des lots et des prestations (branche `analyse-marches`)
+Aucune nouvelle bibliothèque. Le lot d'une ligne est proposé d'après son **contenu** (libellé, unité, valeurs
+caractéristiques), avec une confiance et ses indices ; une ligne incertaine n'est jamais rattachée à un lot sans une
+personne. Le moteur est fait de règles déterministes et testées ; aucune IA n'intervient dans le classement.
+
+### Moteur de classement (`ai/analysis/lots.py`, fonctions pures)
+- Indices pondérés, combinés en « ou » probabiliste. Les poids sont dans `POIDS` :
+  - famille de prestation reconnue dans le libellé et couverte par l'intitulé du lot : 0,55 + 0,40 × score ;
+  - famille couverte seulement par un poste du lot : 0,35 × score ;
+  - mot propre au lot (mot de son intitulé absent des autres lots, ou mot-clé saisi) : 0,50 ;
+  - ressemblance avec un poste de la DPGF du lot : 0,90 × ressemblance (Dice sur les mots) ;
+  - valeur caractéristique (Uw/Ug, classe de béton, classement UPEC) : 0,30 ;
+  - chapitre du devis : 0,60 ; lot déclaré pour la pièce : 0,35 ; classement confirmé auparavant pour le même libellé
+    dans le projet : 0,70.
+- Confiance = score du premier lot − ½ score du second. Le second compte pour 30 % seulement quand le libellé
+  correspond à un poste de la DPGF du premier lot et que le second n'a aucun poste approchant.
+- Seuil de confiance réglable par projet (80 % par défaut, de 50 à 99 %).
+- La ligne va dans la file « À valider », avec son motif, si elle est :
+  - une prestation commune à plusieurs lots (installation de chantier, protections, nettoyage, évacuation des gravats,
+    tous corps d'état…) ;
+  - un libellé non reconnu ;
+  - une prestation sans lot dans le projet ;
+  - une description ambiguë (le second lot atteint 75 % du premier) ;
+  - une ligne rattachée par son contenu à un autre lot que celui de sa pièce ;
+  - une ligne sous le seuil.
+- Une famille trouvée par un seul mot vague (« divers », « fourniture »…) ne compte que pour 60 %.
+- Une exclusion saisie écarte le lot, et le dit.
+
+### Lexique (`ai/analysis/lexique.py`, repris de la 1.1)
+- Les 21 catégories de lots, les familles de prestations et les mots de périmètre de la 1.1 sont repris tels quels.
+- Écarts, chacun documenté dans le fichier avec sa raison :
+  - 10 familles ajoutées : fenêtre de toit, plinthes bois, plinthes carrelées, réseau de chauffage, évier, salle d'eau,
+    calfeutrement des menuiseries, joints de plaques, interphonie, stratifié ;
+  - 6 exclusions : « repose » n'est pas une démolition, « évacuations PVC » ne sont pas un sol souple, entre autres ;
+  - 2 groupes de synonymes complétés : double vitrage et vantaux pour les fenêtres, ardoise pour la couverture ;
+  - 2 ambiguïtés nommées : les plinthes (carrelage ou menuiserie) et le réseau en cuivre (plomberie ou chauffage),
+    avec les mots qui les lèvent (EF, EC, évacuation…) ;
+  - un trait d'union entre deux lettres est lu comme une espace (« contre-cloison »).
+
+### Référentiel des lots du projet
+- Nouvelle table `lot_nodes` (migration 0018), qui suit la nomenclature Projet → Lot → Sous-lot → Poste →
+  Sous-poste → Prestation. Chaque nœud de lot est rattaché à la table `lots`, qui reste la référence.
+- Pour chaque lot, l'agence règle :
+  - les catégories, déduites de l'intitulé puis modifiables ;
+  - les mots-clés et les exclusions.
+- Le seuil se règle au niveau du projet.
+- « Compléter depuis les lots et la DPGF » crée ce qui manque : un nœud par lot, les chapitres et les postes de la
+  DPGF. Ne modifie ni ne supprime aucun nœud existant.
+- Nouvelles colonnes de `quote_lines` :
+  - `lot_id` : rempli seulement pour une ligne classée au-dessus du seuil ou confirmée ;
+  - `lot_node_id` ;
+  - `lot_classification` : proposition, confiance, indices, explication, validation et historique.
+
+### Classement et validation
+- Les lignes sont classées à l'import, à chaque correction des lignes et quand le lot déclaré de la pièce change. Un
+  classement confirmé ou rejeté par une personne n'est jamais recalculé. Si le classement échoue, l'import n'est pas
+  perdu : la cause s'affiche dans les avertissements.
+- Une facture qui contient plusieurs catégories de prestations est répartie ligne par ligne, jamais affectée en bloc
+  à un seul lot.
+- Routes `/api/analysis` (module « Devis et marchés ») :
+  - lecture, complément et modification du référentiel ;
+  - reclassement ;
+  - file « À valider » et ses compteurs ;
+  - décisions « accepter », « corriger », « rejeter » et « annuler », tracées dans l'historique des modifications avec
+    l'auteur et la date ;
+  - validation en lot, avec le nombre annoncé avant toute modification.
+- La validation en lot ne concerne que les lignes de même nature : sous le seuil, même lot proposé, au-dessus d'une
+  confiance choisie. Elle ne s'applique jamais à une ligne ambiguë, commune, sans lot ou relevant d'un autre lot que
+  celui de sa pièce.
+- Une correction alimente la proposition suivante pour le même libellé, qui reste une proposition.
+
+### Interface (page Devis et marchés)
+- Onglet « À valider (n) ». Chaque ligne affiche sa proposition, sa provenance, sa confiance, les indices par lot et
+  l'extrait du document source (entreprise, page, lien vers le devis), sans clic de plus.
+- Raccourcis : J et K (suivante, précédente), A (accepter), C (corriger), R (aucun lot), S (passer).
+- Un bandeau « Annuler (Ctrl Z) » reste 10 secondes après une décision.
+- Validation en lot : le nombre de lignes est compté avant d'accepter.
+- File vide : « Tout est validé pour ce lot ».
+- Onglet « Référentiel des lots » : seuil, catégories, mots-clés et exclusions de chaque lot, postes du référentiel,
+  « Compléter depuis les lots et la DPGF », « Reclasser les lignes ».
+- Fiche d'un devis : colonne « Lot » sur chaque ligne. Elle affiche le lot classé et sa confiance, « confirmé », « À
+  valider » avec le lot proposé, ou « Aucun lot ».
+
+### Jeu fictif
+- Nouveau devis tous corps d'état (`Devis_TCE_EntrepriseGenerale.pdf`, 51 lignes) rédigé avec les mots de
+  l'entreprise et non ceux de la DPGF, chaque ligne avec son lot attendu. Il est importé à part : les pièces des
+  phases 0 et 1 sont inchangées.
+
+### Tests
+- test_marches_lots.py (14 tests) :
+  - recette par le contenu, sur le devis tous corps d'état avec et sans DPGF, sur les devis de lot et sur la facture
+    multi-lots ;
+  - recette par l'import réel ;
+  - file, décisions, annulation, droits, apprentissage, validation en lot, référentiel et reclassement.
+- Mesure dans tests/reports/classement_lots_jeu.json :
+  - **0 ligne mal classée sans validation** et **aucune ligne sous le seuil rattachée à un lot** ;
+  - devis de lot : 241 lignes sur 242 classées seules, toutes justes ;
+  - devis tous corps d'état : 42 lignes sur 51 classées seules, toutes justes ; les 9 autres vont en validation,
+    dont les 8 cas qui doivent y aller.
+
 ## En cours – Analyse des marchés, phase 1 : import, OCR et extraction (branche `analyse-marches`)
 Aucune nouvelle bibliothèque obligatoire. Le texte extrait des documents est inchangé (même lecture PDF, même OCR) :
 les positions, l'état des pages et la provenance s'y ajoutent.

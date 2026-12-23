@@ -1,0 +1,33 @@
+{
+ "objet": "Classement des lignes par lot sur le jeu fictif (phase 2), par l'import réel (lecture PDF, Excel, OCR).",
+ "seuil": 0.8,
+ "mesure": {
+  "devis_de_lot": {
+   "lignes": 242,
+   "classees_seules": 241,
+   "justes": 241,
+   "file": 1,
+   "file_proposition_juste": 1,
+   "taux_classees_seules": 0.996,
+   "taux_bon_classement_automatique": 1.0,
+   "taux_proposition_juste_en_file": 1.0
+  },
+  "devis_tce": {
+   "lignes": 51,
+   "classees_seules": 42,
+   "justes": 42,
+   "file": 9,
+   "file_proposition_juste": 1,
+   "taux_classees_seules": 0.824,
+   "taux_bon_classement_automatique": 1.0,
+   "taux_proposition_juste_en_file": 0.111
+  }
+ },
+ "fausses": [],
+ "incertaines_classees": [],
+ "remarques": [
+  "Les devis de lot reprennent les intitulés de la DPGF : c'est le cas favorable.",
+  "Le devis tous corps d'état est rédigé avec les mots de l'entreprise, sans lot déclaré : c'est la mesure du classement par le contenu.",
+  "Le devis tous corps d'état compte 8 lignes qui doivent aller en validation quoi qu'il arrive : 4 prestations communes, 1 ambiguë, 2 sans lot du projet, 1 non reconnue."
+ ]
+}
