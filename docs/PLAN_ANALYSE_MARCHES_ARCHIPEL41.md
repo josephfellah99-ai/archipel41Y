@@ -179,6 +179,13 @@ Pré-requis inchangé : Tesseract avec la langue française sur le poste ou le s
 
 Chaque phase suit le même cycle : développer, tester, corriger, documenter, relancer **tous** les tests existants (serveur SQLite et PostgreSQL, navigateur), puis consigner les résultats dans `tests/reports`. Une phase n'est close qu'avec zéro régression.
 
+**Avancement** (détail dans `CHANGELOG.md`)
+
+| Phase | État |
+|---|---|
+| 0 — Socle commun | Livrée sur `analyse-marches` : observations sourcées (migration 0016), jeu fictif et chargeur, 21 tests |
+| 1 à 7 | À venir |
+
 ### Phase 0 — Socle commun (préalable)
 - Jeu de données fictif réaliste :
   - un projet de 11 lots et 4 à 5 entreprises par lot ;

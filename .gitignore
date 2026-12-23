@@ -19,3 +19,6 @@ tests/e2e/e2e-results.json
 
 # Journaux bruts de la campagne de non-régression (tests/non_regression.sh)
 tests/reports/.*.log
+
+# Jeu fictif d'analyse des marchés : régénéré à la demande (database/seeds/jeu_analyse_marches.py)
+database/seeds/jeu_analyse_marches/

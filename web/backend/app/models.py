@@ -314,6 +314,41 @@ class DocumentAnnotation(SyncMixin, Base):
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class AnalysisObservation(SyncMixin, Base):
+    """Observation d'analyse des marchés : constat sourcé (document, version, page, position, ligne), qualifié
+    (niveau 1 à 3, nature, confiance) et soumis à validation humaine. Règles : ai/analysis/observations.py.
+    Une observation sans source est refusée ; le document source n'est jamais modifié."""
+
+    __tablename__ = "analysis_observations"
+    project_id: Mapped[str] = mapped_column(String(36), index=True)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    quote_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    reference: Mapped[str] = mapped_column(String(20), index=True)  # A41-OBS-XXXXXXXX
+    level: Mapped[int] = mapped_column(Integer, default=1)  # 1 documentaire/économique, 2 technique, 3 stratégique
+    nature: Mapped[str] = mapped_column(String(30))
+    title: Mapped[str] = mapped_column(String(300))
+    observation: Mapped[str] = mapped_column(Text)
+    context: Mapped[str | None] = mapped_column(Text, nullable=True)
+    technical_analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    economic_analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    risk: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recommendation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    question: Mapped[str | None] = mapped_column(Text, nullable=True)  # question à poser à l'entreprise
+    confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    values: Mapped[list] = mapped_column(JSONType, default=list)  # [{label, value, unit, provenance, formula}]
+    hypotheses: Mapped[list] = mapped_column(JSONType, default=list)
+    missing_info: Mapped[list] = mapped_column(JSONType, default=list)
+    sources: Mapped[list] = mapped_column(JSONType, default=list)  # [{type, document_id, version, page, bbox, excerpt…}]
+    origin: Mapped[str] = mapped_column(String(20), default="utilisateur")  # regle|ia|utilisateur
+    rule_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="proposee", index=True)
+    author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class DocumentChunk(Base):
     """Index RAG (non synchronisé : chaque base le reconstruit localement)."""
 
@@ -1208,6 +1243,7 @@ SYNC_MODELS: dict[str, type] = {
     "quote_lines": QuoteLine,
     "dpgf_items": DpgfItem,
     "cctp_requirements": CctpRequirement,
+    "analysis_observations": AnalysisObservation,
     "comparisons": Comparison,
     "budget_lines": BudgetLine,
     "finance_entries": FinanceEntry,

@@ -78,6 +78,7 @@ PATH_RULES: list[tuple[str, str]] = [
     (r"^/api/transmittals\b", "documents"),
     (r"^/api/(observations|observations-links|meetings|meeting-points)\b", "projets"),
     (r"^/api/(quotes|comparisons|dpgf|dpgf-items|cctp)\b", "devis"),
+    (r"^/api/analysis\b", "devis"),
     (r"^/api/(events|calendar)\b", "agenda"),
     (r"^/api/(tasks|proposals|planning|weather)\b", "planning"),
     (r"^/api/(urbanisme|geo)\b", "terrain"),

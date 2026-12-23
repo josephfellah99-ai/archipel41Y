@@ -1,0 +1,70 @@
+{
+ "objet": "Lecture du jeu fictif d'analyse des marchés par l'import actuel (avant la phase 1).",
+ "mesure_devis": {
+  "pdf": {
+   "devis": 24,
+   "total_ht_exact": 24,
+   "nombre_de_lignes_exact": 24,
+   "ecarts": []
+  },
+  "texte": {
+   "devis": 11,
+   "total_ht_exact": 11,
+   "nombre_de_lignes_exact": 11,
+   "ecarts": []
+  },
+  "xlsx": {
+   "devis": 10,
+   "total_ht_exact": 10,
+   "nombre_de_lignes_exact": 9,
+   "ecarts": []
+  },
+  "scan": {
+   "devis": 3,
+   "total_ht_exact": 3,
+   "nombre_de_lignes_exact": 3,
+   "ecarts": []
+  }
+ },
+ "autres_pieces": {
+  "Marche_Lot02.pdf": [
+   "marche",
+   "marche",
+   "finances"
+  ],
+  "Avenant1_Lot02.pdf": [
+   "avenant",
+   "avenant",
+   "finances"
+  ],
+  "Facture_Lot02_F-2027-031.pdf": [
+   "facture",
+   "facture",
+   "finances"
+  ],
+  "Facture_ThermoPlomb_F-2027-014.pdf": [
+   "facture",
+   "facture",
+   "finances"
+  ],
+  "Facture_ThermoPlomb_F-2027-014_scan.pdf": [
+   "facture",
+   "facture",
+   "finances"
+  ],
+  "Situation1_Lot02.pdf": [
+   "situation",
+   "a_classer",
+   null
+  ],
+  "Situation2_Lot02.pdf": [
+   "situation",
+   "a_classer",
+   null
+  ]
+ },
+ "remarques": [
+  "Le nombre de lignes peut dépasser celui du manifeste quand une exclusion écrite est enregistrée comme ligne « exclue » : comportement voulu.",
+  "Les situations restent « à classer » : nature soumise à une personne (phase 4)."
+ ]
+}

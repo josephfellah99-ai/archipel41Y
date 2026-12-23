@@ -1,5 +1,41 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 0 : socle commun (branche `analyse-marches`, à partir de 1.12.0)
+Plan : docs/PLAN_ANALYSE_MARCHES_ARCHIPEL41.md ; comportement des écrans : docs/INTERACTIONS_ANALYSE_MARCHES.md.
+Aucun module existant n'est modifié dans son comportement ; aucune nouvelle bibliothèque.
+
+### Observations d'analyse sourcées
+- Nouvelle table `analysis_observations` (migration 0016, réversible ; synchronisée comme les autres tables).
+  Une observation porte un identifiant A41-OBS-XXXXXXXX, un niveau (1 documentaire et économique, 2 technique,
+  3 stratégique), une nature (erreur certaine, incohérence probable, omission possible, différence de présentation,
+  hypothèse, optimisation), un niveau de confiance, ses analyses, sa question à l'entreprise, ses hypothèses, ses
+  informations manquantes, les valeurs citées avec leur provenance, et ses sources.
+- Règle appliquée par le serveur : **pas d'observation sans source**. Chaque source (document, version, page, position
+  sur la page, ligne de devis, poste de DPGF, exigence du CCTP) doit exister dans l'agence et dans le projet.
+- Provenance de chaque valeur citée : extrait, calculé (formule obligatoire), interprété par l'IA, confirmé, estimé,
+  non disponible (jamais de nombre). Une proposition de l'IA ne peut pas contenir de valeur « confirmée ».
+- Validation humaine : valider, rejeter (motif obligatoire) et rouvrir sont réservés aux gestionnaires et
+  administrateurs ; modifier le contenu d'une observation validée la renvoie en validation ; une observation validée ne
+  se supprime pas, elle se résout. Conflits de version (409) et journal comme partout ailleurs.
+- Règles pures dans `ai/analysis/observations.py` ; routes `/api/analysis/…` (module de droits « Devis et marchés »).
+
+### Jeu de données fictif et chargeur
+- `database/seeds/jeu_analyse_marches.py` : projet fictif de 11 lots, 49 devis (PDF à tableau, PDF texte, Excel,
+  scans), 11 DPGF, CCTP du lot 05, marché, avenant, deux situations, factures multi-lots ; 18 anomalies plantées et
+  localisées dans `manifeste.json` (vérité terrain des phases suivantes). Déterministe ; chaque pièce porte la mention
+  « DOCUMENT FICTIF ».
+- `database/seeds/charger_jeu_analyse_marches.py` : chargement par les routes publiques (projet, lots, entreprises,
+  DPGF, CCTP, devis, pièces financières), en test ou sur un serveur en marche.
+- Mesure de l'import actuel sur ce jeu (tests/reports/jeu_analyse_marches.json) : total HT lu exact pour 49 devis sur
+  49, scans compris ; marché, avenant et factures orientés vers le suivi financier ; les deux situations restent « à
+  classer » (nature soumise à une personne : point repris en phase 4).
+
+### Tests
+- test_marches_observations.py (17) et test_marches_jeu.py (4), nommés pour passer après test_api.py, qui exige une base vide.
+- Suite serveur complète : SQLite 332 réussis, 0 échec ; PostgreSQL 16 (PostGIS, pgvector) 331 réussis, 1 ignoré,
+  0 échec (tests/reports/pytest_sqlite.xml, pytest_postgres.xml). Migration 0016 vérifiée en montée, retour arrière
+  et remontée. Matrice rôle × route : nouvelles routes refusées à l'invité, aucune donnée exposée, aucune erreur.
+
 ## 1.12.0 – 16/12/2026 : architecture restaurée, connexion fiabilisée, refonte suisse, charte des exports
 Version de travail sur la branche `evolution-environnement` (non fusionnée). Document : docs/ARCHITECTURE_ET_FONCTIONNEMENT_ARCHIPEL41.pdf
 (architecture, flux, modules, authentification ; chiffres lus dans tests/reports). Point de sauvegarde avant l'audit : a7325ca.
