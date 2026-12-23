@@ -137,10 +137,14 @@ def famille_ouvrage(*textes: str) -> str:
     f = " ".join(_f(t) for t in textes if t)
     if _DEMOLITION_RX.search(f):
         return "generique"
-    if _MENUISERIE_RX.search(f):
+    # La nature citée la première l'emporte : « doublage …, calfeutrement des menuiseries » reste un doublage ; la
+    # menuiserie n'y est qu'une interface (phase 7). Une ligne qui ne cite qu'une seule nature est classée comme avant.
+    m_men = _MENUISERIE_RX.search(f)
+    pos_iso = [m.start() for m in [_ISOLATION_RX.search(f)] + [re.search(rx, f) for _, fam, _, rx in MATERIAUX
+               if fam in ("laine_minerale", "biosource", "polystyrene_expanse", "polystyrene_extrude", "polyurethane")] if m]
+    if m_men and (not pos_iso or m_men.start() < min(pos_iso)):
         return "menuiserie"
-    if _ISOLATION_RX.search(f) or any(re.search(rx, f) for _, fam, _, rx in MATERIAUX
-                                      if fam in ("laine_minerale", "biosource", "polystyrene_expanse", "polystyrene_extrude", "polyurethane")):
+    if pos_iso:
         return "isolation_doublage"
     return "generique"
 

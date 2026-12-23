@@ -357,6 +357,22 @@ class AnalysisObservation(SyncMixin, Base):
     fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # constat proposé par l'analyse
 
 
+class MarketScenario(SyncMixin, Base):
+    """Scénario économique de l'analyse des marchés (phase 7) : une base (économique, équilibré, qualitatif) et une liste
+    d'opérations (changer d'entreprise, regrouper, retirer, ajouter, modifier une quantité, hausse des prix, délai).
+    Seules les hypothèses sont enregistrées : les offres, comparatifs et décisions d'origine ne sont jamais modifiés, et le
+    calcul est refait à chaque lecture (ai/analysis/scenarios.py)."""
+
+    __tablename__ = "market_scenarios"
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    base: Mapped[str] = mapped_column(String(20), default="equilibre")  # economique|equilibre|qualitatif
+    operations: Mapped[list] = mapped_column(JSONType, default=list)
+    reference: Mapped[str | None] = mapped_column(String(40), nullable=True)  # scénario de comparaison (id ou base livrée)
+    author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
 class DocumentChunk(Base):
     """Index RAG (non synchronisé : chaque base le reconstruit localement)."""
 
@@ -1343,6 +1359,7 @@ SYNC_MODELS: dict[str, type] = {
     "finance_entries": FinanceEntry,
     "finance_pieces": FinancePiece,
     "finance_piece_lines": FinancePieceLine,
+    "market_scenarios": MarketScenario,
     "parcel_analyses": ParcelAnalysis,
     "reports": Report,
     "conversations": Conversation,

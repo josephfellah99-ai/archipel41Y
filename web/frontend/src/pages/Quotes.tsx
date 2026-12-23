@@ -52,15 +52,18 @@ function Dropzone({ onFiles, accept, label, camera = false }: { onFiles: (f: Fil
   const reset = (el: HTMLInputElement) => { el.removeAttribute("capture"); if (accept) el.accept = accept; else el.removeAttribute("accept"); el.multiple = true; };
   const photo = () => { const el = ref.current; if (!el) return; el.setAttribute("capture", "environment"); el.accept = "image/*"; el.multiple = false; el.click(); };
   return (
+    // zone de dépôt (glisser-déposer) ; ce qui s'active est un vrai bouton, à côté de « Prendre une photo » :
+    // aucun élément interactif n'est imbriqué dans un autre (axe « nested-interactive »)
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files)); }}
-      onClick={() => { const el = ref.current; if (el) { reset(el); el.click(); } }} role="button" tabIndex={0}
-      className={`rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition ${over ? "border-sage bg-sage/10" : "border-line hover:border-sage"}`}>
-      <Upload className="mx-auto text-muted" size={22} />
-      <div className="text-sm font-medium mt-2">{label}</div>
-      <div className="text-xs text-muted mt-1">Glissez-déposez ou cliquez · PDF (natifs ou scannés), photos (JPG, PNG, HEIC), XLS, XLSX, ODS, CSV, DOC, DOCX, ODT, RTF, courriels .eml, ZIP</div>
+      className={`rounded-xl border-2 border-dashed text-center transition ${camera ? "pb-4" : ""} ${over ? "border-sage bg-sage/10" : "border-line hover:border-sage"}`}>
+      <button type="button" className="block w-full p-6 cursor-pointer rounded-xl" onClick={() => { const el = ref.current; if (el) { reset(el); el.click(); } }}>
+        <Upload className="mx-auto text-muted" size={22} />
+        <span className="block text-sm font-medium mt-2">{label}</span>
+        <span className="block text-xs text-muted mt-1">Glissez-déposez ou cliquez · PDF (natifs ou scannés), photos (JPG, PNG, HEIC), XLS, XLSX, ODS, CSV, DOC, DOCX, ODT, RTF, courriels .eml, ZIP</span>
+      </button>
       <input ref={ref} type="file" multiple hidden accept={accept} onChange={(e) => { onFiles(Array.from(e.target.files || [])); e.target.value = ""; reset(e.target); }} />
-      {camera && <button type="button" className="btn-secondary mt-3" onClick={(e) => { e.stopPropagation(); photo(); }}><Camera size={15} /> Prendre une photo</button>}
+      {camera && <button type="button" className="btn-secondary" onClick={photo}><Camera size={15} /> Prendre une photo</button>}
     </div>
   );
 }
@@ -719,14 +722,18 @@ function KindDecision({ q, onDone }: { q: any; onDone: (r: any) => void }) {
 
 export function QuotesPage() {
   const { projectId, setProjectId, projects, perms, toast, toastError } = useApp();
-  const [lotId, setLotId] = useState("");
-  const [tab, setTab] = useState("devis");
+  // onglet et lot dans l'adresse (« ?onglet=niveaux&lot=… ») : revenir d'une ligne de devis retrouve le même contexte
+  const [params, setParams] = useSearchParams();
+  const setParam = (k: string, v: string | null) => setParams((p) => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); return n; }, { replace: true });
+  const [lotId, setLotIdState] = useState(params.get("lot") || "");
+  const setLotId = (v: string) => { setLotIdState(v); setParam("lot", v || null); };
+  const [tab, setTabState] = useState(params.get("onglet") || "devis");
+  const setTab = (t: string) => { setTabState(t); setParam("onglet", t === "devis" ? null : t); };
   const lots = useApi<any[]>(projectId ? `/api/lots?project_id=${projectId}` : null);
   const quotes = useApi<any[]>(projectId ? `/api/quotes?project_id=${projectId}${lotId ? `&lot_id=${lotId}` : ""}` : null);
   const cmps = useApi<any[]>(projectId ? `/api/comparisons?project_id=${projectId}` : null);
   const cnt = useApi<any>(projectId ? `/api/analysis/a-valider/compteurs?project_id=${projectId}` : null);
   const obs = useApi<any[]>(projectId ? `/api/analysis/observations?project_id=${projectId}` : null);
-  const [params] = useSearchParams();
   const initialObs = params.get("obs");
   // lien d'un rapport (« #/devis?obs=…&projet=… ») : le projet de l'observation devient le projet actif
   const projetLien = params.get("projet");
@@ -773,7 +780,7 @@ export function QuotesPage() {
       <PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />}
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={<Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "observations", label: `Observations (${nObs})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "observations", label: `Observations (${nObs})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }, { id: "niveaux", label: "Trois niveaux" }, { id: "scenarios", label: "Scénarios" }]} />
       {busy && <div className="mb-4"><Notice><span className="flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> {busy}</span></Notice></div>}
       {tab === "devis" && (
         <div className="space-y-6">
@@ -845,6 +852,8 @@ export function QuotesPage() {
       {tab === "valider" && <LotQueue projectId={projectId} lotId={lotId} lots={lots.data || []} onChanged={cnt.reload} />}
       {tab === "lots" && <LotReferential projectId={projectId} onChanged={cnt.reload} />}
       {tab === "ref" && <Specs projectId={projectId} lotId={lotId} lots={lots.data || []} />}
+      {tab === "niveaux" && <TroisNiveaux projectId={projectId} lotId={lotId} setLotId={setLotId} lots={lots.data || []} />}
+      {tab === "scenarios" && <Scenarios projectId={projectId} />}
       {tab === "cmp" && (
         <Card title="Comparatifs enregistrés" pad={false}>
           {!cmps.data?.length ? <Empty title="Aucun comparatif">Sélectionnez au moins deux devis dans l'onglet « Devis » puis cliquez sur « Comparer ».</Empty> : (
@@ -880,6 +889,9 @@ export function QuoteReview() {
   const nav = useNavigate();
   const { perms, toast, toastError } = useApp();
   const { data: q, loading, error, reload, setData } = useApi<any>(`/api/quotes/${id}`);
+  // ligne citée par une analyse (« #/devis/:id?ligne=… ») : mise en évidence et amenée à l'écran
+  const [qp] = useSearchParams();
+  const ligneCitee = qp.get("ligne");
   const companies = useApi<any[]>("/api/companies");
   const ai = useApi<any>("/api/assistant/status");
   const [lines, setLines] = useState<any[]>([]);
@@ -893,6 +905,12 @@ export function QuoteReview() {
   const lotById = Object.fromEntries((projectLots.data || []).map((l) => [l.id, l]));
   const dirtyRef = useRef(false);
   useEffect(() => { dirtyRef.current = dirty; }, [dirty]);
+  // la ligne citée est amenée à l'écran une fois la fiche mise en page (clauses, aperçu du document chargés au-dessus)
+  useEffect(() => {
+    if (!ligneCitee || !lines.length) return;
+    const t = window.setTimeout(() => document.querySelector(`[data-ligne="${CSS.escape(ligneCitee)}"]`)?.scrollIntoView({ block: "center" }), 400);
+    return () => window.clearTimeout(t);
+  }, [ligneCitee, lines.length]);
   const [newer, setNewer] = useState(false);
   const loadedVersion = useRef<number | null>(null);
   useEffect(() => {
@@ -1025,7 +1043,8 @@ export function QuoteReview() {
                 const calc = qn !== null && pu !== null ? Math.round(qn * pu * 100) / 100 : null;
                 const mismatch = calc !== null && t !== null && Math.abs(calc - t) > 0.02;
                 return (
-                  <tr key={l.id || `n${i}`} className={l.confidence !== undefined && l.confidence < 0.7 && !l.corrected ? "bg-warn/5" : ""} title={l.raw || ""}>
+                  <tr key={l.id || `n${i}`} data-ligne={l.id} aria-current={ligneCitee && l.id === ligneCitee ? true : undefined}
+                    className={ligneCitee && l.id === ligneCitee ? "bg-info/10 outline outline-2 outline-info" : l.confidence !== undefined && l.confidence < 0.7 && !l.corrected ? "bg-warn/5" : ""} title={l.raw || ""}>
                     <td><input className="input py-1 w-14" disabled={!canEdit} value={l.code || ""} onChange={(e) => upd(i, "code", e.target.value)} /></td>
                     <td><textarea rows={1} className="input py-1 min-h-[30px]" disabled={!canEdit} value={l.designation} onChange={(e) => upd(i, "designation", e.target.value)} />
                       {l.section && <div className="text-micro text-muted mt-0.5">{l.section}</div>}</td>
@@ -1539,5 +1558,439 @@ function Remarks({ remarks }: { remarks: any[] }) {
             </div>
           </li>))}</ul>)}
     </Card>
+  );
+}
+
+/* ---------------------------------------------------------------- phase 7 : trois niveaux et scénarios */
+const TYPE_CLS: Record<string, string> = {
+  fait: "bg-ok/15 text-ok", calcul: "bg-info/15 text-info", interpretation: "bg-sunken text-muted", hypothese: "bg-warn/15 text-warn",
+  estimation: "bg-warn/15 text-warn", recommandation: "bg-forest/15 text-forest", validation: "border border-dashed border-line text-ink",
+};
+const VUES = [{ id: "1", label: "1 · Analyse documentaire" }, { id: "2", label: "2 · Analyse technique" },
+  { id: "3", label: "3 · Analyse stratégique" }, { id: "4", label: "4 · Synthèse croisée" }];
+const RUBRIQUES: Record<string, string> = {
+  montants: "Montants", prestation: "Prestations", quantite: "Quantités", unite: "Unités", descriptions: "Descriptions", materiaux: "Matériaux",
+  inclus_exclus: "Inclus et exclus", epaisseurs: "Épaisseurs", performances: "Performances thermiques", acoustique: "Acoustique",
+  fixation: "Pose et fixation", compatibilites: "Compatibilités", cctp: "Confrontation au CCTP", implicites: "Prestations implicites",
+  interfaces: "Interfaces entre lots", economie: "Économie", comparabilite: "Comparabilité", complements: "Compléments",
+  risques: "Risques", planning: "Planning", conformite: "Conformité", hypotheses: "Hypothèses", recommandation: "Recommandation",
+  synthese: "Synthèse",
+};
+const IMPL_CLS: Record<string, string> = { inclus: "bg-ok/15 text-ok", exclu: "bg-danger/15 text-danger", a_confirmer: "bg-warn/15 text-warn",
+  non_identifie: "bg-sunken text-muted", sans_objet: "border border-dashed border-line text-muted" };
+const IMPL_LABEL: Record<string, string> = { inclus: "Inclus", exclu: "Exclu", a_confirmer: "À confirmer", non_identifie: "Non identifié", sans_objet: "Sans objet" };
+
+function TypeChip({ e }: { e: any }) {
+  return <span className={`chip ${TYPE_CLS[e.type] || "bg-sunken text-muted"}`}>{e.libelle_type || e.type}</span>;
+}
+
+/** Sources d'un élément : ligne d'offre (lien vers la ligne dans la fiche du devis), article du CCTP, base, calcul. */
+function ElementSources({ sources }: { sources: any[] }) {
+  if (!sources?.length) return <div className="text-xs text-muted">Aucune source : élément déduit des autres éléments cités.</div>;
+  return (
+    <ul className="space-y-1 text-xs">
+      {sources.map((s, i) => (
+        <li key={i}>
+          {s.type === "ligne" && s.quote_id ? (
+            <Link className="text-sage" to={`/devis/${s.quote_id}${s.line_id ? `?ligne=${s.line_id}` : ""}`}>
+              Offre {s.entreprise}{s.page ? `, p. ${s.page}` : ""}
+            </Link>
+          ) : s.type === "cctp" ? <span className="font-medium">CCTP, art. {s.article}{s.page ? `, p. ${s.page}` : ""}</span>
+            : s.type === "base" ? <span className="font-medium">Base de connaissances</span>
+              : s.type === "analyse" ? <span className="font-medium">Calcul d'Archipel41</span>
+                : <span className="font-medium">{s.entreprise || s.type}</span>}
+          {s.texte && <span className="text-muted"> — « {s.texte} »</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ElementDetail({ e, byId, onPick }: { e: any; byId: Record<string, any>; onPick: (id: string) => void }) {
+  const fonde = (e.fondements || []).map((i: string) => byId[i]).filter(Boolean);
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="flex items-center gap-2 flex-wrap"><TypeChip e={e} /><span className="text-xs text-muted">Niveau {e.niveau} · {RUBRIQUES[e.rubrique] || e.rubrique} · {e.id}</span></div>
+      <p>{e.texte}</p>
+      {e.calcul && <div><div className={SECTION}>Calcul</div>
+        <div className="text-xs bg-sunken rounded-md p-3 tabular-nums">{e.calcul.formule}{e.calcul.resultat !== undefined && e.calcul.resultat !== null ? ` = ${typeof e.calcul.resultat === "number" ? num(e.calcul.resultat) : e.calcul.resultat}` : ""}</div></div>}
+      <div><div className={SECTION}>Sources</div><ElementSources sources={e.sources} /></div>
+      {e.manque && <div><div className={SECTION}>Information manquante</div><div className="text-xs">{e.manque}</div></div>}
+      {fonde.length > 0 && <div><div className={SECTION}>Fondé sur</div>
+        <ul className="space-y-1">{fonde.map((f: any) => (
+          <li key={f.id}><button className="text-left text-xs text-sage hover:underline" onClick={() => onPick(f.id)}>{f.id} · niveau {f.niveau} — {f.texte}</button></li>))}</ul></div>}
+      <div className="text-xs text-muted">Confiance : {e.confiance || "non précisée"}.</div>
+    </div>
+  );
+}
+
+function ImplicitesTable({ v2 }: { v2: any }) {
+  const rows = v2.implicites || [];
+  if (!rows.length) return null;
+  const ids: { id: string; libelle: string }[] = [];
+  rows.forEach((r: any) => r.prestations.forEach((p: any) => { if (!ids.some((x) => x.id === p.id)) ids.push({ id: p.id, libelle: p.libelle }); }));
+  return (
+    <Card title="Prestations implicites" pad={false}>
+      <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+        <thead><tr><th className="min-w-[220px]">Prestation</th>{rows.map((r: any) => <th key={r.quote_id}>{r.entreprise}</th>)}</tr></thead>
+        <tbody>{ids.map((p) => (
+          <tr key={p.id}><td>{p.libelle}</td>{rows.map((r: any) => {
+            const x = r.prestations.find((y: any) => y.id === p.id);
+            return <td key={r.quote_id} title={x?.motif || ""}>{x ? <span className={`chip ${IMPL_CLS[x.statut] || ""}`}>{IMPL_LABEL[x.statut] || x.statut}</span> : "—"}</td>;
+          })}</tr>))}</tbody>
+      </table></div>
+      <div className="px-5 py-3 border-t border-line text-xs text-muted">Inclus : écrit dans l'offre. Exclu : exclu par écrit. À confirmer : prescrit par le CCTP mais absent de l'offre. Non identifié : ni l'offre ni le CCTP n'en parlent. Survolez une case pour lire le motif.</div>
+    </Card>
+  );
+}
+
+function InterfacesTable({ v2 }: { v2: any }) {
+  const rows = (v2.interfaces || []).flatMap((itf: any) => itf.points.map((p: any) => ({ itf, p })));
+  if (!rows.length) return null;
+  const qui = (c: any) => [...(c.portent || []).map((x: any) => x.entreprise), ...(c.excluent || []).map((x: any) => `${x.entreprise} (exclu)`)].join(", ") || "—";
+  return (
+    <Card title="Matrice des interfaces et des responsabilités" pad={false}>
+      <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+        <thead><tr><th>Interface</th><th className="min-w-[200px]">Point</th><th>Statut</th><th className="min-w-[220px]">Qui le mentionne</th><th className="min-w-[220px]">Question</th></tr></thead>
+        <tbody>{rows.map(({ itf, p }: any) => (
+          <tr key={`${itf.id}-${p.id}`}><td>{itf.libelle}</td><td>{p.libelle}</td>
+            <td><span className={`chip ${p.statut === "attribue" ? "bg-ok/15 text-ok" : p.statut === "doublon" ? "bg-warn/15 text-warn" : p.statut === "non_attribue" || p.statut === "exclu" ? "bg-danger/15 text-danger" : "bg-sunken text-muted"}`}>{p.libelle_statut}</span></td>
+            <td>{(p.cotes || []).map((c: any) => <div key={c.lot_id}><span className="text-muted">{c.lot} :</span> {qui(c)}</div>)}</td>
+            <td className="text-muted">{p.question}</td></tr>))}</tbody>
+      </table></div>
+      <div className="px-5 py-3 border-t border-line text-xs text-muted">Lecture des offres des lots concernés, sans attribution automatique : la répartition des responsabilités se décide entre la maîtrise d'œuvre et les entreprises.</div>
+    </Card>
+  );
+}
+
+function MontantsTable({ v3 }: { v3: any }) {
+  return (
+    <Card title="Prix annoncé, coût estimé, coût potentiel" pad={false}>
+      <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+        <thead><tr><th>Entreprise</th><th className="text-right">Prix annoncé HT</th><th className="text-right">Coût estimé HT</th><th className="text-right">Compléments chiffrés</th><th className="text-right">Coût potentiel HT</th><th className="min-w-[220px]">Non chiffrable en l'état</th></tr></thead>
+        <tbody>{(v3.montants || []).map((x: any) => (
+          <tr key={x.quote_id}><td>{x.entreprise}</td><td className="text-right tabular-nums">{eur(x.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(x.cout_estime_ht)}</td>
+            <td className="text-right tabular-nums">{eur(x.complements_chiffres_ht)}</td><td className="text-right tabular-nums">{eur(x.cout_potentiel_ht)}</td>
+            <td className="text-muted">{(x.non_chiffrables || []).join(" ; ") || "—"}</td></tr>))}</tbody>
+      </table></div>
+      <div className="px-5 py-3 border-t border-line text-xs text-muted">Coût estimé : offres ramenées au même périmètre (quantités de référence, omissions valorisées). Coût potentiel : coût estimé + compléments chiffrés à partir d'une autre offre. Aucun prix de marché n'est supposé.</div>
+    </Card>
+  );
+}
+
+function RisquesTable({ v3 }: { v3: any }) {
+  if (!v3.risques?.length) return null;
+  return (
+    <Card title="Registre des risques" pad={false}>
+      <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+        <thead><tr><th>Catégorie</th><th className="min-w-[220px]">Risque</th><th>Entreprise</th><th>Probabilité</th><th>Gravité</th><th className="min-w-[240px]">Prévention</th></tr></thead>
+        <tbody>{v3.risques.map((r: any) => (
+          <tr key={r.element}><td>{r.libelle_categorie}</td><td>{r.libelle}<div className="text-muted">{r.objet}</div></td><td>{r.entreprise || "Lots concernés"}</td>
+            <td>{r.probabilite}</td><td><span className={`chip ${r.gravite === "forte" ? "bg-danger/15 text-danger" : r.gravite === "moyenne" ? "bg-warn/15 text-warn" : "bg-sunken text-muted"}`}>{r.gravite}</span></td>
+            <td className="text-muted">{r.prevention}</td></tr>))}</tbody>
+      </table></div>
+    </Card>
+  );
+}
+
+function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string; lotId: string; setLotId: (v: string) => void; lots: any[] }) {
+  const [params, setParams] = useSearchParams();
+  const vue = params.get("vue") || "4";
+  const selId = params.get("element");
+  const phrase = params.get("phrase") === "aucune" ? null : Number(params.get("phrase") || 0);
+  const majParams = (m: Record<string, string | null>) => setParams((p) => {
+    const x = new URLSearchParams(p); Object.entries(m).forEach(([k, v]) => (v === null ? x.delete(k) : x.set(k, v))); return x;
+  }, { replace: true });
+  const setSelId = (id: string | null) => majParams({ element: id });
+  const setPhrase = (i: number | null) => majParams({ phrase: i === null ? "aucune" : String(i) });
+  const n = useApi<any>(lotId ? `/api/analysis/niveaux?project_id=${projectId}&lot_id=${lotId}` : null);
+  const lotPrec = useRef(lotId);
+  useEffect(() => { if (lotPrec.current !== lotId) { lotPrec.current = lotId; majParams({ element: null, phrase: null }); } }, [lotId]);
+  if (!lotId) return (
+    <Card><Empty title="Choisissez un lot" icon={<Scale size={20} />}>Les trois niveaux d'analyse se lisent lot par lot, à partir du dernier comparatif du lot.
+      <div className="max-w-sm mx-auto mt-4"><Select value="" onChange={setLotId} placeholder="— Choisir un lot —" options={lots.map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} /></div></Empty></Card>);
+  if (n.loading && !n.data) return <Spinner />;
+  if (n.error) return <ErrorBox error={n.error} />;
+  const d = n.data;
+  if (!d) return null;
+  if (!d.disponible) return <Card><Notice tone="warn">{d.motif}</Notice></Card>;
+  const byId: Record<string, any> = Object.fromEntries(d.elements.map((e: any) => [e.id, e]));
+  // remonter de la conclusion à la ligne : un élément cité ouvre son niveau, sans perdre le lot ni la sélection
+  const pick = (id: string) => { const e = byId[id]; if (!e) return; majParams(e.niveau !== 4 ? { element: id, vue: String(e.niveau), phrase: "aucune" } : { element: id }); };
+  const els = d.elements.filter((e: any) => e.niveau === Number(vue));
+  const groupes: [string, any[]][] = [];
+  els.forEach((e: any) => { const g = groupes.find(([r]) => r === e.rubrique); g ? g[1].push(e) : groupes.push([e.rubrique, [e]]); });
+  const sel = selId && byId[selId]?.niveau === Number(vue) ? byId[selId] : els[0];
+  const v4 = d.vues["4"];
+  const ph = phrase !== null ? v4.phrases[phrase] : null;
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <Tabs value={vue} onChange={(v) => majParams(v === "4" && phrase === null ? { vue: v, phrase: "0" } : { vue: v })} tabs={VUES} />
+        <div className="text-xs text-muted">{d.lot.libelle} · comparatif « {d.comparison_title} » du {dateFr(d.comparison_date)}{n.loading ? " · actualisation…" : ""}</div>
+      </div>
+      {vue === "4" ? (
+        <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
+          <div className="space-y-6">
+            <Card title="Synthèse croisée" pad={false}>
+              <ul className="divide-y divide-line">{v4.phrases.map((p: any, i: number) => (
+                <li key={i}><button className={`w-full text-left px-4 py-2 text-sm hover:bg-sunken/50 ${phrase === i ? "bg-sunken" : ""}`} aria-current={phrase === i} onClick={() => setPhrase(i)}>
+                  <span className={`chip mr-2 ${TYPE_CLS[p.type] || ""}`}>{d.types[p.type] || p.type}</span>{p.texte}</button></li>))}</ul>
+              <div className="px-5 py-3 border-t border-line text-xs text-muted">Chaque phrase s'appuie sur des éléments des niveaux 1 à 3 : choisissez-la pour remonter à ses fondements, puis à la ligne de l'offre ou à l'article du CCTP.</div>
+            </Card>
+            {v4.manquants?.length > 0 && <Card title="Informations à obtenir, par entreprise">
+              <div className="space-y-4">{v4.manquants.map((m: any) => (
+                <div key={m.quote_id || m.entreprise}><div className={SECTION}>{m.entreprise}</div>
+                  <ul className="list-disc pl-4 text-sm space-y-0.5">{m.informations.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>))}</div>
+            </Card>}
+            <Notice>Cette synthèse est une aide à la décision, établie sur les seules pièces du lot : elle doit être validée par une personne habilitée.</Notice>
+          </div>
+          <Card title={ph ? "Fondements de la phrase" : "Élément"}>
+            {ph ? <div className="space-y-4">
+              <p className="text-sm">{ph.texte}</p>
+              {(ph.fondements || []).length === 0 && <div className="text-xs text-muted">Phrase de cadrage : elle ne s'appuie sur aucun élément chiffré.</div>}
+              <ul className="space-y-3">{(ph.fondements || []).map((id: string) => byId[id] && (
+                <li key={id} className="border border-line rounded-md p-3 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap"><TypeChip e={byId[id]} /><button className="text-xs text-sage hover:underline" onClick={() => pick(id)}>{id} · ouvrir au niveau {byId[id].niveau}</button></div>
+                  <div className="text-sm">{byId[id].texte}</div>
+                  <ElementSources sources={byId[id].sources} />
+                </li>))}</ul>
+            </div> : sel ? <ElementDetail e={sel} byId={byId} onPick={pick} /> : <div className="text-sm text-muted">Choisissez une phrase.</div>}
+          </Card>
+        </div>
+      ) : (
+        <>
+          {vue === "3" && <MontantsTable v3={d.vues["3"]} />}
+          <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
+            <Card title={`Éléments du niveau ${vue} (${els.length})`} pad={false}>
+              {els.length === 0 ? <Empty title="Aucun élément à ce niveau" /> : (
+                <div className="max-h-[36rem] overflow-y-auto scrollbar-thin">{groupes.map(([r, xs]) => (
+                  <div key={r}><div className={`${SECTION} px-4 pt-3`}>{RUBRIQUES[r] || r}</div>
+                    <ul className="divide-y divide-line">{xs.map((e: any) => (
+                      <li key={e.id}><button className={`w-full text-left px-4 py-2 text-sm hover:bg-sunken/50 ${sel?.id === e.id ? "bg-sunken" : ""}`} aria-current={sel?.id === e.id} onClick={() => setSelId(e.id)}>
+                        <span className="mr-2"><TypeChip e={e} /></span>{e.texte}</button></li>))}</ul>
+                  </div>))}</div>)}
+            </Card>
+            <Card title="Élément">{sel ? <ElementDetail e={sel} byId={byId} onPick={pick} /> : <div className="text-sm text-muted">Choisissez un élément.</div>}</Card>
+          </div>
+          {vue === "2" && <ImplicitesTable v2={d.vues["2"]} />}
+          {vue === "2" && <InterfacesTable v2={d.vues["2"]} />}
+          {vue === "3" && <RisquesTable v3={d.vues["3"]} />}
+        </>
+      )}
+      <div className="text-xs text-muted space-y-0.5">{d.limites.map((l: string, i: number) => <div key={i}>{l}</div>)}
+        <div>Base de connaissances : {d.bases.map((b: any) => `${b.titre} (version ${b.version}, ${b.statut})`).join(" ; ")}.</div></div>
+    </div>
+  );
+}
+
+const OP_DEFAULT: Record<string, any> = { choisir: {}, regrouper: { lot_ids: [] }, retirer: {}, ajouter: {}, quantite: {}, hausse: { taux_pct: "" }, delai: {} };
+
+/** Une opération lisible : ce qu'elle fait, avec les noms (jamais un identifiant). */
+function opTexte(o: any, cat: any[]) {
+  const lot = cat.find((l) => l.lot_id === o.lot_id);
+  const poste = lot?.postes.find((p: any) => p.key === o.poste_key);
+  const ent = lot?.offres.find((x: any) => x.quote_id === o.quote_id)?.entreprise;
+  switch (o.op) {
+    case "choisir": return `Lot ${lot?.code} : retenir ${ent}`;
+    case "regrouper": return `Regrouper ${o.lot_ids.map((id: string) => `lot ${cat.find((l) => l.lot_id === id)?.code}`).join(", ")} auprès de ${o.entreprise}`;
+    case "retirer": return `Lot ${lot?.code} : retirer « ${poste?.designation} »`;
+    case "ajouter": return `Lot ${lot?.code} : ajouter « ${poste?.designation || o.designation} »${o.montant !== undefined && o.montant !== null ? ` pour ${eur(o.montant)} HT (saisi)` : " (prix tiré d'une autre offre)"}`;
+    case "quantite": return `Lot ${lot?.code} : « ${poste?.designation} » à ${num(o.quantite)} ${poste?.unite || ""}`;
+    case "hausse": return `${o.taux >= 0 ? "Hausse" : "Baisse"} des prix de ${num(Math.abs(o.taux * 100))} %${o.lot_ids?.length ? ` (lots ${o.lot_ids.map((id: string) => cat.find((l) => l.lot_id === id)?.code).join(", ")})` : " (tous les lots)"}`;
+    case "delai": return `Lot ${lot?.code} : délai d'intervention de ${o.jours} jours (hypothèse)`;
+  }
+  return o.op;
+}
+
+function ScenarioEditor({ projectId, data, initial, onClose, onSaved }: { projectId: string; data: any; initial: any | null; onClose: () => void; onSaved: () => void }) {
+  const { toast, toastError } = useApp();
+  const cat = (data.catalogue || []).filter((l: any) => l.compare);
+  const [name, setName] = useState(initial?.name || "");
+  const [base, setBase] = useState(initial?.base || "equilibre");
+  const [reference, setReference] = useState(initial?.reference || "equilibre");
+  const [ops, setOps] = useState<any[]>(initial?.operations || []);
+  const [kind, setKind] = useState("choisir");
+  const [draft, setDraft] = useState<any>({});
+  const [apercu, setApercu] = useState<any>(null);
+  const lot = cat.find((l: any) => l.lot_id === draft.lot_id);
+  const set = (k: string, v: any) => setDraft((d: any) => ({ ...d, [k]: v }));
+  const lotSel = <Field label="Lot"><Select value={draft.lot_id || ""} onChange={(v) => set("lot_id", v)} placeholder="— Lot —" options={cat.map((l: any) => ({ value: l.lot_id, label: l.libelle }))} /></Field>;
+  const posteSel = (opt = false) => <Field label={opt ? "Poste d'une autre offre (facultatif)" : "Poste"}><Select value={draft.poste_key || ""} onChange={(v) => set("poste_key", v)} placeholder="— Poste —" disabled={!lot}
+    options={(lot?.postes || []).map((p: any) => ({ value: p.key, label: p.designation.slice(0, 90) }))} /></Field>;
+  const lotsCoches = <fieldset><legend className="label">Lots{kind === "hausse" ? " (aucun coché : tous les lots)" : ""}</legend>
+    <div className="flex flex-wrap gap-x-4 gap-y-1">{cat.map((l: any) => (
+      <label key={l.lot_id} className="text-sm flex items-center gap-2"><input type="checkbox" checked={(draft.lot_ids || []).includes(l.lot_id)}
+        onChange={(e) => set("lot_ids", e.target.checked ? [...(draft.lot_ids || []), l.lot_id] : (draft.lot_ids || []).filter((x: string) => x !== l.lot_id))} /> Lot {l.code}</label>))}</div></fieldset>;
+  const add = () => {
+    try {
+      const o: any = { op: kind };
+      if (["choisir", "retirer", "ajouter", "quantite", "delai"].includes(kind)) { if (!draft.lot_id) throw new Error("Choisissez le lot."); o.lot_id = draft.lot_id; }
+      if (kind === "choisir") { if (!draft.quote_id) throw new Error("Choisissez l'offre."); o.quote_id = draft.quote_id; }
+      if (kind === "regrouper") { if (!draft.entreprise || !(draft.lot_ids || []).length) throw new Error("Choisissez l'entreprise et au moins un lot."); o.entreprise = draft.entreprise; o.lot_ids = draft.lot_ids; }
+      if (kind === "retirer" || kind === "quantite") { if (!draft.poste_key) throw new Error("Choisissez le poste."); o.poste_key = draft.poste_key; }
+      if (kind === "quantite") { const q = toNum(draft.quantite, "Quantité"); if (q === null) throw new Error("Indiquez la quantité."); o.quantite = q; }
+      if (kind === "ajouter") {
+        const m = toNum(draft.montant, "Montant");
+        if (draft.poste_key) o.poste_key = draft.poste_key; else { if (!(draft.designation || "").trim() || m === null) throw new Error("Choisissez un poste d'une autre offre, ou indiquez une désignation et un montant."); o.designation = draft.designation.trim(); }
+        if (m !== null) o.montant = m;
+      }
+      if (kind === "hausse") { const t = toNum(draft.taux_pct, "Taux"); if (t === null) throw new Error("Indiquez le taux."); o.taux = t / 100; if ((draft.lot_ids || []).length) o.lot_ids = draft.lot_ids; }
+      if (kind === "delai") { const j = toNum(draft.jours, "Délai"); if (j === null) throw new Error("Indiquez le délai en jours."); o.jours = Math.round(j); }
+      setOps([...ops, o]); setDraft({ ...OP_DEFAULT[kind] }); setApercu(null);
+    } catch (e) { toastError(e); }
+  };
+  const calculer = async () => { try { setApercu(await api.call("POST", "/api/analysis/scenarios/calculer", { project_id: projectId, base, operations: ops, reference })); } catch (e) { toastError(e); } };
+  const save = async () => {
+    try {
+      const body = { project_id: projectId, name, base, operations: ops, reference };
+      if (initial) await api.call("PUT", `/api/analysis/scenarios/${initial.id}`, { ...body, version: initial.version });
+      else await api.call("POST", "/api/analysis/scenarios", body);
+      toast(initial ? "Scénario mis à jour." : "Scénario enregistré : les offres et les comparatifs d'origine ne sont pas modifiés.");
+      onSaved();
+    } catch (e) { toastError(e); }
+  };
+  const refs = [...Object.entries(data.bases).map(([k, v]: any) => ({ value: k, label: v.nom })),
+    ...(data.scenarios || []).filter((s: any) => s.id !== initial?.id).map((s: any) => ({ value: s.id, label: s.name }))];
+  return (
+    <Modal open onClose={onClose} title={initial ? `Modifier « ${initial.name} »` : "Nouveau scénario"} wide
+      footer={<><button className="btn-secondary" onClick={onClose}>Annuler</button><AsyncButton className="btn-secondary" onClick={calculer}>Calculer</AsyncButton><AsyncButton disabled={!name.trim()} onClick={save}>Enregistrer</AsyncButton></>}>
+      <div className="space-y-4">
+        <div className="grid sm:grid-cols-3 gap-3">
+          <Field label="Nom du scénario"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Lot 05 avec Alpha et calfeutrement" /></Field>
+          <Field label="Point de départ"><Select value={base} onChange={(v) => { setBase(v); setApercu(null); }} options={Object.entries(data.bases).map(([k, v]: any) => ({ value: k, label: v.nom }))} /></Field>
+          <Field label="Comparer à"><Select value={reference} onChange={(v) => { setReference(v); setApercu(null); }} options={refs} /></Field>
+        </div>
+        <div className="text-xs text-muted">{data.bases[base]?.principe}</div>
+        <div><div className={SECTION}>Opérations ({ops.length})</div>
+          {ops.length === 0 ? <div className="text-sm text-muted">Aucune opération : le scénario reprend son point de départ.</div> : (
+            <ol className="list-decimal pl-5 space-y-1 text-sm">{ops.map((o, i) => (
+              <li key={i}><span>{opTexte(o, cat)}</span> <button className="btn-delete p-1 align-middle" aria-label="Retirer l'opération" onClick={() => { setOps(ops.filter((_, j) => j !== i)); setApercu(null); }}><Trash2 size={13} /></button></li>))}</ol>)}
+        </div>
+        <div className="border border-line rounded-md p-3 space-y-3">
+          <Field label="Ajouter une opération"><Select value={kind} onChange={(v) => { setKind(v); setDraft({ ...OP_DEFAULT[v] }); }} options={Object.entries(data.operations).map(([value, label]: any) => ({ value, label }))} /></Field>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {["choisir", "retirer", "ajouter", "quantite", "delai"].includes(kind) && lotSel}
+            {kind === "choisir" && <Field label="Offre"><Select value={draft.quote_id || ""} onChange={(v) => set("quote_id", v)} placeholder="— Offre —" disabled={!lot}
+              options={(lot?.offres || []).map((x: any) => ({ value: x.quote_id, label: `${x.entreprise} – ${eur(x.prix_annonce_ht)} HT` }))} /></Field>}
+            {(kind === "retirer" || kind === "quantite") && posteSel()}
+            {kind === "ajouter" && posteSel(true)}
+            {kind === "ajouter" && !draft.poste_key && <Field label="Désignation"><input className="input" value={draft.designation || ""} onChange={(e) => set("designation", e.target.value)} placeholder="Ex. calfeutrement des menuiseries" /></Field>}
+            {kind === "ajouter" && <Field label="Montant HT saisi (facultatif avec un poste)"><NumberInput value={draft.montant ?? ""} onChange={(v) => set("montant", v)} suffix="€" /></Field>}
+            {kind === "quantite" && <Field label="Nouvelle quantité"><NumberInput value={draft.quantite ?? ""} onChange={(v) => set("quantite", v)} /></Field>}
+            {kind === "hausse" && <Field label="Variation des prix" hint="Négatif pour une baisse."><NumberInput value={draft.taux_pct ?? ""} onChange={(v) => set("taux_pct", v)} suffix="%" /></Field>}
+            {kind === "delai" && <Field label="Délai d'intervention (jours)"><NumberInput integer value={draft.jours ?? ""} onChange={(v) => set("jours", v)} /></Field>}
+            {kind === "regrouper" && <Field label="Entreprise"><Select value={draft.entreprise || ""} onChange={(v) => set("entreprise", v)} placeholder="— Entreprise —" options={(data.entreprises || []).map((x: string) => ({ value: x, label: x }))} /></Field>}
+          </div>
+          {(kind === "regrouper" || kind === "hausse") && lotsCoches}
+          <button className="btn-secondary" onClick={add}><Plus size={15} /> Ajouter l'opération</button>
+        </div>
+        {apercu && <Notice tone="info">Aperçu, rien n'est enregistré : prix annoncé {eur(apercu.totaux.prix_annonce_ht)} HT · coût estimé {eur(apercu.totaux.cout_estime_ht)} HT · coût potentiel {eur(apercu.totaux.cout_potentiel_ht)} HT
+          {apercu.totaux.economie_ht !== null && ` · ${apercu.totaux.economie_ht >= 0 ? "économie" : "surcoût"} de ${eur(Math.abs(apercu.totaux.economie_ht))} par rapport à « ${apercu.reference_nom} »`}.
+          {apercu.lots.flatMap((l: any) => l.alertes.map((a: string) => `Lot ${l.code} : ${a}`)).map((a: string, i: number) => <div key={i} className="text-warn text-xs mt-1">{a}</div>)}</Notice>}
+      </div>
+    </Modal>
+  );
+}
+
+function ScenarioDetail({ s, cat }: { s: any; cat: any[] }) {
+  const r = s.resultat;
+  if (r.erreur) return <Notice tone="warn">Ce scénario ne se calcule plus avec les données actuelles : {r.erreur}</Notice>;
+  const changes = (r.interfaces || []).filter((i: any) => i.meme_entreprise || i.points.some((p: any) => p.change));
+  return (
+    <div className="space-y-6">
+      {s.operations?.length > 0 && <Card title="Hypothèses du scénario"><ol className="list-decimal pl-5 text-sm space-y-0.5">{s.operations.map((o: any, i: number) => <li key={i}>{opTexte(o, cat)}</li>)}</ol></Card>}
+      <Card title="Incidence par lot" pad={false}>
+        <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+          <thead><tr><th>Lot</th><th>Entreprise</th><th className="text-right">Prix annoncé HT</th><th className="text-right">Coût estimé HT</th><th className="text-right">Coût potentiel HT</th><th className="text-right">Budget HT</th><th className="text-right">Écart au budget</th><th className="text-right">Incidence</th></tr></thead>
+          <tbody>{r.lots.map((l: any) => (
+            <tr key={l.lot_id}><td>{l.libelle}</td><td>{l.entreprise}<div className="text-muted">{l.motif}</div>
+              {l.ajustements.map((a: any, i: number) => <div key={i} className="text-muted">{a.op === "retirer" ? "−" : "+"} {a.designation.slice(0, 60)} : {eur(a.annonce)} ({a.origine === "saisi" ? "montant saisi" : a.base})</div>)}
+              {l.taux !== 0 && <div className="text-muted">Variation des prix : {num(l.taux * 100)} % ({eur(l.variation_prix_ht)})</div>}
+              {l.alertes.map((a: string, i: number) => <div key={i} className="text-warn">{a}</div>)}</td>
+              <td className="text-right tabular-nums">{eur(l.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(l.cout_estime_ht)}</td><td className="text-right tabular-nums">{eur(l.cout_potentiel_ht)}</td>
+              <td className="text-right tabular-nums">{l.budget_ht !== null ? eur(l.budget_ht) : "—"}</td>
+              <td className={`text-right tabular-nums ${l.ecart_budget_ht > 0 ? "text-danger" : ""}`}>{l.ecart_budget_ht !== null ? eur(l.ecart_budget_ht) : "—"}</td>
+              <td className="text-right tabular-nums">{l.incidence_ht !== null ? eur(l.incidence_ht) : "—"}</td></tr>))}
+            <tr className="font-medium"><td colSpan={2}>Total</td><td className="text-right tabular-nums">{eur(r.totaux.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(r.totaux.cout_estime_ht)}</td><td className="text-right tabular-nums">{eur(r.totaux.cout_potentiel_ht)}</td>
+              <td className="text-right tabular-nums">{r.totaux.budget_ht !== null ? eur(r.totaux.budget_ht) : "—"}</td><td className="text-right tabular-nums">{r.totaux.ecart_budget_ht !== null ? eur(r.totaux.ecart_budget_ht) : "—"}</td>
+              <td className="text-right tabular-nums">{r.totaux.economie_ht !== null ? eur(-r.totaux.economie_ht) : "—"}</td></tr></tbody>
+        </table></div>
+        <div className="px-5 py-3 border-t border-line text-xs text-muted">Incidence : coût estimé du lot moins celui du scénario de comparaison{r.reference_nom ? ` (« ${r.reference_nom} »)` : ""}. {r.totaux.lots_sans_comparatif.length > 0 && `Lots sans comparatif, non comptés : ${r.totaux.lots_sans_comparatif.join(", ")}. `}{!r.totaux.budget_complet && r.totaux.budget_ht !== null && "Le budget n'est pas renseigné pour tous les lots. "}{r.avertissement}</div>
+      </Card>
+      {changes.length > 0 && <Card title="Incidence sur les interfaces">
+        <ul className="space-y-2 text-sm">{changes.map((i: any) => (
+          <li key={i.id}><span className="font-medium">{i.libelle}</span>{i.note && <span className="text-muted"> — {i.note}</span>}
+            <ul className="list-disc pl-4 text-xs">{i.points.filter((p: any) => p.change).map((p: any) => <li key={p.id}>{p.libelle} : {p.libelle_statut}</li>)}</ul></li>))}</ul></Card>}
+      {r.risques_supplementaires?.length > 0 && <Card title="Risques supplémentaires par rapport au scénario de comparaison">
+        <ul className="list-disc pl-4 text-sm space-y-0.5">{r.risques_supplementaires.map((x: any, i: number) => <li key={i}>Lot {x.lot} — {x.libelle}{x.entreprise ? ` (${x.entreprise})` : ""} : {x.prevention}</li>)}</ul></Card>}
+    </div>
+  );
+}
+
+function Scenarios({ projectId }: { projectId: string }) {
+  const { perms, toast, toastError } = useApp();
+  const sc = useApi<any>(`/api/analysis/scenarios?project_id=${projectId}`);
+  const [selId, setSelId] = useState("equilibre");
+  const [edit, setEdit] = useState<any | null | undefined>(undefined);
+  const [cmpA, setCmpA] = useState("economique");
+  const [cmpB, setCmpB] = useState("qualitatif");
+  const cmp = useApi<any>(cmpA && cmpB && cmpA !== cmpB ? `/api/analysis/scenarios/comparer?project_id=${projectId}&a=${cmpA}&b=${cmpB}` : null, [sc.data]);
+  if (sc.loading && !sc.data) return <Spinner />;
+  if (sc.error) return <ErrorBox error={sc.error} />;
+  const d = sc.data;
+  if (!d) return null;
+  const tous = [...d.predefinis.map((p: any) => ({ ...p, name: p.nom })), ...d.scenarios];
+  const cat = d.catalogue || [];
+  if (!cat.some((l: any) => l.compare)) return <Card><Empty title="Aucun lot comparé" icon={<Scale size={20} />}>Les scénarios partent des comparatifs des lots : lancez la comparaison des offres d'au moins un lot.</Empty></Card>;
+  const sel = tous.find((s: any) => s.id === selId) || tous[0];
+  const options = tous.map((s: any) => ({ value: s.id, label: s.name }));
+  return (
+    <div className="space-y-6">
+      <Notice>Un scénario rejoue des hypothèses sur les offres reçues : changer d'entreprise, regrouper des lots, retirer ou ajouter une prestation, modifier une quantité, simuler une hausse des prix. Les offres, comparatifs et décisions d'origine ne sont jamais modifiés, et aucun scénario ne retient une entreprise.</Notice>
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        {tous.map((s: any) => {
+          const t = s.resultat?.totaux;
+          return (
+            <button key={s.id} className={`card p-4 text-left hover:bg-sunken/50 ${sel?.id === s.id ? "ring-2 ring-forest" : ""}`} aria-pressed={sel?.id === s.id} onClick={() => setSelId(s.id)}>
+              <div className="flex items-center justify-between gap-2"><div className="font-medium text-sm">{s.name}</div><span className={`chip ${s.predefini ? "bg-sunken text-muted" : "bg-forest/15 text-forest"}`}>{s.predefini ? "Livré" : "Personnalisé"}</span></div>
+              {t ? <>
+                <div className="text-lg font-semibold mt-2 tabular-nums">{eur(t.cout_estime_ht, 0)} <span className="text-xs font-normal text-muted">HT estimé</span></div>
+                <div className="text-xs text-muted tabular-nums">Annoncé {eur(t.prix_annonce_ht, 0)} · potentiel {eur(t.cout_potentiel_ht, 0)}</div>
+                {t.ecart_budget_ht !== null && <div className={`text-xs tabular-nums ${t.ecart_budget_ht > 0 ? "text-danger" : "text-ok"}`}>{t.ecart_budget_ht > 0 ? "Au-dessus" : "En dessous"} du budget de {eur(Math.abs(t.ecart_budget_ht), 0)}</div>}
+              </> : <div className="text-xs text-warn mt-2">{s.resultat?.erreur}</div>}
+            </button>);
+        })}
+      </div>
+      {sel && <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div><h2 className="font-medium">{sel.name}</h2><div className="text-xs text-muted">{sel.predefini ? sel.principe : `${d.bases[sel.base]?.nom} modifié · créé le ${dateFr(sel.created_at)}`}</div></div>
+          <div className="flex gap-2">
+            {perms.write && !sel.predefini && <button className="btn-secondary" onClick={() => setEdit(sel)}>Modifier</button>}
+            {perms.write && !sel.predefini && <AsyncButton className="btn-delete" onClick={async () => {
+              try { await api.call("DELETE", `/api/analysis/scenarios/${sel.id}`); toast("Scénario supprimé (les données d'origine ne sont pas touchées)."); setSelId("equilibre"); sc.reload(); } catch (e) { toastError(e); }
+            }}><Trash2 size={15} /> Supprimer</AsyncButton>}
+            {perms.write && <button className="btn-primary" onClick={() => setEdit(null)}><Plus size={15} /> Nouveau scénario</button>}
+          </div>
+        </div>
+        <ScenarioDetail s={sel} cat={cat} />
+      </div>}
+      <Card title="Comparer deux scénarios" pad={false}>
+        <div className="px-5 pb-3 grid sm:grid-cols-2 gap-3">
+          <Field label="Scénario A"><Select value={cmpA} onChange={setCmpA} options={options} /></Field>
+          <Field label="Scénario B"><Select value={cmpB} onChange={setCmpB} options={options} /></Field>
+        </div>
+        {cmpA === cmpB ? <div className="px-5 pb-4 text-sm text-muted">Choisissez deux scénarios différents.</div> : cmp.data && <>
+          <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+            <thead><tr><th>Lot</th><th>A : entreprise</th><th className="text-right">A : coût estimé HT</th><th>B : entreprise</th><th className="text-right">B : coût estimé HT</th><th className="text-right">Écart B − A</th></tr></thead>
+            <tbody>{cmp.data.lots.map((l: any) => (
+              <tr key={l.lot_id}><td>{l.libelle}</td><td>{l.a.entreprise}</td><td className="text-right tabular-nums">{eur(l.a.cout_estime_ht)}</td><td>{l.b?.entreprise}</td><td className="text-right tabular-nums">{l.b ? eur(l.b.cout_estime_ht) : "—"}</td>
+                <td className={`text-right tabular-nums ${l.ecart_ht > 0 ? "text-danger" : l.ecart_ht < 0 ? "text-ok" : ""}`}>{eur(l.ecart_ht)}</td></tr>))}
+              <tr className="font-medium"><td>Total</td><td></td><td className="text-right tabular-nums">{eur(cmp.data.a.totaux.cout_estime_ht)}</td><td></td><td className="text-right tabular-nums">{eur(cmp.data.b.totaux.cout_estime_ht)}</td><td className="text-right tabular-nums">{eur(cmp.data.ecart_ht)}</td></tr></tbody>
+          </table></div>
+          <div className="px-5 py-3 border-t border-line text-xs text-muted">{cmp.data.lecture}</div></>}
+      </Card>
+      {edit !== undefined && <ScenarioEditor projectId={projectId} data={d} initial={edit} onClose={() => setEdit(undefined)} onSaved={() => { setEdit(undefined); sc.reload(); }} />}
+    </div>
   );
 }

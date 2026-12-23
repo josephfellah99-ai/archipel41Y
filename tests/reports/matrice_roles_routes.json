@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T17:27:02+00:00",
+ "date": "2026-12-23T19:44:26+00:00",
  "objet": "Matrice rôle × route : statuts HTTP obtenus en lecture, avec les identifiants réels de l'agence ; « donnee_marquee » = la réponse contenait une donnée de l'agence (marqueur).",
  "roles": [
   "admin",
@@ -9,7 +9,7 @@
   "member_hors_equipe",
   "guest"
  ],
- "routes": 170,
+ "routes": 174,
  "refus_attendus_non_respectes": [],
  "erreurs_serveur": [],
  "matrice": {
@@ -291,6 +291,45 @@
     "donnee_marquee": false
    }
   },
+  "GET /api/analysis/connaissances": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
   "GET /api/analysis/documents/{doc_id}/annotations": {
    "module": "Devis et comparateur",
    "admin": {
@@ -364,6 +403,45 @@
    "member_hors_equipe": {
     "statuts": [
      200
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/niveaux": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
     ],
     "donnee_marquee": false
    },
@@ -570,6 +648,84 @@
    }
   },
   "GET /api/analysis/referentiel-lots": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/scenarios": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/scenarios/comparer": {
    "module": "Devis et comparateur",
    "admin": {
     "statuts": [

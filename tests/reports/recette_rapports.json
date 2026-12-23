@@ -1,6 +1,6 @@
 {
   "rapport": "analyse_generale",
-  "pages": 48,
+  "pages": 55,
   "numeros_cites": 38,
   "numeros_avec_lien": 38,
   "lignes_verifiees_dans_le_document": 27,
@@ -8,92 +8,7 @@
   "sans_position_connue": 11,
   "mesures": [
     {
-      "reference": "A41-OBS-03499FE4",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-04F482E3",
-      "document": "Devis_Lot10_EtsCollinSols.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 5,
-      "position": "connue",
-      "texte_lu_a_la_position": "10.5 Plinthes carrelées ml 120 13,30 1 596,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-0C496A14",
-      "document": "Devis_Lot10_ParquetsLigeriens.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 5,
-      "position": "connue",
-      "texte_lu_a_la_position": "10.4 m2 140 60,00 8 400,00\n10.5 Plinthes carrelées ml 120 15,10 1 812,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-18DEFB85",
-      "document": "Devis_Lot05_PlaquesEtJoints49.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "5.1 Doublage laine minérale 120 mm R 3,7 sur ossature m2 185 48,00 8 880,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-1EE09977",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-2179540E",
-      "document": "Facture_Lot02_F-2027-031.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n1 Reprise de seuil de porte d'entrée ft 1 1 240,00 1 240,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-22EB514C",
-      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 2,
-      "position": "connue",
-      "texte_lu_a_la_position": "1 u 2 2 480,00 4 960,00\n2 Évacuations PVC EU/EV ml 60 33,00 1 980,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-331A2EA0",
-      "document": "Devis_Lot09_ElectriciteGaudin.pdf",
-      "version": 1,
-      "page": null,
-      "ligne": null,
-      "position": "position non disponible"
-    },
-    {
-      "reference": "A41-OBS-3E16DB7E",
+      "reference": "A41-OBS-0B1661FD",
       "document": "Devis_Lot02_MaconnerieDuvalFreres.xlsx",
       "version": 1,
       "page": null,
@@ -101,100 +16,7 @@
       "position": "position non disponible"
     },
     {
-      "reference": "A41-OBS-45CEC20A",
-      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 4,
-      "position": "connue",
-      "texte_lu_a_la_position": "4 | Réseau de distribution en cuivre ml 90 37,00 | 3 330,00",
-      "concordance": 1.0,
-      "methode": "ligne lue par OCR à cette position (document scanné)"
-    },
-    {
-      "reference": "A41-OBS-4E496BF3",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-4F7C5985",
-      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
-      "version": 1,
-      "page": null,
-      "ligne": null,
-      "position": "position non disponible"
-    },
-    {
-      "reference": "A41-OBS-54A201F3",
-      "document": "Devis_Lot10_CarrelagesDuVal_scan.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 5,
-      "position": "connue",
-      "texte_lu_a_la_position": "10.5 Plinthes carrelées mil 120 13,20 | 1 584,00",
-      "concordance": 1.0,
-      "methode": "ligne lue par OCR à cette position (document scanné)"
-    },
-    {
-      "reference": "A41-OBS-560F11B8",
-      "document": "Devis_Lot05_AtelierStaffLigerien.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage laine minérale 120 mm R 3,7 sur ossature m2 185 50,10 9 268,50",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-5C76A461",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-60A29E3E",
-      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 2,
-      "position": "connue",
-      "texte_lu_a_la_position": "2 Évacuations PVC EU/EV ml 60 33,00 | 1 980,00",
-      "concordance": 1.0,
-      "methode": "ligne lue par OCR à cette position (document scanné)"
-    },
-    {
-      "reference": "A41-OBS-630FAAB9",
-      "document": "Facture_Lot02_F-2027-031.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": null,
-      "position": "position non disponible"
-    },
-    {
-      "reference": "A41-OBS-6ABF2D49",
-      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 3,
-      "position": "connue",
-      "texte_lu_a_la_position": "2 ml 60 33,00 1 980,00\n3 Radiateurs à eau chaude en acier u 10 398,00 3 980,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-70A62E1A",
+      "reference": "A41-OBS-0B975856",
       "document": "Devis_Lot10_RevetementsMauges.pdf",
       "version": 1,
       "page": 1,
@@ -205,7 +27,7 @@
       "methode": "couche texte du document original"
     },
     {
-      "reference": "A41-OBS-7803F516",
+      "reference": "A41-OBS-0D17E44F",
       "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
       "version": 1,
       "page": null,
@@ -213,89 +35,7 @@
       "position": "position non disponible"
     },
     {
-      "reference": "A41-OBS-8BC912CD",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-A246ADEC",
-      "document": "Devis_Lot06_PortesEtPlacardsSarl.pdf",
-      "version": 1,
-      "page": null,
-      "ligne": null,
-      "position": "position non disponible"
-    },
-    {
-      "reference": "A41-OBS-A5F0CF11",
-      "document": "Devis_Lot05_PlatrerieMoreau.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage laine minérale 120 mm R 3,7 sur ossature m2 185 49,60 9 176,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-A73FA71F",
-      "document": "Devis_Lot02_GrosUvreLigerien.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 3,
-      "position": "connue",
-      "texte_lu_a_la_position": "2.3 Dallage béton armé ép. 13 cm sur hérisson m2 24 78,30 1 879,20",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-AEA3B0C3",
-      "document": "Situation2_Lot02.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": null,
-      "position": "position non disponible"
-    },
-    {
-      "reference": "A41-OBS-B84A946D",
-      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 4,
-      "position": "connue",
-      "texte_lu_a_la_position": "3 u 10 398,00 3 980,00\n4 Réseau de distribution en cuivre ml 90 37,00 3 330,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-B9DB6F5D",
-      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n1 Salles d'eau complètes – 2 logements u 2 2 480,00 4 960,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-BB73DB87",
-      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 1,
-      "position": "connue",
-      "texte_lu_a_la_position": "1 Salles d'eau complètes — 2 logements u 2 2 480,00 4 960,00",
-      "concordance": 1.0,
-      "methode": "ligne lue par OCR à cette position (document scanné)"
-    },
-    {
-      "reference": "A41-OBS-C38D9770",
+      "reference": "A41-OBS-0E0BE094",
       "document": "Devis_Lot11_CouleursDuValSarl.pdf",
       "version": 1,
       "page": 1,
@@ -306,18 +46,7 @@
       "methode": "couche texte du document original"
     },
     {
-      "reference": "A41-OBS-D2E46A61",
-      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 4,
-      "position": "connue",
-      "texte_lu_a_la_position": "3 u 10 398,00 3 980,00\n4 Réseau de distribution en cuivre ml 90 37,00 3 330,00",
-      "concordance": 1.0,
-      "methode": "couche texte du document original"
-    },
-    {
-      "reference": "A41-OBS-D9FB3D23",
+      "reference": "A41-OBS-13953403",
       "document": "Devis_Lot05_IsolationConfortAnjou.xlsx",
       "version": 1,
       "page": null,
@@ -325,26 +54,7 @@
       "position": "position non disponible ; texte lu : « Feuille « Devis lot 05 », ligne 5 : 5.1 | Doublage laine minérale 120 mm R 3,7 sur ossature | m2 | 185 | 45.6 | 8436 | 10% »"
     },
     {
-      "reference": "A41-OBS-E1F70389",
-      "document": "Devis_Lot02_MaconnerieDuvalFreres.xlsx",
-      "version": 1,
-      "page": null,
-      "ligne": 4,
-      "position": "position non disponible ; texte lu : « Feuille « Devis lot 02 », ligne 8 : 2.4 | Chape de ravoirage ép. 5 cm | m2 | 380 | 24.1 | 10058 | 10% »"
-    },
-    {
-      "reference": "A41-OBS-E5C9BB3E",
-      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": 4,
-      "position": "connue",
-      "texte_lu_a_la_position": "4 | Réseau de distribution en cuivre ml 90 37,00 | 3 330,00",
-      "concordance": 1.0,
-      "methode": "ligne lue par OCR à cette position (document scanné)"
-    },
-    {
-      "reference": "A41-OBS-E76C179E",
+      "reference": "A41-OBS-18A6698F",
       "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
       "version": 1,
       "page": 1,
@@ -355,7 +65,100 @@
       "methode": "ligne lue par OCR à cette position (document scanné)"
     },
     {
-      "reference": "A41-OBS-F26C736A",
+      "reference": "A41-OBS-1BBF524F",
+      "document": "Facture_Lot02_F-2027-031.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": null,
+      "position": "position non disponible"
+    },
+    {
+      "reference": "A41-OBS-290BFDA1",
+      "document": "Devis_Lot05_AtelierStaffLigerien.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage laine minérale 120 mm R 3,7 sur ossature m2 185 50,10 9 268,50",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-3B6DA96A",
+      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 2,
+      "position": "connue",
+      "texte_lu_a_la_position": "1 u 2 2 480,00 4 960,00\n2 Évacuations PVC EU/EV ml 60 33,00 1 980,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-3D96D5D8",
+      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n1 Salles d'eau complètes – 2 logements u 2 2 480,00 4 960,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-437D2CE2",
+      "document": "Situation2_Lot02.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": null,
+      "position": "position non disponible"
+    },
+    {
+      "reference": "A41-OBS-528A94B2",
+      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 2,
+      "position": "connue",
+      "texte_lu_a_la_position": "2 Évacuations PVC EU/EV ml 60 33,00 | 1 980,00",
+      "concordance": 1.0,
+      "methode": "ligne lue par OCR à cette position (document scanné)"
+    },
+    {
+      "reference": "A41-OBS-5891D1D6",
+      "document": "Devis_Lot05_PlatrerieMoreau.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage laine minérale 120 mm R 3,7 sur ossature m2 185 49,60 9 176,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-5F13FE5D",
+      "document": "Devis_Lot10_CarrelagesDuVal_scan.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 5,
+      "position": "connue",
+      "texte_lu_a_la_position": "10.5 Plinthes carrelées mil 120 13,20 | 1 584,00",
+      "concordance": 1.0,
+      "methode": "ligne lue par OCR à cette position (document scanné)"
+    },
+    {
+      "reference": "A41-OBS-660C6802",
+      "document": "Devis_Lot02_GrosUvreLigerien.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 3,
+      "position": "connue",
+      "texte_lu_a_la_position": "2.3 Dallage béton armé ép. 13 cm sur hérisson m2 24 78,30 1 879,20",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-6C0C02AC",
       "document": "Situation1_Lot02.pdf",
       "version": 1,
       "page": 1,
@@ -363,7 +166,168 @@
       "position": "position non disponible"
     },
     {
-      "reference": "A41-OBS-F2C6C6AF",
+      "reference": "A41-OBS-772F6A39",
+      "document": "Devis_Lot06_PortesEtPlacardsSarl.pdf",
+      "version": 1,
+      "page": null,
+      "ligne": null,
+      "position": "position non disponible"
+    },
+    {
+      "reference": "A41-OBS-81380697",
+      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "1 Salles d'eau complètes — 2 logements u 2 2 480,00 4 960,00",
+      "concordance": 1.0,
+      "methode": "ligne lue par OCR à cette position (document scanné)"
+    },
+    {
+      "reference": "A41-OBS-8993019E",
+      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
+      "version": 1,
+      "page": null,
+      "ligne": null,
+      "position": "position non disponible"
+    },
+    {
+      "reference": "A41-OBS-8B015681",
+      "document": "Devis_Lot02_MaconnerieDuvalFreres.xlsx",
+      "version": 1,
+      "page": null,
+      "ligne": 4,
+      "position": "position non disponible ; texte lu : « Feuille « Devis lot 02 », ligne 8 : 2.4 | Chape de ravoirage ép. 5 cm | m2 | 380 | 24.1 | 10058 | 10% »"
+    },
+    {
+      "reference": "A41-OBS-9107B02E",
+      "document": "Situation2_Lot02.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": null,
+      "position": "position non disponible"
+    },
+    {
+      "reference": "A41-OBS-98BC2E4B",
+      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 4,
+      "position": "connue",
+      "texte_lu_a_la_position": "4 | Réseau de distribution en cuivre ml 90 37,00 | 3 330,00",
+      "concordance": 1.0,
+      "methode": "ligne lue par OCR à cette position (document scanné)"
+    },
+    {
+      "reference": "A41-OBS-A4F49112",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-B376797B",
+      "document": "Devis_Lot10_SolsEtFaiencesMartineau.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 5,
+      "position": "connue",
+      "texte_lu_a_la_position": "10.4 m2 140 57,20 8 008,00\n10.5 Plinthes carrelées ml 120 14,10 1 692,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-B70B3B84",
+      "document": "Facture_Lot02_F-2027-031.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n1 Reprise de seuil de porte d'entrée ft 1 1 240,00 1 240,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-C587B8F9",
+      "document": "Devis_Lot05_PlaquesEtJoints49.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "5.1 Doublage laine minérale 120 mm R 3,7 sur ossature m2 185 48,00 8 880,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-C9120501",
+      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 4,
+      "position": "connue",
+      "texte_lu_a_la_position": "3 u 10 398,00 3 980,00\n4 Réseau de distribution en cuivre ml 90 37,00 3 330,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-C92CD78E",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-D31EB922",
+      "document": "Devis_Lot10_ParquetsLigeriens.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 5,
+      "position": "connue",
+      "texte_lu_a_la_position": "10.4 m2 140 60,00 8 400,00\n10.5 Plinthes carrelées ml 120 15,10 1 812,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-DA18E4D9",
+      "document": "Devis_Lot09_ElectriciteGaudin.pdf",
+      "version": 1,
+      "page": null,
+      "ligne": null,
+      "position": "position non disponible"
+    },
+    {
+      "reference": "A41-OBS-DB022429",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-E2303DFA",
+      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 3,
+      "position": "connue",
+      "texte_lu_a_la_position": "2 ml 60 33,00 1 980,00\n3 Radiateurs à eau chaude en acier u 10 398,00 3 980,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-E32EA51C",
       "document": "Devis_Lot10_RevetementsMauges.pdf",
       "version": 1,
       "page": 1,
@@ -374,21 +338,57 @@
       "methode": "couche texte du document original"
     },
     {
-      "reference": "A41-OBS-F485BA5F",
-      "document": "Situation2_Lot02.pdf",
-      "version": 1,
-      "page": 1,
-      "ligne": null,
-      "position": "position non disponible"
-    },
-    {
-      "reference": "A41-OBS-F8B30A32",
-      "document": "Devis_Lot10_SolsEtFaiencesMartineau.pdf",
+      "reference": "A41-OBS-E8F8A97C",
+      "document": "Devis_Lot10_EtsCollinSols.pdf",
       "version": 1,
       "page": 1,
       "ligne": 5,
       "position": "connue",
-      "texte_lu_a_la_position": "10.4 m2 140 57,20 8 008,00\n10.5 Plinthes carrelées ml 120 14,10 1 692,00",
+      "texte_lu_a_la_position": "10.5 Plinthes carrelées ml 120 13,30 1 596,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-FAB10EA7",
+      "document": "Facture_ThermoPlomb_F-2027-014.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 4,
+      "position": "connue",
+      "texte_lu_a_la_position": "3 u 10 398,00 3 980,00\n4 Réseau de distribution en cuivre ml 90 37,00 3 330,00",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-FCA55FD4",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
+      "concordance": 1.0,
+      "methode": "couche texte du document original"
+    },
+    {
+      "reference": "A41-OBS-FD5EC034",
+      "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 4,
+      "position": "connue",
+      "texte_lu_a_la_position": "4 | Réseau de distribution en cuivre ml 90 37,00 | 3 330,00",
+      "concordance": 1.0,
+      "methode": "ligne lue par OCR à cette position (document scanné)"
+    },
+    {
+      "reference": "A41-OBS-FE790597",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "ligne": 1,
+      "position": "connue",
+      "texte_lu_a_la_position": "N° Désignation U Qté PU HT Montant HT\n5.1 Doublage collé PSE 100 mm R 3,15 m2 185 45,90 8 491,50",
       "concordance": 1.0,
       "methode": "couche texte du document original"
     }

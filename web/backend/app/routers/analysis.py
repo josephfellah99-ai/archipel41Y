@@ -976,3 +976,139 @@ def decider_annotation(aid: str, action: str, request: Request, payload: dict | 
     update_obj(db, a, data, user, payload.get("version"), request)
     db.commit()
     return tr.annotation_out(db, a)
+
+
+# =========================================================================== Phase 7 : trois niveaux et scénarios
+from ai.analysis import scenarios as sc_engine  # noqa: E402
+
+from ..models import MarketScenario  # noqa: E402
+from ..services import marches_niveaux as mn  # noqa: E402
+
+
+@router.get("/niveaux")
+def trois_niveaux(project_id: str, lot_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Vues 1 à 4 d'un lot : documentaire, technique, stratégique, synthèse croisée ; chaque élément porte ses sources."""
+    check_project_access(db, user, project_id)
+    try:
+        return mn.niveaux(db, user, project_id, lot_id)
+    except LookupError:
+        raise HTTPException(404, "Lot introuvable dans ce projet.")
+
+
+@router.get("/connaissances")
+def connaissances(user: User = Depends(require("read"))):
+    """Base de connaissances appliquée (version, source, statut) : prestations implicites, interfaces, risques, planning."""
+    return mn.base_connaissances()
+
+
+def _scenario_payload(payload: dict) -> dict:
+    base = payload.get("base") or "equilibre"
+    if base not in sc_engine.PREDEFINIS:
+        raise HTTPException(422, "Base de scénario inconnue (économique, équilibré ou qualitatif).")
+    ops = payload.get("operations") or []
+    if not isinstance(ops, list) or len(ops) > 100 or any(not isinstance(o, dict) or o.get("op") not in sc_engine.OPERATIONS for o in ops):
+        raise HTTPException(422, "Opérations de scénario invalides.")
+    return {"base": base, "operations": ops, "reference": payload.get("reference") or None}
+
+
+def _scenario_out(db, user, s: MarketScenario, cache: dict) -> dict:
+    try:
+        res = mn.calculer(db, user, s.project_id, s.base, s.operations or [], s.reference, cache)
+    except sc_engine.ErreurScenario as exc:  # les données ont changé depuis l'enregistrement : le scénario le dit
+        res = {"erreur": str(exc)}
+    return {**to_dict(s), "predefini": False, "resultat": res}
+
+
+@router.get("/scenarios")
+def list_scenarios(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    check_project_access(db, user, project_id)
+    cache: dict = {}
+    saved = (scoped_query(db, MarketScenario, user).filter(MarketScenario.project_id == project_id)
+             .order_by(MarketScenario.created_at).all())
+    cat = mn.catalogue(db, user, project_id, cache)
+    return {"predefinis": mn.predefinis(db, user, project_id, cache), "scenarios": [_scenario_out(db, user, s, cache) for s in saved],
+            "catalogue": cat, "entreprises": mn.entreprises(cat), "operations": sc_engine.OPERATIONS,
+            "bases": {k: {"nom": v["nom"], "principe": v["principe"]} for k, v in sc_engine.PREDEFINIS.items()}}
+
+
+@router.post("/scenarios/calculer")
+def preview_scenario(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Calcul sans enregistrement : rien n'est écrit."""
+    project_id = payload.get("project_id")
+    check_project_access(db, user, project_id)
+    p = _scenario_payload(payload)
+    try:
+        return mn.calculer(db, user, project_id, p["base"], p["operations"], p["reference"])
+    except sc_engine.ErreurScenario as exc:
+        raise HTTPException(422, str(exc))
+
+
+@router.post("/scenarios", status_code=201)
+def create_scenario(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    project_id = payload.get("project_id")
+    check_project_access(db, user, project_id, write=True)
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(422, "Donnez un nom au scénario.")
+    p = _scenario_payload(payload)
+    try:
+        mn.calculer(db, user, project_id, p["base"], p["operations"], p["reference"])
+    except sc_engine.ErreurScenario as exc:
+        raise HTTPException(422, str(exc))
+    s = create_obj(db, MarketScenario, {"project_id": project_id, "name": name[:200], "description": payload.get("description"),
+                                        "author_id": user.id, **p}, user, request)
+    db.commit()
+    return _scenario_out(db, user, s, {})
+
+
+@router.put("/scenarios/{sid}")
+def update_scenario(sid: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    s = get_owned(db, MarketScenario, sid, user)
+    check_project_access(db, user, s.project_id, write=True)
+    p = _scenario_payload({"base": s.base, "operations": s.operations, "reference": s.reference, **payload})
+    if p["reference"] == s.id:
+        raise HTTPException(422, "Un scénario ne peut pas se comparer à lui-même.")
+    try:
+        mn.calculer(db, user, s.project_id, p["base"], p["operations"], p["reference"])
+    except sc_engine.ErreurScenario as exc:
+        raise HTTPException(422, str(exc))
+    data = {**p, **({"name": payload["name"].strip()[:200]} if (payload.get("name") or "").strip() else {}),
+            **({"description": payload["description"]} if "description" in payload else {})}
+    update_obj(db, s, data, user, payload.get("version"), request)
+    db.commit()
+    return _scenario_out(db, user, s, {})
+
+
+@router.delete("/scenarios/{sid}")
+def delete_scenario(sid: str, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    s = get_owned(db, MarketScenario, sid, user)
+    check_project_access(db, user, s.project_id, write=True)
+    delete_obj(db, s, user, request)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/scenarios/comparer")
+def compare_scenarios(project_id: str, a: str, b: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Deux scénarios (livrés ou enregistrés) côte à côte, lot par lot."""
+    check_project_access(db, user, project_id)
+    cache: dict = {}
+
+    def res(x):
+        if x in sc_engine.PREDEFINIS:
+            return sc_engine.PREDEFINIS[x]["nom"], mn.calculer(db, user, project_id, x, [], None, cache)
+        s = get_owned(db, MarketScenario, x, user)
+        if s.project_id != project_id:
+            raise HTTPException(404, "Scénario introuvable dans ce projet.")
+        return s.name, mn.calculer(db, user, project_id, s.base, s.operations or [], None, cache)
+    (na, ra), (nb, rb) = res(a), res(b)
+    lots = []
+    for la in ra["lots"]:
+        lb = next((x for x in rb["lots"] if x["lot_id"] == la["lot_id"]), None)
+        lots.append({"lot_id": la["lot_id"], "code": la["code"], "libelle": la["libelle"],
+                     "a": {k: la[k] for k in ("entreprise", "prix_annonce_ht", "cout_estime_ht", "cout_potentiel_ht")},
+                     "b": {k: lb[k] for k in ("entreprise", "prix_annonce_ht", "cout_estime_ht", "cout_potentiel_ht")} if lb else None,
+                     "ecart_ht": round((lb["cout_estime_ht"] if lb else 0) - la["cout_estime_ht"], 2)})
+    return {"a": {"id": a, "nom": na, "totaux": ra["totaux"]}, "b": {"id": b, "nom": nb, "totaux": rb["totaux"]}, "lots": lots,
+            "ecart_ht": round(rb["totaux"]["cout_estime_ht"] - ra["totaux"]["cout_estime_ht"], 2),
+            "lecture": "Écart = coût estimé de B − coût estimé de A (positif : B coûte plus cher)."}

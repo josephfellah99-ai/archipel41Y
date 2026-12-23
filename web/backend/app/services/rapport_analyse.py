@@ -21,7 +21,7 @@ from ai.analysis import rapports as R
 from ai.analysis import tracabilite as T
 
 from ..models import (Agency, AnalysisObservation, Client, Comparison, Document, DocumentAnnotation, DocumentVersion,
-                      FinancePiece, Lot, Project, Quote, User)
+                      FinancePiece, Lot, MarketScenario, Project, Quote, User)
 from . import storage
 from .tracabilite import _company, _ligne
 
@@ -116,6 +116,27 @@ def dossier(db: Session, user: User, project: Project, *, annexes: bool = True) 
          "agence": agency.name if agency else None, "date": f"{date.today():%d/%m/%Y}", "auteur": user.full_name,
          "lots": out_lots, "documents": sorted(docs.values(), key=lambda x: (x.get("lot") or "", x["nature"], x["name"])),
          "observations": obs}
+    # phase 7 : trois niveaux de chaque lot comparé et scénarios (livrés et enregistrés), calculés sans rien écrire
+    from . import marches_niveaux as mn
+
+    cache: dict = {}
+    ctx, _, _ = mn._ctx_cache(db, user, project.id, cache)
+    par_id = {x["id"]: x for x in ctx}
+    from ai.analysis import niveaux as N
+
+    for lot in out_lots:
+        c = par_id.get(lot["id"])
+        if c and c.get("analyse"):
+            lot["niveaux"] = N.analyser(c, c["analyse"], c["summaries"], ctx)
+    sc = [{"nom": x["nom"], "predefini": True, "resultat": x["resultat"]} for x in mn.predefinis(db, user, project.id, cache)]
+    for m in (db.query(MarketScenario).filter(MarketScenario.agency_id == user.agency_id, MarketScenario.project_id == project.id,
+                                              MarketScenario.deleted.is_(False)).order_by(MarketScenario.created_at)):
+        try:
+            sc.append({"nom": m.name, "predefini": False,
+                       "resultat": mn.calculer(db, user, project.id, m.base, m.operations or [], m.reference, cache)})
+        except ValueError:  # données changées depuis l'enregistrement : le scénario est omis du rapport, jamais inventé
+            continue
+    d["scenarios_p7"] = sc if any(x["resultat"]["lots"] for x in sc) else []
     d["graphique"] = graphique(out_lots)
     if annexes:
         d["annexes"] = construire_annexes(db, user, obs)

@@ -76,14 +76,16 @@ def apparier_par_nature(result: dict) -> tuple[dict, list[dict]]:
     retirer = set()
     for ex in [r for r in rows if r.get("extra")]:
         owners = [q for q, c in ex["cells"].items() if c.get("status") in M.CHIFFREES and c.get("designation")]
-        if len(owners) != 1:
+        if not owners:
             continue
+        # Phase 7 : une ligne hors référence chiffrée par plusieurs offres (libellés proches entre elles, mais différents
+        # du poste de référence) est rattachée de la même façon, si aucune de ces offres n'a chiffré ce poste.
         qid = owners[0]
         cell = ex["cells"][qid]
         best, best_s = None, 0.0
         fam_ex = T.famille_ouvrage(cell["designation"])
         for r in refs:
-            if r["cells"][qid].get("status") != "non_renseigne":
+            if any(r["cells"][q].get("status") != "non_renseigne" for q in owners):
                 continue
             ru, cu = normalize_unit(r.get("unit")), normalize_unit(cell.get("unit"))
             if ru and cu and ru != cu:
@@ -97,14 +99,16 @@ def apparier_par_nature(result: dict) -> tuple[dict, list[dict]]:
                 best, best_s = r, s
         if best is None or best_s < SEUIL_APPARIEMENT_PRESUME:
             continue
-        nc = dict(cell)
-        nc["appariement_presume"] = True
-        nc["note"] = "Rattachement présumé par nature d'ouvrage (libellés différents) : à confirmer."
-        best["cells"][qid] = nc
         retirer.add(ex["key"])
-        presumes.append({"row_key": best["key"], "designation_reference": best["designation"], "quote_id": qid,
-                         "line_id": cell.get("line_id"), "designation_offre": cell["designation"], "score": round(best_s, 2),
-                         "motif": "même nature d'ouvrage, mot significatif commun" if best_s >= 0.45 else "libellés proches"})
+        for q in owners:
+            cq = ex["cells"][q]
+            nc = dict(cq)
+            nc["appariement_presume"] = True
+            nc["note"] = "Rattachement présumé par nature d'ouvrage (libellés différents) : à confirmer."
+            best["cells"][q] = nc
+            presumes.append({"row_key": best["key"], "designation_reference": best["designation"], "quote_id": q,
+                             "line_id": cq.get("line_id"), "designation_offre": cq["designation"], "score": round(best_s, 2),
+                             "motif": "même nature d'ouvrage, mot significatif commun" if best_s >= 0.45 else "libellés proches"})
     res["rows"] = [r for r in rows if r["key"] not in retirer]
     return res, presumes
 

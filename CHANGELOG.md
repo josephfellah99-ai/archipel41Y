@@ -1,5 +1,76 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 7 : scénarios, raisonnement à trois niveaux, base de connaissances (branche `analyse-marches`)
+Aucune nouvelle bibliothèque. Une migration (0021, table `market_scenarios`, réversible, vérifiée sur SQLite et
+PostgreSQL). Les comparatifs, offres et décisions existants ne changent pas : les trois niveaux et les scénarios se
+calculent à partir d'eux, sans les modifier.
+
+### Base de connaissances second œuvre (`ai/connaissances/second_oeuvre.json`, `ai/analysis/connaissances.py`)
+- Prestations implicites par ouvrage, avec la question à poser et ce qui vaut preuve ; chaque offre est classée
+  « incluse », « exclue », « non identifiée », « à confirmer » ou « sans objet », d'après ses seules lignes.
+- Matrice des interfaces et des responsabilités entre lots (par exemple doublage et menuiseries : calfeutrement,
+  retours en tableaux, continuité du pare-vapeur), lue dans les offres des deux lots : « chiffré des deux côtés »,
+  « exclu d'un côté », « non mentionné »… Aucune attribution automatique.
+- Registre des risques : catégorie, gravité, prévention ; la probabilité est « constatée » ou « possible » selon le
+  fait qui la fonde. Dépendances de planning entre lots, sans durée supposée.
+- La base ne cite aucune norme, aucun DTU et ne reproduit aucun contenu normatif ; un test le contrôle.
+
+### Raisonnement à trois niveaux (`ai/analysis/niveaux.py`, onglet « Trois niveaux » de Devis et marchés)
+- Vue 1, analyse documentaire : ce que chaque offre écrit, ligne par ligne. Vue 2, analyse technique : épaisseurs,
+  performances (R écrit, ou R = e / λ calculé et dit comme tel), acoustique, pose, confrontation au CCTP, prestations
+  implicites, interfaces. Vue 3, analyse stratégique : économie et comparabilité, prix annoncé, coût estimé et coût
+  potentiel, compléments, risques, planning, recommandation. Vue 4 : synthèse croisée.
+- Chaque élément porte son type (fait vérifié dans une pièce, calcul avec sa formule, interprétation, hypothèse,
+  estimation, recommandation, point à valider par une personne), ses sources et sa confiance. Une phrase de la
+  synthèse montre ses fondements ; un fondement ouvre son niveau ; une source mène à la ligne exacte de l'offre,
+  mise en évidence dans la fiche du devis (`#/devis/<id>?ligne=<id>`). L'onglet, le lot, la vue et l'élément sont
+  gardés dans l'adresse : le retour arrière retrouve le même contexte.
+- Les calculs (écarts, R, coûts) sont faits par des fonctions déterministes ; aucun prix de marché, aucune
+  caractéristique produit ni aucune prescription n'est supposée.
+
+### Scénarios (`ai/analysis/scenarios.py`, onglet « Scénarios »)
+- Trois scénarios livrés d'office : économique (moins-disant de chaque lot, présenté comme tel), équilibré (meilleur
+  équilibre), qualitatif et technique.
+- Scénarios personnalisés, enregistrés par projet : changer d'entreprise, regrouper des lots chez une entreprise,
+  retirer une option ou ajouter un oubli, modifier une quantité, simuler une hausse (ou baisse) des prix, noter un
+  délai. Aperçu calculé sans enregistrement ; incidence par lot, écart au budget, incidence sur les interfaces,
+  risques supplémentaires ; comparaison de deux scénarios lot par lot. Aucun scénario ne retient une entreprise.
+
+### Rapports de la phase 6 complétés
+- Rapport général : matrice des interfaces (partie 11), registre des risques techniques (12) et économiques (13),
+  scénarios simulés avec prix annoncé, coût estimé et coût potentiel (16). Rapport technique d'un lot : interfaces,
+  risques, dépendances de planning, synthèse croisée. Rapport d'un lot : registre des risques. Les mentions « prévu en
+  phase 7 » disparaissent.
+
+### Corrections justifiées dans l'existant
+- `technique.famille_ouvrage` : « Doublage … calfeutrement des menuiseries » était classé « menuiserie » ; c'est
+  désormais le premier ouvrage nommé qui l'emporte. Les tests des phases 3 à 7 passent.
+- `decision.apparier_par_nature` : une ligne supplémentaire chiffrée par plusieurs offres est rattachée au poste de
+  référence, ce qui évite un double comptage au recalage.
+- Zone de dépôt des devis (introduite en phase 1) : le bouton « Prendre une photo » était imbriqué dans une zone
+  `role="button"` (violation axe « nested-interactive » relevée par la suite `ergonomie` sur `/devis`). La surface
+  cliquable est désormais un vrai bouton, à côté de « Prendre une photo » ; même aspect, activation au clavier native.
+
+### Recette « isolation à 65 / 78 / 85 €/m² » (`database/seeds/cas_isolation_65_78_85.py`, données fictives)
+- Pièces importées par l'API (PDF et Excel), comparatifs des lots 05 et 06, puis trois niveaux : la synthèse dit
+  qu'Isolation Alpha SARL présente le prix initial le plus faible, que son offre ne précise pas suffisamment les
+  caractéristiques de l'isolant et certaines interfaces, que les offres ne sont pas techniquement équivalentes en
+  l'état, que l'économie est à confirmer, et recommande une fiche technique et une confirmation écrite du périmètre
+  de fourniture et de pose. 87 éléments, 71 sources de ligne retrouvées dans les devis importés.
+- Scénarios : économique 27 050 € HT (2 950 € sous le budget de 30 000 €), équilibré 30 300 €, qualitatif 31 020 €.
+- `tests/backend/test_marches_niveaux.py` (6 tests), `tests/e2e/niveaux.cjs` (20 vérifications dans le navigateur),
+  `tests/reports/recette_trois_niveaux.json`.
+
+### Non-régression
+- Serveur : SQLite 420 réussis (414 avant la phase + 6) ; PostgreSQL 419 réussis, 1 ignoré comme avant
+  (`tests/reports/pytest_sqlite.xml`, `pytest_postgres.xml`). Migration 0021 aller-retour sur les deux bases.
+- Navigateur, toutes suites (`tests/reports/e2e_suites.json`) : 17 suites vertes, dont `niveaux.cjs` 20/20 et
+  `ergonomie.cjs` 14/14 après correction de la zone de dépôt. Deux suites échouent à l'identique sur le commit de base
+  1.12.0 (a5699f9), donc sans lien avec cette branche : `lot3.cjs` 25/28 (axe « label-content-name-mismatch » sur le
+  bouton « Notifications (1) », présent quand une notification existe) et `connexion.cjs` 10/11 (reconnexion avec
+  « Rester connecté » après déconnexion). Non corrigées ici.
+- Vérification visuelle des écrans faite par moi-même sur les captures, sans relecture par un agent indépendant.
+
 ## En cours – Analyse des marchés, phase 6 : rapports PDF, Excel et Word (branche `analyse-marches`)
 Aucune nouvelle bibliothèque (ReportLab, openpyxl, python-docx, Pillow et pypdfium2 étaient déjà présents). Aucune
 migration. Les rapports existants (devis, urbanisme, chantier, compte rendu, financier, synthèse) ne changent pas.

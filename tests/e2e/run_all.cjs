@@ -22,6 +22,7 @@ const SUITES = [
   ["connexion.cjs", "accès : compte créé puis connexion (adresse, onglet, premier mot de passe, « Rester connecté »)"],
   ["tracabilite.cjs", "analyse des marchés, phase 5 : observation ⇄ document sur 20 observations, file au clavier, annotations"],
   ["rapports.cjs", "analyse des marchés, phase 6 : rapports général, lot, technique, synthèse, courriers ; numéros cliquables"],
+  ["niveaux.cjs", "analyse des marchés, phase 7 : trois niveaux (vues 1 à 4, fondements, ligne citée), scénarios livrés et personnalisés"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

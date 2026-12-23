@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-16T11:00:53.579Z",
+  "date": "2026-12-23T20:35:28.409Z",
   "total": 37,
   "ok": 37,
   "results": [
@@ -11,27 +11,27 @@
     {
       "name": "Étape « identite » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29824/#/parametres?onglet=agence"
+      "detail": "http://127.0.0.1:29800/#/parametres?onglet=agence"
     },
     {
       "name": "Étape « collaborateur » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29824/#/equipe"
+      "detail": "http://127.0.0.1:29800/#/equipe"
     },
     {
       "name": "Étape « projet » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29824/#/projets"
+      "detail": "http://127.0.0.1:29800/#/projets"
     },
     {
       "name": "Étape « document » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29824/#/documents"
+      "detail": "http://127.0.0.1:29800/#/documents"
     },
     {
       "name": "Étape « sauvegarde » : ouvre son écran en un clic",
       "ok": true,
-      "detail": "http://127.0.0.1:29824/#/parametres?onglet=sauvegardes"
+      "detail": "http://127.0.0.1:29800/#/parametres?onglet=sauvegardes"
     },
     {
       "name": "Identité complétée → étape cochée (les autres non)",

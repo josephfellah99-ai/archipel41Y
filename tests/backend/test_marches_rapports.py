@@ -79,7 +79,7 @@ def test_rien_n_est_invente():
     g = R.rapport_general(d)
     t = _textes(g)
     # un lot sans comparatif le dit ; une partie sans données le dit, avec sa raison
-    assert "Aucun comparatif enregistré pour ce lot" in t and "prévus en phase 7" in t
+    assert "Aucun comparatif enregistré pour ce lot" in t and R.SANS_NIVEAUX in t  # dossier fictif sans trois niveaux
     assert "Aucun prix unitaire comparable." in t
     # pas de norme, pas de DTU cités par l'application
     assert not re.search(r"\bDTU\s*\d|NF\s?[A-Z]{1,2}\s?\d{2}|EN\s\d{3,5}", t)

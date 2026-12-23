@@ -1,0 +1,128 @@
+{
+  "id": "second_oeuvre",
+  "titre": "Second œuvre : isolation et doublage, cloisons, faux plafonds, menuiseries extérieures",
+  "version": "2026-12-23.1",
+  "statut": "proposition",
+  "source": "Règles de l'agence proposées par Archipel 41, à valider par l'agence. Connaissance professionnelle courante, rédigée sans reproduire de texte normatif.",
+  "avertissement": "Ces règles décrivent ce qu'il faut vérifier, pas ce qui est exigé. Aucune norme, aucun DTU et aucune valeur réglementaire n'y figure : la référence applicable est le CCTP du projet, et les textes que l'agence a confirmés.",
+  "ouvrages": [
+    {
+      "id": "isolation_doublage",
+      "libelle": "Isolation thermique et doublage des murs",
+      "categories_lot": ["platrerie", "facade"],
+      "mots": ["doublage", "doublages", "isolation", "isolant", "laine minerale", "laine de verre", "laine de roche", "fibre de bois", "ouate", "contre cloison", "complexe de doublage"],
+      "fonction": "Limiter les déperditions de chaleur par les murs et recevoir la finition intérieure.",
+      "implicites": [
+        {"id": "ossature", "libelle": "Ossature métallique (rails, montants, fourrures, appuis)", "mots": ["ossature", "rails", "montants", "fourrures", "appuis intermediaires", "m48"], "si_cctp": ["ossature"], "question": "Préciser si l'ossature (rails, montants ou fourrures, appuis) est comprise, et sa nature."},
+        {"id": "pare_vapeur", "libelle": "Pare-vapeur ou frein-vapeur et ses raccords", "mots": ["pare vapeur", "pare-vapeur", "frein vapeur", "frein-vapeur", "membrane"], "si_cctp": ["pare vapeur", "pare-vapeur", "frein vapeur"], "question": "Confirmer que le pare-vapeur (ou frein-vapeur) et ses raccords sont compris dans le prix."},
+        {"id": "joints", "libelle": "Traitement des joints (bandes et enduit)", "mots": ["bandes", "joints", "traitement des joints", "enduit"], "question": "Confirmer que le traitement des joints (bandes et enduit) est compris."},
+        {"id": "jonctions_menuiseries", "libelle": "Traitement des jonctions avec les menuiseries (retours en tableaux, calfeutrement intérieur)", "mots": ["tableaux", "tableau", "embrasure", "embrasures", "retour", "retours", "jonction", "jonctions", "calfeutrement"], "seulement_si": ["menuiserie", "menuiseries", "fenetre", "fenetres", "facade", "facades", "baie", "baies", "exterieur", "exterieurs"], "question": "Préciser le traitement des jonctions avec les menuiseries : retours d'isolant en tableaux, calfeutrement et continuité du pare-vapeur."},
+        {"id": "points_singuliers", "libelle": "Points singuliers (angles, cornières, arrêts)", "mots": ["cornieres", "corniere", "angles", "baguettes d angle", "arrets"], "question": "Confirmer que les points singuliers (angles, cornières, arrêts) sont compris."},
+        {"id": "reservations_elec", "libelle": "Réservations pour l'électricité (boîtiers, passage des gaines)", "mots": ["boitiers", "boitier", "reservations", "reservation", "gaines", "passage des gaines"], "question": "Préciser qui réalise les réservations et la pose des boîtiers d'encastrement dans les doublages."},
+        {"id": "nettoyage", "libelle": "Nettoyage et évacuation des déchets de l'ouvrage", "mots": ["nettoyage", "evacuation des dechets", "dechets", "gravats"], "question": "Préciser si le nettoyage et l'évacuation des déchets de l'ouvrage sont compris."}
+      ],
+      "caracteristiques_a_obtenir": ["épaisseur de l'isolant", "conductivité λ", "résistance thermique R", "nature de l'ossature", "plaque de parement", "performance acoustique", "réaction au feu", "fiche technique du produit"]
+    },
+    {
+      "id": "cloison",
+      "libelle": "Cloisons de distribution",
+      "categories_lot": ["platrerie"],
+      "mots": ["cloison", "cloisons", "distribution", "carreaux de platre", "placostil"],
+      "fonction": "Séparer les locaux, avec le niveau d'isolement acoustique demandé.",
+      "implicites": [
+        {"id": "ossature", "libelle": "Ossature (rails et montants)", "mots": ["ossature", "rails", "montants", "m48", "m70"], "question": "Préciser l'ossature comprise (rails, montants, entraxe)."},
+        {"id": "isolant_acoustique", "libelle": "Isolant acoustique en âme", "mots": ["laine", "isolant", "acoustique"], "si_cctp": ["acoustique", "isolant"], "question": "Préciser l'isolant placé dans la cloison et la performance acoustique visée."},
+        {"id": "joints", "libelle": "Traitement des joints", "mots": ["bandes", "joints", "enduit"], "question": "Confirmer que le traitement des joints est compris."},
+        {"id": "renforts", "libelle": "Renforts pour équipements suspendus (lavabos, meubles, appareils)", "mots": ["renfort", "renforts", "fourrure de renfort", "platine"], "question": "Préciser si les renforts pour équipements suspendus sont compris."},
+        {"id": "reservations_elec", "libelle": "Réservations et boîtiers d'encastrement", "mots": ["boitiers", "boitier", "reservations", "gaines"], "question": "Préciser qui réalise les réservations et pose les boîtiers d'encastrement."}
+      ],
+      "caracteristiques_a_obtenir": ["épaisseur et type de cloison", "plaques de parement", "isolant en âme", "performance acoustique", "réaction au feu"]
+    },
+    {
+      "id": "faux_plafond",
+      "libelle": "Faux plafonds",
+      "categories_lot": ["platrerie"],
+      "mots": ["faux plafond", "faux plafonds", "plafond suspendu", "dalles 600", "plafond"],
+      "fonction": "Habiller le plafond, masquer les réseaux et, le cas échéant, isoler.",
+      "implicites": [
+        {"id": "suspentes", "libelle": "Suspentes et ossature", "mots": ["suspentes", "suspente", "ossature", "fourrures"], "question": "Confirmer que les suspentes et l'ossature sont comprises."},
+        {"id": "trappes", "libelle": "Trappes de visite", "mots": ["trappe", "trappes", "trappe de visite"], "question": "Préciser le nombre et la position des trappes de visite comprises."},
+        {"id": "reservations_reseaux", "libelle": "Réservations pour luminaires et bouches", "mots": ["reservations", "decoupes", "luminaires", "bouches"], "question": "Préciser qui réalise les découpes et réservations pour luminaires et bouches."},
+        {"id": "joints", "libelle": "Traitement des joints", "mots": ["bandes", "joints", "enduit"], "question": "Confirmer que le traitement des joints est compris."}
+      ],
+      "caracteristiques_a_obtenir": ["type de plafond", "hauteur de plénum", "isolant éventuel", "performance acoustique", "réaction au feu"]
+    },
+    {
+      "id": "menuiserie_ext",
+      "libelle": "Menuiseries extérieures",
+      "categories_lot": ["menuiserie_ext"],
+      "mots": ["fenetre", "fenetres", "porte fenetre", "baie", "baies", "chassis", "menuiserie", "menuiseries", "vitrage"],
+      "fonction": "Clore le bâtiment, éclairer et ventiler les locaux, avec la performance thermique demandée.",
+      "implicites": [
+        {"id": "depose", "libelle": "Dépose des menuiseries existantes et évacuation", "mots": ["depose", "deposer", "evacuation"], "seulement_si": ["remplacement", "existant", "existantes", "existants", "rehabilitation", "renovation", "depose"], "question": "Préciser si la dépose des menuiseries existantes et leur évacuation sont comprises."},
+        {"id": "calfeutrement", "libelle": "Calfeutrement périphérique (étanchéité à l'air et à l'eau)", "mots": ["calfeutrement", "compribande", "mousse", "mastic", "joint peripherique"], "question": "Confirmer que le calfeutrement périphérique est compris, et le procédé employé."},
+        {"id": "appuis", "libelle": "Appuis, bavettes et rejingots", "mots": ["appui", "appuis", "bavette", "bavettes", "rejingot"], "question": "Préciser si les appuis et bavettes sont compris."},
+        {"id": "habillages", "libelle": "Habillages et tapées", "mots": ["habillage", "habillages", "tapee", "tapees", "couvre joint"], "question": "Préciser si les habillages et tapées sont compris."},
+        {"id": "entrees_air", "libelle": "Entrées d'air", "mots": ["entree d air", "entrees d air", "grille de ventilation", "mortaise"], "question": "Préciser si les entrées d'air sont comprises, en accord avec le lot ventilation."},
+        {"id": "quincaillerie", "libelle": "Quincaillerie et ferrage", "mots": ["quincaillerie", "poignee", "poignees", "ferrage", "cremone"], "question": "Confirmer que la quincaillerie est comprise."}
+      ],
+      "caracteristiques_a_obtenir": ["matériau du cadre", "coefficient Uw", "vitrage (Ug)", "performance acoustique", "classement air-eau-vent"]
+    }
+  ],
+  "interfaces": [
+    {"id": "go_menuiserie", "lots": ["gros_oeuvre", "menuiserie_ext"], "libelle": "Gros œuvre et menuiseries extérieures", "points": [
+      {"id": "reservations_baies", "type": "reservation", "libelle": "Réservations et cotes des baies", "mots": ["reservation", "reservations", "baies", "tableaux"], "question": "Qui réalise et réceptionne les réservations des baies ?"},
+      {"id": "appuis", "type": "preparatoire", "libelle": "Appuis et rejingots", "mots": ["appui", "appuis", "rejingot"], "question": "Qui réalise les appuis et rejingots ?"},
+      {"id": "fixations", "type": "raccordement", "libelle": "Fixations et scellements", "mots": ["scellement", "scellements", "fixations", "pattes"], "question": "Qui fournit et réalise les fixations des menuiseries ?"}]},
+    {"id": "etancheite_couverture", "lots": ["etancheite", "couverture"], "libelle": "Étanchéité et couverture", "points": [
+      {"id": "releves", "type": "raccordement", "libelle": "Relevés et raccords d'étanchéité", "mots": ["releve", "releves", "raccord", "raccords", "abergement"], "question": "Qui réalise les relevés et raccords entre étanchéité et couverture ?"},
+      {"id": "evacuations", "type": "raccordement", "libelle": "Évacuations des eaux pluviales", "mots": ["evacuation", "naissance", "naissances", "descente", "descentes"], "question": "Qui fournit et raccorde les évacuations des eaux pluviales ?"}]},
+    {"id": "isolation_menuiserie", "lots": ["platrerie", "menuiserie_ext"], "libelle": "Isolation et menuiseries", "points": [
+      {"id": "calfeutrement", "type": "raccordement", "libelle": "Calfeutrement périphérique des menuiseries", "mots": ["calfeutrement", "compribande", "mousse", "joint peripherique"], "question": "Qui réalise le calfeutrement périphérique des menuiseries ?"},
+      {"id": "retours_tableaux", "type": "finition", "libelle": "Retours d'isolant et de doublage en tableaux", "mots": ["tableaux", "tableau", "retour", "retours", "embrasure"], "question": "Qui réalise les retours d'isolant et de doublage en tableaux ?"},
+      {"id": "continuite_etancheite_air", "type": "raccordement", "libelle": "Continuité du pare-vapeur autour des menuiseries", "mots": ["pare vapeur", "pare-vapeur", "frein vapeur", "etancheite a l air", "adhesif", "adhesifs"], "question": "Qui assure la continuité du pare-vapeur et de l'étanchéité à l'air autour des menuiseries ?"},
+      {"id": "ordre_pose", "type": "preparatoire", "libelle": "Pose des menuiseries avant les doublages", "mots": [], "question": "Les menuiseries seront-elles posées et calfeutrées avant les doublages ?"}]},
+    {"id": "cloisons_electricite", "lots": ["platrerie", "electricite"], "libelle": "Cloisons et installations électriques", "points": [
+      {"id": "boitiers", "type": "reservation", "libelle": "Boîtiers d'encastrement et réservations", "mots": ["boitiers", "boitier", "reservations", "reservation"], "question": "Qui fournit et pose les boîtiers d'encastrement dans les cloisons et doublages ?"},
+      {"id": "gaines", "type": "preparatoire", "libelle": "Passage des gaines avant fermeture", "mots": ["gaines", "gaine", "passage des gaines", "tirage"], "question": "Le passage des gaines est-il prévu avant la fermeture des cloisons ?"}]},
+    {"id": "plomberie_structure", "lots": ["plomberie", "gros_oeuvre"], "libelle": "Plomberie et structure", "points": [
+      {"id": "percements", "type": "preparatoire", "libelle": "Percements, carottages et trémies", "mots": ["percement", "percements", "carottage", "carottages", "tremie", "tremies"], "question": "Qui réalise les percements et carottages, et qui les autorise ?"},
+      {"id": "rebouchages", "type": "finition", "libelle": "Rebouchages et calfeutrements des traversées", "mots": ["rebouchage", "rebouchages", "calfeutrement", "fourreau", "fourreaux"], "question": "Qui réalise les rebouchages et calfeutrements des traversées ?"}]},
+    {"id": "chauffage_ventilation", "lots": ["cvc", "cvc"], "libelle": "Chauffage et ventilation", "points": [
+      {"id": "equilibrage", "type": "raccordement", "libelle": "Réglages et mise en service coordonnés", "mots": ["equilibrage", "mise en service", "reglage", "reglages"], "question": "Qui réalise les réglages et la mise en service conjointe du chauffage et de la ventilation ?"}]},
+    {"id": "plafonds_reseaux", "lots": ["platrerie", "electricite", "cvc", "plomberie"], "libelle": "Faux plafonds et réseaux techniques", "points": [
+      {"id": "trappes", "type": "reservation", "libelle": "Trappes de visite des réseaux", "mots": ["trappe", "trappes"], "question": "Qui fournit les trappes de visite, et où ?"},
+      {"id": "decoupes", "type": "reservation", "libelle": "Découpes pour luminaires et bouches", "mots": ["decoupes", "decoupe", "luminaires", "bouches"], "question": "Qui réalise les découpes pour luminaires et bouches ?"},
+      {"id": "ordre_pose", "type": "preparatoire", "libelle": "Réseaux posés avant la fermeture des plafonds", "mots": [], "question": "Les réseaux seront-ils posés et essayés avant la fermeture des faux plafonds ?"}]},
+    {"id": "revetements_supports", "lots": ["sols_durs", "sols_souples", "peinture", "gros_oeuvre", "platrerie"], "libelle": "Revêtements et préparation des supports", "points": [
+      {"id": "ragreage", "type": "preparatoire", "libelle": "Ragréage et primaire", "mots": ["ragreage", "primaire", "preparation des supports", "preparation du support"], "question": "Qui réalise le ragréage et le primaire avant revêtement ?"},
+      {"id": "reception_supports", "type": "responsabilite", "libelle": "Réception des supports avant revêtement", "mots": ["reception des supports", "reception du support"], "question": "Qui réceptionne les supports avant la pose des revêtements ?"}]},
+    {"id": "vrd_raccordements", "lots": ["vrd", "plomberie", "electricite"], "libelle": "VRD et raccordements", "points": [
+      {"id": "tranchees", "type": "preparatoire", "libelle": "Tranchées et fourreaux", "mots": ["tranchee", "tranchees", "fourreau", "fourreaux"], "question": "Qui réalise les tranchées et pose les fourreaux ?"},
+      {"id": "raccordements", "type": "raccordement", "libelle": "Raccordements aux réseaux publics", "mots": ["raccordement", "raccordements", "branchement", "branchements"], "question": "Qui réalise les raccordements aux réseaux, et qui les demande aux concessionnaires ?"}]}
+  ],
+  "risques": [
+    {"id": "isolant_non_caracterise", "categorie": "technique", "libelle": "Performance de l'isolant non démontrée", "gravite": "forte", "prevention": "Demander la fiche technique du produit (épaisseur, λ, R) avant toute décision."},
+    {"id": "performance_sous_cctp", "categorie": "reglementaire", "libelle": "Performance annoncée inférieure à la prescription du CCTP", "gravite": "forte", "prevention": "Demander la confirmation de la performance ou une variante conforme ; faire valider par le maître d'œuvre."},
+    {"id": "exigence_non_justifiee", "categorie": "reglementaire", "libelle": "Exigence du CCTP (acoustique, feu) non justifiée dans l'offre", "gravite": "moyenne", "prevention": "Demander les justificatifs (procès-verbaux, fiches techniques) cités par le CCTP."},
+    {"id": "implicite_absent", "categorie": "economique", "libelle": "Prestation nécessaire à l'ouvrage absente de l'offre", "gravite": "moyenne", "prevention": "Faire confirmer par écrit qu'elle est comprise, ou la faire chiffrer avant la signature."},
+    {"id": "prestation_exclue", "categorie": "contractuel", "libelle": "Prestation exclue par l'entreprise", "gravite": "moyenne", "prevention": "Vérifier qu'un autre lot la porte ; à défaut, la faire chiffrer."},
+    {"id": "interface_non_attribuee", "categorie": "coordination", "libelle": "Interface entre lots sans responsable écrit", "gravite": "moyenne", "prevention": "Attribuer la prestation dans le CCTP ou par écrit aux entreprises, avant la signature des marchés."},
+    {"id": "interface_doublon", "categorie": "economique", "libelle": "Prestation d'interface chiffrée par deux lots", "gravite": "faible", "prevention": "Retirer la prestation de l'un des deux lots."},
+    {"id": "offres_non_comparables", "categorie": "economique", "libelle": "Économie apparente non démontrée : offres non comparables", "gravite": "moyenne", "prevention": "Obtenir les précisions demandées, puis comparer à prestation égale."},
+    {"id": "prix_anormalement_bas", "categorie": "economique", "libelle": "Prix nettement inférieur aux autres offres", "gravite": "moyenne", "prevention": "Demander la décomposition du prix et confirmer le périmètre."},
+    {"id": "delai_non_renseigne", "categorie": "retard", "libelle": "Délai d'exécution non indiqué", "gravite": "faible", "prevention": "Demander le délai d'exécution et d'approvisionnement."},
+    {"id": "ordre_intervention", "categorie": "retard", "libelle": "Ordre d'intervention entre lots à organiser", "gravite": "faible", "prevention": "Inscrire l'ordre d'intervention au planning et le faire accepter par les entreprises."}
+  ],
+  "planning": [
+    {"id": "clos_avant_doublage", "avant": "menuiserie_ext", "apres": "platrerie", "type": "ordre", "motif": "Les menuiseries sont posées et calfeutrées avant les doublages, pour traiter les jonctions et la continuité du pare-vapeur."},
+    {"id": "hors_eau_avant_platrerie", "avant": "couverture", "apres": "platrerie", "type": "ordre", "motif": "Le bâtiment est hors d'eau avant la pose des plaques et des isolants."},
+    {"id": "reseaux_avant_fermeture", "avant": "electricite", "apres": "platrerie", "type": "reservation", "motif": "Les gaines et boîtiers sont posés avant la fermeture des cloisons et doublages."},
+    {"id": "reseaux_avant_plafonds", "avant": "cvc", "apres": "platrerie", "type": "ordre", "motif": "Les réseaux de ventilation et de chauffage sont posés et essayés avant la fermeture des faux plafonds."},
+    {"id": "plomberie_avant_fermeture", "avant": "plomberie", "apres": "platrerie", "type": "ordre", "motif": "Les canalisations encastrées sont posées et essayées avant la fermeture des cloisons."},
+    {"id": "chape_avant_sols", "avant": "gros_oeuvre", "apres": "sols_souples", "type": "sechage", "motif": "La chape doit être sèche avant la pose d'un revêtement de sol : durée de séchage à obtenir du CCTP ou de l'entreprise."},
+    {"id": "chape_avant_carrelage", "avant": "gros_oeuvre", "apres": "sols_durs", "type": "sechage", "motif": "La chape doit être sèche avant la pose du carrelage : durée de séchage à obtenir du CCTP ou de l'entreprise."},
+    {"id": "joints_avant_peinture", "avant": "platrerie", "apres": "peinture", "type": "sechage", "motif": "Les joints sont secs et poncés avant la peinture."},
+    {"id": "menuiserie_approvisionnement", "avant": "menuiserie_ext", "apres": "menuiserie_ext", "type": "approvisionnement", "motif": "Les menuiseries sont fabriquées sur mesure : délai de fabrication à obtenir de l'entreprise, à compter de la validation des plans d'exécution."}
+  ]
+}

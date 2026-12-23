@@ -1,0 +1,473 @@
+{
+  "cas": "isolation à 65 / 78 / 85 €/m² (cahier des charges, raisonnement en trois niveaux)",
+  "verification": "import des pièces (PDF et Excel) → comparatifs des deux lots → trois niveaux → scénarios",
+  "synthese": [
+    "Isolation Alpha SARL présente le prix initial le plus faible (16 250,00 € HT, contre 19 500,00 € HT pour Bêta Plâtrerie Ouest).",
+    "Toutefois, son offre ne précise pas suffisamment les caractéristiques de l'isolant (résistance thermique R, conductivité λ), le mode de pose et l'ossature, la performance acoustique, le pare-vapeur, le traitement des joints et le traitement de certaines interfaces (calfeutrement périphérique des menuiseries, retours d'isolant et de doublage en tableaux et continuité du pare-vapeur autour des menuiseries).",
+    "À l'inverse, Bêta Plâtrerie Ouest et Gamma Écomatériaux indiquent la performance thermique de l'isolant proposé.",
+    "Les offres ne peuvent donc pas être considérées comme techniquement équivalentes en l'état.",
+    "L'économie initiale constatée est intéressante, mais elle doit être confirmée après clarification des prestations et vérification des performances annoncées.",
+    "Principaux risques liés à cette offre : performance de l'isolant non démontrée, exigence du CCTP (acoustique, feu) non justifiée dans l'offre et prestation nécessaire à l'ouvrage absente de l'offre.",
+    "Il est recommandé de demander à Isolation Alpha SARL une fiche technique détaillée et une confirmation écrite du périmètre de fourniture et de pose avant toute décision, en particulier : la résistance thermique R et la conductivité λ de l'isolant, avec la fiche technique du produit, préciser le mode de pose (le CCTP prescrit : sur ossature métallique), préciser la plaque de parement proposée (le CCTP prescrit : plaque de plâtre BA13) et confirmer que le pare-vapeur prescrit est compris dans le prix.",
+    "Cette synthèse est une aide à la décision : elle doit être validée par une personne habilitée."
+  ],
+  "manquants": [
+    {
+      "quote_id": "3eb66355-c067-48c9-8d72-76c77650eff6",
+      "entreprise": "Bêta Plâtrerie Ouest",
+      "informations": [
+        "justifier la performance acoustique et la réaction au feu du système proposé (article 5.1 du CCTP)"
+      ]
+    },
+    {
+      "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+      "entreprise": "Isolation Alpha SARL",
+      "informations": [
+        "la résistance thermique R et la conductivité λ de l'isolant, avec la fiche technique du produit",
+        "préciser le mode de pose (le CCTP prescrit : sur ossature métallique)",
+        "préciser la plaque de parement proposée (le CCTP prescrit : plaque de plâtre BA13)",
+        "confirmer que le pare-vapeur prescrit est compris dans le prix",
+        "préciser si l'ossature (rails, montants ou fourrures, appuis) est comprise, et sa nature",
+        "justifier la performance acoustique et la réaction au feu du système proposé (article 5.1 du CCTP)"
+      ]
+    },
+    {
+      "quote_id": "c9705d66-aef3-4024-8ede-6a730ae73e82",
+      "entreprise": "Gamma Écomatériaux",
+      "informations": [
+        "communiquer la valeur certifiée de la résistance thermique du produit proposé",
+        "justifier la performance acoustique et la réaction au feu du système proposé (article 5.1 du CCTP)"
+      ]
+    }
+  ],
+  "niveau_1": {
+    "montants": {
+      "Bêta Plâtrerie Ouest": 19500.0,
+      "Isolation Alpha SARL": 16250.0,
+      "Gamma Écomatériaux": 21250.0
+    }
+  },
+  "niveau_2": {
+    "performances": {
+      "Bêta Plâtrerie Ouest": {
+        "type": "fait",
+        "texte": "Bêta Plâtrerie Ouest : R 3,75 m².K/W écrit, λ 0,032 W/m.K."
+      },
+      "Isolation Alpha SARL": {
+        "type": "fait",
+        "texte": "Isolation Alpha SARL : ni la résistance thermique R ni la conductivité λ ne sont écrites."
+      },
+      "Gamma Écomatériaux": {
+        "type": "calcul",
+        "texte": "Gamma Écomatériaux : R calculé = e / λ = 0,14 m / 0,038 W/m.K = 3,68 m².K/W (calculé à partir de l'épaisseur et du λ écrits)."
+      }
+    },
+    "implicites": {
+      "Bêta Plâtrerie Ouest": {
+        "ossature": "inclus",
+        "pare_vapeur": "inclus",
+        "joints": "inclus",
+        "jonctions_menuiseries": "sans_objet",
+        "points_singuliers": "non_identifie",
+        "reservations_elec": "non_identifie",
+        "nettoyage": "non_identifie"
+      },
+      "Isolation Alpha SARL": {
+        "ossature": "a_confirmer",
+        "pare_vapeur": "a_confirmer",
+        "joints": "non_identifie",
+        "jonctions_menuiseries": "sans_objet",
+        "points_singuliers": "non_identifie",
+        "reservations_elec": "non_identifie",
+        "nettoyage": "non_identifie"
+      },
+      "Gamma Écomatériaux": {
+        "ossature": "inclus",
+        "pare_vapeur": "inclus",
+        "joints": "inclus",
+        "jonctions_menuiseries": "inclus",
+        "points_singuliers": "non_identifie",
+        "reservations_elec": "non_identifie",
+        "nettoyage": "non_identifie"
+      }
+    },
+    "interface_calfeutrement": {
+      "id": "calfeutrement",
+      "type": "raccordement",
+      "libelle": "Calfeutrement périphérique des menuiseries",
+      "question": "Qui réalise le calfeutrement périphérique des menuiseries ?",
+      "statut": "doublon",
+      "libelle_statut": "Chiffré des deux côtés (doublon possible)",
+      "cotes": [
+        {
+          "lot_id": "bda64bee-7f14-4f62-aa9f-3f7e35c72001",
+          "lot": "Lot 05 – Plâtrerie, isolation et doublages",
+          "cote": "a",
+          "portent": [
+            {
+              "quote_id": "c9705d66-aef3-4024-8ede-6a730ae73e82",
+              "entreprise": "Gamma Écomatériaux",
+              "line_id": "2ade359e-9775-4f85-87fc-50fc6f7a2a1e",
+              "page": 1,
+              "texte": "…apeur, traitement des joints, calfeutrement des menuiseries"
+            }
+          ],
+          "excluent": [],
+          "nb_offres": 3
+        },
+        {
+          "lot_id": "bd9a5f49-82d3-46d4-a138-c28f3eed6ea6",
+          "lot": "Lot 06 – Menuiseries extérieures",
+          "cote": "b",
+          "portent": [
+            {
+              "quote_id": "6dc5aaf2-f9b4-4b6d-b8c8-ed903223c14d",
+              "entreprise": "Delta Menuiseries",
+              "line_id": "49d2bbd3-16b3-4ed0-b5ac-aa7d0b0902a4",
+              "page": 1,
+              "texte": "Fenêtre PVC 2 vantaux 120 x 135, pose en applique, calfeutrement par compribande"
+            }
+          ],
+          "excluent": [
+            {
+              "quote_id": "0f07dc8b-97a2-484e-9117-2152b2cd6a20",
+              "entreprise": "Epsilon Fermetures"
+            }
+          ],
+          "nb_offres": 2
+        }
+      ],
+      "element": "N2-050"
+    }
+  },
+  "niveau_3": {
+    "montants": {
+      "Bêta Plâtrerie Ouest": {
+        "quote_id": "3eb66355-c067-48c9-8d72-76c77650eff6",
+        "entreprise": "Bêta Plâtrerie Ouest",
+        "prix_annonce_ht": 19500.0,
+        "cout_estime_ht": 19500.0,
+        "complements_chiffres_ht": 0.0,
+        "cout_potentiel_ht": 19500.0,
+        "non_chiffrables": [],
+        "element": "N3-057"
+      },
+      "Isolation Alpha SARL": {
+        "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+        "entreprise": "Isolation Alpha SARL",
+        "prix_annonce_ht": 16250.0,
+        "cout_estime_ht": 16250.0,
+        "complements_chiffres_ht": 0.0,
+        "cout_potentiel_ht": 16250.0,
+        "non_chiffrables": [
+          "Ossature métallique (rails, montants, fourrures, appuis)",
+          "Pare-vapeur ou frein-vapeur et ses raccords"
+        ],
+        "element": "N3-059"
+      },
+      "Gamma Écomatériaux": {
+        "quote_id": "c9705d66-aef3-4024-8ede-6a730ae73e82",
+        "entreprise": "Gamma Écomatériaux",
+        "prix_annonce_ht": 21250.0,
+        "cout_estime_ht": 21250.0,
+        "complements_chiffres_ht": 0.0,
+        "cout_potentiel_ht": 21250.0,
+        "non_chiffrables": [],
+        "element": "N3-060"
+      }
+    },
+    "risques": [
+      {
+        "libelle": "Exigence du CCTP (acoustique, feu) non justifiée dans l'offre",
+        "entreprise": "Bêta Plâtrerie Ouest",
+        "probabilite": "possible",
+        "gravite": "moyenne"
+      },
+      {
+        "libelle": "Performance de l'isolant non démontrée",
+        "entreprise": "Isolation Alpha SARL",
+        "probabilite": "possible",
+        "gravite": "forte"
+      },
+      {
+        "libelle": "Exigence du CCTP (acoustique, feu) non justifiée dans l'offre",
+        "entreprise": "Isolation Alpha SARL",
+        "probabilite": "possible",
+        "gravite": "moyenne"
+      },
+      {
+        "libelle": "Prestation nécessaire à l'ouvrage absente de l'offre",
+        "entreprise": "Isolation Alpha SARL",
+        "probabilite": "possible",
+        "gravite": "moyenne"
+      },
+      {
+        "libelle": "Prestation nécessaire à l'ouvrage absente de l'offre",
+        "entreprise": "Isolation Alpha SARL",
+        "probabilite": "possible",
+        "gravite": "moyenne"
+      },
+      {
+        "libelle": "Exigence du CCTP (acoustique, feu) non justifiée dans l'offre",
+        "entreprise": "Gamma Écomatériaux",
+        "probabilite": "possible",
+        "gravite": "moyenne"
+      },
+      {
+        "libelle": "Prestation d'interface chiffrée par deux lots",
+        "entreprise": null,
+        "probabilite": "possible",
+        "gravite": "faible"
+      },
+      {
+        "libelle": "Économie apparente non démontrée : offres non comparables",
+        "entreprise": null,
+        "probabilite": "constatée",
+        "gravite": "moyenne"
+      }
+    ]
+  },
+  "types": {
+    "fait": "Fait vérifié dans une pièce",
+    "calcul": "Calcul",
+    "interpretation": "Interprétation",
+    "hypothese": "Hypothèse",
+    "estimation": "Estimation",
+    "recommandation": "Recommandation",
+    "validation": "À valider par une personne"
+  },
+  "elements": 87,
+  "sources_lignes_verifiees": 71,
+  "scenarios": {
+    "economique": {
+      "totaux": {
+        "prix_annonce_ht": 27050.0,
+        "cout_estime_ht": 27050.0,
+        "cout_potentiel_ht": 27050.0,
+        "budget_ht": 30000.0,
+        "budget_complet": true,
+        "ecart_budget_ht": -2950.0,
+        "economie_ht": 3250.0,
+        "lots_chiffres": 2,
+        "lots_sans_comparatif": []
+      },
+      "lots": [
+        [
+          "05",
+          "Isolation Alpha SARL",
+          16250.0
+        ],
+        [
+          "06",
+          "Epsilon Fermetures",
+          10800.0
+        ]
+      ]
+    },
+    "equilibre": {
+      "totaux": {
+        "prix_annonce_ht": 30300.0,
+        "cout_estime_ht": 30300.0,
+        "cout_potentiel_ht": 30300.0,
+        "budget_ht": 30000.0,
+        "budget_complet": true,
+        "ecart_budget_ht": 300.0,
+        "economie_ht": null,
+        "lots_chiffres": 2,
+        "lots_sans_comparatif": []
+      },
+      "lots": [
+        [
+          "05",
+          "Bêta Plâtrerie Ouest",
+          19500.0
+        ],
+        [
+          "06",
+          "Epsilon Fermetures",
+          10800.0
+        ]
+      ]
+    },
+    "qualitatif": {
+      "totaux": {
+        "prix_annonce_ht": 31020.0,
+        "cout_estime_ht": 31020.0,
+        "cout_potentiel_ht": 31020.0,
+        "budget_ht": 30000.0,
+        "budget_complet": true,
+        "ecart_budget_ht": 1020.0,
+        "economie_ht": -720.0,
+        "lots_chiffres": 2,
+        "lots_sans_comparatif": []
+      },
+      "lots": [
+        [
+          "05",
+          "Bêta Plâtrerie Ouest",
+          19500.0
+        ],
+        [
+          "06",
+          "Delta Menuiseries",
+          11520.0
+        ]
+      ]
+    }
+  },
+  "scenario_utilisateur": {
+    "operations": [
+      {
+        "op": "choisir",
+        "lot_id": "bda64bee-7f14-4f62-aa9f-3f7e35c72001",
+        "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64"
+      },
+      {
+        "op": "quantite",
+        "lot_id": "bda64bee-7f14-4f62-aa9f-3f7e35c72001",
+        "poste_key": "line:1fac0537-7439-4217-9e89-ccebc60ef24a",
+        "quantite": 262
+      },
+      {
+        "op": "hausse",
+        "taux": 0.04
+      },
+      {
+        "op": "ajouter",
+        "lot_id": "bda64bee-7f14-4f62-aa9f-3f7e35c72001",
+        "designation": "Calfeutrement des menuiseries (devis à obtenir)",
+        "montant": 900
+      }
+    ],
+    "lot_05": {
+      "lot_id": "bda64bee-7f14-4f62-aa9f-3f7e35c72001",
+      "code": "05",
+      "libelle": "Lot 05 – Plâtrerie, isolation et doublages",
+      "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+      "entreprise": "Isolation Alpha SARL",
+      "motif": "choix de l'utilisateur",
+      "prix_annonce_ht": 18647.2,
+      "cout_estime_ht": 18647.2,
+      "complements_ht": 0.0,
+      "cout_potentiel_ht": 18647.2,
+      "variation_prix_ht": 717.2,
+      "taux": 0.04,
+      "ajustements": [
+        {
+          "op": "quantite",
+          "designation": "Doublage isolant 100 mm laine minérale, fourniture et pose",
+          "annonce": 780.0,
+          "estime": 780.0,
+          "origine": "calcule",
+          "base": "262 × PU 65.0 = 17030.0 (au lieu de 16250.0)"
+        },
+        {
+          "op": "ajouter",
+          "designation": "Calfeutrement des menuiseries (devis à obtenir)",
+          "annonce": 900.0,
+          "estime": 900.0,
+          "origine": "saisi",
+          "base": "montant saisi par l'utilisateur"
+        }
+      ],
+      "delai_jours": null,
+      "budget_ht": 18000.0,
+      "ecart_budget_ht": 647.2,
+      "incidence_ht": -852.8,
+      "change_entreprise": true,
+      "risques": [
+        {
+          "id": "isolant_non_caracterise",
+          "libelle": "Performance de l'isolant non démontrée",
+          "libelle_categorie": "Technique",
+          "gravite": "forte",
+          "probabilite": "possible",
+          "objet": "poste « Doublage 120 mm laine de verre lambda 0,032 W/m.K, R 3,75 m².K/W, sur  », ni R ni λ écrits",
+          "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+          "entreprise": "Isolation Alpha SARL",
+          "prevention": "Demander la fiche technique du produit (épaisseur, λ, R) avant toute décision."
+        },
+        {
+          "id": "exigence_non_justifiee",
+          "libelle": "Exigence du CCTP (acoustique, feu) non justifiée dans l'offre",
+          "libelle_categorie": "Réglementaire",
+          "gravite": "moyenne",
+          "probabilite": "possible",
+          "objet": "article 5.1",
+          "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+          "entreprise": "Isolation Alpha SARL",
+          "prevention": "Demander les justificatifs (procès-verbaux, fiches techniques) cités par le CCTP."
+        },
+        {
+          "id": "implicite_absent",
+          "libelle": "Prestation nécessaire à l'ouvrage absente de l'offre",
+          "libelle_categorie": "Économique",
+          "gravite": "moyenne",
+          "probabilite": "possible",
+          "objet": "Ossature métallique (rails, montants, fourrures, appuis)",
+          "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+          "entreprise": "Isolation Alpha SARL",
+          "prevention": "Faire confirmer par écrit qu'elle est comprise, ou la faire chiffrer avant la signature."
+        },
+        {
+          "id": "implicite_absent",
+          "libelle": "Prestation nécessaire à l'ouvrage absente de l'offre",
+          "libelle_categorie": "Économique",
+          "gravite": "moyenne",
+          "probabilite": "possible",
+          "objet": "Pare-vapeur ou frein-vapeur et ses raccords",
+          "quote_id": "45e8a753-8a4a-42e4-a2b8-b41fe1ceac64",
+          "entreprise": "Isolation Alpha SARL",
+          "prevention": "Faire confirmer par écrit qu'elle est comprise, ou la faire chiffrer avant la signature."
+        },
+        {
+          "id": "interface_doublon",
+          "libelle": "Prestation d'interface chiffrée par deux lots",
+          "libelle_categorie": "Économique",
+          "gravite": "faible",
+          "probabilite": "possible",
+          "objet": "Isolation et menuiseries — Calfeutrement périphérique des menuiseries",
+          "quote_id": null,
+          "entreprise": null,
+          "prevention": "Retirer la prestation de l'un des deux lots."
+        },
+        {
+          "id": "offres_non_comparables",
+          "libelle": "Économie apparente non démontrée : offres non comparables",
+          "libelle_categorie": "Économique",
+          "gravite": "moyenne",
+          "probabilite": "constatée",
+          "objet": "comparabilité du lot",
+          "quote_id": null,
+          "entreprise": null,
+          "prevention": "Obtenir les précisions demandées, puis comparer à prestation égale."
+        }
+      ],
+      "alertes": []
+    },
+    "totaux": {
+      "prix_annonce_ht": 29879.2,
+      "cout_estime_ht": 29879.2,
+      "cout_potentiel_ht": 29879.2,
+      "budget_ht": 30000.0,
+      "budget_complet": true,
+      "ecart_budget_ht": -120.8,
+      "economie_ht": 420.8,
+      "lots_chiffres": 2,
+      "lots_sans_comparatif": []
+    }
+  },
+  "base_connaissances": [
+    {
+      "id": "second_oeuvre",
+      "titre": "Second œuvre : isolation et doublage, cloisons, faux plafonds, menuiseries extérieures",
+      "version": "2026-12-23.1",
+      "statut": "proposition",
+      "source": "Règles de l'agence proposées par Archipel 41, à valider par l'agence. Connaissance professionnelle courante, rédigée sans reproduire de texte normatif.",
+      "avertissement": "Ces règles décrivent ce qu'il faut vérifier, pas ce qui est exigé. Aucune norme, aucun DTU et aucune valeur réglementaire n'y figure : la référence applicable est le CCTP du projet, et les textes que l'agence a confirmés.",
+      "_fichier": "second_oeuvre.json"
+    }
+  ],
+  "donnees_origine_inchangees": true,
+  "avertissement": "DOCUMENT FICTIF – JEU D'ESSAI ARCHIPEL 41 – ANALYSE DES MARCHÉS"
+}

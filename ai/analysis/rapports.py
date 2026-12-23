@@ -47,8 +47,6 @@ SECTIONS_MOA = (
     "Décisions et prochaines étapes", "Questions aux entreprises",
 )
 
-PHASE7 = ("La matrice des interfaces et des responsabilités, le registre des risques et les dépendances de planning "
-          "par corps d'état sont prévus en phase 7 (base de connaissances) : ils ne sont pas encore établis.")
 CCTP_ETATS = {"conforme_apparent": "Conforme en apparence", "equivalence_possible": "Équivalence possible",
               "a_clarifier": "À clarifier", "non_renseigne": "Non renseigné", "proposition_non_retrouvee": "Proposition non retrouvée",
               "non_conforme_presume": "Non-conformité présumée, à confirmer", "non_evalue": "Non évalué"}
@@ -208,6 +206,104 @@ def scenarios(d: dict) -> list[dict]:
         out.append({"code": k, "titre": lib[k][0], "definition": lib[k][1], "lots": rows, "total": sum((r[2] for r in rows), Decimal("0")),
                     "couverture": f"{len(rows)} lot(s) sur {len(lots)} comparé(s)"})
     return out
+
+
+# --------------------------------------------------------------------------- phase 7 : trois niveaux et base de connaissances
+SANS_NIVEAUX = ("Aucun lot comparé : la matrice des interfaces, le registre des risques et les dépendances de planning "
+                "se lisent à partir des comparatifs des lots (onglet « Trois niveaux »).")
+CAT_TECHNIQUES = ("technique", "reglementaire", "coordination", "retard", "maintenance")
+
+
+def _niv(lot: dict) -> dict:
+    return lot.get("niveaux") or {}
+
+
+def _qui(c: dict) -> str:
+    ents = [x.get("entreprise") for x in c.get("portent") or []] + [f"{x.get('entreprise')} (exclu)" for x in c.get("excluent") or []]
+    return f"{c.get('lot')} : " + (", ".join(e for e in ents if e) or "aucune mention")
+
+
+def interfaces_table(lots: list[dict]) -> list[dict]:
+    """Matrice des interfaces et des responsabilités, lue dans les offres des lots concernés (base de connaissances)."""
+    vus, rows = set(), []
+    for lot in lots:
+        for itf in (_niv(lot).get("vues") or {}).get("2", {}).get("interfaces") or []:
+            for pt in itf.get("points") or []:
+                k = (itf.get("id"), pt.get("id"))
+                if k in vus:
+                    continue
+                vus.add(k)
+                rows.append([itf.get("libelle"), pt.get("libelle"), pt.get("libelle_statut"),
+                             " ; ".join(_qui(c) for c in pt.get("cotes") or []) or "—", pt.get("question") or "—"])
+    if not any(_niv(x) for x in lots):
+        return [{"type": "note", "text": SANS_NIVEAUX}]
+    return [{"type": "table", "sheet": "Interfaces", "columns": ["Interface", "Point", "Statut", "Qui le mentionne", "Question"],
+             "rows": rows, "empty": "Aucune interface de la base de connaissances ne concerne les lots comparés."},
+            {"type": "note", "text": "Lecture des offres des lots concernés, sans attribution automatique : la répartition des "
+                                     "responsabilités se décide entre la maîtrise d'œuvre et les entreprises."}]
+
+
+def risques_kb_table(lots: list[dict], categories: tuple[str, ...] | None = None, *, avec_lot: bool = True) -> list[dict]:
+    """Registre des risques : catégorie, probabilité (constatée ou possible), gravité et prévention, chaque risque relié au
+    fait qui le fonde dans l'analyse en trois niveaux."""
+    rows = []
+    for lot in lots:
+        for r in (_niv(lot).get("vues") or {}).get("3", {}).get("risques") or []:
+            if categories and r.get("categorie") not in categories:
+                continue
+            rows.append(([f"Lot {lot['code']}"] if avec_lot else []) + [
+                r.get("libelle_categorie"), r.get("libelle") + (f" – {r['objet']}" if r.get("objet") else ""),
+                r.get("entreprise") or "Lots concernés", r.get("probabilite"), r.get("gravite"), r.get("prevention")])
+    if not any(_niv(x) for x in lots):
+        return [{"type": "note", "text": SANS_NIVEAUX}]
+    return [{"type": "table", "sheet": "Registre des risques",
+             "columns": (["Lot"] if avec_lot else []) + ["Catégorie", "Risque", "Entreprise", "Probabilité", "Gravité", "Prévention"],
+             "rows": rows, "empty": "Aucun risque de ces catégories relevé par la base de connaissances."}]
+
+
+def planning_table(lot: dict) -> list[dict]:
+    deps = [x for x in (_niv(lot).get("vues") or {}).get("3", {}).get("planning") or [] if x.get("type") != "delai"]
+    if not _niv(lot):
+        return [{"type": "note", "text": SANS_NIVEAUX}]
+    return [{"type": "table", "columns": ["Avant", "Après", "Nature", "Motif", "Durée"],
+             "rows": [[", ".join(y.get("lot") for y in x.get("avant") or []) or "—", ", ".join(y.get("lot") for y in x.get("apres") or []) or "—",
+                       x.get("type"), x.get("motif"), x.get("duree") or "—"] for x in deps],
+             "empty": "Aucune dépendance de planning de la base de connaissances avec les autres lots du projet."},
+            {"type": "note", "text": "Les dépendances disent l'ordre d'intervention à organiser ; aucune durée n'est supposée : "
+                                     "elle s'obtient du CCTP, du planning ou des offres."}]
+
+
+def synthese_croisee(lot: dict) -> list[dict]:
+    v4 = (_niv(lot).get("vues") or {}).get("4") or {}
+    if not v4.get("phrases"):
+        return []
+    return [{"type": "h2", "text": "Synthèse croisée des trois niveaux"},
+            {"type": "bullets", "items": [p["texte"] for p in v4["phrases"]]}]
+
+
+def scenarios_p7_blocks(d: dict) -> list[dict]:
+    sc = d.get("scenarios_p7") or []
+    if not sc:
+        return []
+    rows = []
+    for s in sc:
+        t = (s.get("resultat") or {}).get("totaux") or {}
+        if not t:
+            continue
+        rows.append([s.get("nom"), "livré" if s.get("predefini") else "personnalisé", _eur(t.get("prix_annonce_ht")),
+                     _eur(t.get("cout_estime_ht")), _eur(t.get("cout_potentiel_ht")),
+                     _eur(t.get("ecart_budget_ht")) if t.get("ecart_budget_ht") is not None else "—"])
+    b = [{"type": "h2", "text": "Scénarios simulés (prix annoncé, coût estimé, coût potentiel)"},
+         {"type": "table", "sheet": "Scénarios simulés", "columns": ["Scénario", "Type", "Prix annoncé HT", "Coût estimé HT",
+                                                                       "Coût potentiel HT", "Écart au budget"], "rows": rows}]
+    for s in sc:
+        r = s.get("resultat") or {}
+        if r.get("lots"):
+            b += [{"type": "h3", "text": s.get("nom")},
+                  {"type": "table", "columns": ["Lot", "Entreprise", "Motif", "Coût estimé HT", "Écart au budget"],
+                   "rows": [[f"Lot {x['code']}", x.get("entreprise") or "—", x.get("motif") or "—", _eur(x.get("cout_estime_ht")),
+                             _eur(x["ecart_budget_ht"]) if x.get("ecart_budget_ht") is not None else "—"] for x in r["lots"]]}]
+    return b
 
 
 # --------------------------------------------------------------------------- blocs communs
@@ -443,7 +539,7 @@ def rapport_general(d: dict) -> list[dict]:
         f"« {x.get('designation_reference') or '—'} » ({x.get('motif') or 'libellés proches'} ; appariement présumé, à confirmer)"
         for lot, x in pres]
     b.append({"type": "bullets", "items": items} if items else {"type": "p", "text": "Aucun chevauchement entre lots relevé dans les pièces lues."})
-    b.append({"type": "note", "text": PHASE7})
+    b += interfaces_table(compares)
 
     b += [h1(12, PARTIES_GENERAL[11])]
     items = []
@@ -462,6 +558,7 @@ def rapport_general(d: dict) -> list[dict]:
     b.append({"type": "bullets", "items": items} if items else {"type": "p", "text": "Aucun risque technique relevé par la comparabilité et la confrontation au CCTP."})
     b.append({"type": "note", "text": "Une non-conformité reste « présumée » tant qu'une équivalence de performance est possible : "
                                       "elle est à confirmer par le maître d'œuvre au vu des fiches techniques."})
+    b += risques_kb_table(compares, CAT_TECHNIQUES)
 
     b += [h1(13, PARTIES_GENERAL[12])]
     rows = []
@@ -474,6 +571,7 @@ def rapport_general(d: dict) -> list[dict]:
             rows.append([f"Lot {lot['code']}", "Toutes", "Écart entre plancher et budget probable (périmètre)", "—", _eur(bud["ecart_ht"])])
     b += [{"type": "table", "sheet": "Risques économiques", "columns": ["Lot", "Entreprise", "Risque", "Nombre", "Points / montant"],
            "rows": rows, "empty": "Aucun risque économique relevé."}]
+    b += risques_kb_table(compares, ("economique", "contractuel"))
 
     b += [h1(14, PARTIES_GENERAL[13])] + questions_blocks(d)
 
@@ -490,9 +588,11 @@ def rapport_general(d: dict) -> list[dict]:
         if s["lots"]:
             b += [{"type": "h3", "text": s["titre"]},
                   {"type": "table", "columns": ["Lot", "Entreprise", "Montant HT"], "rows": [[f"Lot {c}", e or "—", _eur(m)] for c, e, m in s["lots"]]}]
-    b.append({"type": "note", "text": "Les scénarios sont calculés sur les montants déjà établis, sans modifier aucune donnée. Les "
-                                      "scénarios personnalisés (changer d'entreprise, regrouper des lots, modifier une quantité, hausse "
-                                      "des prix) sont prévus en phase 7."})
+    b += scenarios_p7_blocks(d)
+    b.append({"type": "note", "text": "Les scénarios sont calculés sur les montants déjà établis, sans modifier aucune donnée, et "
+                                      "aucun ne retient une entreprise. Les scénarios personnalisés (changer d'entreprise, regrouper des "
+                                      "lots, retirer ou ajouter une prestation, modifier une quantité, hausse des prix) se construisent "
+                                      "dans l'onglet « Scénarios » de la page Devis et marchés."})
 
     b += [h1(17, PARTIES_GENERAL[16])] + conclusion(d)
     b += [{"type": "pagebreak"}] + registre(obs) + annexes_blocks(d, obs)
@@ -610,7 +710,8 @@ def reserves_blocks(lot: dict) -> list[dict]:
 def risques_lot(lot: dict) -> list[dict]:
     rows = [[i.get("entreprise"), r.get("texte"), str(r.get("nombre")), str(r.get("points"))]
             for i in _analyse(lot).get("indicateurs") or [] for r in i.get("risque_detail") or []]
-    return [{"type": "table", "columns": ["Entreprise", "Risque", "Nombre", "Points"], "rows": rows, "empty": "Aucun risque relevé par les règles."}]
+    return [{"type": "table", "columns": ["Entreprise", "Risque", "Nombre", "Points"], "rows": rows, "empty": "Aucun risque relevé par les règles."}] \
+        + (risques_kb_table([lot], avec_lot=False) if _niv(lot) else [])
 
 
 # --------------------------------------------------------------------------- 3) rapport technique par lot (18 parties)
@@ -685,7 +786,7 @@ def rapport_technique(d: dict, lot: dict) -> list[dict]:
                                            f"→ poste « {x.get('designation_reference') or '—'} », {x.get('motif') or 'libellés proches'}, à confirmer"
                                            for x in pres]} if pres else
              {"type": "p", "text": "Aucun appariement présumé entre postes."})
-    b.append({"type": "note", "text": PHASE7})
+    b += interfaces_table([lot])
     b += [h1(next(n), PARTIES_TECHNIQUE[10]),
           {"type": "table", "columns": ["Entreprise", "Prestation", "Statut", "Valorisation HT", "Base"],
            "rows": [[x["entreprise"], x["designation"], STATUT_LIGNE.get(x["statut"], x["statut"]), _eur(x["montant"]), x["base"] or "—"]
@@ -702,14 +803,15 @@ def rapport_technique(d: dict, lot: dict) -> list[dict]:
     tech = [o for o in lobs if (o.get("level") or 1) >= 2]
     b.append({"type": "bullets", "items": [obs_item(o) for o in tech]} if tech else
              {"type": "p", "text": "Aucun risque technique au-delà des points ci-dessus."})
+    b += risques_kb_table([lot], CAT_TECHNIQUES, avec_lot=False)
     b += [h1(next(n), PARTIES_TECHNIQUE[13]),
           {"type": "table", "columns": ["Entreprise", "HT déclaré", "HT recalculé", "HT recalé", "Omissions valorisées", "Écart recalé / plancher"],
            "rows": montants_rows(lot)}]
     b += [h1(next(n), PARTIES_TECHNIQUE[14])]
     rows = [[q["entreprise"], q.get("delai") or "non indiqué", f"{q['delai_jours']} j" if q.get("delai_jours") else "—"] for q in lot.get("offres") or []]
     b += [{"type": "table", "columns": ["Entreprise", "Délai écrit dans l'offre", "Délai en jours"], "rows": rows},
-          {"type": "note", "text": "Seuls les délais écrits dans les offres sont repris. Les dépendances de planning entre lots sont "
-                                   "prévues en phase 7 ; aucune incidence n'est supposée ici."}]
+          {"type": "note", "text": "Seuls les délais écrits dans les offres sont repris ; aucune incidence n'est supposée."}]
+    b += planning_table(lot)
     b += [h1(next(n), PARTIES_TECHNIQUE[15])] + questions_blocks(d, [lot])
     b += [h1(next(n), PARTIES_TECHNIQUE[16])] + decision_blocks(lot)
     b += [h1(next(n), PARTIES_TECHNIQUE[17])]
@@ -723,6 +825,7 @@ def rapport_technique(d: dict, lot: dict) -> list[dict]:
         f"Confrontation au CCTP : {len(arts)} article(s) ; " + (", ".join(f"{CCTP_ETATS.get(k, k)} : {v}" for k, v in sorted(nart.items())) or "aucune") + ".",
         f"Métrés : {len(met.get('a_verifier') or [])} poste(s) où le métré de référence est à vérifier.",
         f"{sum(len(v) for v in demandes_entreprise({**d, 'lots': [lot]}).values())} précision(s) à demander avant de conclure."]})
+    b += synthese_croisee(lot)
     b += limites_blocks(lot)
     return b + [{"type": "pagebreak"}] + registre(lobs) + annexes_blocks(d, lobs)
 

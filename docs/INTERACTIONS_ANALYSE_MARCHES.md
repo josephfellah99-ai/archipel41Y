@@ -307,3 +307,8 @@ Ajoutées à la suite `tests/e2e` existante, à la phase 5 :
 6. Une valeur « IA » non confirmée ne peut pas entrer dans une décision validée.
 7. En scénario, aucune écriture n'atteint les tables d'origine (contrôle côté serveur).
 8. Une nouvelle version d'un document fait passer ses observations à « à revoir ».
+
+Ajoutées à la phase 7 (`tests/e2e/niveaux.cjs`, cas « isolation à 65 / 78 / 85 €/m² ») :
+9. « Trois niveaux » s'ouvre sur la vue 4 ; une phrase montre ses fondements ; un fondement ouvre son niveau sans perdre le lot.
+10. Une source mène à la ligne exacte de l'offre, mise en évidence et amenée à l'écran ; le retour arrière retrouve l'onglet, le lot, la vue et l'élément (gardés dans l'adresse).
+11. Les trois scénarios livrés d'office sont présents ; un scénario personnalisé se calcule en aperçu sans enregistrement, s'enregistre, se compare à un autre lot par lot. Les comparatifs d'origine restent inchangés (contrôle côté serveur, `test_marches_niveaux.py`).
