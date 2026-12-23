@@ -1,5 +1,125 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 3 : comparaison économique et technique (branche `analyse-marches`)
+Aucune nouvelle bibliothèque, aucune migration : l'analyse est rangée dans le résultat du comparatif
+(`result.analyse_marche`), la décision validée dans `result.decision`. Le comparateur existant
+(`ai/document_analysis/comparator.py`) n'est pas modifié : l'analyse lit son résultat sans le changer (vérifié par un
+test). Tous les calculs sont des fonctions déterministes ; aucune IA n'intervient.
+
+### Comparabilité technique après l'appariement (`ai/analysis/technique.py`)
+- Deux intitulés semblables ne suffisent plus. Pour chaque poste chiffré par au moins deux offres, le moteur lit
+  dans chaque libellé l'épaisseur, le matériau (laine minérale, biosourcé, PSE, XPS, PU…), λ, R, le mode de pose,
+  le parement, les accessoires, l'acoustique et le feu. Il rend un verdict par poste : comparable, comparable sous
+  réserve, non comparable en l'état.
+- Bloquent la comparaison :
+  - une unité différente ;
+  - des matériaux ou des épaisseurs différents quand R n'est pas connu pour toutes les offres ;
+  - une performance thermique inconnue alors que les épaisseurs ou les matériaux diffèrent ;
+  - des modes de pose différents (collé ou sur ossature).
+- Pour un doublage ou une isolation, les 13 points d'examen du cahier des charges sont rendus par offre (écrit ou
+  « non renseigné »).
+- Un terme d'isolation est exigé : une démolition, une cloison de distribution ou une peinture de plafond ne sont pas
+  traitées comme un doublage.
+- R = e / λ est calculé seulement si l'épaisseur et λ sont écrits. Un R écrit qui s'écarte de plus de 5 % de e / λ
+  est signalé, sans être corrigé. Un λ hors de 0,01–1 W/m.K n'est pas utilisé.
+- Le lot est déclaré non comparable en l'état quand les postes non comparables pèsent au moins 10 % du montant
+  médian du lot.
+
+### Confrontation au CCTP
+- Pour chaque article du lot :
+  - prescription retrouvée, avec sa page ;
+  - ligne de l'offre retrouvée, avec sa page ;
+  - écart calculé ;
+  - questions rédigées.
+- États : conforme en apparence, équivalence possible, à clarifier, non renseigné, proposition non retrouvée,
+  non-conformité présumée, non évalué.
+- Une non-conformité n'est que **présumée** : une performance écrite inférieure au minimum, ou une solution que le
+  CCTP exclut expressément. Une épaisseur plus faible quand R est prescrit, ou un autre matériau, donne
+  « équivalence possible », avec une demande de justification.
+- Un R calculé inférieur au minimum donne « à clarifier » : le calcul ne vaut pas la valeur certifiée.
+- Un article dont rien n'est lisible est « non évalué » : aucune question n'est envoyée à l'entreprise sur ce seul
+  motif.
+
+### Croisé des métrés et recalage (`ai/analysis/metres.py`, logique `invoice_champs`)
+- Diagnostic par poste, avec une tolérance de 5 % : quantités concordantes, métré de référence à vérifier (la
+  majorité s'écarte), écarts partagés, écart isolé, une seule offre, forfait.
+- Recalage : quantité de référence × prix unitaire de l'offre. Un poste omis est valorisé au prix unitaire médian des
+  autres offres. Chaque montant dit sa base et sa provenance (calculé, extrait, estimé, non disponible).
+- Budget plancher : le moins-disant tel que présenté. Budget probable : le plus bas des montants recalés, avec sa
+  fourchette.
+
+### Cinq lectures et décision proposée (`ai/analysis/decision.py`)
+- Moins-disant, plus conforme au CCTP, plus complet, moins risqué, meilleur équilibre.
+  - Chaque lecture nomme son entreprise, même si c'est la même que pour une autre lecture, ou ses ex aequo.
+  - Chaque lecture donne son explication chiffrée, sa confiance et ses limites.
+  - Le moins-disant est toujours dit « n'est pas le mieux-disant ».
+  - Quand les offres ne sont pas comparables, chaque classement est dit provisoire.
+- Décision proposée par des règles lisibles :
+  - « À départager » : offres non comparables en l'état, écart de moins de 5 % entre les deux premières offres
+    recalées, ou non-conformité présumée ;
+  - « Retenir sous réserve » : postes manquants, articles du CCTP à clarifier, réserves, prix anormalement bas,
+    rattachement présumé, file « À valider » non vide ;
+  - « Retenir » : sinon.
+- Une ligne qu'une seule offre chiffre peut être rattachée à un poste de même nature que cette offre ne chiffre pas.
+  Ce rattachement est présumé : il est affiché et une confirmation est demandée.
+- Demandes de précisions par entreprise. Elles sont dédoublonnées et citent la ligne de l'entreprise et sa page. Un
+  courrier est rédigé et prêt à copier.
+  - Quand R est connu partout, seule l'offre qui s'écarte de la majorité doit justifier son matériau ou son mode de
+    pose.
+- Un devis tous corps d'état comparé dans un lot n'est comparé que pour ses lignes de ce lot.
+
+### Validation par une personne (`/api/analysis`)
+- `POST /api/analysis/comparatifs/{id}/decision` (droit « valider ») exige :
+  - une confirmation explicite ;
+  - l'offre retenue, sauf pour « À départager » ;
+  - un motif si la décision s'écarte de la proposition ;
+  - un motif si la file « À valider » du lot n'est pas vide.
+- La validation est refusée si une pièce a changé depuis l'analyse ou si une décision est déjà validée.
+- La décision fige les versions des pièces, le nom et la date. Elle est inscrite dans le journal et l'historique.
+- `.../decision/rouvrir` exige un motif.
+- Une pièce du lot reçue après la décision est signalée (« Nouvelle pièce reçue après la décision ») sans modifier la
+  décision.
+- `GET /api/analysis/budget?project_id=` : dernier comparatif de chaque lot, budgets plancher, probable et retenu.
+
+### Interface (comparatif, onglet « Décision »)
+- En-tête : la conclusion de comparabilité, les budgets plancher et probable, le décompte des postes et la décision
+  proposée. Tant que les offres ne sont pas comparables, aucune offre « en tête » n'est affichée.
+- Puis :
+  - comparabilité des postes, avec les motifs et les 13 points d'examen ;
+  - confrontation au CCTP ;
+  - croisé des métrés ;
+  - offres recalées ;
+  - les cinq lectures ;
+  - la décision, avec ses règles et ses réserves ;
+  - les demandes de précisions, avec « Copier le courrier ».
+- La fenêtre de validation réclame les motifs nécessaires et la case de confirmation. « Rouvrir la décision » exige
+  un motif.
+- Interface vérifiée dans le navigateur, avec des captures sur le cas A / B / C et sur les lots 04 et 05 du jeu. La
+  vérification a été faite par l'auteur des écrans, sans agent séparé.
+
+### Correction d'un module existant
+- Import : un devis lu dans un tableur qui ne contient qu'une ligne gardait 0 ligne, parce que la règle exigeait 2
+  lignes de tableau. Il garde désormais sa ligne quand le texte n'en donne pas davantage
+  (`ai/document_analysis/quote_parser.py`).
+
+### Jeu fictif
+- Nouveau `database/seeds/cas_doublages_abc.py` : le cas A / B / C du cahier des charges, en pièces importables (2
+  PDF, 1 classeur), avec un CCTP fictif.
+- Le CCTP du lot 05 écrit « R d'au moins 3,7 » au lieu de « R ≥ 3,7 » : la police standard du générateur n'a pas le
+  signe ≥, qui se lisait « ‡ » dans le PDF.
+
+### Tests
+- test_marches_comparaison.py (25 tests). Ils couvrent :
+  - R = e / λ ;
+  - rien n'est inventé ;
+  - les prescriptions et chacun des états ;
+  - les verdicts, le croisé, le recalage et les budgets ;
+  - la recette A / B / C, avec et sans CCTP, puis par l'import réel ;
+  - la validation et ses refus, la réouverture, la pièce reçue après la décision, le budget du projet ;
+  - les lots 02 et 05 du jeu, et le devis tous corps d'état limité à son lot.
+- Mesure dans tests/reports/recette_doublages_abc.json : « Offres non comparables en l'état : précisions
+  demandées », décision « À départager », 5 questions par entreprise (dont R et λ), aucune non-conformité présumée.
+
 ## En cours – Analyse des marchés, phase 2 : reconnaissance des lots et des prestations (branche `analyse-marches`)
 Aucune nouvelle bibliothèque. Le lot d'une ligne est proposé d'après son **contenu** (libellé, unité, valeurs
 caractéristiques), avec une confiance et ses indices ; une ligne incertaine n'est jamais rattachée à un lot sans une

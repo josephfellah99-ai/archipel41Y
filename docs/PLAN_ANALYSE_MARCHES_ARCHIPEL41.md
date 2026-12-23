@@ -186,7 +186,8 @@ Chaque phase suit le même cycle : développer, tester, corriger, documenter, re
 | 0 — Socle commun | Livrée sur `analyse-marches` : observations sourcées (migration 0016), jeu fictif et chargeur, 21 tests |
 | 1 — Import, OCR et extraction | Livrée : position de chaque ligne (contrôlée sur 242 lignes du jeu), provenance par valeur, pages illisibles, clauses, formats eml / RTF / ODT / ODS / photo (HEIC si `pillow-heif` présent), migration 0017 |
 | 2 — Reconnaissance des lots et des prestations | Livrée : classement de chaque ligne par son contenu (0 ligne mal classée sans validation sur le jeu ; devis tous corps d'état : 42 lignes sur 51 classées seules, toutes justes), file « À valider » avec raccourcis et annulation, référentiel des lots par projet, migration 0018 |
-| 3 à 7 | À venir |
+| 3 — Comparaison économique et technique | Livrée : comparabilité technique par poste (13 points d'examen pour les doublages), confrontation au CCTP avec pages et R = e / λ, croisé des métrés et recalage, budgets plancher et probable, cinq lectures, décision proposée par règles puis validée par une personne (onglet « Décision ») ; recette « doublages A / B / C » : offres non comparables en l'état, précisions demandées ; pas de migration |
+| 4 à 7 | À venir |
 
 ### Phase 0 — Socle commun (préalable)
 - Jeu de données fictif réaliste :

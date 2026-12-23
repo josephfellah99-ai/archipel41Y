@@ -1,0 +1,111 @@
+{
+  "cas": "doublages A / B / C (cahier des charges, § 14)",
+  "attendu": {
+    "conclusion": "non_comparables_en_l_etat",
+    "libelle": "Offres non comparables en l'état : précisions demandées",
+    "decision": "a_departager",
+    "moins_disant": "Doublages Alpha SARL",
+    "questions_par_entreprise_min": 2
+  },
+  "obtenu": {
+    "conclusion": "non_comparables_en_l_etat",
+    "libelle": "Offres non comparables en l'état : précisions demandées",
+    "explication": "1 poste(s) sur 1, soit 100,0 % du montant médian du lot, ne décrivent pas la même prestation d'une offre à l'autre (épaisseur, matériau, performance, mode de pose ou unité). Les montants ne peuvent pas être comparés en l'état : des précisions sont demandées aux entreprises avant tout classement.",
+    "decision": "a_departager",
+    "regles": [
+      "Offres non comparables en l'état (1 poste(s), 100,0 % du montant) : précisions demandées",
+      "1 article(s) du CCTP à clarifier pour Doublages Alpha SARL"
+    ],
+    "moins_disant": "Doublages Alpha SARL",
+    "lectures": {
+      "moins_disant": {
+        "entreprise": "Doublages Alpha SARL",
+        "ex_aequo": [],
+        "confiance": "moyenne"
+      },
+      "plus_conforme": {
+        "entreprise": null,
+        "ex_aequo": [
+          "Doublages Alpha SARL",
+          "Isolation Bêta Ouest",
+          "Gamma Écomatériaux"
+        ],
+        "confiance": "faible"
+      },
+      "plus_complet": {
+        "entreprise": null,
+        "ex_aequo": [
+          "Doublages Alpha SARL",
+          "Isolation Bêta Ouest",
+          "Gamma Écomatériaux"
+        ],
+        "confiance": "moyenne"
+      },
+      "moins_risque": {
+        "entreprise": null,
+        "ex_aequo": [
+          "Doublages Alpha SARL",
+          "Isolation Bêta Ouest",
+          "Gamma Écomatériaux"
+        ],
+        "confiance": "moyenne"
+      },
+      "meilleur_equilibre": {
+        "entreprise": "Doublages Alpha SARL",
+        "ex_aequo": [],
+        "confiance": "faible"
+      }
+    },
+    "budgets": {
+      "plancher": 16250.0,
+      "probable": 16250.0
+    },
+    "cctp": {
+      "article": "12.1",
+      "page": 1,
+      "offres": {
+        "Doublage 100 mm laine minérale": {
+          "etat": "a_clarifier",
+          "page": 1
+        },
+        "Doublage 120 mm laine minérale": {
+          "etat": "a_clarifier",
+          "page": 1
+        },
+        "Doublage 140 mm isolant biosourcé": {
+          "etat": "a_clarifier",
+          "page": 1
+        }
+      }
+    },
+    "questions": {
+      "Doublages Alpha SARL": [
+        "Préciser les performances acoustiques et la réaction au feu du matériau proposé.",
+        "Préciser la résistance thermique R (m².K/W) et la conductivité λ (W/m.K) de l'isolant proposé, avec la fiche technique du produit.",
+        "Préciser le mode de pose (le CCTP prescrit : sur ossature métallique).",
+        "Préciser la plaque de parement proposée (le CCTP prescrit : plaque de plâtre BA13).",
+        "Confirmer que le pare-vapeur prescrit est compris dans le prix."
+      ],
+      "Isolation Bêta Ouest": [
+        "Préciser les performances acoustiques et la réaction au feu du matériau proposé.",
+        "Préciser la résistance thermique R (m².K/W) et la conductivité λ (W/m.K) de l'isolant proposé, avec la fiche technique du produit.",
+        "Préciser le mode de pose (le CCTP prescrit : sur ossature métallique).",
+        "Préciser la plaque de parement proposée (le CCTP prescrit : plaque de plâtre BA13).",
+        "Confirmer que le pare-vapeur prescrit est compris dans le prix."
+      ],
+      "Gamma Écomatériaux": [
+        "Préciser les performances acoustiques et la réaction au feu du matériau proposé.",
+        "Préciser la résistance thermique R (m².K/W) et la conductivité λ (W/m.K) de l'isolant proposé, avec la fiche technique du produit.",
+        "Préciser le mode de pose (le CCTP prescrit : sur ossature métallique).",
+        "Préciser la plaque de parement proposée (le CCTP prescrit : plaque de plâtre BA13).",
+        "Confirmer que le pare-vapeur prescrit est compris dans le prix."
+      ]
+    }
+  },
+  "pieces": [
+    "Devis_Lot12_DoublagesAlphaSarl.pdf",
+    "Devis_Lot12_IsolationBetaOuest.xlsx",
+    "Devis_Lot12_GammaEcomateriaux.pdf"
+  ],
+  "verification": "import des pièces (PDF et Excel) → extraction → classement par lot → comparatif → vue de décision"
+}

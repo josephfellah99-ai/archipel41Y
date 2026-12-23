@@ -590,8 +590,9 @@ def parse_quote(ex: ExtractResult) -> ParsedQuote:
     places = [(p.table_rows[k] if k < len(p.table_rows) else []) for p in readable for k in range(len(p.tables))]
     table_lines = parse_tables(tables, ex.ocr_used, places) if tables else []
     text_lines = parse_text_lines(readable, ex.ocr_used)
-    # On retient la source la plus riche (tableaux structurés si disponibles)
-    if len(table_lines) >= max(2, int(len(text_lines) * 0.6)):
+    # On retient la source la plus riche (tableaux structurés si disponibles). Un devis d'une seule ligne lue dans un
+    # tableau (classeur d'une ligne) garde cette ligne quand le texte n'en donne pas davantage.
+    if table_lines and len(table_lines) >= max(2 if len(text_lines) >= 2 else 1, int(len(text_lines) * 0.6)):
         q.lines, q.method = table_lines, "regles-tableaux"
     else:
         q.lines, q.method = text_lines, "regles-texte"

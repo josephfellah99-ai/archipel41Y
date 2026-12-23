@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T12:47:36+00:00",
+ "date": "2026-12-23T13:49:15+00:00",
  "objet": "Matrice rôle × route : statuts HTTP obtenus en lecture, avec les identifiants réels de l'agence ; « donnee_marquee » = la réponse contenait une donnée de l'agence (marqueur).",
  "roles": [
   "admin",
@@ -9,7 +9,7 @@
   "member_hors_equipe",
   "guest"
  ],
- "routes": 164,
+ "routes": 165,
  "refus_attendus_non_respectes": [],
  "erreurs_serveur": [],
  "matrice": {
@@ -175,6 +175,45 @@
    }
   },
   "GET /api/analysis/a-valider/compteurs": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/budget": {
    "module": "Devis et comparateur",
    "admin": {
     "statuts": [

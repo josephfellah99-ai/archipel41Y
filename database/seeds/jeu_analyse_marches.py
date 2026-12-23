@@ -404,11 +404,11 @@ class Builder:
                               "estimation_ht": sum(Decimal(str(q)) * Decimal(str(pu)) for _, _, _, q, pu in items)})
         # CCTP du lot 05 (prescriptions de l'exemple « doublages » du cahier des charges)
         pdf = SimpleDocTemplate(str(self.out / "CCTP_Lot05.pdf"), pagesize=A4, invariant=1, title="CCTP lot 05")
-        arts = [("5.1", "Doublages des murs extérieurs", "Doublage en laine minérale de 120 mm, résistance thermique R ≥ 3,7 m².K/W, "
+        arts = [("5.1", "Doublages des murs extérieurs", "Doublage en laine minérale de 120 mm, résistance thermique R d'au moins 3,7 m².K/W, "
                  "posé sur ossature métallique avec pare-vapeur. Les isolants PSE collés ne sont pas admis."),
                 ("5.2", "Cloisons de distribution", "Cloisons de type 72/48, plaques BA13, ossature métallique."),
                 ("5.3", "Faux plafonds", "Plaques BA13 sur fourrures."),
-                ("5.4", "Isolation des combles perdus", "Laine soufflée de 300 mm, résistance thermique R ≥ 7 m².K/W."),
+                ("5.4", "Isolation des combles perdus", "Laine soufflée de 300 mm, résistance thermique R d'au moins 7 m².K/W."),
                 ("5.5", "Traitement des joints", "Bandes et joints, niveau de finition Q3.")]
         el = [Paragraph("CCTP – LOT 05 PLÂTRERIE – ISOLATION", h1), Paragraph(FICTIF, red), Spacer(1, 5 * mm)]
         for a, t, b in arts:

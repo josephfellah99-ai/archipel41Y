@@ -827,7 +827,9 @@ export function ComparisonView() {
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "tableau", label: "Tableau comparatif" }, { id: "reco", label: `Points à éclaircir (${r.recommendations?.length ?? 0})` },
         { id: "sources", label: "Documents analysés" }, { id: "optim", label: "Coût réel et économies" },
         { id: "remarques", label: `Remarques techniques (${r.optimization?.remarks?.length ?? 0})` }, { id: "conclusion", label: "Conclusion argumentée" },
-        { id: "cctp", label: `Contrôle CCTP (${r.cctp.length})` }, { id: "offres", label: "Conditions des offres" }]} />
+        { id: "cctp", label: `Contrôle CCTP (${r.cctp.length})` }, { id: "offres", label: "Conditions des offres" },
+        { id: "decision", label: r.decision?.etat === "validee" ? "Décision (validée)" : "Décision" }]} />
+      {tab === "decision" && <Decision c={c} reload={reload} />}
       {(tab === "optim" || tab === "remarques") && !r.optimization && <Card><Notice tone="warn">Ce comparatif a été créé avant l'analyse technique et économique : relancez la comparaison depuis la liste des devis pour l'obtenir.</Notice></Card>}
       {tab === "reco" && <Recommendations recs={r.recommendations} />}
       {tab === "sources" && <Card title="Documents et versions ayant servi à l'analyse" pad={false}>
@@ -905,6 +907,217 @@ export function ComparisonView() {
             </div>
           </Card>))}</div>
       )}
+    </div>
+  );
+}
+
+const CONCLUSION_TONE: Record<string, "danger" | "warn" | "ok" | "info"> = {
+  non_comparables_en_l_etat: "danger", comparables_sous_reserve: "warn", comparables: "ok", insuffisant: "info",
+};
+const VERDICT_CLS: Record<string, string> = {
+  non_comparable_en_l_etat: "bg-danger/15 text-danger", comparable_sous_reserve: "bg-warn/15 text-warn", comparable: "bg-ok/15 text-ok",
+  non_applicable: "bg-sunken text-muted",
+};
+const ETAT_CCTP_CLS: Record<string, string> = {
+  conforme_apparent: "bg-ok/15 text-ok", equivalence_possible: "bg-info/15 text-info", a_clarifier: "bg-warn/15 text-warn",
+  non_renseigne: "bg-warn/15 text-warn", proposition_non_retrouvee: "bg-danger/15 text-danger", non_conforme_presume: "bg-danger/15 text-danger",
+  non_evalue: "bg-sunken text-muted",
+};
+const METRE_CLS: Record<string, string> = {
+  ok: "bg-ok/15 text-ok", metre_reference_a_verifier: "bg-danger/15 text-danger", ecart_isole: "bg-warn/15 text-warn",
+  ecarts_partages: "bg-warn/15 text-warn", une_seule_offre: "bg-sunken text-muted", non_chiffre: "bg-sunken text-muted",
+};
+const STATUT_CLS: Record<string, string> = { retenir: "bg-ok/15 text-ok", retenir_sous_reserve: "bg-warn/15 text-warn", a_departager: "bg-info/15 text-info" };
+const STATUT_LABEL: Record<string, string> = { retenir: "Retenir", retenir_sous_reserve: "Retenir sous réserve", a_departager: "À départager" };
+const CONF_CLS: Record<string, string> = { haute: "bg-ok/15 text-ok", moyenne: "bg-warn/15 text-warn", faible: "bg-danger/15 text-danger" };
+const SECTION = "text-xs font-medium uppercase tracking-wide text-muted mb-1";
+
+/** Onglet « Décision » : comparabilité, CCTP, croisé des métrés, cinq lectures, décision proposée puis validée. */
+function Decision({ c, reload }: { c: any; reload: () => void }) {
+  const { toast, toastError, perms } = useApp();
+  const r = c.result;
+  const am = r.analyse_marche;
+  const dec = r.decision;
+  const S: any[] = r.summaries;
+  const nom = (qid: string) => S.find((s) => s.quote_id === qid)?.company || "—";
+  const [open, setOpen] = useState(false);
+  const [reopen, setReopen] = useState(false);
+  const [statut, setStatut] = useState<string>(am?.decision_proposee?.statut || "a_departager");
+  const [qid, setQid] = useState<string>(am?.decision_proposee?.quote_id || am?.decision_proposee?.candidate?.quote_id || "");
+  const [motif, setMotif] = useState("");
+  const [motifFile, setMotifFile] = useState("");
+  const [needFile, setNeedFile] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [motifReopen, setMotifReopen] = useState("");
+  if (!am) return <Card><Notice tone="warn">Ce comparatif a été créé avant la comparaison économique et technique : relancez la comparaison depuis la liste des devis pour obtenir la vue de décision.</Notice></Card>;
+  const prop = am.decision_proposee;
+  const comp = am.comparabilite;
+  const stale = (c.stale || []).length > 0;
+  const validee = dec?.etat === "validee";
+  const ecarte = statut !== prop.statut || (statut !== "a_departager" && qid !== (prop.quote_id || ""));
+  const fileRule = needFile || prop.regles.some((x: any) => x.code === "file_a_valider");
+  const canSubmit = confirm && (statut === "a_departager" || qid) && (!ecarte || motif.trim()) && (!fileRule || motifFile.trim());
+  const submit = async () => {
+    try {
+      await api.call("POST", `/api/analysis/comparatifs/${c.id}/decision`, { statut, quote_id: statut === "a_departager" ? null : qid, motif, motif_file: motifFile, confirmer: confirm });
+      toast("Décision validée : le comparatif est figé avec les versions des pièces utilisées.");
+      setOpen(false); reload();
+    } catch (e: any) {
+      if (String(e?.message || e).includes("file « À valider »")) setNeedFile(true);
+      toastError(e);
+    }
+  };
+  const rouvrir = async () => {
+    try { await api.call("POST", `/api/analysis/comparatifs/${c.id}/decision/rouvrir`, { motif: motifReopen }); toast("Décision rouverte : le motif est consigné dans l'historique."); setReopen(false); setMotifReopen(""); reload(); } catch (e) { toastError(e); }
+  };
+  const copier = async (txt: string) => { try { await navigator.clipboard.writeText(txt); toast("Courrier copié dans le presse-papiers."); } catch (e) { toastError(e); } };
+  const b = am.budgets || {};
+  const postesMotifs = comp.postes.filter((p: any) => p.motifs.length);
+  const metres = am.metres.postes.filter((p: any) => !["ok", "forfait", "non_chiffre"].includes(p.diagnostic));
+  return (
+    <div className="space-y-6">
+      {(c.apres_decision || []).length > 0 && <Notice tone="warn"><b>Nouvelle pièce reçue après la décision :</b> {c.apres_decision.join(" ")} La décision n'est pas modifiée ; rouvrez-la pour en tenir compte.</Notice>}
+      <Notice tone={CONCLUSION_TONE[comp.conclusion] || "info"}><b>{comp.libelle}.</b> {comp.explication}</Notice>
+
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="card p-4"><div className={SECTION}>Budget plancher</div>
+          <div className="text-2xl font-semibold tabular-nums">{b.plancher ? eur(b.plancher.montant_ht, 0) : "—"} <span className="text-xs font-normal text-muted">HT</span></div>
+          <div className="text-xs text-muted">{b.plancher ? `${b.plancher.entreprise} · ${b.plancher.base}` : "Aucune offre chiffrée."}</div></div>
+        <div className="card p-4"><div className={SECTION}>Budget probable</div>
+          <div className="text-2xl font-semibold tabular-nums">{b.probable ? eur(b.probable.montant_ht, 0) : "—"} <span className="text-xs font-normal text-muted">HT</span></div>
+          <div className="text-xs text-muted">{b.probable ? <>{b.probable.entreprise} · {b.probable.base}{b.probable.fourchette ? ` · fourchette ${eur(b.probable.fourchette[0], 0)} – ${eur(b.probable.fourchette[1], 0)}` : ""}</> : "—"}</div></div>
+        <div className="card p-4"><div className={SECTION}>Postes</div>
+          <div className="text-2xl font-semibold tabular-nums">{comp.compteurs.evalues}</div>
+          <div className="flex flex-wrap gap-1 mt-1">
+            <span className="chip bg-ok/15 text-ok">{comp.compteurs.comparables} comparable(s)</span>
+            {comp.compteurs.sous_reserve > 0 && <span className="chip bg-warn/15 text-warn">{comp.compteurs.sous_reserve} sous réserve</span>}
+            {comp.compteurs.non_comparables > 0 && <span className="chip bg-danger/15 text-danger">{comp.compteurs.non_comparables} non comparable(s)</span>}
+          </div></div>
+        <div className="card p-4"><div className={SECTION}>Décision proposée</div>
+          <div className="mt-1"><span className={`chip ${STATUT_CLS[prop.statut]}`}>{prop.libelle}</span></div>
+          <div className="text-sm font-medium mt-1">{prop.entreprise || (prop.candidate && comp.conclusion !== "non_comparables_en_l_etat" ? `Offre en tête : ${prop.candidate.entreprise}` : "Aucune offre désignée")}</div>
+          <div className="text-xs text-muted">{validee ? `Validée par ${dec.par_nom} le ${dateFr(dec.le)}` : "Proposée par des règles, à valider par une personne."}</div></div>
+      </div>
+
+      <Card title="Comparabilité technique des postes" pad={false}>
+        {!postesMotifs.length ? <div className="p-4 text-sm text-muted">Aucun écart de nature entre les offres sur les postes appariés, au vu de ce qui est écrit.</div> : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+            <thead><tr><th className="min-w-[220px]">Poste</th><th>Verdict</th><th className="min-w-[320px]">Motifs</th></tr></thead>
+            <tbody>{postesMotifs.map((p: any) => (
+              <tr key={p.key}>
+                <td><div className="font-medium">{p.code ? `${p.code} · ` : ""}{p.designation}</div>
+                  <div className="text-micro text-muted">{p.offres.map((o: any) => `${nom(o.quote_id)} : « ${o.designation} »${o.page ? ` (p. ${o.page})` : ""}${o.presume ? " — rattachement présumé" : ""}`).join(" · ")}</div></td>
+                <td><span className={`chip ${VERDICT_CLS[p.verdict]}`}>{p.libelle}</span></td>
+                <td><ul className="space-y-1">{p.motifs.map((m: any) => (
+                  <li key={m.code}><span className={`chip mr-1 ${m.bloquant ? "bg-danger/15 text-danger" : "bg-warn/15 text-warn"}`}>{m.bloquant ? "Bloquant" : "Réserve"}</span>{m.libelle}
+                    <span className="text-muted"> — {m.detail.map((d: any) => `${d.entreprise} : ${d.valeur ?? "non précisé"}`).join(" ; ")}</span></li>))}</ul>
+                  {p.points_examen && <details className="mt-1.5"><summary className="text-sage cursor-pointer">Les 13 points d'examen</summary>
+                    <table className="table text-micro mt-1"><thead><tr><th>Point</th>{Object.keys(p.points_examen).map((q) => <th key={q}>{nom(q)}</th>)}</tr></thead>
+                      <tbody>{p.points_examen[Object.keys(p.points_examen)[0]].map((pt: any, i: number) => <tr key={pt.point}><td>{pt.libelle}</td>
+                        {Object.keys(p.points_examen).map((q) => { const v = p.points_examen[q][i]; return <td key={q} className={v.renseigne ? "" : "text-muted"}>{v.renseigne ? v.valeur : "non renseigné"}</td>; })}</tr>)}</tbody></table></details>}</td>
+              </tr>))}</tbody></table></div>)}
+        {(am.appariements_presumes || []).length > 0 && <div className="px-5 py-3 border-t border-line text-xs text-muted">Rattachements présumés, à confirmer : {am.appariements_presumes.map((x: any) => `${nom(x.quote_id)} — « ${x.designation_offre} » rattachée à « ${x.designation_reference} »`).join(" ; ")}.</div>}
+      </Card>
+
+      <Card title="Confrontation au CCTP" pad={false}>
+        {!am.cctp.length ? <Empty title="Aucun CCTP importé">Importez le CCTP du lot dans l'onglet « DPGF et CCTP » pour confronter les offres aux prescriptions.</Empty> : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+            <thead><tr><th className="min-w-[220px]">Prescription</th>{S.map((s) => <th key={s.quote_id} className="min-w-[200px]">{s.company}</th>)}</tr></thead>
+            <tbody>{am.cctp.map((a: any) => (
+              <tr key={a.article}>
+                <td><div className="font-medium">Art. {a.article} {a.titre}{a.page ? <span className="text-muted font-normal"> · p. {a.page}</span> : null}</div><div className="text-micro text-muted">{a.texte}</div></td>
+                {S.map((s) => { const v = a.offres[s.quote_id]; if (!v) return <td key={s.quote_id} />; return (
+                  <td key={s.quote_id}><span className={`chip ${ETAT_CCTP_CLS[v.etat]}`}>{({ conforme_apparent: "Conforme en apparence", equivalence_possible: "Équivalence possible", a_clarifier: "À clarifier", non_renseigne: "Non renseigné", proposition_non_retrouvee: "Non retrouvée", non_conforme_presume: "Non-conformité présumée", non_evalue: "Non évalué" } as Record<string, string>)[v.etat]}</span>
+                    {v.proposition && <div className="text-micro text-muted mt-0.5">« {v.proposition.designation} »{v.proposition.page ? ` · p. ${v.proposition.page}` : ""}</div>}
+                    {v.controles.filter((k: any) => k.etat !== "conforme_apparent").map((k: any, i: number) => (
+                      <div key={i} className="text-micro mt-0.5"><b>{k.libelle_etat}</b>{k.prescrit ? ` — prescrit : ${k.prescrit}` : ""}{k.propose ? ` · proposé : ${k.propose}` : ""}{k.ecart?.calcul ? ` · ${k.ecart.calcul}` : ""}</div>))}
+                  </td>); })}
+              </tr>))}</tbody></table></div>)}
+        <div className="px-5 py-3 border-t border-line text-xs text-muted">Une non-conformité n'est que présumée, et seulement si une performance écrite est inférieure au minimum ou si la solution est expressément exclue. Quand une équivalence de performance reste possible, une justification est demandée. R = e / λ est calculé seulement si l'épaisseur et λ sont écrits ; il porte sur l'isolant seul, pas sur la paroi.</div>
+      </Card>
+
+      <Card title="Croisé des métrés" pad={false}>
+        {!metres.length ? <div className="p-4 text-sm text-muted">Quantités concordantes à {Math.round(am.metres.tolerance * 100)} % près sur tous les postes chiffrés.</div> : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+            <thead><tr><th className="min-w-[220px]">Poste</th><th>Lecture</th><th className="text-right">Référence</th>{S.map((s) => <th key={s.quote_id} className="text-right">{s.company}</th>)}</tr></thead>
+            <tbody>{metres.map((p: any) => (
+              <tr key={p.key}><td>{p.code ? `${p.code} · ` : ""}{p.designation}</td>
+                <td><span className={`chip ${METRE_CLS[p.diagnostic] || "bg-sunken text-muted"}`}>{p.libelle}</span></td>
+                <td className="text-right tabular-nums">{p.quantite_reference != null ? `${num(p.quantite_reference)} ${p.unite || ""}` : "—"}<div className="text-micro text-muted">{p.base_reference}</div></td>
+                {S.map((s) => { const o = p.offres.find((x: any) => x.quote_id === s.quote_id); return <td key={s.quote_id} className={`text-right tabular-nums ${(p.isolees || []).includes(s.quote_id) ? "text-danger font-semibold" : ""}`}>{o?.quantite != null ? num(o.quantite) : "—"}</td>; })}</tr>))}</tbody></table></div>)}
+        <div className="px-5 py-3 border-t border-line text-xs text-muted">{am.metres.lecture} {am.metres.limite}</div>
+      </Card>
+
+      <Card title="Offres recalées sur le même périmètre" pad={false}>
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+          <thead><tr><th>Entreprise</th><th className="text-right">Montant présenté HT</th><th className="text-right">Postes valorisés</th><th className="text-right">Montant recalé HT</th><th className="text-right">Écart</th><th>Non valorisables</th></tr></thead>
+          <tbody>{am.recalage.offres.map((o: any) => (
+            <tr key={o.quote_id}><td className="font-medium"><Link className="hover:text-sage" to={`/devis/${o.quote_id}`}>{o.entreprise}</Link></td>
+              <td className="text-right tabular-nums">{eur(o.montant_calcule_ht)}</td>
+              <td className="text-right tabular-nums">{o.montant_ajoute_ht ? `+ ${eur(o.montant_ajoute_ht)}` : "—"}</td>
+              <td className="text-right tabular-nums font-semibold">{eur(o.montant_recale_ht)}</td>
+              <td className={`text-right tabular-nums ${o.ecart_recalage_ht ? "" : "text-muted"}`}>{o.ecart_recalage_ht ? `${o.ecart_recalage_ht > 0 ? "+" : ""}${eur(o.ecart_recalage_ht)}` : "—"}</td>
+              <td>{o.postes_non_valorisables ? <span className="chip bg-warn/15 text-warn">{o.postes_non_valorisables}</span> : <span className="text-muted">—</span>}</td></tr>))}</tbody></table></div>
+        <div className="px-5 py-3 border-t border-line text-xs text-muted">{am.recalage.methode}</div>
+      </Card>
+
+      <div>
+        <div className={SECTION}>Cinq lectures distinctes</div>
+        <div className="grid md:grid-cols-2 xl:grid-cols-5 gap-3">{am.lectures.map((l: any) => (
+          <div key={l.code} className="card p-4">
+            <div className="text-sm font-medium">{l.titre}</div>
+            <div className="text-base font-semibold mt-1">{l.entreprise || (l.ex_aequo.length ? `Ex aequo : ${l.ex_aequo.join(", ")}` : "Non déterminable")}</div>
+            <div className="mt-1"><span className={`chip ${CONF_CLS[l.confiance.niveau]}`}>Confiance {l.confiance.niveau}</span></div>
+            <div className="text-xs mt-2">{l.explication}</div>
+            <div className="text-micro text-muted mt-1">{[l.confiance.motif, ...(Array.isArray(l.limites) ? l.limites : [l.limites])].filter(Boolean).join(" ")}</div>
+          </div>))}</div>
+      </div>
+
+      <Card title="Décision du lot" actions={perms.validate && (validee
+          ? <button className="btn-secondary" onClick={() => setReopen(true)}>Rouvrir la décision</button>
+          : <button className="btn-primary" disabled={stale} title={stale ? "Des pièces ont changé : relancez la comparaison" : ""} onClick={() => { setConfirm(false); setOpen(true); }}><CheckCircle2 size={15} /> Valider la décision</button>)}>
+        {validee ? (
+          <div className="text-sm space-y-1">
+            <div><span className={`chip ${STATUT_CLS[dec.statut]}`}>{STATUT_LABEL[dec.statut]}</span> {dec.entreprise && <b className="ml-1">{dec.entreprise}</b>}</div>
+            <div className="text-muted">Validée par {dec.par_nom} le {dateFr(dec.le)}{dec.budget_retenu_ht != null ? ` · budget retenu ${eur(dec.budget_retenu_ht)} HT` : ""}.</div>
+            {dec.motif && <div><span className="text-muted">Motif :</span> {dec.motif}</div>}
+            {dec.motif_file && <div><span className="text-muted">File « À valider » non vide, motif :</span> {dec.motif_file}</div>}
+          </div>
+        ) : <div className="text-sm text-muted mb-2">{prop.explication}</div>}
+        <div className={`${SECTION} mt-3`}>Règles de la proposition</div>
+        <ul className="text-sm space-y-1">{prop.regles.map((x: any, i: number) => <li key={i} className="flex gap-2"><span className={`chip shrink-0 ${STATUT_CLS[x.effet]}`}>{STATUT_LABEL[x.effet]}</span>{x.texte}</li>)}</ul>
+        {prop.reserves.length > 0 && <><div className={`${SECTION} mt-3`}>Réserves à lever</div><ul className="list-disc pl-5 text-sm">{prop.reserves.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></>}
+        {(dec?.historique || []).length > 1 && <><div className={`${SECTION} mt-3`}>Historique</div><ul className="text-xs text-muted space-y-0.5">{dec.historique.map((h: any, i: number) => <li key={i}>{dateFr(h.le)} · {h.par_nom} · {h.action === "rouverte" ? `rouverte — ${h.motif}` : `${STATUT_LABEL[h.statut] || h.statut}${h.entreprise ? ` : ${h.entreprise}` : ""}`}</li>)}</ul></>}
+        <div className="text-xs text-muted mt-3">{am.avertissement}</div>
+      </Card>
+
+      <div>
+        <div className={SECTION}>Demandes de précisions prêtes à envoyer ({am.demandes.length})</div>
+        {!am.demandes.length ? <Card><Empty title="Aucune précision à demander" /></Card> : (
+          <div className="grid lg:grid-cols-2 gap-6">{am.demandes.map((d: any) => (
+            <Card key={d.quote_id} title={d.entreprise} actions={<button className="btn-secondary py-1 text-xs" onClick={() => copier(d.courrier)}>Copier le courrier</button>}>
+              <ol className="list-decimal pl-5 text-sm space-y-1.5">{d.questions.map((q: any, i: number) => <li key={i}>{q.texte}<div className="text-micro text-muted">{q.objet}{q.source?.page ? ` · offre p. ${q.source.page}` : ""}</div></li>)}</ol>
+            </Card>))}</div>)}
+      </div>
+      <ul className="text-xs text-muted list-disc pl-4 space-y-0.5">{am.limites.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Valider la décision du lot" footer={<>
+        <button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button>
+        <AsyncButton disabled={!canSubmit} onClick={submit}>Valider la décision</AsyncButton></>}>
+        <p className="text-sm mb-3">La décision fige le comparatif avec les versions des pièces utilisées, votre nom et la date. Une pièce reçue ensuite est signalée sans modifier la décision. Elle ne vaut pas attribution du marché.</p>
+        <div className="space-y-3">
+          <Field label="Décision"><Select autoFocus value={statut} onChange={setStatut} options={Object.entries(STATUT_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+          {statut !== "a_departager" && <Field label="Offre retenue" required><Select value={qid} onChange={setQid} placeholder="Choisir une offre" options={S.map((s) => ({ value: s.quote_id, label: s.company }))} /></Field>}
+          {ecarte && <Field label="Motif (la décision s'écarte de la proposition)" required><textarea className="input" value={motif} onChange={(e) => setMotif(e.target.value)} /></Field>}
+          {fileRule && <Field label="Motif pour décider malgré la file « À valider » non vide" required hint="Des lignes du lot attendent encore la validation de leur lot."><textarea className="input" value={motifFile} onChange={(e) => setMotifFile(e.target.value)} /></Field>}
+          <label className="text-sm flex items-start gap-2"><input type="checkbox" className="mt-1" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} /> Je confirme avoir relu l'analyse et je valide cette décision.</label>
+        </div>
+      </Modal>
+      <Modal open={reopen} onClose={() => setReopen(false)} title="Rouvrir la décision" footer={<>
+        <button className="btn-secondary" onClick={() => setReopen(false)}>Annuler</button>
+        <AsyncButton disabled={!motifReopen.trim()} onClick={rouvrir}>Rouvrir</AsyncButton></>}>
+        <Field label="Motif" required><textarea autoFocus className="input" value={motifReopen} onChange={(e) => setMotifReopen(e.target.value)} /></Field>
+      </Modal>
     </div>
   );
 }

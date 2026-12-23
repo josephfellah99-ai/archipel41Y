@@ -19,10 +19,10 @@ from sqlalchemy.orm import Session
 
 from ai.analysis import observations as rules
 
-from ..crud import create_obj, delete_obj, get_owned, scoped_query, to_dict, update_obj
+from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
-from ..models import (AnalysisObservation, CctpRequirement, Company, Document, DocumentVersion, DpgfItem, Lot, LotNode,
-                      Quote, QuoteLine, User)
+from ..models import (AnalysisObservation, CctpRequirement, Company, Comparison, Document, DocumentVersion, DpgfItem, Lot,
+                      LotNode, Quote, QuoteLine, User)
 from ..security import PERMISSIONS, check_project_access, require
 
 router = APIRouter(prefix="/api/analysis", tags=["analyse des marchés"])
@@ -459,3 +459,157 @@ def accept_batch(payload: dict, request: Request, user: User = Depends(require("
         cl.decider(db, user, ln, "accepter", request=request)
     db.commit()
     return {"nombre": len(rows), "ids": [ln.id for ln, _ in rows]}
+
+
+# =========================================================================== phase 3 : décision d'un lot
+STATUTS_DECISION = {"retenir": "Retenir", "retenir_sous_reserve": "Retenir sous réserve", "a_departager": "À départager"}
+
+
+def _analyse_of(cmp: Comparison) -> dict:
+    a = (cmp.result or {}).get("analyse_marche")
+    if not a:
+        raise HTTPException(409, "Ce comparatif a été créé avant la vue de décision : relancez la comparaison pour l'obtenir.")
+    return a
+
+
+def _stale(db: Session, cmp: Comparison) -> list[str]:
+    from .quotes import comparison_staleness  # import local : les deux routeurs restent indépendants au chargement
+    return comparison_staleness(db, cmp)
+
+
+@router.post("/comparatifs/{cmp_id}/decision")
+def valider_decision(cmp_id: str, payload: dict, request: Request, user: User = Depends(require("validate")),
+                     db: Session = Depends(get_db)):
+    """Valide la décision d'un lot. Exige : une confirmation explicite, un statut, l'offre retenue (sauf « À départager »),
+    un motif si la décision s'écarte de la proposition ou si la file « À valider » du lot n'est pas vide. La décision
+    fige le comparatif (versions des pièces, valeurs, règles). Elle n'attribue pas le marché."""
+    cmp = get_owned(db, Comparison, cmp_id, user)
+    check_project_access(db, user, cmp.project_id, write=True)
+    a = _analyse_of(cmp)
+    dec = (cmp.result or {}).get("decision") or {}
+    if dec.get("etat") == "validee":
+        raise HTTPException(409, "La décision de ce lot est déjà validée : rouvrez-la, avec un motif, pour la modifier.")
+    if not payload.get("confirmer"):
+        raise HTTPException(422, "Confirmez la décision : elle est engageante et ne s'annule pas en un clic.")
+    stale = _stale(db, cmp)
+    if stale:
+        raise HTTPException(409, "Des pièces ont changé depuis l'analyse : relancez la comparaison avant de décider. " + " ".join(stale))
+    statut = payload.get("statut")
+    if statut not in STATUTS_DECISION:
+        raise HTTPException(422, "Statut attendu : retenir, retenir_sous_reserve ou a_departager.")
+    qid = payload.get("quote_id") or None
+    if statut != "a_departager":
+        if not qid or qid not in (cmp.quote_ids or []):
+            raise HTTPException(422, "Indiquez l'offre retenue parmi les offres du comparatif.")
+    else:
+        qid = None
+    motif = (payload.get("motif") or "").strip()
+    prop = a.get("decision_proposee") or {}
+    ecart = statut != prop.get("statut") or (qid and prop.get("quote_id") and qid != prop.get("quote_id"))
+    if ecart and not motif:
+        raise HTTPException(422, f"La décision s'écarte de la proposition ({prop.get('libelle')}"
+                                 f"{' : ' + prop['entreprise'] if prop.get('entreprise') else ''}) : un motif écrit est obligatoire.")
+    n_file = cl.a_valider_du_lot(db, user.agency_id, cmp.project_id, cmp.lot_id)
+    motif_file = (payload.get("motif_file") or "").strip()
+    if n_file and not motif_file:
+        raise HTTPException(422, f"{n_file} ligne(s) du lot attendent encore la validation de leur lot : videz la file "
+                                 "« À valider » ou écrivez le motif qui justifie de passer outre.")
+    rec = next((o for o in a["recalage"]["offres"] if o["quote_id"] == qid), None)
+    noms = {s["quote_id"]: s["company"] for s in cmp.result.get("summaries", [])}
+    entry = {"etat": "validee", "statut": statut, "libelle": STATUTS_DECISION[statut], "quote_id": qid,
+             "entreprise": noms.get(qid), "motif": motif or None, "motif_file": motif_file or None, "a_valider": n_file,
+             "ecart_proposition": bool(ecart),
+             "proposee": {"statut": prop.get("statut"), "quote_id": prop.get("quote_id"), "libelle": prop.get("libelle")},
+             "budget_retenu_ht": rec["montant_recale_ht"] if rec else None,
+             "montant_offre_ht": rec["montant_calcule_ht"] if rec else None,
+             "reserves": (prop.get("reserves") or []) if statut == "retenir_sous_reserve" else [],
+             "questions": sum(len(d["questions"]) for d in a.get("demandes", [])),
+             "versions": [{"quote_id": x["quote_id"], "quote_version": x["quote_version"], "document_id": x.get("document_id"),
+                           "document_version": x.get("document_version")} for x in cmp.result.get("sources", [])],
+             "regles": [r["texte"] for r in prop.get("regles", [])],
+             "par": user.id, "par_nom": user.full_name, "le": utcnow().isoformat()}
+    hist = list(dec.get("historique") or [])
+    hist.append({k: entry[k] for k in ("etat", "statut", "quote_id", "motif", "par_nom", "le")})
+    entry["historique"] = hist
+    cmp.result = {**cmp.result, "decision": entry}
+    cmp.version += 1
+    record_change(db, cmp, "update", user, {"decision": statut})
+    audit(db, user, "decision", "comparisons", cmp.id,
+          f"{cmp.title} – {entry['libelle']}{' : ' + entry['entreprise'] if entry['entreprise'] else ''}"
+          + (f" – motif : {motif}" if motif else "") + (f" – file À valider ({n_file}) : {motif_file}" if n_file else ""),
+          request, project_id=cmp.project_id)
+    db.commit()
+    return entry
+
+
+@router.post("/comparatifs/{cmp_id}/decision/rouvrir")
+def rouvrir_decision(cmp_id: str, payload: dict, request: Request, user: User = Depends(require("validate")),
+                     db: Session = Depends(get_db)):
+    cmp = get_owned(db, Comparison, cmp_id, user)
+    check_project_access(db, user, cmp.project_id, write=True)
+    dec = (cmp.result or {}).get("decision") or {}
+    if dec.get("etat") != "validee":
+        raise HTTPException(409, "Aucune décision validée à rouvrir.")
+    motif = (payload.get("motif") or "").strip()
+    if not motif:
+        raise HTTPException(422, "Un motif est obligatoire pour rouvrir une décision.")
+    hist = list(dec.get("historique") or [])
+    hist.append({"etat": "rouverte", "statut": dec.get("statut"), "quote_id": dec.get("quote_id"), "motif": motif,
+                 "par_nom": user.full_name, "le": utcnow().isoformat()})
+    cmp.result = {**cmp.result, "decision": {"etat": "rouverte", "derniere": {k: v for k, v in dec.items() if k != "historique"},
+                                             "motif_reouverture": motif, "historique": hist}}
+    cmp.version += 1
+    record_change(db, cmp, "update", user, {"decision": "rouverte"})
+    audit(db, user, "decision_reouverte", "comparisons", cmp.id, f"{cmp.title} – motif : {motif}", request, project_id=cmp.project_id)
+    db.commit()
+    return cmp.result["decision"]
+
+
+def pieces_apres_decision(db: Session, cmp: Comparison) -> list[str]:
+    """Une pièce du lot arrivée après la décision ne la modifie pas : elle est seulement signalée."""
+    dec = (cmp.result or {}).get("decision") or {}
+    if dec.get("etat") != "validee" or not cmp.lot_id:
+        return []
+    from datetime import datetime
+    le = datetime.fromisoformat(dec["le"])
+    out = []
+    for q in db.query(Quote).filter(Quote.project_id == cmp.project_id, Quote.lot_id == cmp.lot_id, Quote.deleted.is_(False)):
+        created = q.created_at if q.created_at.tzinfo else q.created_at.replace(tzinfo=le.tzinfo)
+        if q.id not in (cmp.quote_ids or []) and created > le:
+            out.append(f"Nouvelle pièce reçue après la décision : {q.company_name_raw or q.reference or q.id[:6]} "
+                       f"({created:%d/%m/%Y}). La décision n'est pas modifiée.")
+    return out
+
+
+@router.get("/budget")
+def budget_projet(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Budget plancher (cumul des moins-disants) et budget probable (offres ramenées au même périmètre), lot par lot, à
+    partir du comparatif le plus récent de chaque lot. Avec une décision validée, le budget retenu est indiqué."""
+    check_project_access(db, user, project_id)
+    from ai.analysis.decision import total_budget
+    cmps = scoped_query(db, Comparison, user).filter(Comparison.project_id == project_id).order_by(Comparison.created_at.desc()).all()
+    lots = {lt.id: lt for lt in db.query(Lot).filter(Lot.project_id == project_id, Lot.deleted.is_(False))}
+    vus, out, analyses = set(), [], []
+    for c in cmps:
+        a = (c.result or {}).get("analyse_marche")
+        if not a or c.lot_id in vus or not c.lot_id:
+            continue
+        vus.add(c.lot_id)
+        analyses.append(a)
+        lt = lots.get(c.lot_id)
+        dec = (c.result or {}).get("decision") or {}
+        out.append({"lot_id": c.lot_id, "code": lt.code if lt else None, "name": lt.name if lt else None,
+                    "comparison_id": c.id, "titre": c.title, "budgets": a.get("budgets"),
+                    "comparabilite": (a.get("comparabilite") or {}).get("libelle"),
+                    "decision_proposee": (a.get("decision_proposee") or {}).get("libelle"),
+                    "decision": ({"statut": dec.get("libelle"), "entreprise": dec.get("entreprise"),
+                                  "budget_retenu_ht": dec.get("budget_retenu_ht")} if dec.get("etat") == "validee" else None)})
+    out.sort(key=lambda x: x["code"] or "")
+    retenu = [x["decision"]["budget_retenu_ht"] for x in out if x["decision"] and x["decision"]["budget_retenu_ht"] is not None]
+    return {"lots": out, "totaux": {**total_budget(analyses), "retenu_ht": round(sum(retenu), 2) if retenu else None,
+                                    "lots_decides": len(retenu), "lots_compares": len(out),
+                                    "lots_sans_comparatif": sorted(lt.code for lid, lt in lots.items() if lid not in vus)},
+            "definitions": {"plancher": "Cumul des moins-disants : montant HT le plus bas de chaque lot, offre telle que présentée.",
+                            "probable": "Cumul des offres ramenées au même périmètre : plus bas montant recalé de chaque lot "
+                                        "(quantités de référence, omissions valorisées).",
+                            "retenu": "Cumul des montants recalés des offres retenues par une décision validée."}}

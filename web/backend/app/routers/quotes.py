@@ -14,6 +14,7 @@ from ai.document_analysis import doc_kind as kinds
 from ai.document_analysis.calc import compute_quote
 from ai.document_analysis.comparator import STATUS_LABELS, compare, rule_based_conclusion, similarity
 from ai.analysis.clauses import analyze_contract
+from ai.analysis.decision import analyser as analyser_marche
 from ai.document_analysis.extract import expand_zip
 from ai.document_analysis.quote_parser import VALUE_FIELDS, ParsedLine, ParsedQuote, parse_quote, set_provenance
 from ai.document_analysis.specs import parse_cctp, parse_dpgf
@@ -575,13 +576,35 @@ def list_cctp(project_id: str, lot_id: str | None = None, user: User = Depends(r
 
 
 # ------------------------------------------------------------------ comparaison
-def _quote_payload(db: Session, q: Quote) -> dict:
+def _quote_payload(db: Session, q: Quote, lot_id: str | None = None) -> dict:
     out = quote_out(db, q)
-    return {"id": q.id, "company": out["company_name"] or f"Devis {q.reference or q.id[:6]}", "computed": q.computed or {},
-            "anomalies": q.anomalies or [], "exclusions": q.exclusions or [], "reserves": q.reserves or [],
-            "delay_days": q.delay_days, "delay_text": q.delay_text, "validity_days": q.validity_days, "lines": out["lines"],
-            "declared_ht": _num(q.declared_ht), "declared_ttc": _num(q.declared_ttc),
-            "quote_date": q.quote_date.isoformat() if q.quote_date else None}
+    payload = {"id": q.id, "company": out["company_name"] or f"Devis {q.reference or q.id[:6]}", "computed": q.computed or {},
+               "anomalies": q.anomalies or [], "exclusions": q.exclusions or [], "reserves": q.reserves or [],
+               "delay_days": q.delay_days, "delay_text": q.delay_text, "validity_days": q.validity_days, "lines": out["lines"],
+               "declared_ht": _num(q.declared_ht), "declared_ttc": _num(q.declared_ttc),
+               "quote_date": q.quote_date.isoformat() if q.quote_date else None}
+    return _part_du_lot(db, q, payload, lot_id) if lot_id else payload
+
+
+def _part_du_lot(db: Session, q: Quote, payload: dict, lot_id: str) -> dict:
+    """Comparatif d'un lot : un devis multi-lots (TCE) n'y entre que pour ses lignes du lot (phase 2), jamais en entier.
+    Un devis du lot garde ses lignes, sauf celles qu'une personne ou le classement a rattachées à un autre lot."""
+    lines = payload["lines"]
+    autres = [ln for ln in lines if ln.get("lot_id") and ln["lot_id"] != lot_id]
+    multi = q.lot_id != lot_id
+    if not autres and not multi:
+        return payload
+    keep = [ln for ln in lines if ln.get("lot_id") == lot_id] if multi else [ln for ln in lines if ln not in autres]
+    sans_lot = sum(1 for ln in lines if not ln.get("lot_id")) if multi else 0
+    rates = [ln["vat_rate"] for ln in keep if ln.get("vat_rate") is not None]
+    default_vat = None if rates else settings_store.get(db, q.agency_id, "agency").get("default_vat", 20)
+    computed, anomalies = compute_quote(keep, default_vat=default_vat)
+    note = (f"{len(lines) - len(keep)} ligne(s) de ce devis relèvent d'autres lots ou n'ont pas de lot validé"
+            + (f" (dont {sans_lot} sans lot : voir la file « À valider »)" if sans_lot else "")
+            + " : seules les lignes du lot sont comparées, et le total est recalculé sur cette part.")
+    return {**payload, "lines": keep, "computed": computed, "anomalies": anomalies, "declared_ht": None, "declared_ttc": None,
+            "part_du_lot": {"lignes_retenues": len(keep), "lignes_ecartees": len(lines) - len(keep), "sans_lot": sans_lot,
+                            "note": note}}
 
 
 @router.post("/comparisons", status_code=201)
@@ -626,9 +649,20 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     cq = db.query(CctpRequirement).filter(CctpRequirement.project_id == project_id, CctpRequirement.deleted.is_(False))
     cq = cq.filter(CctpRequirement.lot_id == lot_id) if lot_id else cq
     cctp = [to_dict(x) for x in cq.all()] if payload.get("use_cctp", True) else []
-    result = compare([_quote_payload(db, q) for q in quotes], reference, cctp)
+    payloads = [_quote_payload(db, q, record_lot) for q in quotes]
+    for pl in payloads:
+        if pl.get("part_du_lot"):
+            warnings.append(f"{pl['company']} : {pl['part_du_lot']['note']}")
+    result = compare(payloads, reference, cctp)
     lot = db.get(Lot, record_lot) if record_lot else None
     lot_label = f"Lot {lot.code} {lot.name}" if lot else None
+    # Phase 3 : comparabilité technique, CCTP, croisé des métrés, cinq lectures, décision proposée (moteur déterministe)
+    from ..services import classement_lots as cl
+    try:
+        result["analyse_marche"] = analyser_marche(result, payloads, cctp, lot_label=lot_label,
+                                                   a_valider=cl.a_valider_du_lot(db, user.agency_id, project_id, record_lot))
+    except Exception as exc:  # l'analyse complémentaire ne doit jamais empêcher le comparatif existant
+        warnings.append(f"Vue de décision indisponible pour ce comparatif ({type(exc).__name__}) : le tableau comparatif reste valable.")
     conclusion = rule_based_conclusion(result, lot_label)
     source = "moteur_regles"
     if payload.get("use_ai"):
@@ -648,7 +682,7 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     sources = []
     for q in quotes:
         doc = db.get(Document, q.document_id) if q.document_id else None
-        sources.append({"quote_id": q.id, "quote_version": q.version, "company": _quote_payload(db, q)["company"],
+        sources.append({"quote_id": q.id, "quote_version": q.version, "company": next(p["company"] for p in payloads if p["id"] == q.id),
                         "reference": q.reference, "doc_kind": q.doc_kind, "status": q.status,
                         "declared_ht": _num(q.declared_ht), "computed_ht": (q.computed or {}).get("total_ht"),
                         "document_id": q.document_id, "document_name": doc.name if doc else None,
@@ -686,7 +720,9 @@ def comparison_staleness(db: Session, cmp: Comparison) -> list[str]:
 def get_comparison(cmp_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     cmp = get_owned(db, Comparison, cmp_id, user)
     names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
-    return to_dict(cmp) | {"stale": comparison_staleness(db, cmp), "validated_by_name": names.get(cmp.validated_by),
+    from .analysis import pieces_apres_decision
+    return to_dict(cmp) | {"stale": comparison_staleness(db, cmp), "apres_decision": pieces_apres_decision(db, cmp),
+                           "validated_by_name": names.get(cmp.validated_by),
                            "created_by_name": names.get((cmp.result or {}).get("generated_by"))}
 
 

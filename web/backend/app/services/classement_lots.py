@@ -85,6 +85,19 @@ def project_lines(db: Session, agency_id: str, project_id: str) -> list[tuple[Qu
                     QuoteLine.deleted.is_(False)).all())
 
 
+def a_valider_du_lot(db: Session, agency_id: str, project_id: str, lot_id: str | None) -> int:
+    """Nombre de lignes du projet (ou du lot) dont le lot attend encore une personne : la décision d'un lot ne se valide
+    pas sans que cette file soit vide, ou qu'un motif écrit justifie de passer outre."""
+    n = 0
+    for ln, q in project_lines(db, agency_id, project_id):
+        if (ln.lot_classification or {}).get("statut") != "a_valider":
+            continue
+        prop = ((ln.lot_classification or {}).get("proposition") or {}).get("lot_id")
+        if lot_id is None or prop == lot_id or (prop is None and q.lot_id == lot_id):
+            n += 1
+    return n
+
+
 def appris(db: Session, agency_id: str, project_id: str) -> dict:
     """Libellé normalisé → lot confirmé le plus souvent par une personne dans le projet."""
     counts: dict[str, dict[str, int]] = {}
