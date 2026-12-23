@@ -312,6 +312,13 @@ class DocumentAnnotation(SyncMixin, Base):
     color: Mapped[str] = mapped_column(String(20), default="#D52B1E")
     author_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    # phase 5 : une annotation d'analyse porte une ou plusieurs observations ; une annotation proposée par l'analyse
+    # reste « proposee » (affichée en pointillés) tant qu'une personne ne l'a pas acceptée
+    observation_ids: Mapped[list | None] = mapped_column(JSONType, nullable=True)
+    annotation_type: Mapped[str | None] = mapped_column(String(20), nullable=True)  # erreur|omission|prix_suspect|question|recommandation|valide|a_verifier
+    arrow: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # {x1, y1, x2, y2}, relatifs à la page
+    status: Mapped[str] = mapped_column(String(20), default="validee", server_default="validee", index=True)  # proposee|validee|rejetee
+    origin: Mapped[str] = mapped_column(String(20), default="utilisateur", server_default="utilisateur")  # regle|utilisateur
 
 
 class AnalysisObservation(SyncMixin, Base):
@@ -347,6 +354,7 @@ class AnalysisObservation(SyncMixin, Base):
     validated_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     validated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # constat proposé par l'analyse
 
 
 class DocumentChunk(Base):

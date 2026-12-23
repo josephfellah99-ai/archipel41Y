@@ -20,6 +20,7 @@ const SUITES = [
   ["accueil.cjs", "1.10 refonte : accueil synthétique, disposition personnelle et premiers pas (lot 4)"],
   ["lot3.cjs", "1.10 refonte : écrans allégés, menu « Plus » au clavier, actions déplacées en 2 clics (lot 3)"],
   ["connexion.cjs", "accès : compte créé puis connexion (adresse, onglet, premier mot de passe, « Rester connecté »)"],
+  ["tracabilite.cjs", "analyse des marchés, phase 5 : observation ⇄ document sur 20 observations, file au clavier, annotations"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

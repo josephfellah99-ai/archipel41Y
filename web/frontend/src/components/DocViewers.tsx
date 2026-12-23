@@ -1,5 +1,6 @@
 import { CheckCircle2, Circle, Layers, Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
 import { dateTimeFr, num } from "../lib/format";
@@ -106,7 +107,12 @@ export function StructuredView({ docId, version }: { docId: string; version?: nu
 /* ------------------------------------------------------------------------------------------ annotations */
 
 export type Annotation = { id: string; page: number; kind: string; geometry: { x: number; y: number; w: number; h: number }; text: string;
-  color: string; author: string; author_id: string; resolved: boolean; created_at: string; version: number };
+  color: string; author?: string; author_id?: string; resolved: boolean; created_at?: string; version: number;
+  // phase 5 : annotation d'analyse (type métier, flèche, état proposé/validé, observations liées)
+  status?: string; origin?: string; arrow?: { x1: number; y1: number; x2: number; y2: number } | null; annotation_type?: string | null;
+  type_label?: string; mark?: string; observation_ids?: string[] | null; observations?: { id: string; reference: string; title: string; status: string }[] };
+export type Outil = "zone" | "repere" | "fleche" | null;
+type Geo = { x: number; y: number; w: number; h: number };
 
 export function useAnnotations(docId: string, version: number | undefined, enabled: boolean) {
   const { toastError } = useApp();
@@ -119,42 +125,78 @@ export function useAnnotations(docId: string, version: number | undefined, enabl
   return { items, reload };
 }
 
-/** Calque d'annotation posé sur une page (image) : cliquer = repère, glisser = zone. */
-export function AnnotLayer({ page, items, drawing, onCreate, highlight }: {
+/** Calque d'annotation posé sur une page (image). Sans `tool` : en mode dessin, cliquer = repère, glisser = zone.
+ *  Avec `tool` (phase 5) : l'outil choisi (zone, repère ou flèche) sert une fois. Pointeur : souris, stylet et doigt.
+ *  `cible` : zone de la ligne citée par l'observation ouverte (surlignée 2 s, puis entourée). `onPick` : clic sur une
+ *  annotation (pour ouvrir ses observations). Une annotation proposée par l'analyse est en pointillés. */
+export function AnnotLayer({ page, items, drawing, onCreate, highlight, tool, onPick, cible, label }: {
   page: number; items: Annotation[]; drawing: boolean; highlight?: string | null;
-  onCreate: (page: number, g: { x: number; y: number; w: number; h: number }) => void;
+  onCreate: (page: number, g: Geo, arrow?: { x1: number; y1: number; x2: number; y2: number }) => void;
+  tool?: Outil; onPick?: (a: Annotation) => void; cible?: (Geo & { flash: boolean }) | null; label?: (a: Annotation, n: number) => string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tmp, setTmp] = useState<{ x0: number; y0: number; x: number; y: number } | null>(null);
-  const rel = (e: React.MouseEvent) => {
+  const active = tool !== undefined ? !!tool : drawing;
+  const rel = (e: React.PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
+  useEffect(() => { if (!active) setTmp(null); }, [active]);
   const mine = items.filter((a) => a.page === page);
+  const pct = (v: number) => `${v * 100}%`;
+  const finish = () => {
+    if (!tmp) return;
+    const g = { x: Math.min(tmp.x0, tmp.x), y: Math.min(tmp.y0, tmp.y), w: Math.abs(tmp.x - tmp.x0), h: Math.abs(tmp.y - tmp.y0) };
+    const small = g.w < 0.01 && g.h < 0.01;
+    setTmp(null);
+    if (tool === "fleche") { if (!small) onCreate(page, g, { x1: tmp.x0, y1: tmp.y0, x2: tmp.x, y2: tmp.y }); return; }
+    if (tool === "zone") { if (!small) onCreate(page, g); return; }
+    onCreate(page, small || tool === "repere" ? { x: tmp.x0, y: tmp.y0, w: 0, h: 0 } : g);
+  };
+  const arrows = mine.filter((a) => a.kind === "fleche" && a.arrow);
   return (
-    <div ref={ref} className={`absolute inset-0 ${drawing ? "cursor-crosshair" : "pointer-events-none"}`} data-testid={`annot-layer-${page}`}
-      onMouseDown={(e) => { if (!drawing) return; e.preventDefault(); const p = rel(e); setTmp({ x0: p.x, y0: p.y, x: p.x, y: p.y }); }}
-      onMouseMove={(e) => { if (tmp) { const p = rel(e); setTmp({ ...tmp, x: p.x, y: p.y }); } }}
-      onMouseUp={() => {
-        if (!tmp) return;
-        const g = { x: Math.min(tmp.x0, tmp.x), y: Math.min(tmp.y0, tmp.y), w: Math.abs(tmp.x - tmp.x0), h: Math.abs(tmp.y - tmp.y0) };
-        setTmp(null);
-        onCreate(page, g.w < 0.01 && g.h < 0.01 ? { x: tmp.x0, y: tmp.y0, w: 0, h: 0 } : g);
-      }}>
+    <div ref={ref} className={`absolute inset-0 touch-none ${active ? "cursor-crosshair" : "pointer-events-none"}`} data-testid={`annot-layer-${page}`}
+      onPointerDown={(e) => { if (!active) return; e.preventDefault(); ref.current?.setPointerCapture?.(e.pointerId); const p = rel(e); setTmp({ x0: p.x, y0: p.y, x: p.x, y: p.y }); }}
+      onPointerMove={(e) => { if (tmp) { const p = rel(e); setTmp({ ...tmp, x: p.x, y: p.y }); } }}
+      onPointerUp={finish}>
+      {cible && <div data-testid="cible" data-flash={cible.flash ? "1" : "0"} aria-hidden
+        className={`absolute rounded-sm border-2 border-info transition-colors duration-700 ${cible.flash ? "bg-info/30 animate-pulse" : "bg-transparent"}`}
+        style={{ left: pct(cible.x), top: pct(cible.y), width: pct(cible.w), height: pct(cible.h) }} />}
+      {arrows.length > 0 && <svg className="absolute inset-0 w-full h-full overflow-visible pointer-events-none" aria-hidden>
+        <defs>{arrows.map((a) => <marker key={a.id} id={`fl-${a.id}`} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+          <path d="M0,0 L8,4 L0,8 z" fill={a.color} /></marker>)}</defs>
+        {arrows.map((a) => <line key={a.id} x1={pct(a.arrow!.x1)} y1={pct(a.arrow!.y1)} x2={pct(a.arrow!.x2)} y2={pct(a.arrow!.y2)} stroke={a.color}
+          strokeWidth={2.5} strokeDasharray={a.status === "proposee" ? "6 4" : undefined} markerEnd={`url(#fl-${a.id})`} opacity={a.resolved ? 0.4 : 1} />)}
+      </svg>}
       {mine.map((a) => {
         const n = items.indexOf(a) + 1;
         const on = highlight === a.id;
+        const prop = a.status === "proposee";
+        const lab = label ? label(a, n) : `${n}`;
+        const tip = `${a.type_label ? a.type_label + " – " : ""}${a.text}${prop ? " (proposée par l'analyse, à valider)" : ""}`;
+        const Tag: any = onPick ? "button" : "div";
+        const pick = onPick ? { type: "button", onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(a); }, "aria-label": `Annotation ${lab} : ${tip}` } : {};
+        const badge = <span className="absolute -top-2.5 -left-2.5 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center gap-0.5 whitespace-nowrap" style={{ background: a.color }}>{lab}{a.mark ? <span aria-hidden>{a.mark}</span> : null}</span>;
+        if (a.kind === "fleche" && a.arrow) {
+          return <Tag key={a.id} {...pick} title={tip} data-annot-id={a.id} data-status={a.status || "validee"}
+            className={`absolute ${onPick && !active ? "pointer-events-auto" : ""}`}
+            style={{ left: pct(a.arrow.x1), top: pct(a.arrow.y1), width: 0, height: 0 }}>{badge}</Tag>;
+        }
         return a.geometry.w > 0 || a.geometry.h > 0 ? (
-          <div key={a.id} title={a.text} className={`absolute border-2 rounded-md ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4 ring-offset-1" : ""}`}
-            style={{ left: `${a.geometry.x * 100}%`, top: `${a.geometry.y * 100}%`, width: `${a.geometry.w * 100}%`, height: `${a.geometry.h * 100}%`, borderColor: a.color, background: a.color + "1f" }}>
-            <span className="absolute -top-2.5 -left-2.5 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center" style={{ background: a.color }}>{n}</span>
-          </div>
+          <Tag key={a.id} {...pick} title={tip} data-annot-id={a.id} data-status={a.status || "validee"}
+            className={`absolute border-2 rounded-md text-left ${prop ? "border-dashed" : ""} ${a.kind === "surlignage" ? "border-transparent" : ""} ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4 ring-offset-1" : ""} ${onPick && !active ? "pointer-events-auto cursor-pointer focus-visible:ring-2 focus-visible:ring-forest" : ""}`}
+            style={{ left: pct(a.geometry.x), top: pct(a.geometry.y), width: pct(a.geometry.w), height: pct(a.geometry.h), borderColor: a.kind === "surlignage" ? "transparent" : a.color, background: a.color + (a.kind === "surlignage" ? "40" : "1f") }}>
+            {badge}
+          </Tag>
         ) : (
-          <span key={a.id} title={a.text} className={`absolute -translate-x-1/2 -translate-y-1/2 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4" : ""}`}
-            style={{ left: `${a.geometry.x * 100}%`, top: `${a.geometry.y * 100}%`, background: a.color }}>{n}</span>
+          <Tag key={a.id} {...pick} title={tip} data-annot-id={a.id} data-status={a.status || "validee"}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center gap-0.5 ${prop ? "outline-dashed outline-2 outline-offset-1" : ""} ${a.resolved ? "opacity-40" : ""} ${on ? "ring-4" : ""} ${onPick && !active ? "pointer-events-auto cursor-pointer" : ""}`}
+            style={{ left: pct(a.geometry.x), top: pct(a.geometry.y), background: a.color, outlineColor: a.color }}>{lab}{a.mark ? <span aria-hidden>{a.mark}</span> : null}</Tag>
         );
       })}
-      {tmp && <div className="absolute border-2 border-dashed border-danger bg-danger/10" style={{ left: `${Math.min(tmp.x0, tmp.x) * 100}%`, top: `${Math.min(tmp.y0, tmp.y) * 100}%`, width: `${Math.abs(tmp.x - tmp.x0) * 100}%`, height: `${Math.abs(tmp.y - tmp.y0) * 100}%` }} />}
+      {tmp && (tool === "fleche"
+        ? <svg className="absolute inset-0 w-full h-full overflow-visible pointer-events-none" aria-hidden><line x1={pct(tmp.x0)} y1={pct(tmp.y0)} x2={pct(tmp.x)} y2={pct(tmp.y)} stroke="currentColor" className="text-danger" strokeWidth={2.5} strokeDasharray="6 4" /></svg>
+        : <div className="absolute border-2 border-dashed border-danger bg-danger/10" style={{ left: pct(Math.min(tmp.x0, tmp.x)), top: pct(Math.min(tmp.y0, tmp.y)), width: pct(Math.abs(tmp.x - tmp.x0)), height: pct(Math.abs(tmp.y - tmp.y0)) }} />)}
     </div>
   );
 }
@@ -169,8 +211,10 @@ export function AnnotList({ items, onChanged, onFocus }: { items: Annotation[]; 
         <li key={a.id} className={`rounded-lg border border-line p-2.5 text-sm ${a.resolved ? "opacity-60" : ""}`} onMouseEnter={() => onFocus(a.id)}>
           <div className="flex items-start gap-2">
             <span className="h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center mt-0.5" style={{ background: a.color }}>{i + 1}</span>
-            <div className="flex-1 min-w-0"><div className={a.resolved ? "line-through" : ""}>{a.text}</div>
-              <div className="text-mini text-muted">Page {a.page} · {a.author} · {dateTimeFr(a.created_at)}{a.resolved ? " · traitée" : ""}</div></div>
+            <div className="flex-1 min-w-0"><div className={a.resolved ? "line-through" : ""}>{a.type_label && <span className="font-medium">{a.type_label} : </span>}{a.text}</div>
+              <div className="text-mini text-muted">Page {a.page} · {a.author} · {dateTimeFr(a.created_at || "")}{a.resolved ? " · traitée" : ""}{a.status === "proposee" ? " · proposée par l'analyse, à valider" : ""}</div>
+              {(a.observation_ids || []).length > 0 && <Link className="text-xs text-sage" to={`/devis?obs=${a.observation_ids![0]}`}>
+                {a.observation_ids!.length > 1 ? `Voir les ${a.observation_ids!.length} observations liées →` : "Voir l'observation liée →"}</Link>}</div>
             {canEdit(a) && <>
               <button className="btn-ghost p-1" title={a.resolved ? "Rouvrir" : "Marquer comme traitée"} aria-label={a.resolved ? "Rouvrir" : "Marquer comme traitée"}
                 onClick={async () => { try { await api.call("PUT", `/api/documents/annotations/${a.id}`, { resolved: !a.resolved, version: a.version }); onChanged(); } catch (e) { toastError(e); } }}>

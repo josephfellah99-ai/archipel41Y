@@ -24,6 +24,7 @@ from ..db import get_db, utcnow
 from ..models import (AnalysisObservation, CctpRequirement, Company, Comparison, Document, DocumentVersion, DpgfItem, Lot,
                       LotNode, Quote, QuoteLine, User)
 from ..security import PERMISSIONS, check_project_access, require
+from ..services import tracabilite as tr
 
 router = APIRouter(prefix="/api/analysis", tags=["analyse des marchés"])
 
@@ -103,14 +104,18 @@ def meta(user: User = Depends(require("read"))):
 
 @router.get("/observations")
 def list_observations(project_id: str, lot_id: str | None = None, quote_id: str | None = None, status: str | None = None,
-                      level: int | None = None, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+                      level: int | None = None, document_id: str | None = None, user: User = Depends(require("read")),
+                      db: Session = Depends(get_db)):
     check_project_access(db, user, project_id)
     q = scoped_query(db, AnalysisObservation, user).filter(AnalysisObservation.project_id == project_id)
     for col, v in ((AnalysisObservation.lot_id, lot_id), (AnalysisObservation.quote_id, quote_id),
                    (AnalysisObservation.status, status), (AnalysisObservation.level, level)):
         if v is not None:
             q = q.filter(col == v)
-    return [_out(o) for o in q.order_by(AnalysisObservation.created_at)]
+    rows = q.order_by(AnalysisObservation.created_at).all()
+    if document_id:
+        rows = [o for o in rows if any(s.get("document_id") == document_id for s in o.sources or [])]
+    return [_out(o) for o in rows]
 
 
 @router.get("/observations/{oid}")
@@ -174,7 +179,10 @@ def act_on_observation(oid: str, action: str, request: Request, payload: dict | 
     data = {"status": new, "decision_note": note if note else o.decision_note}
     if new == "validee" and action == "valider":
         data.update(validated_by=user.id, validated_at=utcnow())
+    if action == "annuler_decision":
+        data.update(validated_by=None, validated_at=None)
     o = update_obj(db, o, data, user, payload.get("version"), request)
+    tr.lier_annotations(db, user, o, new)  # les annotations proposées suivent la décision
     db.commit()
     return _out(o)
 
@@ -799,3 +807,172 @@ def chaine_du_lot(project_id: str, lot_id: str, user: User = Depends(require("re
     if lot.project_id != project_id:
         raise HTTPException(422, "Ce lot n'appartient pas au projet.")
     return ps.chaine_lot(db, user.agency_id, project_id, lot_id)
+
+
+# =========================================================================== phase 5 : traçabilité bidirectionnelle
+from ai.analysis import tracabilite as T  # noqa: E402
+
+from ..models import DocumentAnnotation  # noqa: E402
+
+
+@router.post("/proposer")
+def proposer_observations(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """L'analyse propose des observations sourcées et des annotations « à valider » ; rien n'est posé définitivement."""
+    project_id = payload.get("project_id")
+    if not isinstance(project_id, str) or not project_id:
+        raise HTTPException(422, "Indiquez le projet.")
+    check_project_access(db, user, project_id, write=True)
+    lot_id = payload.get("lot_id") or None
+    if lot_id:
+        lot = get_owned(db, Lot, lot_id, user)
+        if lot.project_id != project_id:
+            raise HTTPException(422, "Ce lot n'appartient pas au projet.")
+    res = tr.proposer(db, user, project_id, lot_id, request)
+    audit(db, user, "proposer_observations", "devis", project_id,
+          f"{res['creees']} observation(s) proposée(s), {res['annotations_proposees']} annotation(s) à valider")
+    db.commit()
+    return res
+
+
+@router.get("/observations/{oid}/source")
+def observation_source(oid: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """De l'analyse vers le document : version citée, page, zone de la ligne, fil, avertissement de version."""
+    o = get_owned(db, AnalysisObservation, oid, user)
+    return tr.source(db, user, o)
+
+
+@router.get("/documents/{doc_id}/annotations")
+def annotations_document(doc_id: str, version: int | None = None, rejetees: bool = False, user: User = Depends(require("read")),
+                         db: Session = Depends(get_db)):
+    """Du document vers l'analyse : annotations liées à des observations, avec leurs observations."""
+    d = get_owned(db, Document, doc_id, user)
+    return [tr.annotation_out(db, a) for a in tr.annotations_de(db, user.agency_id, document_id=d.id, version=version or d.current_version,
+                                                                 inclure_rejetees=rejetees)]
+
+
+def _obs_du_projet(db: Session, user: User, ids, project_id: str) -> list[AnalysisObservation]:
+    if not isinstance(ids, list) or not ids or len(ids) > 20:
+        raise HTTPException(422, "Une annotation d'analyse est toujours rattachée à une à vingt observations.")
+    out = []
+    for i in ids:
+        o = db.get(AnalysisObservation, i) if isinstance(i, str) else None
+        if o is None or o.deleted or o.agency_id != user.agency_id or o.project_id != project_id:
+            raise HTTPException(422, "Observation introuvable dans ce projet.")
+        out.append(o)
+    return out
+
+
+def _forme(payload: dict) -> tuple[str, dict, dict | None]:
+    kind = payload.get("kind") or "zone"
+    if kind not in T.FORMES:
+        raise HTTPException(422, "Forme d'annotation inconnue (" + ", ".join(T.FORMES) + ").")
+    arrow = None
+    if kind == "fleche":
+        try:
+            a = {k: float(payload["arrow"][k]) for k in ("x1", "y1", "x2", "y2")}
+        except (TypeError, KeyError, ValueError):
+            raise HTTPException(422, "Flèche invalide : point de départ et d'arrivée attendus.")
+        if not all(0 <= v <= 1 for v in a.values()):
+            raise HTTPException(422, "La flèche doit rester dans les limites de la page.")
+        if abs(a["x2"] - a["x1"]) < 0.005 and abs(a["y2"] - a["y1"]) < 0.005:
+            raise HTTPException(422, "Flèche trop courte.")
+        arrow = {k: round(v, 5) for k, v in a.items()}
+        geometry = {"x": min(a["x1"], a["x2"]), "y": min(a["y1"], a["y2"]), "w": abs(a["x2"] - a["x1"]), "h": abs(a["y2"] - a["y1"])}
+    else:
+        g = payload.get("geometry") or {}
+        try:
+            geometry = {"x": float(g["x"]), "y": float(g["y"]), "w": float(g.get("w") or 0), "h": float(g.get("h") or 0)}
+        except (TypeError, KeyError, ValueError):
+            raise HTTPException(422, "Position de l'annotation invalide.")
+        if kind in ("zone", "surlignage") and (geometry["w"] <= 0 or geometry["h"] <= 0):
+            raise HTTPException(422, "Faites glisser pour tracer la zone.")
+    if min(geometry.values()) < 0 or geometry["x"] + geometry["w"] > 1.0001 or geometry["y"] + geometry["h"] > 1.0001:
+        raise HTTPException(422, "L'annotation doit rester dans les limites de la page.")
+    return kind, {k: round(v, 5) for k, v in geometry.items()}, arrow
+
+
+@router.post("/annoter", status_code=201)
+def annoter(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """Pose une annotation rattachée à une ou plusieurs observations existantes, ou à une nouvelle observation dont la
+    source (document, version, page, zone) est remplie d'office. Le fichier original n'est jamais modifié."""
+    d = get_owned(db, Document, payload.get("document_id") or "", user)
+    if not d.project_id:
+        raise HTTPException(422, "Seul un document rattaché à un projet peut porter une annotation d'analyse.")
+    check_project_access(db, user, d.project_id, write=True)
+    ver = int(payload.get("version_number") or d.current_version)
+    if not db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.number == ver,
+                                            DocumentVersion.deleted.is_(False)).first():
+        raise HTTPException(404, "Version introuvable.")
+    try:
+        page = int(payload.get("page") or 1)
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Page inexistante.")
+    if page < 1 or (d.page_count and page > d.page_count):
+        raise HTTPException(422, "Page inexistante.")
+    atype = payload.get("annotation_type")
+    if atype not in T.TYPES:
+        raise HTTPException(422, "Type d'annotation inconnu (" + ", ".join(T.TYPES) + ").")
+    kind, geometry, arrow = _forme(payload)
+    text = (payload.get("text") or "").strip()[:2000]
+    if payload.get("observation_ids"):
+        obs = _obs_du_projet(db, user, payload["observation_ids"], d.project_id)
+    elif isinstance(payload.get("observation"), dict):
+        src = {"type": "document", "document_id": d.id, "version": ver, "page": page}
+        if geometry["w"] > 0 and geometry["h"] > 0:
+            src["bbox"] = geometry
+        if payload["observation"].get("excerpt"):
+            src["excerpt"] = payload["observation"]["excerpt"]
+        data = _normalise({"level": 1, "nature": "hypothese", "confidence": 1, "origin": "utilisateur",
+                           **{k: v for k, v in payload["observation"].items() if k not in ("sources", "origin", "excerpt")},
+                           "sources": [src]}, creating=True)
+        links = {k: payload["observation"].get(k) or None for k in ("lot_id", "company_id", "quote_id")}
+        _check_links(db, user, d.project_id, links)
+        obs = [create_obj(db, AnalysisObservation, {**data, **links, "project_id": d.project_id, "reference": rules.new_reference(),
+                                                    "status": "proposee", "author_id": user.id}, user, request)]
+        text = text or data["title"]
+    else:
+        raise HTTPException(422, "Une annotation d'analyse est toujours rattachée à une observation : choisissez-en une ou "
+                                 "décrivez-en une nouvelle.")
+    if not text:
+        raise HTTPException(422, "Saisissez le texte de l'annotation.")
+    t = T.type_info(atype)
+    a = create_obj(db, DocumentAnnotation, {"document_id": d.id, "project_id": d.project_id, "version_number": ver, "page": page,
+                                             "kind": kind, "geometry": geometry, "arrow": arrow, "text": text, "color": t["color"],
+                                             "annotation_type": atype, "observation_ids": [o.id for o in obs],
+                                             "status": "validee", "origin": "utilisateur", "author_id": user.id}, user, request)
+    db.commit()
+    return tr.annotation_out(db, a)
+
+
+@router.post("/annotations/{aid}/{action}")
+def decider_annotation(aid: str, action: str, request: Request, payload: dict | None = None,
+                       user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """Accepter ou rejeter une annotation proposée par l'analyse ; lier ou délier une observation."""
+    payload = payload or {}
+    a = get_owned(db, DocumentAnnotation, aid, user)
+    if action in ("accepter", "rejeter", "retablir"):
+        if user.role not in PERMISSIONS["validate"]:
+            raise HTTPException(403, "Accepter ou rejeter une annotation proposée est réservé aux gestionnaires et administrateurs.")
+        allowed = {"accepter": ("proposee", "validee"), "rejeter": ("proposee", "rejetee"), "retablir": ("rejetee", "proposee")}[action]
+        if a.status != allowed[0]:
+            raise HTTPException(409, f"Action impossible : l'annotation est « {a.status} ».")
+        data = {"status": allowed[1]}
+    elif action in ("lier", "delier"):
+        oid = payload.get("observation_id")
+        ids = list(a.observation_ids or [])
+        if action == "lier":
+            _obs_du_projet(db, user, [oid], a.project_id)
+            if oid not in ids:
+                ids.append(oid)
+        else:
+            if oid not in ids:
+                raise HTTPException(404, "Cette observation n'est pas liée à l'annotation.")
+            if len(ids) == 1:
+                raise HTTPException(409, "Une annotation d'analyse garde au moins une observation : supprimez-la plutôt.")
+            ids.remove(oid)
+        data = {"observation_ids": ids}
+    else:
+        raise HTTPException(404, "Action inconnue.")
+    update_obj(db, a, data, user, payload.get("version"), request)
+    db.commit()
+    return tr.annotation_out(db, a)

@@ -1,13 +1,16 @@
 import {
   FileSpreadsheet, Upload, Scale, CheckCircle2, AlertTriangle, Trash2, Plus, Save, RefreshCw, Sparkles, Download, FileText, Building2, Eye, Filter, Camera, Mail,
+  MapPin, Square, ArrowUpRight, Crosshair, X, ScanLine,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, blobUrl, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
+import { saisir } from "../lib/confirm";
 import { CMP_STATUS, dateFr, DOC_KINDS, eur, LINE_STATUS, num, OFFER_KINDS, parseNum, QUOTE_STATUS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
-import { PdfPages } from "./Documents";
+import { PageImage, PdfPages } from "./Documents";
+import { AnnotLayer, type Annotation, type Outil } from "../components/DocViewers";
 
 export function NeedProject({ what }: { what: string }) {
   const { projects, setProjectId } = useApp();
@@ -278,6 +281,299 @@ function LotQueue({ projectId, lotId, lots, onChanged }: { projectId: string; lo
   );
 }
 
+/* ------------------------------------------------------------------------------------------ phase 5 : observations */
+const OBS_STATUS_CLS: Record<string, string> = {
+  proposee: "border border-dashed border-info bg-info/10 text-info", a_revoir: "bg-warn/15 text-warn", validee: "bg-ok/15 text-ok",
+  rejetee: "bg-sunken text-muted line-through", resolue: "bg-sunken text-muted",
+};
+const OBS_FILTRES = [{ value: "a_traiter", label: "À traiter (à valider, à revoir)" }, { value: "validee", label: "Validées" },
+  { value: "rejetee", label: "Rejetées" }, { value: "resolue", label: "Résolues" }, { value: "toutes", label: "Toutes" }];
+const ANNOT_TYPES = [{ value: "erreur", label: "Erreur" }, { value: "omission", label: "Omission" }, { value: "prix_suspect", label: "Prix suspect" },
+  { value: "question", label: "Question" }, { value: "recommandation", label: "Recommandation" }, { value: "a_verifier", label: "À vérifier" }, { value: "valide", label: "Validé" }];
+const OUTILS: { id: Exclude<Outil, null>; label: string; key: string; icon: ReactNode }[] = [
+  { id: "repere", label: "Note", key: "N", icon: <MapPin size={14} /> }, { id: "zone", label: "Zone", key: "Z", icon: <Square size={14} /> },
+  { id: "fleche", label: "Flèche", key: "F", icon: <ArrowUpRight size={14} /> }];
+const aTraiter = (o: any) => o.status === "proposee" || o.status === "a_revoir";
+const recentKey = (pid: string, lot: string) => `a41.obs.recent.${pid}.${lot || "tous"}`;
+
+/** File des observations du projet (ou du lot) : de chaque observation au document source, et de chaque annotation à
+ *  ses observations. Les propositions de l'analyse restent « à valider » tant qu'une personne n'a pas décidé. */
+function ObservationsQueue({ projectId, lotId, obs, initialObs }: { projectId: string; lotId: string; obs: ReturnType<typeof useApi<any[]>>; initialObs?: string | null }) {
+  const { perms, toast, toastError } = useApp();
+  const [filtre, setFiltre] = useState("a_traiter");
+  const [curId, setCurId] = useState<string | null>(initialObs || null);
+  const [flashKey, setFlashKey] = useState(0);
+  const [tool, setTool] = useState<Outil>(null);
+  const [atype, setAtype] = useState("a_verifier");
+  const [undo, setUndo] = useState<{ id: string; label: string } | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
+  const undoTimer = useRef<number | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const all = useMemo(() => (obs.data || []).filter((o) => !lotId || o.lot_id === lotId), [obs.data, lotId]);
+  const numero = useMemo(() => Object.fromEntries((obs.data || []).map((o, i) => [o.id, i + 1])), [obs.data]);
+  const list = all.filter((o) => filtre === "toutes" || (filtre === "a_traiter" ? aTraiter(o) : o.status === filtre));
+  const cur = list.find((o) => o.id === curId) || all.find((o) => o.id === curId) || list[0];
+  const idx = list.indexOf(cur);
+  useEffect(() => { try { setRecent(JSON.parse(localStorage.getItem(recentKey(projectId, lotId)) || "[]")); } catch { setRecent([]); } }, [projectId, lotId]);
+  useEffect(() => { if (initialObs) { setCurId(initialObs); setFiltre("toutes"); setFlashKey((k) => k + 1); } }, [initialObs]);
+  useEffect(() => { listRef.current?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" }); }, [cur?.id, list.length]);
+  useEffect(() => { setTool(null); }, [cur?.id]);
+  const select = (o: any, open = false) => {
+    if (!o) return;
+    setCurId(o.id);
+    if (open) {
+      setFlashKey((k) => k + 1);
+      const r = [o.id, ...recent.filter((x) => x !== o.id)].slice(0, 5);
+      setRecent(r); localStorage.setItem(recentKey(projectId, lotId), JSON.stringify(r));
+      window.setTimeout(() => panelRef.current?.focus(), 0);
+    }
+  };
+  const pickObservation = (id: string) => {
+    const o = all.find((x) => x.id === id) || (obs.data || []).find((x) => x.id === id);
+    if (!o) { toast("Cette observation n'est pas dans la liste du lot affiché : choisissez « Tous les lots ».", "info"); return; }
+    if (!list.includes(o)) setFiltre("toutes");
+    select(o, true);
+  };
+  const decide = async (action: "valider" | "rejeter" | "resoudre") => {
+    if (!cur) return;
+    let note: string | null = null;
+    if (action === "rejeter") {
+      note = await saisir("Motif du rejet (conservé dans l'historique de l'observation) :", { title: `Rejeter ${cur.reference}`, action: "Rejeter", long: true });
+      if (!note || !note.trim()) return;
+    }
+    try {
+      await api.call("POST", `/api/analysis/observations/${cur.id}/${action}`, { version: cur.version, ...(note ? { note } : {}) });
+      const next = list[idx + 1] || list[idx - 1];
+      if (action !== "resoudre") {
+        if (undoTimer.current) window.clearTimeout(undoTimer.current);
+        setUndo({ id: cur.id, label: `${cur.reference} ${action === "valider" ? "validée" : "rejetée"}` });
+        undoTimer.current = window.setTimeout(() => setUndo(null), 10000);
+      } else toast(`${cur.reference} résolue.`);
+      if (filtre === "a_traiter" && next) setCurId(next.id);
+      obs.reload();
+    } catch (e) { toastError(e); }
+  };
+  const cancel = async () => {
+    if (!undo) return;
+    try {
+      await api.call("POST", `/api/analysis/observations/${undo.id}/annuler_decision`, {});
+      if (undoTimer.current) window.clearTimeout(undoTimer.current);
+      setCurId(undo.id); setUndo(null); toast("Décision annulée : l'observation est de nouveau à valider."); obs.reload();
+    } catch (e) { toastError(e); }
+  };
+  const proposer = async () => {
+    try {
+      const r = await api.call("POST", "/api/analysis/proposer", { project_id: projectId, lot_id: lotId || null });
+      toast(r.creees ? `${r.creees} observation(s) proposée(s) par l'analyse, dont ${r.annotations_proposees} avec une zone à valider sur le document.`
+        : `Aucun nouveau constat${r.deja_proposees ? ` (${r.deja_proposees} déjà proposé(s))` : ""}.`);
+      setFiltre("a_traiter"); obs.reload();
+    } catch (e) { toastError(e); }
+  };
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable || !!document.querySelector("[role=dialog]");
+    if (e.key === "Escape" && tool) { e.preventDefault(); setTool(null); return; }
+    if (e.altKey && e.key === "ArrowLeft" && !typing) {
+      e.preventDefault(); setTool(null);
+      (listRef.current?.querySelector("[aria-current=true]") as HTMLElement | null)?.focus();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && undo && !typing) { e.preventDefault(); cancel(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || typing) return;
+    const k = e.key.toLowerCase();
+    if (k === "j") select(list[Math.min(idx + 1, list.length - 1)]);
+    else if (k === "k") select(list[Math.max(idx - 1, 0)]);
+    else if (e.key === "Enter" && t.closest("[data-obs-list]")) select(cur, true);
+    else if (k === "v" && perms.validate && cur && ["proposee", "a_revoir"].includes(cur.status)) decide("valider");
+    else if (k === "r" && perms.validate && cur && ["proposee", "a_revoir"].includes(cur.status)) decide("rejeter");
+    else if (perms.write && OUTILS.some((x) => x.key.toLowerCase() === k)) setTool(OUTILS.find((x) => x.key.toLowerCase() === k)!.id);
+    else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", h);
+    return () => { window.removeEventListener("keydown", h); if (undoTimer.current) window.clearTimeout(undoTimer.current); };
+  }, []);
+  if (obs.loading && !obs.data) return <Spinner />;
+  const head = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select className="w-64" value={filtre} onChange={setFiltre} options={OBS_FILTRES} aria-label="Observations affichées" />
+      {perms.write && <AsyncButton className="btn-secondary py-1" onClick={proposer}><Sparkles size={14} /> Proposer depuis l'analyse</AsyncButton>}
+    </div>);
+  if (!all.length) return <Card><Empty title="Aucune observation" icon={<CheckCircle2 size={20} />}>
+    L'analyse propose des observations sourcées à partir des contrôles des devis, de la comparaison des offres et des pièces financières lues. Rien n'est posé définitivement sans votre accord.
+    {perms.write && <div className="mt-3"><AsyncButton onClick={proposer}><Sparkles size={14} /> Proposer depuis l'analyse</AsyncButton></div>}</Empty></Card>;
+  const recents = recent.map((id) => all.find((o) => o.id === id)).filter(Boolean) as any[];
+  return (
+    <div className="space-y-4">
+      {undo && <Notice tone="ok"><span>{undo.label}.</span><button className="underline ml-2" onClick={cancel}>Annuler (Ctrl Z)</button></Notice>}
+      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6">
+        <Card title={`${list.length} observation(s)`} pad={false}>
+          <div className="px-4 pb-3 border-b border-line">{head}</div>
+          {!list.length ? <div className="p-4"><Empty title={filtre === "a_traiter" ? "Rien à traiter" : "Aucune observation dans ce filtre"} icon={<CheckCircle2 size={20} />}>
+            {filtre === "a_traiter" ? "Toutes les observations ont reçu une décision." : "Changez de filtre pour voir les autres."}</Empty></div> : (
+            <ul data-obs-list ref={listRef} className="divide-y divide-line max-h-[36rem] overflow-y-auto scrollbar-thin" aria-label="Observations">{list.map((o) => {
+              const s = (o.sources || []).find((x: any) => x.type === "document");
+              return (
+                <li key={o.id}><button className={`w-full text-left px-4 py-2 ${o === cur ? "bg-sunken" : "hover:bg-sunken/50"} ${o.status === "resolue" || o.status === "rejetee" ? "opacity-60" : ""}`}
+                  aria-current={o === cur} data-obs-id={o.id} onClick={() => select(o, true)}>
+                  <div className="text-sm truncate"><span className="text-muted tabular-nums">n° {numero[o.id]}</span> {o.title}</div>
+                  <div className="flex flex-wrap items-center gap-1 mt-0.5 text-micro text-muted">
+                    <span className={`chip ${OBS_STATUS_CLS[o.status] || "bg-sunken text-muted"}`}>{o.status === "proposee" ? "À valider" : o.status_label}</span>
+                    <span>{o.nature_label}</span><span>· {o.origin === "regle" ? "proposée par l'analyse" : o.origin_label}</span>
+                    {s?.page && <span>· p. {s.page}</span>}{s && !s.bbox && <span>· position non disponible</span>}
+                  </div>
+                </button></li>);
+            })}</ul>)}
+          {recents.length > 0 && <div className="px-4 py-2 border-t border-line text-mini text-muted flex flex-wrap items-center gap-1">Consultées récemment :
+            {recents.map((o) => <button key={o.id} className="underline" onClick={() => pickObservation(o.id)}>n° {numero[o.id]}</button>)}</div>}
+          <div className="p-3 border-t border-line text-mini text-muted flex flex-wrap gap-x-3 gap-y-1"><span><Key k="J" /> <Key k="K" /> suivante / précédente</span>
+            <span><Key k="Entrée" /> ouvrir la source</span><span><Key k="V" /> valider</span><span><Key k="R" /> rejeter</span><span><Key k="Ctrl Z" /> annuler</span>
+            <span><Key k="N" /> <Key k="Z" /> <Key k="F" /> annoter</span><span><Key k="Échap" /> abandonner</span><span><Key k="Alt ←" /> retour à la liste</span></div>
+        </Card>
+        {cur && <div className="space-y-4 min-w-0">
+          <ObservationDetail o={cur} n={numero[cur.id]} onDecide={decide} onOpen={() => select(cur, true)} />
+          <SourcePanel key={cur.id} o={cur} numero={numero} flashKey={flashKey} tool={tool} setTool={setTool} atype={atype} setAtype={setAtype}
+            panelRef={panelRef} onPick={pickObservation} onChanged={obs.reload} />
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+function ObservationDetail({ o, n, onDecide, onOpen }: { o: any; n: number; onDecide: (a: "valider" | "rejeter" | "resoudre") => void; onOpen: () => void }) {
+  const { perms } = useApp();
+  const open = ["proposee", "a_revoir"].includes(o.status);
+  return (
+    <Card title={<span><span className="text-muted tabular-nums">n° {n}</span> {o.title}</span>}
+      actions={<span className={`chip ${OBS_STATUS_CLS[o.status] || "bg-sunken text-muted"}`}>{o.status === "proposee" ? "À valider" : o.status_label}</span>}>
+      <div className="space-y-3 text-sm">
+        {o.status === "a_revoir" && <Notice tone="warn">Le document source a changé depuis ce constat : vérifiez qu'il tient toujours sur la nouvelle version, puis validez ou rejetez.</Notice>}
+        <p>{o.observation}</p>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div><div className="label">Nature</div>{o.nature_label}</div>
+          <div><div className="label">Confiance</div><span className="tabular-nums">{pct(o.confidence)}</span></div>
+          <div><div className="label">Provenance</div><span className="text-muted">{o.origin === "regle" ? `Règle de l'application (${o.rule_id})` : o.origin_label}</span></div>
+        </div>
+        {o.context && <p className="text-xs text-muted">{o.context}</p>}
+        {(o.values || []).length > 0 && <div><div className="label">Valeurs citées</div>
+          <ul className="text-xs space-y-0.5">{o.values.map((v: any, i: number) => <li key={i}><span className="font-medium">{v.label}</span> : <span className="tabular-nums">{v.value ?? "non disponible"}</span>{v.unit ? ` ${v.unit}` : ""}
+            <span className="text-muted"> · {v.provenance === "calcule" ? `calculé (${v.formula})` : v.provenance === "extrait" ? "lu dans le document" : v.provenance}</span></li>)}</ul></div>}
+        {o.recommendation && <div><div className="label">Action proposée</div>{o.recommendation}</div>}
+        {o.question && o.question !== o.observation && <div><div className="label">Question à poser</div>{o.question}</div>}
+        {(o.missing_info || []).length > 0 && <div><div className="label">Limites</div><ul className="list-disc pl-5 text-xs text-muted">{o.missing_info.map((x: string, i: number) => <li key={i}>{x}</li>)}</ul></div>}
+        {o.decision_note && <div><div className="label">Motif de la décision</div>{o.decision_note}</div>}
+        <div className="flex flex-wrap gap-2 pt-1">
+          {perms.validate && open && <AsyncButton onClick={() => onDecide("valider")}>Valider <Key k="V" /></AsyncButton>}
+          {perms.validate && open && <AsyncButton className="btn-secondary" onClick={() => onDecide("rejeter")}>Rejeter <Key k="R" /></AsyncButton>}
+          {perms.write && o.status === "validee" && <AsyncButton className="btn-secondary" onClick={() => onDecide("resoudre")}>Marquer comme résolue</AsyncButton>}
+          <button className="btn-ghost" onClick={onOpen}><Crosshair size={14} /> Ouvrir la source <Key k="Entrée" /></button>
+        </div>
+        {!perms.validate && open && <div className="text-mini text-muted">Valider ou rejeter une observation est réservé aux gestionnaires et administrateurs.</div>}
+      </div>
+    </Card>
+  );
+}
+
+/** Document source d'une observation, à la version citée et à la page de la ligne : zone surlignée 2 s puis entourée,
+ *  annotations du document (cliquer = ses observations), outils d'annotation à usage unique. Le fichier n'est jamais modifié. */
+function SourcePanel({ o, numero, flashKey, tool, setTool, atype, setAtype, panelRef, onPick, onChanged }: {
+  o: any; numero: Record<string, number>; flashKey: number; tool: Outil; setTool: (t: Outil) => void; atype: string; setAtype: (t: string) => void;
+  panelRef: React.RefObject<HTMLDivElement>; onPick: (id: string) => void; onChanged: () => void;
+}) {
+  const { perms, toast, toastError } = useApp();
+  const src = useApi<any>(`/api/analysis/observations/${o.id}/source?v=${o.version}`);
+  const [si, setSi] = useState(0);
+  const s = src.data?.sources?.[si];
+  const [ver, setVer] = useState<number | undefined>(undefined);
+  const [page, setPage] = useState(1);
+  const [flash, setFlash] = useState(false);
+  const [picked, setPicked] = useState<Annotation | null>(null);
+  useEffect(() => { if (s && !s.introuvable) { setVer(s.version); setPage(s.page || 1); } }, [s?.document?.id, s?.version, s?.page]);
+  useEffect(() => {
+    if (!s?.bbox) return;
+    setFlash(true);
+    const t = window.setTimeout(() => setFlash(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [flashKey, s?.document?.id]);
+  const docId = s?.document?.id;
+  const ann = useApi<Annotation[]>(docId && ver ? `/api/analysis/documents/${docId}/annotations?version=${ver}` : null);
+  if (src.loading && !src.data) return <Card><Spinner /></Card>;
+  if (src.error) return <Card><ErrorBox error={src.error} /></Card>;
+  if (!s) return <Card title="Source"><div className="text-sm text-muted">Cette observation ne cite pas de document : ouvrez la ligne ou le poste cité depuis sa fiche.</div></Card>;
+  if (s.introuvable) return <Card title="Source"><Notice tone="warn">Le document cité n'est plus disponible (supprimé ou hors de vos droits).</Notice></Card>;
+  const isPdf = (s.document.extension || "").toLowerCase() === "pdf";
+  const onCited = ver === s.version && page === (s.page || 1);
+  const items = ann.data || [];
+  const mine = items.filter((a) => (a.observation_ids || []).includes(o.id));
+  const create = async (pg: number, g: any, arrow?: any, kind?: string) => {
+    const k = kind || tool || "zone";
+    setTool(null); // l'outil sert une fois, puis retour à la sélection
+    const label = ANNOT_TYPES.find((x) => x.value === atype)?.label;
+    const text = await saisir("Texte de l'annotation (rattachée à l'observation ouverte) :", { title: `${label} – n° ${numero[o.id]}`, action: "Enregistrer", long: true, defaut: o.title });
+    if (!text || !text.trim()) return;
+    try {
+      await api.call("POST", "/api/analysis/annoter", { document_id: docId, version_number: ver, page: pg, kind: k, geometry: g, arrow, annotation_type: atype, observation_ids: [o.id], text });
+      toast("Annotation enregistrée et rattachée à l'observation (le fichier original n'est pas modifié)."); ann.reload(); src.reload(); onChanged();
+    } catch (e) { toastError(e); }
+  };
+  const decideAnnot = async (a: Annotation, action: "accepter" | "rejeter") => {
+    try { await api.call("POST", `/api/analysis/annotations/${a.id}/${action}`, { version: a.version }); ann.reload(); src.reload(); setPicked(null); }
+    catch (e) { toastError(e); }
+  };
+  const label = (a: Annotation) => (a.observations || []).map((x) => numero[x.id] ?? "?").join(",") || "•";
+  return (
+    <Card title="Document source" pad={false}
+      actions={src.data.sources.length > 1 && <Select className="w-48" value={String(si)} onChange={(v) => setSi(Number(v))} aria-label="Source affichée"
+        options={src.data.sources.map((x: any, i: number) => ({ value: String(i), label: `Source ${i + 1}${x.document ? ` : ${x.document.name}` : ""}` }))} />}>
+      <div ref={panelRef} tabIndex={-1} data-testid="source-panel" className="p-4 space-y-3 outline-none" aria-label={`Source de l'observation n° ${numero[o.id]}`}>
+        <nav aria-label="Emplacement de la source" className="text-xs text-muted flex flex-wrap items-center gap-1">
+          <span className="font-medium text-ink">{s.document.name}</span><span>· version {ver}</span>{s.fil && <span>· {s.fil}</span>}</nav>
+        {s.avertissement && <Notice tone="warn"><span>{s.avertissement}</span>
+          {ver === s.version ? <button className="underline ml-2" onClick={() => setVer(s.document.current_version)}>Voir la version {s.document.current_version}</button>
+            : <button className="underline ml-2" onClick={() => setVer(s.version)}>Revenir à la version {s.version}</button>}</Notice>}
+        {!s.bbox && <Notice tone="warn">{s.page ? `Page ${s.page} : ` : "Constat portant sur l'ensemble du document : "}{s.position}.</Notice>}
+        {s.bbox && s.excerpt && <div><div className="label">Texte lu à cet endroit</div><pre className="text-xs whitespace-pre-wrap bg-sunken rounded-md p-3">{s.excerpt}</pre></div>}
+        {perms.write && isPdf && <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Outils d'annotation">
+          <Select className="w-44" value={atype} onChange={setAtype} options={ANNOT_TYPES} aria-label="Type d'annotation" />
+          {OUTILS.map((x) => <button key={x.id} className={`btn-secondary py-1 ${tool === x.id ? "!bg-forest !text-white" : ""}`} aria-pressed={tool === x.id}
+            onClick={() => setTool(tool === x.id ? null : x.id)}>{x.icon} {x.label} <Key k={x.key} /></button>)}
+          {s.bbox && <button className="btn-ghost py-1" disabled={!onCited} onClick={() => create(s.page, s.bbox, undefined, "zone")}><ScanLine size={14} /> Annoter la ligne sélectionnée</button>}
+          {tool && <span className="text-xs text-muted">{tool === "repere" ? "Cliquez sur la page" : "Faites glisser sur la page"} – <Key k="Échap" /> pour abandonner</span>}
+        </div>}
+        {mine.filter((a) => a.status === "proposee").map((a) => (
+          <div key={a.id} className="rounded-md border border-dashed border-info px-3 py-2 text-xs flex flex-wrap items-center gap-2">
+            <span>Annotation proposée par l'analyse ({a.type_label}) : à valider.</span>
+            {perms.validate && <><AsyncButton className="btn-secondary py-0.5" onClick={() => decideAnnot(a, "accepter")}>Accepter</AsyncButton>
+              <AsyncButton className="btn-ghost py-0.5" onClick={() => decideAnnot(a, "rejeter")}>Rejeter</AsyncButton></>}
+          </div>))}
+        {picked && <div data-testid="annot-obs" className="rounded-md border border-line p-3 text-sm space-y-1">
+          <div className="flex items-center justify-between gap-2"><span className="font-medium">{picked.type_label || "Annotation"} : {picked.text}</span>
+            <button className="btn-ghost p-1" aria-label="Fermer" onClick={() => setPicked(null)}><X size={14} /></button></div>
+          <div className="label">{(picked.observations || []).length > 1 ? `${picked.observations!.length} observations liées` : "Observation liée"}</div>
+          <ul className="space-y-1">{(picked.observations || []).map((x) => <li key={x.id}>
+            <button className="text-left text-sage underline" onClick={() => { setPicked(null); onPick(x.id); }}>n° {numero[x.id] ?? "?"} – {x.title}</button>
+            <span className={`chip ml-1 ${OBS_STATUS_CLS[x.status] || "bg-sunken text-muted"}`}>{x.status === "proposee" ? "À valider" : x.status}</span></li>)}</ul></div>}
+        {isPdf ? <>
+          <div className="flex items-center justify-between text-xs text-muted">
+            <button className="btn-ghost py-0.5" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹ Page précédente</button>
+            <span>Page {page}{s.document.page_count ? ` / ${s.document.page_count}` : ""}</span>
+            <button className="btn-ghost py-0.5" disabled={!!s.document.page_count && page >= s.document.page_count} onClick={() => setPage(page + 1)}>Page suivante ›</button>
+          </div>
+          <PageImage docId={docId} n={page} version={ver} overlay={<AnnotLayer page={page} items={items} drawing={false} tool={tool} onCreate={(pg, g, arrow) => create(pg, g, arrow)}
+            onPick={(a) => setPicked(a)} label={label} cible={onCited && s.bbox ? { ...s.bbox, flash } : null} />} />
+          <div className="text-mini text-muted">Cadre bleu : ligne citée par l'observation. Pointillés : annotation proposée par l'analyse, à valider. Le numéro sur chaque annotation est celui de son observation.</div>
+        </> : <div>{s.excerpt && <><div className="label">Texte lu</div><pre className="text-xs whitespace-pre-wrap bg-sunken rounded-md p-3">{s.excerpt}</pre></>}
+          <div className="text-xs text-muted mt-1">Aperçu page par page disponible pour les PDF seulement : ouvrez le document dans la GED pour le consulter.</div></div>}
+        <Link className="text-xs text-sage" to={`/documents?doc=${docId}`}>Ouvrir le document dans la GED →</Link>
+      </div>
+    </Card>
+  );
+}
+
 /** Référentiel des lots du projet : catégories, mots-clés, exclusions de chaque lot et seuil de confiance. */
 function LotReferential({ projectId, onChanged }: { projectId: string; onChanged: () => void }) {
   const { perms, toast, toastError } = useApp();
@@ -429,6 +725,11 @@ export function QuotesPage() {
   const quotes = useApi<any[]>(projectId ? `/api/quotes?project_id=${projectId}${lotId ? `&lot_id=${lotId}` : ""}` : null);
   const cmps = useApi<any[]>(projectId ? `/api/comparisons?project_id=${projectId}` : null);
   const cnt = useApi<any>(projectId ? `/api/analysis/a-valider/compteurs?project_id=${projectId}` : null);
+  const obs = useApi<any[]>(projectId ? `/api/analysis/observations?project_id=${projectId}` : null);
+  const [params] = useSearchParams();
+  const initialObs = params.get("obs");
+  useEffect(() => { if (initialObs) setTab("observations"); }, [initialObs]);
+  const nObs = (obs.data || []).filter((o) => (!lotId || o.lot_id === lotId) && (o.status === "proposee" || o.status === "a_revoir")).length;
   const ai = useApi<any>("/api/assistant/status");
   const [importLot, setImportLot] = useState("");
   const [method, setMethod] = useState("regles");
@@ -469,7 +770,7 @@ export function QuotesPage() {
       <PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />}
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={<Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "observations", label: `Observations (${nObs})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }]} />
       {busy && <div className="mb-4"><Notice><span className="flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> {busy}</span></Notice></div>}
       {tab === "devis" && (
         <div className="space-y-6">
@@ -537,6 +838,7 @@ export function QuotesPage() {
           </Card>
         </div>
       )}
+      {tab === "observations" && <ObservationsQueue projectId={projectId} lotId={lotId} obs={obs} initialObs={initialObs} />}
       {tab === "valider" && <LotQueue projectId={projectId} lotId={lotId} lots={lots.data || []} onChanged={cnt.reload} />}
       {tab === "lots" && <LotReferential projectId={projectId} onChanged={cnt.reload} />}
       {tab === "ref" && <Specs projectId={projectId} lotId={lotId} lots={lots.data || []} />}

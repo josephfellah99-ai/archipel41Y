@@ -1,0 +1,113 @@
+{
+ "suite": "tests/e2e/tracabilite.cjs",
+ "date": "2026-12-23",
+ "reussies": 25,
+ "total": 25,
+ "verifications": [
+  {
+   "verification": "Onglet Observations : état vide qui explique d'où viennent les observations",
+   "ok": true
+  },
+  {
+   "verification": "Observations proposées par l'analyse (contrôles des devis, comparaison des lots, pièces financières)",
+   "ok": true,
+   "detail": "38 observations"
+  },
+  {
+   "verification": "Toutes « à valider » : aucune n'est posée définitivement sans une personne",
+   "ok": true
+  },
+  {
+   "verification": "Onglet compté (à traiter)",
+   "ok": true
+  },
+  {
+   "verification": "20 observations : document ouvert à la version et à la page citées, ligne surlignée puis entourée",
+   "ok": true,
+   "detail": "20/20"
+  },
+  {
+   "verification": "20 observations : la zone est à la position lue de la ligne (écart < 1 % de la page)",
+   "ok": true,
+   "detail": "20/20"
+  },
+  {
+   "verification": "20 annotations proposées (pointillés) : un clic ramène à leur observation",
+   "ok": true,
+   "detail": "20/20"
+  },
+  {
+   "verification": "Surlignage temporaire (2 s) puis contour",
+   "ok": true
+  },
+  {
+   "verification": "Alt+← : retour à la liste, sur l'observation ouverte, défilement conservé",
+   "ok": true
+  },
+  {
+   "verification": "Sans position connue : la page s'ouvre avec « position non disponible », sans surlignage",
+   "ok": true
+  },
+  {
+   "verification": "J / K : observation suivante et précédente",
+   "ok": true
+  },
+  {
+   "verification": "V : observation validée, bandeau d'annulation",
+   "ok": true
+  },
+  {
+   "verification": "Ctrl Z : décision annulée, l'observation est de nouveau à valider",
+   "ok": true
+  },
+  {
+   "verification": "R : rejet avec motif obligatoire",
+   "ok": true
+  },
+  {
+   "verification": "Ctrl Z après un rejet : restauré",
+   "ok": true
+  },
+  {
+   "verification": "Z arme l'outil Zone ; Échap l'abandonne",
+   "ok": true
+  },
+  {
+   "verification": "Zone tracée : enregistrée et rattachée à l'observation, l'outil revient à la sélection",
+   "ok": true
+  },
+  {
+   "verification": "F : flèche tracée (SVG) et rattachée",
+   "ok": true
+  },
+  {
+   "verification": "Annotation liée à plusieurs observations : toutes sont affichées",
+   "ok": true,
+   "detail": "2 liées"
+  },
+  {
+   "verification": "Une valeur proposée par l'IA ne peut pas entrer comme valeur confirmée",
+   "ok": true
+  },
+  {
+   "verification": "Le fichier original n'est pas modifié par les annotations",
+   "ok": true
+  },
+  {
+   "verification": "Nouvelle version du document : ses observations passent « à revoir »",
+   "ok": true
+  },
+  {
+   "verification": "Bandeau « Observation établie sur la version 1 ; une version 2 existe »",
+   "ok": true
+  },
+  {
+   "verification": "Lien direct vers une observation (depuis la GED) : onglet ouvert sur l'observation",
+   "ok": true
+  },
+  {
+   "verification": "Aucune erreur JavaScript",
+   "ok": true
+  }
+ ]
+}

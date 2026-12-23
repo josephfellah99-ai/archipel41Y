@@ -120,6 +120,11 @@ def add_document(db: Session, user: User, filename: str, data: bytes, *, project
     from .ai import get_embedder
 
     index_document(db, doc, ver, ex, get_embedder(db, user.agency_id))
+    if existing is not None:
+        # phase 5 : les observations d'analyse qui citent une version antérieure passent « à revoir »
+        from .tracabilite import marquer_a_revoir
+
+        marquer_a_revoir(db, user, doc)
     db.flush()
     return doc, ex
 

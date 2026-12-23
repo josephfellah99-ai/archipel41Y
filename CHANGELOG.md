@@ -1,5 +1,119 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 5 : annotation visuelle et traçabilité bidirectionnelle (branche `analyse-marches`)
+Aucune nouvelle bibliothèque. Une migration (0020) complète les annotations existantes et les observations. Le
+fichier original n'est jamais modifié : les annotations sont rangées à part, et le test vérifie que l'empreinte
+(sha256) du fichier ne change pas.
+
+### Annotations liées aux observations (migration 0020)
+- `document_annotations` reçoit : les observations liées (une ou plusieurs), un type métier, une flèche, un statut
+  et une origine.
+  - Le statut vaut « validée », « proposée » ou « rejetée ».
+  - L'origine vaut « utilisateur » ou « règle ».
+  - Les annotations déjà présentes restent valides : leur statut par défaut est « validée », leur origine
+    « utilisateur ».
+- `analysis_observations` reçoit une empreinte (`fingerprint`), qui évite de proposer deux fois le même constat.
+- Migration vérifiée sur SQLite et PostgreSQL : montée, descente vers 0019, puis nouvelle montée, sans écart avec les
+  modèles.
+- Sept types métier, chacun avec sa couleur et sa marque : erreur, omission, prix suspect, question, recommandation,
+  validé, à vérifier.
+- Formes possibles : zone, repère, note, flèche, surlignage.
+
+### Observations proposées par l'analyse (`ai/analysis/tracabilite.py`, fonctions pures ; `services/tracabilite.py`)
+- « Proposer depuis l'analyse » reprend ce que les phases précédentes ont déjà établi. Rien n'est inventé.
+  - Les anomalies des devis : les écarts de totaux d'un même devis sont regroupés en un seul constat, au lieu de trois
+    observations en cascade.
+  - Les précisions à demander issues de la dernière comparaison de chaque lot.
+  - Les alertes des pièces financières lues : une observation par ligne citée.
+- Chaque observation proposée porte :
+  - sa source : document, version, page, position de la ligne et texte lu ;
+  - sa nature et son niveau de confiance ;
+  - sa règle (`devis.*`, `lot.*`, `piece.*`).
+  - Les écarts sont marqués « calculés » avec leur formule ; les autres valeurs, « extraites ».
+- Une observation proposée reste « à valider ». Les règles ne la valident jamais, et aucune n'est formulée
+  « irrégulière ».
+- Quand la position de la ligne est connue, une annotation est proposée à cet endroit, en pointillés, « à valider ».
+  - Sans position connue, aucune annotation n'est proposée : la page s'ouvre avec « position non disponible » et le
+    texte lu. Le surlignage n'est jamais placé au hasard.
+  - Un constat qui porte sur les totaux du document le dit (« aucune ligne à surligner »).
+  - Quand deux observations portent sur la même ligne, une seule annotation les porte toutes deux, au lieu de deux
+    cadres empilés.
+- Relancer « Proposer » ne recrée rien de connu, y compris ce qui a été rejeté ou supprimé.
+
+### Décision et annotations
+- Valider ou rejeter une observation emporte les annotations proposées par l'analyse qui lui sont liées.
+  - Une annotation liée à une autre observation encore ouverte n'est pas rejetée.
+  - Les annotations posées à la main ne changent jamais de statut sans qu'une personne le décide.
+- Nouvelle action « annuler la décision » : une observation validée ou rejetée redevient « à valider », et ses
+  annotations proposées aussi. C'est l'action derrière Ctrl Z.
+- Une annotation se traite aussi seule : accepter, rejeter, rétablir, lier à une autre observation, délier.
+  - Délier la dernière observation est refusé : une annotation est toujours rattachée à une observation.
+  - Accepter, rejeter et rétablir demandent le rôle de validation (administrateur ou responsable).
+- Annoter sans observation existante crée l'observation en même temps. Elle est pré-remplie avec sa source :
+  document, version, page.
+- Nouvelle version d'un document : les observations établies sur une version antérieure passent « à revoir ».
+
+### API (`/api/analysis`)
+- `POST /proposer` : propose les observations et les annotations.
+- `GET /observations/{id}/source` : renvoie le document, la version, la page et la position.
+  - Il renvoie aussi le fil (lot › entreprise › page › ligne) et l'avertissement de version.
+  - Il renvoie enfin les annotations de l'observation.
+- `GET /documents/{id}/annotations` : annotations d'un document, avec leurs observations.
+- `POST /annoter` et `POST /annotations/{id}/{accepter|rejeter|retablir|lier|delier}`.
+- La liste des observations accepte un filtre par document.
+- La liste des annotations de la GED masque les annotations rejetées.
+
+### Interface (page Devis et marchés, onglet « Observations »)
+- Le compteur de l'onglet donne le nombre d'observations à traiter (à valider ou à revoir).
+- La file des observations se traite au clavier :
+  - J / K : suivante, précédente ;
+  - Entrée : ouvrir la source ;
+  - V : valider ;
+  - R : rejeter, avec un motif obligatoire ;
+  - Ctrl Z : annuler la décision, avec un bandeau d'annulation de 10 s ;
+  - N, Z, F : outils d'annotation (note, zone, flèche) ;
+  - Échap : abandonner l'outil en cours ;
+  - Alt+← : revenir à la liste, à la même place.
+- La file garde la liste des observations consultées récemment.
+- Le panneau « Document source » ouvre le document à la version et à la page citées.
+  - La ligne est surlignée 2 s, puis reste entourée.
+  - Le fil indique où l'on est : lot › entreprise › page › ligne.
+  - Si le document a changé, un bandeau le dit : « Observation établie sur la version 1 ; une version 2 existe ».
+    Il permet de voir la nouvelle version et de revenir à l'ancienne.
+- Un clic sur une annotation affiche ses observations liées. Un clic sur l'une d'elles ouvre l'analyse.
+- Les outils d'annotation (zone, flèche, note, « annoter la ligne sélectionnée ») ne servent qu'une fois : après
+  chaque tracé, l'outil revient à la sélection.
+- Dans la GED, chaque annotation renvoie à ses observations (`/devis?obs=…`).
+- Les composants existants (`AnnotLayer`, `AnnotList`) sont complétés en place ; la page Documents fonctionne comme
+  avant.
+
+### Tests
+- test_marches_tracabilite.py (7 tests). Ils couvrent :
+  - la position jamais inventée ;
+  - les propositions sourcées, sans doublon à la relance ;
+  - les deux sens sur 20 observations ;
+  - la décision et ses annotations, avec les droits ;
+  - l'annotation toujours rattachée à une observation, l'original inchangé et l'isolement entre agences ;
+  - le passage « à revoir » sur une nouvelle version.
+- Mesure dans tests/reports/recette_tracabilite.json : 38 observations proposées sur le jeu, dont 27 avec une
+  position. 20 observations ont été vérifiées dans les deux sens.
+- Recette navigateur tests/e2e/tracabilite.cjs : 25 vérifications sur 25 réussies (tests/reports/tracabilite_e2e.json).
+  - 20 observations : le document s'ouvre à la bonne version et à la bonne page, et la zone est à la position lue
+    (écart inférieur à 1 % de la page).
+  - 20 annotations proposées ramènent chacune à leur observation.
+  - Le traitement au clavier (V, R, Ctrl Z), Alt+←, l'outil à usage unique et Échap.
+  - L'annotation liée à deux observations, la nouvelle version « à revoir » et le lien depuis la GED.
+  - Aucune erreur JavaScript.
+- Vérification visuelle faite moi-même dans l'application, captures à l'appui.
+  - Elle a conduit à quatre corrections :
+    - deux cadres empilés sur une même ligne ;
+    - un « devis devis » dans le texte ;
+    - une question qui répétait le constat ;
+    - un bloc « Texte lu » vide.
+- Non-régression : toute la suite backend passe sur SQLite (407 passés) et sur PostgreSQL (406 passés, 1 ignoré comme
+  avant), sans échec. Il y avait 400 tests avant la phase 5 ; les 7 nouveaux sont ceux de la traçabilité. Les rapports
+  sont dans tests/reports/pytest_sqlite.xml et pytest_postgres.xml.
+
 ## En cours – Analyse des marchés, phase 4 : factures, situations et répartition multi-lots (branche `analyse-marches`)
 Aucune nouvelle bibliothèque. Une migration (0019) ajoute la lecture ligne par ligne des pièces financières. Tous
 les montants, la TVA, les écarts et les soldes sont calculés par des fonctions déterministes ; aucune IA

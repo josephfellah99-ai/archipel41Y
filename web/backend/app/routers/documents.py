@@ -604,6 +604,11 @@ def _annotation_out(db: Session, a: DocumentAnnotation) -> dict:
     out = to_dict(a)
     u = db.get(User, a.author_id) if a.author_id else None
     out["author"] = u.full_name if u else "—"
+    if a.annotation_type:  # annotation d'analyse (phase 5) : type métier et observations liées
+        from ai.analysis.tracabilite import type_info
+
+        t = type_info(a.annotation_type)
+        out.update(type_label=t["label"], mark=t["mark"])
     return out
 
 
@@ -838,7 +843,8 @@ def list_annotations(doc_id: str, version: int | None = None, user: User = Depen
     d = get_owned(db, Document, doc_id, user)
     rows = (db.query(DocumentAnnotation).filter(DocumentAnnotation.agency_id == user.agency_id, DocumentAnnotation.document_id == d.id,
                                                 DocumentAnnotation.version_number == (version or d.current_version),
-                                                DocumentAnnotation.deleted.is_(False))
+                                                DocumentAnnotation.deleted.is_(False),
+                                                DocumentAnnotation.status != "rejetee")  # une proposition rejetée n'est plus affichée
             .order_by(DocumentAnnotation.page, DocumentAnnotation.created_at))
     return [_annotation_out(db, a) for a in rows]
 

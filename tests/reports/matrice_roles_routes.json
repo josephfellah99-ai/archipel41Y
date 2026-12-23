@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T14:48:56+00:00",
+ "date": "2026-12-23T16:14:18+00:00",
  "objet": "Matrice rôle × route : statuts HTTP obtenus en lecture, avec les identifiants réels de l'agence ; « donnee_marquee » = la réponse contenait une donnée de l'agence (marqueur).",
  "roles": [
   "admin",
@@ -9,7 +9,7 @@
   "member_hors_equipe",
   "guest"
  ],
- "routes": 168,
+ "routes": 170,
  "refus_attendus_non_respectes": [],
  "erreurs_serveur": [],
  "matrice": {
@@ -291,6 +291,50 @@
     "donnee_marquee": false
    }
   },
+  "GET /api/analysis/documents/{doc_id}/annotations": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     200,
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
   "GET /api/analysis/meta": {
    "module": "Devis et comparateur",
    "admin": {
@@ -370,6 +414,45 @@
    }
   },
   "GET /api/analysis/observations/{oid}": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/observations/{oid}/source": {
    "module": "Devis et comparateur",
    "admin": {
     "statuts": [

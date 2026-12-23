@@ -54,8 +54,10 @@ TRANSITIONS = {
     "resoudre": {"validee": "resolue"},
     "rouvrir": {"rejetee": "proposee", "resolue": "validee"},
     "source_modifiee": {"proposee": "a_revoir", "validee": "a_revoir"},
+    # phase 5 : retour en arrière immédiat (Ctrl Z dans la file « À valider ») ; la décision annulée reste au journal
+    "annuler_decision": {"validee": "proposee", "rejetee": "proposee"},
 }
-ACTIONS_VALIDATION = {"valider", "rejeter", "rouvrir"}  # réservées aux rôles qui valident
+ACTIONS_VALIDATION = {"valider", "rejeter", "rouvrir", "annuler_decision"}  # réservées aux rôles qui valident
 
 SOURCE_TYPES = {
     "document": "Document",
