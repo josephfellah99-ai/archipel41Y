@@ -1,5 +1,71 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 6 : rapports PDF, Excel et Word (branche `analyse-marches`)
+Aucune nouvelle bibliothèque (ReportLab, openpyxl, python-docx, Pillow et pypdfium2 étaient déjà présents). Aucune
+migration. Les rapports existants (devis, urbanisme, chantier, compte rendu, financier, synthèse) ne changent pas.
+
+### Cinq rapports nouveaux (`ai/analysis/rapports.py`, fonctions pures ; `services/rapport_analyse.py`)
+- **Rapport général d'analyse des offres**, en 17 parties, dans l'ordre du cahier des charges : présentation du
+  projet, entreprises consultées, documents analysés, méthodologie, synthèse financière, analyse par lot, comparaison
+  des entreprises, prix unitaires, prestations manquantes, incohérences, interfaces, risques techniques et économiques,
+  questions, recommandations, scénarios, conclusion.
+- **Rapport d'un lot**, en 11 rubriques : description, entreprises, montants comparés, poste par poste, comparaison des
+  prestations, écarts de prix, prestations non chiffrées, réserves, risques, observations, recommandation argumentée.
+- **Rapport technique d'un lot**, en 18 parties : de la présentation de l'ouvrage à la conclusion technique, avec la
+  confrontation au CCTP (prescrit, proposé, écart calculé et sa formule) et la vérification des quantités.
+- **Synthèse pour le maître d'ouvrage**, sur le modèle de la page « Analyse des offres » : vue d'ensemble, du
+  moins-disant au budget probable, lot par lot, par entreprise, décisions et prochaines étapes, questions.
+- **Courriers de questions** : un par entreprise, regroupant ses questions sur tous ses lots, chacune avec la référence
+  de son observation et la page de l'offre. En Word, à la charte. Une entreprise peut être choisie seule.
+- Formats : PDF, Excel (un onglet par tableau, dont « Observations », « Budgets », « Scénarios », « Prix
+  unitaires », « Questions ») et Word ; CSV pour les tableaux.
+
+### Chaque remarque renvoie à sa source
+- Chaque constat cité porte son numéro (`A41-OBS-…`), son statut (« Proposée, à valider » tant qu'une personne ne l'a
+  pas validé) et sa source : document, version, page, ligne ; « page non lue » ou « position non disponible » quand on
+  ne les connaît pas.
+- Un registre des observations termine chaque rapport.
+- Les numéros sont cliquables, en PDF comme en Excel : le lien ouvre l'application sur l'observation, dans son projet
+  (`#/devis?obs=…&projet=…`). La page « Devis et marchés » active ce projet si aucun ne l'est.
+
+### Rien n'est inventé
+- Les montants viennent des phases précédentes : recalcul des devis, recalage au même périmètre, budgets plancher et
+  probable. Les seules opérations des rapports sont des sommes, médianes et écarts, faites en décimal.
+- Une partie sans données le dit, avec la raison. Exemples : un lot sans comparatif ; la matrice des interfaces, le
+  registre des risques et les dépendances de planning, prévus en phase 7.
+- Les scénarios sont calculés sur les montants établis (plancher, même périmètre, meilleur équilibre, décisions
+  validées), avec leur composition par lot. Les scénarios personnalisés viendront en phase 7.
+- Aucune norme ni DTU n'est citée. La méthodologie décrit les règles de l'application et leurs limites.
+- Le moins-disant n'est jamais présenté comme le mieux-disant. L'analyse ne retient aucune entreprise : les décisions
+  proposées sont des aides, validées par une personne.
+
+### Annexes et graphique (`services/exports.py`)
+- Nouveau bloc « image » dans les exports communs (PDF, Word, Excel), et liens sur les références d'observation. Les
+  autres blocs ne changent pas.
+- Annexes : un extrait de la page citée, rendu à partir de la version citée, avec le surlignage, le cadre (en
+  pointillés s'il est proposé), la flèche et le numéro de l'observation. Le numéro est écrit dans une marge, relié à son
+  cadre, pour ne masquer aucun texte. Les observations d'une même ligne partagent un extrait.
+  - Les annotations sont dessinées sur une copie de l'image. Le test vérifie que l'empreinte des documents originaux
+    ne change pas.
+- Graphique en barres par lot : le plancher en plein, la part à ajouter pour le budget probable en hachuré, et un
+  repère quand le budget probable est inférieur au plancher (l'offre chiffre plus que les quantités de référence).
+
+### API et interface
+- `POST /api/reports` accepte les types `analyse_generale`, `analyse_lot`, `technique_lot` (avec `lot_id`),
+  `synthese_moa` et `courriers` (avec `entreprise`, facultatif). La réponse liste les références d'observation citées.
+- Page Rapports : les cinq rapports. Un rapport de lot attend le projet puis le lot (bouton inactif, consigne visible) ;
+  les courriers proposent les entreprises du projet, toutes par défaut.
+
+### Recette et tests
+- `tests/backend/test_marches_rapports.py` (7 tests).
+- Recette sur le jeu fictif (`tests/reports/recette_rapports.json`) : rapport général de 48 pages, 38 numéros cités,
+  38 liens. 27 numéros retrouvent leur ligne dans le document : le texte lu à la position enregistrée est celui de la
+  ligne citée. Pour 6 d'entre eux, le document est scanné et le contrôle porte sur la ligne lue par OCR à cette
+  position. Les 11 autres n'ont pas de position connue (totaux d'un document, tableurs), et le rapport le dit.
+- Registre Excel conforme à la base : statut, document, version, page, ligne, lien.
+- `tests/e2e/rapports.cjs` (14 vérifications) : génération et téléchargement depuis la page Rapports. Un numéro du PDF
+  ouvre l'application sur son observation, même sans projet actif. Courriers un par entreprise, ou pour une seule.
+
 ## En cours – Analyse des marchés, phase 5 : annotation visuelle et traçabilité bidirectionnelle (branche `analyse-marches`)
 Aucune nouvelle bibliothèque. Une migration (0020) complète les annotations existantes et les observations. Le
 fichier original n'est jamais modifié : les annotations sont rangées à part, et le test vérifie que l'empreinte

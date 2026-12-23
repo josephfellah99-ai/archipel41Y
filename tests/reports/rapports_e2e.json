@@ -1,0 +1,70 @@
+{
+ "suite": "tests/e2e/rapports.cjs",
+ "date": "2026-12-23",
+ "reussies": 14,
+ "total": 14,
+ "verifications": [
+  {
+   "verification": "Page Rapports : les cinq rapports de l'analyse des marchés sont proposés",
+   "ok": true
+  },
+  {
+   "verification": "Rapport de lot sans projet : bouton inactif et consigne « Choisissez d'abord le projet »",
+   "ok": true
+  },
+  {
+   "verification": "Le projet choisi, ses lots sont proposés",
+   "ok": true,
+   "detail": "11 lots"
+  },
+  {
+   "verification": "Lot non choisi : bouton toujours inactif",
+   "ok": true
+  },
+  {
+   "verification": "Rapport technique du lot 05 téléchargé : 18 parties, CCTP confronté",
+   "ok": true,
+   "detail": "Rapport_technique_du_lot_Lot_05_Plâtrerie_isolation_DEMO-AM_Réhabilitation_de_8_logements_12_rue_des.pdf"
+  },
+  {
+   "verification": "Rapport général téléchargé : 17 parties dans l'ordre du cahier des charges",
+   "ok": true,
+   "detail": "48 pages"
+  },
+  {
+   "verification": "Numéros d'observation cités, chacun avec un lien",
+   "ok": true,
+   "detail": "38 numéros"
+  },
+  {
+   "verification": "Lien d'un numéro du PDF : l'application s'ouvre sur cette observation",
+   "ok": true
+  },
+  {
+   "verification": "Courriers : la liste des entreprises consultées est proposée, « toutes » par défaut",
+   "ok": true
+  },
+  {
+   "verification": "Courriers Word : un par entreprise interrogée",
+   "ok": true,
+   "detail": "11 courriers"
+  },
+  {
+   "verification": "Courrier d'une seule entreprise : un courrier, ses lots, les références des observations",
+   "ok": true
+  },
+  {
+   "verification": "Synthèse pour le maître d'ouvrage en Excel téléchargée",
+   "ok": true
+  },
+  {
+   "verification": "Rapports générés listés et téléchargeables",
+   "ok": true,
+   "detail": "5 rapports"
+  },
+  {
+   "verification": "Aucune erreur JavaScript",
+   "ok": true
+  }
+ ]
+}

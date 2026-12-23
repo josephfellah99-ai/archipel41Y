@@ -718,7 +718,7 @@ function KindDecision({ q, onDone }: { q: any; onDone: (r: any) => void }) {
 }
 
 export function QuotesPage() {
-  const { projectId, perms, toast, toastError } = useApp();
+  const { projectId, setProjectId, projects, perms, toast, toastError } = useApp();
   const [lotId, setLotId] = useState("");
   const [tab, setTab] = useState("devis");
   const lots = useApi<any[]>(projectId ? `/api/lots?project_id=${projectId}` : null);
@@ -728,6 +728,9 @@ export function QuotesPage() {
   const obs = useApi<any[]>(projectId ? `/api/analysis/observations?project_id=${projectId}` : null);
   const [params] = useSearchParams();
   const initialObs = params.get("obs");
+  // lien d'un rapport (« #/devis?obs=…&projet=… ») : le projet de l'observation devient le projet actif
+  const projetLien = params.get("projet");
+  useEffect(() => { if (projetLien && projetLien !== projectId && projects.some((p) => p.id === projetLien)) setProjectId(projetLien); }, [projetLien, projects]);
   useEffect(() => { if (initialObs) setTab("observations"); }, [initialObs]);
   const nObs = (obs.data || []).filter((o) => (!lotId || o.lot_id === lotId) && (o.status === "proposee" || o.status === "a_revoir")).length;
   const ai = useApi<any>("/api/assistant/status");

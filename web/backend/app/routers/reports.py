@@ -15,6 +15,7 @@ from ..schemas import PHASE_LABELS
 from ..security import require
 from ..services import documents as docsvc
 from ..services import exports
+from ..services import rapport_analyse as ra
 from ..services.exports import eur
 from .insights import finance_summary
 from .planning import schedule
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/api/reports", tags=["rapports"])
 
 KINDS = {"devis": "Rapport d'analyse des devis", "urbanisme": "Rapport urbanistique et de faisabilité",
          "chantier": "Rapport de chantier", "compte_rendu": "Compte rendu de réunion", "financier": "Rapport financier",
-         "synthese": "Synthèse de projet"}
+         "synthese": "Synthèse de projet", **ra.KINDS}
 STATUS = {"etude": "Études", "consultation": "Consultation", "chantier": "Chantier", "reception": "Réception", "archive": "Archivé",
           "suspendu": "Suspendu", "abandonne": "Abandonné"}
 
@@ -215,6 +216,17 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
         blocks = {"chantier": lambda: blocks_chantier(db, user, project), "financier": lambda: blocks_financier(db, user, project)[0],
                   "synthese": lambda: blocks_synthese(db, user, project)}[kind]()
         meta["subtitle"] = f"Édité le {date.today():%d/%m/%Y} par {user.full_name}"
+    elif kind in ra.KINDS:  # phase 6 : rapports de l'analyse des marchés
+        project = get_owned(db, Project, payload.get("project_id") or "", user)
+        lot_id = payload.get("lot_id")
+        if kind in ("analyse_lot", "technique_lot") and not lot_id:
+            raise HTTPException(422, "Choisissez le lot du rapport.")
+        try:
+            title, blocks, m = ra.construire(db, user, project, kind, lot_id=lot_id, entreprise=(payload.get("entreprise") or None),
+                                             base_url=str(request.base_url))
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        meta.update(m)
     elif kind == "devis":
         cmp = get_owned(db, Comparison, payload.get("comparison_id") or "", user)
         project = db.get(Project, cmp.project_id)
@@ -241,9 +253,12 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
     doc.doc_kind, doc.doc_kind_status = None, None
     doc.classification = {"origine": "Rapport édité par Archipel41 : nature connue, sans analyse automatique."}
     rep = create_obj(db, Report, {"project_id": project.id if project else None, "kind": kind, "title": title, "fmt": fmt,
-                                  "document_id": doc.id, "params": {k: v for k, v in payload.items() if k.endswith("_id")}}, user, request)
+                                  "document_id": doc.id, "params": {k: v for k, v in payload.items() if k.endswith("_id") or k == "entreprise"}}, user, request)
     db.commit()
-    return {**to_dict(rep), "download_url": f"/api/documents/{doc.id}/download"}
+    out = {**to_dict(rep), "download_url": f"/api/documents/{doc.id}/download"}
+    if meta.get("references") is not None:
+        out["references"] = meta["references"]  # références d'observation citées (contrôle de la recette)
+    return out
 
 
 @router.get("")

@@ -1,7 +1,8 @@
 """Exports PDF / XLSX / DOCX / CSV à partir d'un modèle de document commun — charte graphique 1.12.
 
 Un rapport est une liste de blocs :
-  {"type": "h1"|"h2"|"h3"|"p"|"bullets"|"kv"|"table"|"markdown"|"note"|"pagebreak"|"parties"|"totals", ...}
+  {"type": "h1"|"h2"|"h3"|"p"|"bullets"|"kv"|"table"|"markdown"|"note"|"pagebreak"|"parties"|"totals"|"image", ...}
+  image : {"data": PNG, "width_mm", "title" (facultatif, gardé avec l'image), "caption"}
 
 Charte commune aux trois formats (1.12) :
   - encre noire et gris, un seul accent ; aucun aplat de couleur décoratif (économie d'encre) ;
@@ -21,6 +22,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+from contextvars import ContextVar
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -210,8 +212,13 @@ def _with_fallback(markup: str) -> str:
 _LONG = re.compile(r"\S{26,}")
 
 
+# phase 6 : références cliquables (« A41-OBS-… » -> lien vers l'observation dans l'application), le temps d'un rendu
+_LIENS: ContextVar[dict] = ContextVar("liens", default={})
+_REF = re.compile(r"A41-OBS-[0-9A-F]{8}")
+
+
 def _inline_rl(text: str) -> str:
-    from xml.sax.saxutils import escape
+    from xml.sax.saxutils import escape, quoteattr
 
     s = "" if text is None else str(text)
     # mots très longs (noms de fichiers, identifiants) : points de coupure après _ / . - pour ne jamais déborder
@@ -219,6 +226,10 @@ def _inline_rl(text: str) -> str:
     t = escape(s)
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
     t = re.sub(r"(?<![*\w])_(.+?)_(?![\w])", r"<i>\1</i>", t)
+    liens = _LIENS.get()
+    if liens:
+        t = _REF.sub(lambda m: f'<a href={quoteattr(liens[m.group(0)])} color="{ACCENT}">{m.group(0)}</a>' if m.group(0) in liens
+                     else m.group(0), t)
     return _with_fallback(t)
 
 
@@ -268,10 +279,12 @@ def to_pdf(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
     from reportlab.lib.units import mm
     from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.pdfgen.canvas import Canvas
-    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image as RLImage
+    from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     meta = meta or {}
     blocks = expand(blocks)
+    jeton = _LIENS.set(meta.get("liens") or {})
     size = _page_size(blocks, meta)
     W, H = size
     margin_x = 18 * mm
@@ -474,8 +487,32 @@ def to_pdf(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
             el += [tb, Spacer(1, 5 * mm)]
         elif t == "pagebreak":
             el.append(PageBreak())
-    doc.build(el, onFirstPage=decorate, onLaterPages=decorate, canvasmaker=NumberedCanvas)
+        elif t == "image":
+            iw, ih = _png_size(b["data"])
+            w = min(avail, (b.get("width_mm") or 170) * mm)
+            h = w * ih / iw
+            if h > H - 70 * mm:
+                h = H - 70 * mm
+                w = h * iw / ih
+            parts = [Paragraph(_inline_rl(b["title"]), st["h3"])] if b.get("title") else []
+            parts.append(RLImage(io.BytesIO(b["data"]), width=w, height=h))
+            if b.get("caption"):
+                parts.append(Paragraph(_inline_rl(b["caption"]), st["note"]))
+            el += [KeepTogether(parts), Spacer(1, 4 * mm)]
+    try:
+        doc.build(el, onFirstPage=decorate, onLaterPages=decorate, canvasmaker=NumberedCanvas)
+    finally:
+        _LIENS.reset(jeton)
     return buf.getvalue()
+
+
+def _png_size(data: bytes) -> tuple[int, int]:
+    """Largeur et hauteur d'un PNG, lues dans son en-tête (IHDR)."""
+    import struct
+
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("Image PNG attendue.")
+    return struct.unpack(">II", data[16:24])
 
 
 # --------------------------------------------------------------------------- DOCX
@@ -707,6 +744,14 @@ def to_docx(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
             d.add_paragraph()
         elif t == "pagebreak":
             d.add_page_break()
+        elif t == "image":
+            if b.get("title"):
+                d.add_heading(_plain(b["title"]), 3)
+            d.add_picture(io.BytesIO(b["data"]), width=Mm(min(avail_mm, b.get("width_mm") or 170)))
+            if b.get("caption"):
+                p = d.add_paragraph()
+                r = p.add_run(_plain(b["caption"]))
+                r.font.size, r.font.color.rgb = Pt(8.5), rgb(MUTED)
     d.core_properties.title = title
     d.core_properties.author = meta.get("agency") or "Archipel41"
     buf = io.BytesIO()
@@ -771,8 +816,12 @@ def to_xlsx(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
                 c.alignment = Alignment(horizontal="right", vertical="top")
             else:
                 c.alignment = Alignment(vertical="top", wrap_text=isinstance(c.value, str) and len(c.value) > 40)
+            if liens and isinstance(c.value, str) and c.value in liens:  # phase 6 : référence d'observation cliquable
+                c.hyperlink = liens[c.value]
+                c.font = Font(name=WORD_FONT, size=10, color=ACCENT.lstrip("#"), underline="single")
         return r
 
+    liens = meta.get("liens") or {}
     head_block(ws)
     tables = [b for b in blocks if b["type"] == "table"]
     for b in blocks:
@@ -798,6 +847,22 @@ def to_xlsx(title: str, blocks: list[dict], meta: dict | None = None) -> bytes:
             for side in ("left", "right"):
                 head, lines = b.get(side) or ("", [])
                 put(ws, [head, " · ".join(x for x in lines if x)])
+        elif b["type"] == "image":
+            from openpyxl.drawing.image import Image as XLImage
+
+            if b.get("title"):
+                ws.append([safe_cell(_plain(b["title"]))])
+                ws.cell(ws._current_row, 1).font = f_head
+            img = XLImage(io.BytesIO(b["data"]))
+            k = min(1.0, 900 / img.width)
+            img.width, img.height = int(img.width * k), int(img.height * k)
+            ws.append([None])
+            ws.add_image(img, f"A{ws._current_row + 1}")
+            for _ in range(img.height // 20 + 2):  # lignes de 20 px réservées sous l'image
+                ws.append([None])
+            if b.get("caption"):
+                ws.append([safe_cell(_plain(b["caption"]))])
+                ws.cell(ws._current_row, 1).font = f_muted
         elif b["type"] == "table":
             ws.append([])
             cols = b["columns"]
