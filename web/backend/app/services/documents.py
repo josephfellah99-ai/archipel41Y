@@ -134,7 +134,8 @@ def classify_document(doc: Document, ex: ExtractResult, filename: str, set_categ
         return None
     if ex.status not in ("ok", "ocr") or not ex.text.strip():
         return None
-    c = kinds.classify([(p.number, p.text) for p in ex.pages], filename)
+    # une page illisible (OCR trop incertain) ne sert pas à reconnaître la nature de la pièce
+    c = kinds.classify([(p.number, p.text) for p in ex.pages if p.readable], filename)
     if c.kind == "a_classer" and not doc.doc_kind:
         doc.classification = c.to_dict()
         return c

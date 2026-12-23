@@ -1,5 +1,5 @@
 import {
-  FileSpreadsheet, Upload, Scale, CheckCircle2, AlertTriangle, Trash2, Plus, Save, RefreshCw, Sparkles, Download, FileText, Building2, Eye, Filter,
+  FileSpreadsheet, Upload, Scale, CheckCircle2, AlertTriangle, Trash2, Plus, Save, RefreshCw, Sparkles, Download, FileText, Building2, Eye, Filter, Camera, Mail,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -20,18 +20,44 @@ export function NeedProject({ what }: { what: string }) {
   );
 }
 
-function Dropzone({ onFiles, accept, label }: { onFiles: (f: File[]) => void; accept?: string; label: string }) {
+const CLAUSE_STATUS: Record<string, string> = { present: "Trouvée", ambigu: "À préciser", absent: "Non communiquée" };
+
+/** Clauses contractuelles repérées dans le texte de la pièce (lecture seule) : valeur, page source, ou « Information non communiquée ». */
+function Clauses({ c }: { c: any }) {
+  const rows = Object.entries(c.clauses || {}) as [string, any][];
+  return (
+    <Card title="Clauses contractuelles" pad={false}>
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+        <thead><tr><th>Clause</th><th>Valeur lue</th><th>Constat</th><th>Page</th></tr></thead>
+        <tbody>{rows.map(([k, v]) => (
+          <tr key={k}>
+            <td className="font-medium">{v.label}</td>
+            <td className={v.status === "absent" ? "text-muted" : ""} title={v.text || undefined}>{v.value}</td>
+            <td className={v.status === "present" ? "" : "text-warn"}>{CLAUSE_STATUS[v.status] || v.status}</td>
+            <td className="text-muted">{v.page ?? "—"}</td>
+          </tr>))}</tbody>
+      </table></div>
+      <p className="text-xs text-muted px-4 py-3">{c.avertissement}</p>
+    </Card>
+  );
+}
+
+function Dropzone({ onFiles, accept, label, camera = false }: { onFiles: (f: File[]) => void; accept?: string; label: string; camera?: boolean }) {
   const [over, setOver] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  // un seul champ de fichier : le bouton « Prendre une photo » lui demande l'appareil photo, le temps d'une prise
+  const reset = (el: HTMLInputElement) => { el.removeAttribute("capture"); if (accept) el.accept = accept; else el.removeAttribute("accept"); el.multiple = true; };
+  const photo = () => { const el = ref.current; if (!el) return; el.setAttribute("capture", "environment"); el.accept = "image/*"; el.multiple = false; el.click(); };
   return (
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onFiles(Array.from(e.dataTransfer.files)); }}
-      onClick={() => ref.current?.click()} role="button" tabIndex={0}
+      onClick={() => { const el = ref.current; if (el) { reset(el); el.click(); } }} role="button" tabIndex={0}
       className={`rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition ${over ? "border-sage bg-sage/10" : "border-line hover:border-sage"}`}>
       <Upload className="mx-auto text-muted" size={22} />
       <div className="text-sm font-medium mt-2">{label}</div>
-      <div className="text-xs text-muted mt-1">Glissez-déposez ou cliquez · PDF (natifs ou scannés), JPG, PNG, XLS, XLSX, CSV, DOC, DOCX, ZIP</div>
-      <input ref={ref} type="file" multiple hidden accept={accept} onChange={(e) => { onFiles(Array.from(e.target.files || [])); e.target.value = ""; }} />
+      <div className="text-xs text-muted mt-1">Glissez-déposez ou cliquez · PDF (natifs ou scannés), photos (JPG, PNG, HEIC), XLS, XLSX, ODS, CSV, DOC, DOCX, ODT, RTF, courriels .eml, ZIP</div>
+      <input ref={ref} type="file" multiple hidden accept={accept} onChange={(e) => { onFiles(Array.from(e.target.files || [])); e.target.value = ""; reset(e.target); }} />
+      {camera && <button type="button" className="btn-secondary mt-3" onClick={(e) => { e.stopPropagation(); photo(); }}><Camera size={15} /> Prendre une photo</button>}
     </div>
   );
 }
@@ -218,8 +244,11 @@ export function QuotesPage() {
                 <Field label="Méthode d'extraction" hint={method === "ia" ? "Le texte du devis est transmis au fournisseur d'IA configuré." : "Moteur de règles local : aucune donnée ne quitte l'agence."}>
                   <Select value={method} onChange={setMethod} options={[{ value: "regles", label: "Moteur de règles (local)" }, ...(ai.data?.available ? [{ value: "ia", label: "Assistant IA (" + ai.data.provider + ")" }] : [])]} /></Field>
               </div>
-              <Dropzone label="Déposer un ou plusieurs devis" onFiles={doImport} />
-              {report && <div className="mt-4 space-y-2">{report.map((r, i) => r.redirected ? (
+              <Dropzone label="Déposer un ou plusieurs devis" onFiles={doImport} camera />
+              {report && <div className="mt-4 space-y-2">{report.map((r, i) => r.email ? (
+                <Notice key={i}><span className="flex flex-wrap items-center gap-2"><Mail size={15} /> {r.message}</span>
+                  {(r.warnings || []).length > 0 && <ul className="list-disc pl-5 mt-1 text-xs">{r.warnings.map((w: string, j: number) => <li key={j}>{w}</li>)}</ul>}</Notice>
+              ) : r.redirected ? (
                 <Notice key={i} tone="warn"><div className="flex flex-wrap items-center gap-2">
                   <span><b>{r.document.name}</b> : {r.message}</span>
                   {perms.write && r.finance_proposal?.kind && <button className="btn-secondary py-1" onClick={() => openFinanceProposal(nav, { ...r.finance_proposal, project_id: projectId })}>Préparer l'écriture financière →</button>}
@@ -231,6 +260,7 @@ export function QuotesPage() {
                     <span className="font-medium">{r.extraction.filename}</span><KindChip q={r.quote} />
                     <span className="text-muted">· {r.extraction.method} · {r.quote.lines.length} ligne(s) · {eur(r.quote.computed.total_ht)} HT</span>
                     {r.extraction.ocr_used && <span className="chip bg-warn/15 text-warn">OCR</span>}
+                    {(r.extraction.pages_illisibles || []).length > 0 && <span className="chip bg-warn/15 text-warn">{r.extraction.pages_illisibles.length === 1 ? `Page ${r.extraction.pages_illisibles[0]} illisible` : `Pages ${r.extraction.pages_illisibles.join(", ")} illisibles`}</span>}
                     {r.quote.anomalies.length > 0 && <span className="chip bg-danger/15 text-danger">{r.quote.anomalies.length} anomalie(s)</span>}
                     <Link className="text-sage text-xs" to={`/devis/${r.quote.id}`}>Vérifier →</Link>
                   </div>
@@ -441,6 +471,7 @@ export function QuoteReview() {
               <ListEditor label="Variantes proposées" items={head.variants} disabled={!canEdit} onChange={(v) => { setHead({ ...head, variants: v }); setDirty(true); }} />
             </div>
           </Card>
+          {q.clauses?.clauses && <Clauses c={q.clauses} />}
           <Card title={`Lignes extraites (${lines.length})`} pad={false} actions={canEdit && <button className="btn-secondary" onClick={() => { setLines([...lines, { designation: "", status: "inclus", quantity: "", unit: "", unit_price: "", total_ht: "", vat_rate: q.computed?.by_rate?.[0]?.rate ?? 20 }]); setDirty(true); }}><Plus size={15} /> Ligne</button>}>
             <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
               <thead><tr><th>N°</th><th className="min-w-[260px]">Désignation</th><th>Qté</th><th>U</th><th>PU HT</th><th>Montant HT</th><th>TVA %</th><th>Statut</th><th>DPGF</th><th>Fiab.</th><th></th></tr></thead>

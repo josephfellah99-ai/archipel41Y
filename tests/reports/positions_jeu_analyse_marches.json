@@ -1,0 +1,22 @@
+{
+ "objet": "Contrôle des positions sur le jeu fictif (phase 1) : texte relu dans la zone enregistrée comparé à la ligne extraite.",
+ "mesure": {
+  "pdf": {
+   "lignes": 120,
+   "positions_verifiees": 120
+  },
+  "xlsx": {
+   "lignes": 50,
+   "positions_verifiees": 50
+  },
+  "texte": {
+   "lignes": 56,
+   "positions_verifiees": 56
+  },
+  "scan": {
+   "lignes": 16,
+   "positions_verifiees": 16
+  }
+ },
+ "ecarts": []
+}

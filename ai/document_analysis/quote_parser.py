@@ -10,6 +10,9 @@ Stratégie :
 Le statut d'une ligne distingue explicitement « exclu » (mention expresse
 « non compris », « hors lot »…) d'une simple absence : une prestation absente
 n'est jamais classée comme exclue ici.
+
+Chaque ligne garde sa place dans le document (`location` : page et position, ou feuille et ligne du tableur)
+et la provenance de chacune de ses valeurs (`provenance`). Les pages illisibles ne fournissent aucune valeur.
 """
 from __future__ import annotations
 
@@ -42,6 +45,11 @@ class ParsedLine:
     page: int | None = None
     raw: str | None = None
     reading: str | None = None  # « 4 × 890,00 = 3 560,00 ✓ » ou motif d'incertitude
+    # Place dans le document : {"page": n, "bbox": [x0, y0, x1, y1]} (fractions 0–1) ou {"feuille": …, "ligne": n}
+    location: dict | None = None
+    # Provenance de chaque valeur : {"lecture": "tableau"|"texte"|"tableur"|"ocr"|"ia", "champs": {champ: code}}
+    # codes : extrait | calcule | ia | confirme | estime | non_disponible (voir ai/analysis/observations.py)
+    provenance: dict | None = None
 
 
 @dataclass
@@ -66,6 +74,8 @@ class ParsedQuote:
     method: str = "regles"
     confidence: float = 0.0
     warnings: list[str] = field(default_factory=list)
+    clauses: dict = field(default_factory=dict)  # clauses contractuelles sourcées (ai/analysis/clauses.py)
+    pages: list[dict] = field(default_factory=list)  # état de chaque page (natif, ocr, illisible…)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -387,11 +397,36 @@ def clean_ocr_line(raw: str) -> str:
     return ln
 
 
+def _space(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def line_locator(page):
+    """Retrouve, dans l'ordre de lecture, la position d'une ligne de texte de la page (deux lignes identiques,
+    comme un poste répété, reçoivent chacune la leur)."""
+    lines = [(_space(ln.text), ln) for ln in getattr(page, "lines", None) or []]
+    cursor = 0
+
+    def locate(raw: str) -> dict | None:
+        nonlocal cursor
+        key = _space(raw)
+        if not key:
+            return None
+        for k in list(range(cursor, len(lines))) + list(range(0, cursor)):
+            if lines[k][0] == key:
+                cursor = k + 1
+                return {"page": page.number, "bbox": list(lines[k][1].bbox)}
+        return None
+
+    return locate
+
+
 def parse_text_lines(pages: list, ocr: bool) -> list[ParsedLine]:
     out: list[ParsedLine] = []
     section = None
     for page in pages:
         in_clauses = False
+        locate = line_locator(page)
         for raw in page.text.splitlines():
             ln = clean_ocr_line(raw) if page.ocr else raw
             ln = re.sub(r"\s+", " ", ln).strip()
@@ -415,7 +450,7 @@ def parse_text_lines(pages: list, ocr: bool) -> list[ParsedLine]:
                     designation=sp["des"], quantity=_f(sp["qty"]), unit=normalize_unit(sp["unit"]),
                     unit_price=_f(sp["pu"]), total_ht=_f(sp["tot"]), vat_rate=_f(sp["vat"]),
                     status=detect_status(sp["des"]) or "inclus", section=section, code=sp["code"],
-                    confidence=round(conf, 2), page=page.number, raw=raw.strip(),
+                    confidence=round(conf, 2), page=page.number, raw=raw.strip(), location=locate(raw),
                     reading=reading_trace(sp["qty"], sp["pu"], sp["tot"], sp["consistent"], sp.get("returned"))))
                 continue
             m = FORFAIT_RX.match(ln)
@@ -427,14 +462,14 @@ def parse_text_lines(pages: list, ocr: bool) -> list[ParsedLine]:
                     unit_price=_f(parse_number(m.group("tot"))) if m.group("unit") else None,
                     total_ht=_f(parse_number(m.group("tot"))), status=detect_status(des) or "inclus",
                     section=section, code=(m.group("code") or "").strip(" .") or None,
-                    confidence=0.65 if not ocr else 0.5, page=page.number, raw=raw.strip()))
+                    confidence=0.65 if not ocr else 0.5, page=page.number, raw=raw.strip(), location=locate(raw)))
                 continue
             st = detect_status(ln)
             if st in ("exclu", "a_verifier", "optionnel", "variante") and not in_clauses and re.search(r"\b(compris|pm|p\.m\.|option|variante|charge)\b", f) and len(ln) < 160:
                 # Poste cité sans prix (« Évacuation des gravats : non compris »)
                 des = re.split(r"\s*[:\-–]\s*(?=non|pm|p\.m|en option|option|variante|a la charge|à la charge)", ln, maxsplit=1, flags=re.I)[0]
                 out.append(ParsedLine(designation=des.strip(" .:-") or ln, status=st, section=section,
-                                      confidence=0.6, page=page.number, raw=raw.strip()))
+                                      confidence=0.6, page=page.number, raw=raw.strip(), location=locate(raw)))
                 continue
             if HEADING_RX.match(ln) and len(ln) < 90 and not NUMBER_TAIL.search(ln):
                 section = ln.strip(" :")
@@ -471,12 +506,16 @@ def _header_map(row: list[str]) -> dict[str, int]:
     return mapping if "designation" in mapping and len(mapping) >= 2 else {}
 
 
-def parse_tables(tables: list[tuple[int, list[list[str]]]], ocr: bool) -> list[ParsedLine]:
+def parse_tables(tables: list[tuple[int, list[list[str]]]], ocr: bool,
+                 places: list[list[dict | None]] | None = None) -> list[ParsedLine]:
     out: list[ParsedLine] = []
-    for page_no, rows in tables:
+    for t_index, (page_no, rows) in enumerate(tables):
         mapping: dict[str, int] = {}
         section = None
-        for row in rows:
+        row_places = places[t_index] if places and t_index < len(places) else []
+        for r_index, row in enumerate(rows):
+            place = row_places[r_index] if r_index < len(row_places) else None
+            loc = ({"page": page_no, **place} if place and "bbox" in place else dict(place)) if place else None
             if not mapping:
                 mapping = _header_map(row)
                 continue
@@ -490,10 +529,10 @@ def parse_tables(tables: list[tuple[int, list[list[str]]]], ocr: bool) -> list[P
                 st = detect_status(des + " " + text_cells)
                 if st:
                     out.append(ParsedLine(designation=des, status=st, section=section, confidence=0.7,
-                                          page=page_no, raw=" | ".join(row), code=get("code") or None))
+                                          page=page_no, raw=" | ".join(row), code=get("code") or None, location=loc))
                 elif re.search(r"\bcompris\b|\binclus\b", fold(text_cells)):
                     out.append(ParsedLine(designation=des, status="inclus", section=section, confidence=0.7,
-                                          page=page_no, raw=" | ".join(row), code=get("code") or None))
+                                          page=page_no, raw=" | ".join(row), code=get("code") or None, location=loc))
                 else:
                     section = des[:200]
                 continue
@@ -507,7 +546,7 @@ def parse_tables(tables: list[tuple[int, list[list[str]]]], ocr: bool) -> list[P
                 designation=des, quantity=_f(qty), unit=normalize_unit(get("unit")), unit_price=_f(pu),
                 total_ht=_f(tot), vat_rate=_f(vat), status=detect_status(des + " " + text_cells) or "inclus",
                 section=section, code=(get("code") or "").strip() or None, confidence=round(conf, 2),
-                page=page_no, raw=" | ".join(row)))
+                page=page_no, raw=" | ".join(row), location=loc))
     return out
 
 
@@ -522,15 +561,35 @@ def reading_trace(qty, pu, tot, consistent: bool, returned) -> str:
 
 
 # --------------------------------------------------------------------------- point d'entrée
+VALUE_FIELDS = ("designation", "quantity", "unit", "unit_price", "total_ht", "vat_rate")
+
+
+def set_provenance(ln: ParsedLine, lecture: str, default_vat_used: bool = False) -> None:
+    """Provenance de chaque valeur de la ligne : lue dans le document (« extrait », y compris par OCR, à vérifier
+    tant qu'elle n'est pas confirmée), ou absente (« non disponible »). Aucune valeur n'est complétée ici."""
+    code = "ia" if lecture == "ia" else "extrait"
+    champs = {f: (code if getattr(ln, f) not in (None, "") else "non_disponible") for f in VALUE_FIELDS}
+    prov = {"lecture": lecture, "champs": champs}
+    if default_vat_used:
+        prov["notes"] = {"vat_rate": "taux général lu en pied de devis"}
+    if lecture == "ocr":
+        prov["a_verifier"] = True
+    ln.provenance = prov
+
+
 def parse_quote(ex: ExtractResult) -> ParsedQuote:
     q = ParsedQuote()
-    text = ex.text
+    readable = [p for p in ex.pages if p.readable]
+    # une page illisible ne fournit aucune valeur : ni ligne, ni total, ni clause
+    text = "\n\n".join(p.text for p in readable if p.text) if len(readable) != len(ex.pages) else ex.text
     q.warnings.extend(ex.warnings)
     parse_header(text, q)
     parse_totals(text, q)
     parse_clauses(text, q)
-    table_lines = parse_tables(ex.tables, ex.ocr_used) if ex.tables else []
-    text_lines = parse_text_lines(ex.pages, ex.ocr_used)
+    tables = [(p.number, t) for p in readable for t in p.tables]
+    places = [(p.table_rows[k] if k < len(p.table_rows) else []) for p in readable for k in range(len(p.tables))]
+    table_lines = parse_tables(tables, ex.ocr_used, places) if tables else []
+    text_lines = parse_text_lines(readable, ex.ocr_used)
     # On retient la source la plus riche (tableaux structurés si disponibles)
     if len(table_lines) >= max(2, int(len(text_lines) * 0.6)):
         q.lines, q.method = table_lines, "regles-tableaux"
@@ -543,7 +602,19 @@ def parse_quote(ex: ExtractResult) -> ParsedQuote:
                           "ou relancez l'extraction avec l'assistant IA si un fournisseur est configuré.")
     if q.lines:
         q.confidence = round(sum(ln.confidence for ln in q.lines) / len(q.lines), 2)
+    sheet = any(p.state == "tableur" for p in readable)
     for ln in q.lines:
-        if ln.vat_rate is None and q.default_vat is not None:
+        page = next((p for p in readable if p.number == ln.page), None)
+        lecture = "ocr" if page is not None and page.ocr else ("tableur" if sheet else
+                                                                 "tableau" if q.method.startswith("regles-tableaux") else "texte")
+        used_default = ln.vat_rate is None and q.default_vat is not None
+        if used_default:
             ln.vat_rate = q.default_vat
+        set_provenance(ln, lecture, used_default)
+    from ..analysis.clauses import analyze_contract
+
+    q.clauses = analyze_contract(readable)
+    q.pages = ex.to_dict()["pages"]
+    if ex.unreadable_pages and not readable:
+        q.warnings.append("Aucune page lisible : aucune valeur n'a été tirée de ce document.")
     return q

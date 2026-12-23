@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 from ai.document_analysis import doc_kind as kinds
 from ai.document_analysis.calc import compute_quote
 from ai.document_analysis.comparator import STATUS_LABELS, compare, rule_based_conclusion, similarity
+from ai.analysis.clauses import analyze_contract
 from ai.document_analysis.extract import expand_zip
-from ai.document_analysis.quote_parser import ParsedLine, ParsedQuote, parse_quote
+from ai.document_analysis.quote_parser import VALUE_FIELDS, ParsedLine, ParsedQuote, parse_quote, set_provenance
 from ai.document_analysis.specs import parse_cctp, parse_dpgf
 from ai.prompts import load as load_prompt
 
@@ -109,9 +110,19 @@ def llm_extract(db: Session, user: User, text: str, confidential: bool) -> Parse
                                   unit=ln.get("unit"), unit_price=_num(ln.get("unit_price")), total_ht=_num(ln.get("total_ht")),
                                   vat_rate=_num(ln.get("vat_rate")), status=st, code=ln.get("code"), section=ln.get("section"),
                                   confidence=0.75))
+        set_provenance(q.lines[-1], "ia")
     q.confidence = 0.75
     q.warnings.append("Extraction réalisée par l'IA : les montants ont été recalculés par le moteur déterministe ; vérifiez chaque ligne.")
     return q
+
+
+def complete_from_extraction(parsed: ParsedQuote, ex) -> ParsedQuote:
+    """Extraction par l'IA : les clauses et l'état des pages restent lus par le moteur local, sur les pages lisibles."""
+    if not parsed.clauses:
+        parsed.clauses = analyze_contract(ex.pages)
+    if not parsed.pages:
+        parsed.pages = ex.to_dict()["pages"]
+    return parsed
 
 
 def _num(v):
@@ -130,7 +141,7 @@ def apply_parsed(db: Session, user: User, q: Quote, parsed: ParsedQuote, replace
                                    "designation": pl.designation, "quantity": pl.quantity, "unit": pl.unit,
                                    "unit_price": pl.unit_price, "total_ht": pl.total_ht, "vat_rate": pl.vat_rate,
                                    "status": pl.status, "confidence": pl.confidence, "page": pl.page, "raw": pl.raw,
-                                   "corrected": False}, user)
+                                   "location": pl.location, "provenance": pl.provenance, "corrected": False}, user)
     qd = None
     if parsed.quote_date:
         try:
@@ -144,8 +155,10 @@ def apply_parsed(db: Session, user: User, q: Quote, parsed: ParsedQuote, replace
     q.delay_text, q.delay_days, q.payment_terms = parsed.delay_text, parsed.delay_days, parsed.payment_terms
     q.conditions, q.exclusions, q.reserves, q.variants = parsed.conditions, parsed.exclusions, parsed.reserves, parsed.variants
     q.declared_ht, q.declared_tva, q.declared_ttc = parsed.declared_ht, parsed.declared_tva, parsed.declared_ttc
+    q.clauses = parsed.clauses or None
     q.extraction = {"method": parsed.method, "confidence": parsed.confidence, "warnings": parsed.warnings,
-                    "siret": parsed.siret, "company_matched": bool(company), "at": utcnow().isoformat()}
+                    "siret": parsed.siret, "company_matched": bool(company), "at": utcnow().isoformat(),
+                    "pages": parsed.pages, "pages_illisibles": [p["page"] for p in parsed.pages if p.get("etat") == "illisible"]}
     q.status = "a_verifier"
     db.flush()
     recompute(db, q)
@@ -221,9 +234,24 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
                 raise HTTPException(422, f"Archive ZIP invalide : {exc}")
             finally:
                 tmp.unlink(missing_ok=True)
-        for name, content in items:
-            doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id, category=None,
+        if (f.filename or "").lower().endswith(".eml"):
+            # Courriel (module 1.10) : le message est conservé tel quel dans les documents du projet ; chaque pièce jointe
+            # devient un document lié, puis suit le chemin d'une pièce déposée ici (doublons et refus signalés)
+            from .documents import _importer_courriel
+
+            mail, _ = docsvc.add_document(db, user, f.filename, data, project_id=project_id, category=None,
                                           confidential=project.confidential, linked={"lot_id": lot_id})
+            pairs, warns = _importer_courriel(db, user, mail, data, None)
+            for d, _ in pairs:
+                d.linked = {**(d.linked or {}), "lot_id": lot_id}
+            results.append({"email": {"id": mail.id, "name": mail.name, "attachments": [d.name for d, _ in pairs]},
+                            "message": f"Courriel « {mail.name} » conservé dans les documents du projet ; "
+                                       f"{len(pairs)} pièce(s) jointe(s) analysée(s) ici.",
+                            "warnings": warns})
+        else:
+            pairs = (docsvc.add_document(db, user, name, content, project_id=project_id, category=None,
+                                         confidential=project.confidential, linked={"lot_id": lot_id}) for name, content in items)
+        for doc, ex in pairs:
             cls = doc.classification or {}
             kind = doc.doc_kind or "a_classer"
             pending = bool(doc.doc_kind_status == "a_valider" or kind == "a_classer")
@@ -248,6 +276,8 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
             parsed = None
             if method == "ia":
                 parsed = llm_extract(db, user, ex.text, project.confidential or doc.confidential)
+                if parsed is not None:
+                    complete_from_extraction(parsed, ex)
             if parsed is None:
                 parsed = parse_quote(ex)
             apply_parsed(db, user, q, parsed)
@@ -403,12 +433,26 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
             ln = existing[lid]
             before = {k: to_dict(ln).get(k) for k in fields}
             update_obj(db, ln, data, user, None, request)
-            if any(before[k] != to_dict(ln).get(k) for k in fields if k != "position"):
+            after = to_dict(ln)
+            changed = [k for k in fields if k != "position" and before[k] != after.get(k)]
+            if changed:
                 ln.corrected = True
                 ln.confidence = 1.0
+                # une valeur corrigée par une personne devient « confirmée » ; les autres gardent leur provenance
+                prov = dict(ln.provenance or {"lecture": "inconnue", "champs": {}})
+                champs = dict(prov.get("champs") or {})
+                for k in changed:
+                    if k in VALUE_FIELDS:
+                        champs[k] = "confirme" if after.get(k) not in (None, "") else "non_disponible"
+                prov.update(champs=champs, confirme_par=user.id, confirme_le=utcnow().isoformat())
+                ln.provenance = prov
             keep.add(lid)
         else:
-            ln = create_obj(db, QuoteLine, {**data, "quote_id": q.id, "corrected": True, "confidence": 1.0}, user, request)
+            prov = {"lecture": "saisie", "champs": {k: ("confirme" if data.get(k) not in (None, "") else "non_disponible")
+                                                    for k in VALUE_FIELDS},
+                    "confirme_par": user.id, "confirme_le": utcnow().isoformat()}
+            ln = create_obj(db, QuoteLine, {**data, "quote_id": q.id, "corrected": True, "confidence": 1.0, "provenance": prov},
+                            user, request)
             keep.add(ln.id)
     for lid, ln in existing.items():
         if lid not in keep:
@@ -429,7 +473,8 @@ def reextract(quote_id: str, method: str = "regles", user: User = Depends(requir
     doc = get_owned(db, Document, q.document_id, user)
     ex = docsvc.extract_from_version(docsvc.current_version(db, doc))
     project = db.get(Project, q.project_id)
-    parsed = llm_extract(db, user, ex.text, project.confidential or doc.confidential) if method == "ia" else parse_quote(ex)
+    parsed = (complete_from_extraction(llm_extract(db, user, ex.text, project.confidential or doc.confidential), ex)
+              if method == "ia" else parse_quote(ex))
     apply_parsed(db, user, q, parsed)
     db.commit()
     return quote_out(db, q)

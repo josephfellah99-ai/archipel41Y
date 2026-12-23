@@ -1,5 +1,56 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 1 : import, OCR et extraction (branche `analyse-marches`)
+Aucune nouvelle bibliothèque obligatoire. Le texte extrait des documents est inchangé (même lecture PDF, même OCR) :
+les positions, l'état des pages et la provenance s'y ajoutent.
+
+### Position de chaque ligne extraite
+- PDF natif : chaque ligne de texte et chaque ligne de tableau garde sa zone sur la page (fractions 0–1, origine en
+  haut à gauche). Les lignes de pdfplumber correspondent une à une au texte déjà lu (vérifié sur les 46 pages du jeu).
+- Scans et photos : l'OCR se fait toujours en une seule passe de Tesseract, qui rend désormais aussi la position et la
+  confiance de chaque mot (texte identique à la lecture précédente).
+- Tableurs (XLSX, XLS, ODS, CSV) : feuille et numéro de ligne.
+- Deux lignes identiques (poste répété) reçoivent chacune leur position, dans l'ordre de lecture.
+- Nouvelle colonne `quote_lines.location` (migration 0017). Contrôle `ai/analysis/positions.py` : relit le texte
+  présent dans la zone (recadrage du PDF, nouvel OCR de la zone découpée, ou ligne du tableur) et le compare à la
+  ligne extraite.
+
+### Provenance de chaque valeur
+- Nouvelle colonne `quote_lines.provenance` : pour la désignation, la quantité, l'unité, le prix unitaire, le montant
+  et la TVA, « extrait » (lu dans le document), « IA » (extraction par l'assistant), « confirmé » (corrigé ou saisi par
+  une personne, avec son nom et la date) ou « non disponible ». Une valeur lue par OCR est marquée « à vérifier ».
+  Un taux de TVA repris du pied du devis le dit. Aucune valeur n'est complétée par le moteur.
+- Correction d'une ligne : seules les valeurs modifiées deviennent « confirmées », les autres gardent leur provenance.
+
+### Pages illisibles et pages vides
+- Chaque page a un état : natif, ocr, illisible, vide, tableur ou texte (visible dans `extraction.pages`).
+- Une page lue par OCR est déclarée illisible sous 55 % de confiance moyenne ou avec moins de 4 mots (seuils dans
+  `extract.py`). Elle est signalée une à une, et aucune valeur n'en est tirée : ni ligne, ni total, ni clause, ni
+  indice pour reconnaître la nature de la pièce.
+
+### Clauses contractuelles (module de la 1.1)
+- `ai/analysis/clauses.py` : les 12 clauses de la 1.1 (validité, délai d'exécution, paiement, acompte, retenue de
+  garantie, décennale, RC, révision des prix, pénalités, garanties, livraison, réception), chacune avec sa page et
+  la position de sa ligne, ou « Information non communiquée ». Trois expressions corrigées et documentées
+  (« 30 % à la commande », « règlement par situations », « net à payer à réception » qui n'est pas une réception
+  des travaux). Repérage textuel, sans valeur d'avis juridique : la carte le dit.
+- Nouvelle colonne `quotes.clauses` ; carte « Clauses contractuelles » en lecture seule sur la fiche d'un devis.
+
+### Formats
+- Courriels `.eml` déposés dans l'import des devis : lus par le module des courriels de la 1.10 (aucun second
+  lecteur). Le message est conservé tel quel dans les documents du projet, chaque pièce jointe devient un document
+  lié et est analysée comme un devis déposé ; refus et doublons sont nommés dans le compte rendu d'import.
+- RTF (lecteur interne), OpenDocument `.odt` et `.ods` (lecture XML protégée par defusedxml, déjà présent).
+- Photos HEIC d'iPhone : lues si le module optionnel `pillow-heif` est installé sur le poste ; sinon, un message
+  explique comment enregistrer la photo en JPEG. Il n'est pas ajouté aux dépendances, conformément au plan.
+- Photo prise au téléphone : bouton « Prendre une photo » dans l'import des devis ; l'orientation de l'appareil est
+  appliquée avant l'OCR.
+
+### Tests
+- test_marches_extraction.py (17) : recette des positions sur les 49 devis du jeu (242 lignes, tous formats), témoin
+  négatif, provenance, page illisible et page vide, clauses, RTF, ODT, ODS, courriel, HEIC, photo orientée, API.
+  Mesure enregistrée dans tests/reports/positions_jeu_analyse_marches.json.
+
 ## En cours – Analyse des marchés, phase 0 : socle commun (branche `analyse-marches`, à partir de 1.12.0)
 Plan : docs/PLAN_ANALYSE_MARCHES_ARCHIPEL41.md ; comportement des écrans : docs/INTERACTIONS_ANALYSE_MARCHES.md.
 Aucun module existant n'est modifié dans son comportement ; aucune nouvelle bibliothèque.

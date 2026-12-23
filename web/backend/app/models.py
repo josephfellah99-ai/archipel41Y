@@ -398,6 +398,8 @@ class Quote(SyncMixin, Base):
     doc_kind: Mapped[str] = mapped_column(String(30), default="devis")
     classification: Mapped[dict] = mapped_column(JSONType, default=dict)
     supersedes_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # Clauses contractuelles repérées (ai/analysis/clauses.py), chacune avec sa page ; « Information non communiquée » sinon
+    clauses: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
 
 class QuoteLine(SyncMixin, Base):
@@ -418,6 +420,9 @@ class QuoteLine(SyncMixin, Base):
     page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     raw: Mapped[str | None] = mapped_column(Text, nullable=True)
     corrected: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Place dans le document : {"page", "bbox"} (fractions 0–1) ou {"feuille", "ligne"} ; provenance de chaque valeur
+    location: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    provenance: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
 
 class DpgfItem(SyncMixin, Base):
