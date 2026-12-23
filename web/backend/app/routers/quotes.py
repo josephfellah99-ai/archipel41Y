@@ -225,6 +225,29 @@ def _previous_offers(db: Session, user: User, q: Quote) -> list[Quote]:
     return [x for x in qq.order_by(Quote.created_at).all() if x.id not in superseded]
 
 
+def _lire_piece(db: Session, user: User, doc: Document, ex, parsed: ParsedQuote, kind: str, lot_id: str | None,
+                company: Company | None, project_id: str, request: Request | None) -> dict | None:
+    """Analyse des marchés, phase 4 : une pièce financière ou contractuelle reconnue est aussi lue ligne par ligne
+    (services/pieces.py), chaque ligne recevant son lot. Le document n'est pas modifié. Une erreur de cette lecture
+    n'empêche jamais l'import : elle est signalée et la lecture peut être relancée depuis le suivi des pièces."""
+    from ..services import documents as docsvc
+    from ..services import pieces as ps
+
+    if kind not in ps.PIECE_KINDS:
+        return None
+    try:
+        with db.begin_nested():
+            ver = docsvc.current_version(db, doc)
+            p = ps.lire(db, user, project_id=project_id, kind=kind, document=doc, parsed=parsed,
+                        pages=[{"number": pg.number, "text": pg.text} for pg in ex.pages], lot_id=lot_id, company=company,
+                        request=request, sha256=ver.sha256, version_id=ver.id)
+        out = ps.piece_out(db, p, detail=False)
+        return {"id": p.id, "label": out["label"], "lignes": len(ps.lignes_of(db, p.id)), "ventilation": out["ventilation"],
+                "alertes": out["compteurs"]["alertes"], "lignes_a_valider": out["compteurs"]["lignes_a_valider"]}
+    except Exception as exc:  # noqa: BLE001 — l'import reste utilisable, la cause est montrée
+        return {"erreur": f"Lecture ligne par ligne impossible ({type(exc).__name__}) : relancez-la depuis le suivi des pièces."}
+
+
 @router.post("/quotes/import", status_code=201)
 async def import_quotes(request: Request, files: list[UploadFile] = File(...), project_id: str = Form(...),
                         lot_id: str | None = Form(None), method: str = Form("regles"),
@@ -277,12 +300,13 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
                 doc.linked = {**(doc.linked or {}), **({"company_id": company.id} if company else {})}
                 audit(db, user, "classify", "documents", doc.id, f"{doc.name} : {kinds.KINDS.get(kind, kind)} – orienté vers le suivi financier",
                       request, project_id=project_id)
+                piece = _lire_piece(db, user, doc, ex, parsed, kind, lot_id, company, project_id, request)
                 results.append({"redirected": "finances", "document": {"id": doc.id, "name": doc.name, "doc_kind": kind,
                                                                           "doc_kind_label": kinds.KINDS.get(kind, kind)},
                                 "classification": cls, "finance_proposal": {**finance_proposal(parsed, kind, lot_id, company), "document_id": doc.id},
                                 "message": f"« {doc.name} » est identifié comme {kinds.KINDS.get(kind, kind).lower()} : il n'entre pas "
                                            "dans la comparaison des offres. Vérifiez puis enregistrez-le dans le suivi financier.",
-                                "extraction": ex.to_dict()})
+                                "piece": piece, "extraction": ex.to_dict()})
                 continue
             q = create_obj(db, Quote, {"project_id": project_id, "lot_id": lot_id or None, "document_id": doc.id,
                                        "doc_kind": kind if kind in kinds.OFFER_KINDS and offer_possible else "a_classer",
@@ -351,11 +375,29 @@ def classify_quote(quote_id: str, payload: dict, request: Request, user: User = 
                          declared_tva=_num(q.declared_tva), declared_ttc=_num(q.declared_ttc))
     company = db.get(Company, q.company_id) if q.company_id else None
     proposal = {**finance_proposal(parsed, kind, q.lot_id, company), "document_id": q.document_id}
+    piece = None
+    if doc is not None:
+        # Analyse des marchés, phase 4 : les lignes déjà lues sont reprises dans la fiche de la pièce financière
+        from ai.document_analysis.quote_parser import ParsedLine
+
+        parsed.lines = [ParsedLine(designation=ln.designation, quantity=_num(ln.quantity), unit=ln.unit, unit_price=_num(ln.unit_price),
+                                   total_ht=_num(ln.total_ht), vat_rate=_num(ln.vat_rate), status=ln.status, section=ln.section,
+                                   code=ln.code, page=ln.page, raw=ln.raw, location=ln.location, provenance=ln.provenance)
+                        for ln in lines_of(db, q.id)]
+        parsed.company_name, parsed.clauses = q.company_name_raw, q.clauses or {}
+        parsed.pages, parsed.method = (q.extraction or {}).get("pages") or [], (q.extraction or {}).get("method") or "regles"
+        from ..services import documents as docsvc
+
+        ver = docsvc.current_version(db, doc)
+
+        class _Ex:  # texte conservé de la version : les mentions financières sont relues sans refaire l'extraction
+            pages = [type("P", (), {"number": 1, "text": ver.text or ""})()]
+        piece = _lire_piece(db, user, doc, _Ex, parsed, kind, q.lot_id, company, q.project_id, request)
     for ln in lines_of(db, q.id):
         delete_obj(db, ln, user)
     delete_obj(db, q, user, request)  # suppression logique : la fiche et son historique restent consultables
     db.commit()
-    return {"redirected": "finances", "finance_proposal": proposal,
+    return {"redirected": "finances", "finance_proposal": proposal, "piece": piece,
             "document": {"id": doc.id, "name": doc.name, "doc_kind": kind} if doc else None,
             "message": f"Pièce reclassée en {kinds.KINDS[kind].lower()} : elle est retirée du comparateur, le document est conservé."}
 

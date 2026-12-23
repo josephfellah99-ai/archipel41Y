@@ -613,3 +613,189 @@ def budget_projet(project_id: str, user: User = Depends(require("read")), db: Se
                             "probable": "Cumul des offres ramenées au même périmètre : plus bas montant recalé de chaque lot "
                                         "(quantités de référence, omissions valorisées).",
                             "retenu": "Cumul des montants recalés des offres retenues par une décision validée."}}
+
+
+# --------------------------------------------------------------------------- Phase 4 : pièces financières lues
+def _piece(db: Session, user: User, pid: str, write: bool = False):
+    from ..models import FinancePiece
+
+    p = get_owned(db, FinancePiece, pid, user)
+    check_project_access(db, user, p.project_id, write=write)
+    return p
+
+
+def _finances_write(user: User) -> None:
+    """Enregistrer une pièce dans le suivi financier demande aussi le droit de modifier le module Finances."""
+    from ..security import LEVELS, module_level
+
+    if LEVELS.index(module_level(user, "finances")) < LEVELS.index("write"):
+        raise HTTPException(403, "Enregistrer une pièce dans le suivi financier demande le droit de modifier le module Finances.")
+
+
+@router.get("/pieces")
+def list_pieces(project_id: str, lot_id: str | None = None, status: str | None = None, user: User = Depends(require("read")),
+                db: Session = Depends(get_db)):
+    """Pièces financières lues du projet ; avec lot_id, celles dont au moins une ligne relève du lot."""
+    from ..models import FinancePiece, FinancePieceLine
+    from ..services import pieces as ps
+
+    check_project_access(db, user, project_id)
+    q = scoped_query(db, FinancePiece, user).filter(FinancePiece.project_id == project_id)
+    if status:
+        q = q.filter(FinancePiece.status == status)
+    rows = q.order_by(FinancePiece.piece_date, FinancePiece.created_at).all()
+    if lot_id:
+        ids = {pid for (pid,) in db.query(FinancePieceLine.piece_id).filter(FinancePieceLine.lot_id == lot_id,
+                                                                             FinancePieceLine.deleted.is_(False))}
+        rows = [p for p in rows if p.id in ids or (p.lot_id == lot_id and not ps.lignes_of(db, p.id))]
+    out = []
+    for p in rows:
+        d = ps.piece_out(db, p, detail=False)
+        d.pop("lecture", None)
+        out.append(d)
+    return out
+
+
+@router.get("/pieces/{pid}")
+def get_piece(pid: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    from ..services import pieces as ps
+
+    return ps.piece_out(db, _piece(db, user, pid))
+
+
+@router.post("/pieces/lire", status_code=201)
+def lire_piece(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    """Lit ligne par ligne un document du projet déjà identifié comme pièce financière (facture, situation, avenant…).
+    Le document n'est pas modifié ; la lecture est conservée à part."""
+    from ai.document_analysis.quote_parser import parse_quote
+
+    from ..models import FinancePiece
+    from ..services import documents as docsvc
+    from ..services import pieces as ps
+    from .quotes import match_company
+
+    doc = get_owned(db, Document, str(payload.get("document_id") or ""), user)
+    if not doc.project_id:
+        raise HTTPException(422, "Le document n'est rattaché à aucun projet.")
+    check_project_access(db, user, doc.project_id, write=True)
+    kind = payload.get("kind") or doc.doc_kind
+    if kind not in ps.PIECE_KINDS:
+        raise HTTPException(422, "Ce document n'est pas une pièce financière ou contractuelle (facture, situation, acompte, "
+                                 "décompte, avoir, avenant, marché, bon de commande) : précisez sa nature.")
+    old = (db.query(FinancePiece).filter(FinancePiece.document_id == doc.id, FinancePiece.deleted.is_(False)).first())
+    if old:
+        raise HTTPException(409, {"message": "Ce document a déjà été lu.", "piece_id": old.id})
+    lot_id = payload.get("lot_id") or (doc.linked or {}).get("lot_id")
+    if lot_id:
+        lot = db.get(Lot, lot_id)
+        if lot is None or lot.agency_id != user.agency_id or lot.deleted or lot.project_id != doc.project_id:
+            raise HTTPException(422, "Le lot indiqué n'appartient pas au projet du document.")
+    ver = docsvc.current_version(db, doc)
+    ex = docsvc.extract_from_version(ver)
+    parsed = parse_quote(ex)
+    company = match_company(db, user.agency_id, parsed.company_name, parsed.siret)
+    p = ps.lire(db, user, project_id=doc.project_id, kind=kind, document=doc, parsed=parsed,
+                pages=[{"number": pg.number, "text": pg.text} for pg in ex.pages], lot_id=lot_id, company=company,
+                request=request, sha256=ver.sha256, version_id=ver.id)
+    db.commit()
+    return ps.piece_out(db, p)
+
+
+@router.post("/pieces/lignes/{line_id}/lot")
+def decide_piece_line(line_id: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                      db: Session = Depends(get_db)):
+    """Lot d'une ligne de pièce : accepter la proposition, corriger, rejeter (aucun lot), annuler la dernière décision.
+    Impossible sur une pièce déjà enregistrée : annulez d'abord l'enregistrement."""
+    from ..models import FinancePieceLine
+    from ..services import pieces as ps
+
+    ln = get_owned(db, FinancePieceLine, line_id, user)
+    p = _piece(db, user, ln.piece_id, write=True)
+    if p.status == "enregistree":
+        raise HTTPException(409, "La pièce est enregistrée dans le suivi financier : annulez l'enregistrement pour changer la ventilation.")
+    action = payload.get("action")
+    if action not in ("accepter", "corriger", "rejeter", "annuler"):
+        raise HTTPException(422, "Action attendue : accepter, corriger, rejeter ou annuler.")
+    if payload.get("version") is not None and payload["version"] != ln.version:
+        raise HTTPException(409, {"message": "Cette ligne a été modifiée entre-temps : rechargez la pièce.", "current": to_dict(ln)})
+    lot_id = payload.get("lot_id") or None
+    if action == "corriger":
+        lot = db.get(Lot, lot_id) if lot_id else None
+        if lot is None or lot.agency_id != user.agency_id or lot.deleted or lot.project_id != p.project_id:
+            raise HTTPException(422, "Le lot choisi n'appartient pas au projet de la pièce.")
+    try:
+        cl.decider(db, user, ln, action, lot_id=lot_id, note=(str(payload.get("note") or "").strip()[:500] or None), request=request)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    db.commit()
+    return ps.piece_out(db, p)
+
+
+@router.post("/pieces/{pid}/enregistrer")
+def enregistrer_piece(pid: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                      db: Session = Depends(get_db)):
+    """Enregistre la ventilation dans le suivi financier : une écriture par lot (et par taux de TVA)."""
+    from ..services import pieces as ps
+
+    _finances_write(user)
+    p = _piece(db, user, pid, write=True)
+    if payload.get("version") is not None and payload["version"] != p.version:
+        raise HTTPException(409, "La pièce a été modifiée entre-temps : rechargez-la.")
+    created = ps.enregistrer(db, user, p, motif_doublon=(str(payload.get("motif_doublon") or "").strip()[:500] or None), request=request)
+    db.commit()
+    return {"piece": ps.piece_out(db, p), "entries": [to_dict(e) for e in created]}
+
+
+@router.post("/pieces/{pid}/annuler-enregistrement")
+def annuler_enregistrement_piece(pid: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                                 db: Session = Depends(get_db)):
+    from ..services import pieces as ps
+
+    _finances_write(user)
+    p = _piece(db, user, pid, write=True)
+    motif = (payload.get("motif") or "").strip()
+    if not motif:
+        raise HTTPException(422, "Un motif est obligatoire pour annuler l'enregistrement.")
+    ps.annuler_enregistrement(db, user, p, motif[:500], request)
+    db.commit()
+    return ps.piece_out(db, p)
+
+
+@router.post("/pieces/{pid}/{action}")
+def ecarter_piece(pid: str, action: str, payload: dict, request: Request, user: User = Depends(require("write")),
+                  db: Session = Depends(get_db)):
+    """écarter (doublon, second envoi) | retablir. La pièce et son document restent consultables."""
+    from ..services import pieces as ps
+
+    if action not in ("ecarter", "retablir"):
+        raise HTTPException(404, "Action inconnue.")
+    p = _piece(db, user, pid, write=True)
+    motif = (payload.get("motif") or "").strip()
+    if action == "ecarter":
+        if p.status == "enregistree":
+            raise HTTPException(409, "Annulez d'abord l'enregistrement de la pièce.")
+        if not motif:
+            raise HTTPException(422, "Indiquez pourquoi la pièce est écartée (par exemple : second envoi de la facture n° …).")
+        p.status, p.notes = "ecartee", motif[:500]
+    else:
+        if p.status != "ecartee":
+            raise HTTPException(409, "Cette pièce n'est pas écartée.")
+        p.status, p.notes = "lue", None
+    p.version += 1
+    record_change(db, p, "update", user, {"status": p.status})
+    audit(db, user, action, "finance_pieces", p.id, f"{ps.label(p)}" + (f" – motif : {motif}" if motif else ""), request,
+          project_id=p.project_id, module="devis")
+    db.commit()
+    return ps.piece_out(db, p)
+
+
+@router.get("/chaine")
+def chaine_du_lot(project_id: str, lot_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Chaîne devis → offre retenue → marché → avenants → situations → factures → solde du lot, poste par poste."""
+    from ..services import pieces as ps
+
+    check_project_access(db, user, project_id)
+    lot = get_owned(db, Lot, lot_id, user)
+    if lot.project_id != project_id:
+        raise HTTPException(422, "Ce lot n'appartient pas au projet.")
+    return ps.chaine_lot(db, user.agency_id, project_id, lot_id)

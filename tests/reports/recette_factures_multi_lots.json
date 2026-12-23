@@ -1,0 +1,49 @@
+{
+ "objet": "Recette de la phase 4 : facture plomberie + chauffage du jeu fictif répartie entre ses lots, chevauchements signalés.",
+ "facture": "F-2027-014 (Thermo Plomb SAS)",
+ "repartition_attendue": {
+  "07": "6940.00",
+  "08": "7310.00"
+ },
+ "repartition_lue": {
+  "07": "6940.00",
+  "08": "7310.00"
+ },
+ "lots_par_ligne": [
+  [
+   "Salles d'eau complètes – 2 logements",
+   "Lot 07 Plomberie – sanitaires"
+  ],
+  [
+   "Évacuations PVC EU/EV",
+   "Lot 07 Plomberie – sanitaires"
+  ],
+  [
+   "Radiateurs à eau chaude en acier",
+   "Lot 08 Chauffage – ventilation"
+  ],
+  [
+   "Réseau de distribution en cuivre",
+   "Lot 08 Chauffage – ventilation"
+  ]
+ ],
+ "chevauchements": [
+  "Ligne 4 « Réseau de distribution en cuivre » : prestation à la frontière du Lot 08 Chauffage – ventilation (indice 0,99) et du Lot 07 Plomberie – sanitaires (indice 0,93). Confirmer le lot qui la porte, pour qu'elle ne soit comptée ni deux fois ni dans le mauvais marché. À examiner.",
+  "Doublon probable de « Facture F-2027-014 (document Facture_ThermoPlomb_F-2027-014_scan.pdf) » (même émetteur, même référence). À examiner avant tout enregistrement : une même pièce ne doit être comptée qu'une fois."
+ ],
+ "ecritures_creees": [
+  {
+   "lot": "07",
+   "ht": 6940.0,
+   "ttc": 7634.0,
+   "libelle": "Facture F-2027-014 – part du lot 07"
+  },
+  {
+   "lot": "08",
+   "ht": 7310.0,
+   "ttc": 8041.0,
+   "libelle": "Facture F-2027-014 – part du lot 08"
+  }
+ ],
+ "annulation": "Enregistrement annulé avec motif : écritures supprimées (suppression logique), pièce revenue à « lue »."
+}

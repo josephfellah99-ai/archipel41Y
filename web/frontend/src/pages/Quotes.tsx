@@ -134,7 +134,7 @@ const Key = ({ k }: { k: string }) => <kbd className="text-mini border border-li
 const lotLabel = (l: any) => `Lot ${l.code} – ${l.name}`;
 
 /** Puce du lot d'une ligne de devis : classée par le moteur, à valider, confirmée ou rejetée par une personne. */
-function LotChip({ l, lots }: { l: any; lots: Record<string, any> }) {
+export function LotChip({ l, lots }: { l: any; lots: Record<string, any> }) {
   const c = l.lot_classification;
   if (!c) return <span className="text-muted">—</span>;
   const lot = l.lot_id ? lots[l.lot_id] : null;

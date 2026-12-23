@@ -1,5 +1,5 @@
 {
- "date": "2026-12-23T13:49:15+00:00",
+ "date": "2026-12-23T14:48:56+00:00",
  "objet": "Matrice rôle × route : statuts HTTP obtenus en lecture, avec les identifiants réels de l'agence ; « donnee_marquee » = la réponse contenait une donnée de l'agence (marqueur).",
  "roles": [
   "admin",
@@ -9,7 +9,7 @@
   "member_hors_equipe",
   "guest"
  ],
- "routes": 165,
+ "routes": 168,
  "refus_attendus_non_respectes": [],
  "erreurs_serveur": [],
  "matrice": {
@@ -252,6 +252,45 @@
     "donnee_marquee": false
    }
   },
+  "GET /api/analysis/chaine": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
   "GET /api/analysis/meta": {
    "module": "Devis et comparateur",
    "admin": {
@@ -331,6 +370,84 @@
    }
   },
   "GET /api/analysis/observations/{oid}": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/pieces": {
+   "module": "Devis et comparateur",
+   "admin": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "manager": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     422
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/analysis/pieces/{pid}": {
    "module": "Devis et comparateur",
    "admin": {
     "statuts": [

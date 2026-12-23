@@ -187,7 +187,8 @@ Chaque phase suit le même cycle : développer, tester, corriger, documenter, re
 | 1 — Import, OCR et extraction | Livrée : position de chaque ligne (contrôlée sur 242 lignes du jeu), provenance par valeur, pages illisibles, clauses, formats eml / RTF / ODT / ODS / photo (HEIC si `pillow-heif` présent), migration 0017 |
 | 2 — Reconnaissance des lots et des prestations | Livrée : classement de chaque ligne par son contenu (0 ligne mal classée sans validation sur le jeu ; devis tous corps d'état : 42 lignes sur 51 classées seules, toutes justes), file « À valider » avec raccourcis et annulation, référentiel des lots par projet, migration 0018 |
 | 3 — Comparaison économique et technique | Livrée : comparabilité technique par poste (13 points d'examen pour les doublages), confrontation au CCTP avec pages et R = e / λ, croisé des métrés et recalage, budgets plancher et probable, cinq lectures, décision proposée par règles puis validée par une personne (onglet « Décision ») ; recette « doublages A / B / C » : offres non comparables en l'état, précisions demandées ; pas de migration |
-| 4 à 7 | À venir |
+| 4 — Factures, situations et répartition multi-lots | Livrée : lecture ligne par ligne des pièces financières avec mentions et pages (migration 0019), contrôles « à examiner » (calculs, TVA, pièces contractuelles, situations, retenue, acomptes, doublons, chevauchements), répartition par lot et une écriture par lot au suivi financier, chaîne offre → marché → avenants → situations → factures → solde ; recette : facture F-2027-014 répartie 6 940,00 € (lot 07) / 7 310,00 € (lot 08), chevauchements signalés |
+| 5 à 7 | À venir |
 
 ### Phase 0 — Socle commun (préalable)
 - Jeu de données fictif réaliste :

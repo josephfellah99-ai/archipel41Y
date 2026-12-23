@@ -1,5 +1,105 @@
 # Journal des versions
 
+## En cours – Analyse des marchés, phase 4 : factures, situations et répartition multi-lots (branche `analyse-marches`)
+Aucune nouvelle bibliothèque. Une migration (0019) ajoute la lecture ligne par ligne des pièces financières. Tous
+les montants, la TVA, les écarts et les soldes sont calculés par des fonctions déterministes ; aucune IA
+n'intervient. Le document original n'est jamais modifié : la lecture et les décisions sont rangées à part.
+
+### Lecture ligne par ligne (`finance_pieces`, `finance_piece_lines`, migration 0019)
+- Une facture, une situation, un acompte, un décompte, un avoir, un marché ou un avenant importé est lu ligne par
+  ligne : désignation, quantité, unité, prix unitaire, total HT, taux de TVA, page.
+- Les mentions propres à la pièce sont lues avec leur page et le texte d'où elles viennent : montant cumulé, cumul
+  antérieur, montant de la situation, retenue de garantie (taux et montant), acompte déduit, net à payer,
+  avancement, numéro de situation ou d'avenant, référence du marché, offre de référence.
+- Une mention absente reste absente : rien n'est supposé.
+- Chaque ligne est rattachée à son lot par le moteur de la phase 2. Une ligne d'avancement global (« avancement
+  cumulé 70 % du marché ») reçoit le lot de la pièce : celui de l'import, sinon celui de l'unique marché de
+  l'entreprise. Une ligne qui ressemble à un autre lot que celui de la pièce passe en « à valider ».
+
+### Contrôles (`ai/analysis/factures.py`, fonctions pures)
+Chaque écart est un point « à examiner », avec son niveau, sa source (page, pièce, lignes), l'action proposée et ses
+limites. Aucun message ne conclut qu'une pièce est irrégulière (vérifié par un test sur toutes les pièces du jeu).
+- Calculs : quantité × prix unitaire de chaque ligne, total HT, TVA par taux, TTC.
+- Pièces contractuelles : chaque ligne est rapprochée du marché et des avenants de l'entreprise (code, puis
+  libellé). Sont signalés : prestation absente des pièces contractuelles, prix unitaire supérieur, quantité cumulée
+  supérieure à celle du marché.
+- Sans marché enregistré, la comparaison se fait avec le devis de l'entreprise, au niveau « info », et c'est écrit.
+- Situations : soustraction cumul − antérieur, numéro déjà utilisé, cumul antérieur différent du cumul de la
+  situation précédente, situations antérieures non transmises, dépassement du montant actualisé, avancement
+  incohérent.
+- Retenue de garantie : un taux lu dans le marché, avec sa page, donne le montant à retenir. L'assiette (HT) est
+  dite à confirmer dans le marché. Sans taux lu, rien n'est calculé.
+- Acomptes déjà enregistrés et non déduits.
+- Doublons : même fichier, même émetteur et même référence, ou même émetteur, même date et même TTC.
+- Chevauchements : une ligne à la frontière de deux lots (indices de classement à moins de 0,10 l'un de l'autre),
+  ou la même prestation déjà facturée par le même émetteur.
+
+### Répartition multi-lots et enregistrement au suivi financier
+- Une pièce qui couvre plusieurs lots est répartie lot par lot : HT, TVA au taux de chaque ligne, TTC.
+- L'enregistrement crée une écriture par lot dans le suivi financier existant, rattachée au marché du lot quand il
+  existe, avec le document original, la référence, le numéro de situation et l'avancement. Une pièce n'est jamais
+  enregistrée en entier sur un seul lot.
+- L'enregistrement est refusé tant qu'une ligne n'a pas de lot, et tant qu'un doublon probable n'est ni écarté ni
+  expliqué par un motif.
+- Il exige le droit de modifier les Finances.
+- Il se défait avec un motif : les écritures sont retirées (suppression logique), sauf si une écriture a déjà été
+  validée ou payée.
+- Une pièce peut être écartée (motif obligatoire), puis rétablie.
+
+### Chaîne du lot
+- Pour chaque entreprise du lot : offre retenue → marché → avenants → situations → factures → avoirs → solde du
+  marché, poste par poste (offre, marché, avenants, facturé, reste).
+- L'offre retenue est celle de la décision validée en phase 3. À défaut, c'est le devis que le marché cite comme
+  offre de référence, et la page est indiquée.
+- Une prestation facturée hors pièces contractuelles est montrée à part et n'est pas déduite du solde du marché.
+- Les situations à l'avancement global ne sont pas détaillées par poste, et c'est écrit. Un écart entre la somme des
+  situations et le dernier cumul déclaré est signalé.
+
+### API (`/api/analysis`)
+- `GET /pieces`, `GET /pieces/{id}`, `POST /pieces/lire`.
+- `POST /pieces/lignes/{id}/lot` : accepter, corriger, rejeter, annuler.
+- `POST /pieces/{id}/enregistrer`, `/annuler-enregistrement`, `/ecarter`, `/retablir`.
+- `GET /chaine?project_id&lot_id`.
+
+### Interface (page Budget des travaux)
+- Onglet « Pièces lues » : liste avec la répartition par lot et les points à examiner. La fiche d'une pièce montre
+  ses lignes, leur lot (accepter, corriger, annuler), la pièce contractuelle rapprochée, la répartition par lot, les
+  points à examiner avec leur source, le lien vers le document original, et les actions Enregistrer, Écarter,
+  Rétablir, Annuler l'enregistrement. Chaque action qui défait quelque chose demande un motif.
+- Onglet « Chaîne du lot ».
+- La puce de lot de la page Devis et marchés est réutilisée (elle est seulement exportée).
+- Vérifié avec des captures sur le jeu fictif. Ces captures ont fait corriger quatre défauts :
+  - un doublon vide était lu comme un doublon ;
+  - les quantités s'affichaient « 2,000 » ;
+  - une colonne était tronquée ;
+  - une source vide commençait par « · ».
+  La vérification a été faite par l'auteur des écrans, sans agent séparé.
+
+### Modules existants complétés (sans rien retirer)
+- Import (`routers/quotes.py`) : une pièce financière orientée vers les Finances est aussi lue ligne par ligne. Une
+  pièce « à classer » reclassée en situation ou en facture l'est aussi, à partir de ses lignes et du texte de sa
+  version. La lecture se fait dans une sous-transaction : si elle échoue, l'import se termine comme avant, et
+  l'erreur est rendue dans le compte rendu.
+- Contrôle financier (`services/finance_control.py`) : les écritures d'une même pièce multi-lots (même document,
+  lots différents) ne sont plus signalées comme doublons entre elles. Sans cette exception, chaque facture répartie
+  sur deux lots aurait produit une alerte fausse.
+
+### Tests
+- test_marches_factures.py (12 tests). Ils couvrent :
+  - les calculs, la TVA, la répartition ;
+  - le rapprochement et les écarts ;
+  - les situations, la retenue, les acomptes, les doublons et les chevauchements ;
+  - les mentions et leur page ;
+  - la chaîne et le solde ;
+  - la recette sur le jeu ;
+  - les droits, les refus et l'isolement entre agences.
+- Mesure dans tests/reports/recette_factures_multi_lots.json. La facture F-2027-014 (Thermo Plomb) est répartie en
+  lot 07 : 6 940,00 € HT et lot 08 : 7 310,00 € HT, conformément au jeu. Le réseau en cuivre est signalé à la
+  frontière des lots 07 et 08, et le second envoi (scan) est signalé comme doublon. L'enregistrement crée deux
+  écritures, une par lot, sans alerte de doublon entre elles.
+- Non-régression : toute la suite backend passe sur SQLite (400 passés) et sur PostgreSQL (399 passés, 1 ignoré comme
+  avant), sans échec. Les rapports sont dans tests/reports/pytest_sqlite.xml et pytest_postgres.xml.
+
 ## En cours – Analyse des marchés, phase 3 : comparaison économique et technique (branche `analyse-marches`)
 Aucune nouvelle bibliothèque, aucune migration : l'analyse est rangée dans le résultat du comparatif
 (`result.analyse_marche`), la décision validée dans `result.decision`. Le comparateur existant

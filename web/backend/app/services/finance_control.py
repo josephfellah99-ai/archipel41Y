@@ -137,6 +137,10 @@ def control(entries: list[FinanceEntry], lots: dict[str, Lot], companies: dict[s
         for k in keys:
             if k in seen:
                 first = seen[k]
+                # Analyse des marchés, phase 4 : une facture multi-lots est enregistrée en une écriture par lot (même
+                # référence, même document) ; ces parts d'une même pièce ne sont pas des doublons entre elles.
+                if e.document_id and first.document_id == e.document_id and first.lot_id != e.lot_id:
+                    continue
                 alerts.append(_alert("doublon", "haute", f"{LABELS.get(e.kind, e.kind)} « {e.label} » : doublon probable de « {first.label} » "
                                      f"({'même référence' if k[0] == 'ref' else 'même montant, même date'}, même émetteur).",
                                      [first.id, e.id], "Vérifier qu'il ne s'agit pas de la même pièce enregistrée deux fois."))

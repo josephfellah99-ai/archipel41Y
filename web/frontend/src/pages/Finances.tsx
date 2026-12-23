@@ -1,4 +1,4 @@
-import { Wallet, Plus, Trash2, FileText } from "lucide-react";
+import { Wallet, Plus, Trash2, FileText, Check, Ban, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, download } from "../lib/api";
@@ -6,6 +6,7 @@ import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, FIN_ATTACHABLE, FIN_STATUS, FINANCE_KINDS, parseNum, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { LotChip } from "./Quotes";
 
 /** Écart engagé / budget : sans aucun marché signé, il n'y a pas encore d'écart à mesurer (« — », et non « −100 % »). */
 export const ecartTxt = (r: { engage?: number | null; ecart_pct: number | null }) =>
@@ -115,6 +116,154 @@ function Contracts({ data, onOpen }: { data: any; onOpen: (id: string) => void }
   );
 }
 
+const PIECE_STATUS: Record<string, [string, string]> = {
+  lue: ["Lue, à examiner", "bg-info/15 text-info"], enregistree: ["Enregistrée", "bg-ok/15 text-ok"], ecartee: ["Écartée", "bg-sunken text-muted"] };
+const num = (v: any) => (v === null || v === undefined || v === "" ? null : Number(v));
+/** Quantité ou taux lus : « 2 », « 2,5 », « 10 » — jamais « 2,000 », qui se lirait deux mille. */
+const qte = (v: any) => (num(v) === null ? "—" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 3 }));
+const niveau = (n: string) => <span className={`chip ${ALERT_TONE[n] || "bg-sunken"}`}>{n === "haute" ? "Haute" : n === "moyenne" ? "Moyenne" : "Info"}</span>;
+
+/** Pièces financières lues ligne par ligne : ventilation par lot, contrôles « à examiner », enregistrement au suivi financier. */
+function PiecesLues({ projectId, lots, onOpen, tick }: { projectId: string; lots: any[]; onOpen: (id: string) => void; tick: number }) {
+  const [lotId, setLotId] = useState("");
+  const list = useApi<any[]>(`/api/analysis/pieces?project_id=${projectId}${lotId ? `&lot_id=${lotId}` : ""}`, [tick]);
+  return (
+    <Card pad={false} title={<Select className="py-1 w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={lots.map((l) => ({ value: l.id, label: `${l.code} ${l.name}` }))} />}>
+      {list.loading && !list.data ? <Spinner /> : !list.data?.length ? <Empty title="Aucune pièce lue">Les factures, situations, marchés et avenants importés (page Devis et marchés) sont lus ligne par ligne et apparaissent ici. Le document original est conservé tel quel.</Empty> : (
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+          <thead><tr><th>Date</th><th>Pièce</th><th>Répartition par lot (HT)</th><th className="text-right">HT lu</th><th>À examiner</th><th>Statut</th></tr></thead>
+          <tbody>{list.data.map((p) => <tr key={p.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(p.id)}>
+            <td>{dateFr(p.date)}</td>
+            <td><span className="font-medium">{p.label}</span><div className="text-muted">{p.company || "Émetteur non identifié"}{p.document ? ` · ${p.document.name}` : ""}</div></td>
+            <td><div className="flex flex-wrap gap-1">{p.ventilation.par_lot.map((v: any) => <span key={v.lot_id} className="chip bg-sunken">{v.lot.split(" ").slice(0, 2).join(" ")} · {eur(num(v.ht), 0)}</span>)}
+              {p.ventilation.non_ventile && <span className="chip bg-warn/15 text-warn">{p.ventilation.non_ventile.lignes.length} ligne(s) sans lot</span>}</div></td>
+            <td className="text-right tabular-nums">{eur(num(p.declared_ht))}</td>
+            <td>{p.compteurs.alertes ? <span className={`chip ${p.compteurs.hautes ? ALERT_TONE.haute : ALERT_TONE.moyenne}`}>{p.compteurs.alertes} point(s){p.compteurs.hautes ? ` dont ${p.compteurs.hautes} haut(s)` : ""}</span> : <span className="text-muted">—</span>}</td>
+            <td><span className={`chip ${PIECE_STATUS[p.status]?.[1]}`}>{PIECE_STATUS[p.status]?.[0] || p.status}</span></td></tr>)}</tbody></table></div>)}
+      <div className="p-3 text-mini text-muted">Les écarts sont des points à examiner avec les pièces justificatives et les conditions du marché : aucun n'est une conclusion.</div>
+    </Card>
+  );
+}
+
+function PieceModal({ id, lots, onClose, onChanged }: { id: string; lots: any[]; onClose: () => void; onChanged: () => void }) {
+  const { perms, toast, toastError } = useApp();
+  const p = useApi<any>(`/api/analysis/pieces/${id}`);
+  const [ask, setAsk] = useState<null | "ecarter" | "retablir" | "annuler" | "doublon">(null);
+  const [motif, setMotif] = useState("");
+  const lotMap = Object.fromEntries(lots.map((l) => [l.id, l]));
+  const d = p.data;
+  const changed = () => { p.reload(); onChanged(); };
+  const lineAction = async (ln: any, action: string, lot_id?: string) => {
+    try { await api.call("POST", `/api/analysis/pieces/lignes/${ln.id}/lot`, { action, lot_id: lot_id || null, version: ln.version }); changed(); } catch (e) { toastError(e); }
+  };
+  const record = async (motif_doublon?: string) => {
+    try {
+      const r = await api.call("POST", `/api/analysis/pieces/${id}/enregistrer`, { version: d.version, motif_doublon: motif_doublon || null });
+      toast(`${r.entries.length} écriture(s) créée(s) dans le suivi financier${r.entries.length > 1 ? " : une par lot" : ""}.`); setAsk(null); setMotif(""); changed();
+    } catch (e) { toastError(e); }
+  };
+  const withMotif = async () => {
+    if (ask === "doublon") return record(motif);
+    const path = ask === "annuler" ? "annuler-enregistrement" : ask;
+    try { await api.call("POST", `/api/analysis/pieces/${id}/${path}`, { motif }); toast(ask === "annuler" ? "Enregistrement annulé : les écritures sont retirées du suivi financier." : ask === "ecarter" ? "Pièce écartée : le motif est consigné." : "Pièce rétablie."); setAsk(null); setMotif(""); changed(); } catch (e) { toastError(e); }
+  };
+  const editable = perms.write && d?.status === "lue";
+  const ASK_TITLE = { ecarter: "Écarter la pièce", retablir: "Rétablir la pièce", annuler: "Annuler l'enregistrement", doublon: "Enregistrer malgré le doublon probable" };
+  return (
+    <Modal open wide onClose={onClose} title={d ? `${d.label}${d.company ? ` – ${d.company}` : ""}` : "Pièce lue"} footer={d && <>
+      {perms.write && d.status === "lue" && <button className="btn-ghost text-danger mr-auto" onClick={() => setAsk("ecarter")}><Ban size={15} /> Écarter</button>}
+      {perms.write && d.status === "ecartee" && <button className="btn-ghost mr-auto" onClick={() => setAsk("retablir")}><RotateCcw size={15} /> Rétablir</button>}
+      {perms.write && d.status === "enregistree" && <button className="btn-ghost mr-auto" onClick={() => setAsk("annuler")}><Undo2 size={15} /> Annuler l'enregistrement</button>}
+      <button className="btn-secondary" onClick={onClose}>Fermer</button>
+      {editable && <AsyncButton disabled={!d.ventilation.complete} title={d.ventilation.complete ? "" : "Rattachez d'abord chaque ligne à son lot"}
+        onClick={() => (d.doublon_de?.length ? setAsk("doublon") : record())}>Enregistrer dans le suivi financier</AsyncButton>}</>}>
+      {!d ? (p.error ? <ErrorBox error={p.error} /> : <Spinner />) : <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className={`chip ${PIECE_STATUS[d.status]?.[1]}`}>{PIECE_STATUS[d.status]?.[0]}</span>
+          <span className="chip bg-sunken">{d.kind_label}</span>
+          {d.reference && <span className="text-muted">Réf. {d.reference}</span>}{d.date && <span className="text-muted">· {dateFr(d.date)}</span>}
+          <span className="text-muted">· HT {eur(num(d.declared_ht))} · TVA {eur(num(d.declared_tva))} · TTC {eur(num(d.declared_ttc))} (lus sur la pièce)</span>
+          {d.document && <Link className="text-sage ml-auto" to={`/documents?doc=${d.document.id}`}>Document original conservé : {d.document.name} →</Link>}
+        </div>
+        {(d.lecture?.avertissements || []).length > 0 && <Notice tone="warn"><ul className="list-disc pl-4">{d.lecture.avertissements.map((w: string, i: number) => <li key={i}>{w}</li>)}</ul></Notice>}
+        <Notice>Base de comparaison : {d.base_contractuelle === "marche" ? "marché et avenants enregistrés de l'entreprise." : d.base_contractuelle === "devis" ? "aucun marché enregistré : comparaison indicative avec le devis de l'entreprise." : "aucune pièce contractuelle de l'entreprise : prix et quantités ne sont pas comparés."}</Notice>
+
+        <Card title={`Lignes lues (${d.lignes.length})`} pad={false}><div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+          <thead><tr><th>N°</th><th className="min-w-[200px]">Désignation</th><th className="text-right">Qté</th><th className="text-right">PU HT</th><th className="text-right">Total HT</th><th className="text-right">TVA</th><th>Lot</th><th>Pièce contractuelle</th></tr></thead>
+          <tbody>{d.lignes.map((ln: any) => { const c = ln.classification || {}; return <tr key={ln.id} className={ln.alertes.length ? "bg-warn/5" : ""}>
+            <td className="tabular-nums">{ln.position + 1}</td>
+            <td>{ln.designation}<div className="text-micro text-muted">{ln.code ? `${ln.code} · ` : ""}page {ln.page || "—"}{ln.alertes.length ? ` · ${ln.alertes.length} point(s) à examiner` : ""}</div></td>
+            <td className="text-right tabular-nums whitespace-nowrap">{qte(ln.quantity)} {ln.unit || ""}</td><td className="text-right tabular-nums">{eur(num(ln.unit_price))}</td>
+            <td className="text-right tabular-nums">{eur(num(ln.total_ht))}</td><td className="text-right tabular-nums">{ln.vat_rate ? <span className="whitespace-nowrap">{qte(ln.vat_rate)} %</span> : "—"}</td>
+            <td className="min-w-[170px]"><LotChip l={{ ...ln, lot_classification: c }} lots={lotMap} />
+              {editable && <div className="flex items-center gap-1 mt-1">
+                {c.statut === "a_valider" && c.proposition?.lot_id && <button className="btn-secondary py-0.5 px-2" onClick={() => lineAction(ln, "accepter")}><Check size={13} /> Lot {c.proposition.code}</button>}
+                <Select className="py-0.5 text-xs w-28" value="" onChange={(v) => v && lineAction(ln, "corriger", v)} placeholder="Corriger…" aria-label={`Lot de la ligne ${ln.position + 1}`}
+                  options={lots.map((l) => ({ value: l.id, label: `${l.code} ${l.name}` }))} />
+                {c.validation && <button className="btn-ghost py-0.5 px-1" title="Annuler la dernière décision" aria-label="Annuler la dernière décision" onClick={() => lineAction(ln, "annuler")}><Undo2 size={13} /></button>}
+              </div>}</td>
+            <td className="min-w-[150px]">{ln.globale ? <span className="text-muted">Avancement global : non rapproché poste par poste</span> : ln.contrat ? <span title={ln.contrat.designation}>{ln.contrat.piece}<div className="text-micro text-muted">poste {ln.contrat.code || "—"} · {qte(ln.contrat.quantity)} × {eur(num(ln.contrat.unit_price))}</div></span>
+              : d.base_contractuelle === "aucun" ? <span className="text-muted">—</span> : <span className="chip bg-warn/15 text-warn">Absente des pièces contractuelles</span>}</td></tr>; })}</tbody></table></div></Card>
+
+        <Card title="Répartition par lot" pad={false}><table className="table text-xs">
+          <thead><tr><th>Lot</th><th>Lignes</th><th className="text-right">HT</th><th className="text-right">TVA</th><th className="text-right">TTC</th></tr></thead>
+          <tbody>{d.ventilation.par_lot.map((v: any) => <tr key={v.lot_id}><td>{v.lot}</td><td>{v.lignes.map((i: number) => i + 1).join(", ")}</td>
+            <td className="text-right tabular-nums">{eur(num(v.ht))}</td><td className="text-right tabular-nums">{eur(num(v.tva))}</td><td className="text-right tabular-nums">{eur(num(v.ttc))}</td></tr>)}
+            {d.ventilation.non_ventile && <tr className="text-warn"><td>Sans lot (à rattacher)</td><td>{d.ventilation.non_ventile.lignes.map((i: number) => i + 1).join(", ")}</td><td className="text-right tabular-nums">{eur(num(d.ventilation.non_ventile.ht))}</td><td /><td /></tr>}</tbody></table>
+          <div className="p-3 text-mini text-muted">{d.ventilation.multi_lots ? "La pièce couvre plusieurs lots : elle sera enregistrée en une écriture par lot, jamais en entier sur un seul." : "Montants calculés ligne par ligne (quantité × prix unitaire lus), TVA au taux de chaque ligne, arrondis au centime."}</div></Card>
+
+        <Card title={`Points à examiner (${d.alertes.length})`} pad={false}>
+          {!d.alertes.length ? <div className="p-4 text-sm text-ok">Aucun écart relevé par les contrôles (calculs, TVA, pièces contractuelles, situations, retenue, doublons).</div> : (
+            <table className="table text-xs"><thead><tr><th>Niveau</th><th className="min-w-[320px]">Constat</th><th>Action proposée</th><th>Source</th></tr></thead>
+              <tbody>{d.alertes.map((a: any, i: number) => <tr key={i}><td>{niveau(a.niveau)}</td><td>{a.message}</td><td>{a.action || "—"}</td>
+                <td className="text-muted whitespace-nowrap">{[a.lignes.length ? `ligne(s) ${a.lignes.map((x: number) => x + 1).join(", ")}` : "", a.source?.page ? `p. ${a.source.page}` : "", a.source?.piece || ""].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table>)}
+        </Card>
+        {d.status === "enregistree" && <div className="text-xs text-muted">Enregistrée le {dateFr(d.recorded_at)} : {d.entries.length} écriture(s) dans le suivi financier (onglet Écritures).</div>}
+      </div>}
+      <Modal open={!!ask} top onClose={() => setAsk(null)} title={ask ? ASK_TITLE[ask] : ""} footer={<>
+        <button className="btn-secondary" onClick={() => setAsk(null)}>Annuler</button>
+        <AsyncButton disabled={ask !== "retablir" && !motif.trim()} onClick={withMotif}>{ask === "doublon" ? "Enregistrer" : ask ? ASK_TITLE[ask].split(" ")[0] : ""}</AsyncButton></>}>
+        {ask === "doublon" && <Notice tone="warn">Cette pièce ressemble à une pièce déjà lue. Si c'est un second envoi, écartez-la plutôt. Sinon, dites pourquoi elle est distincte.</Notice>}
+        <Field label="Motif" required={ask !== "retablir"}><textarea autoFocus className="input" value={motif} onChange={(e) => setMotif(e.target.value)} /></Field>
+      </Modal>
+    </Modal>
+  );
+}
+
+/** Chaîne du lot : offre → marché → avenants → situations → factures → solde, poste par poste. */
+function ChaineLot({ projectId, lots }: { projectId: string; lots: any[] }) {
+  const [lotId, setLotId] = useState("");
+  const ch = useApi<any>(lotId ? `/api/analysis/chaine?project_id=${projectId}&lot_id=${lotId}` : null);
+  return (
+    <div className="space-y-6">
+      <Card title={<Select className="py-1 w-72" value={lotId} onChange={setLotId} placeholder="Choisir un lot…" options={lots.map((l) => ({ value: l.id, label: `${l.code} ${l.name}` }))} />}>
+        <div className="text-xs text-muted">Pour chaque entreprise du lot : l'offre retenue, le marché, les avenants, les situations et factures lues, et ce qui reste à facturer poste par poste. Seules les lignes rattachées au lot sont comptées.</div>
+      </Card>
+      {lotId && (ch.loading && !ch.data ? <Spinner /> : ch.error ? <ErrorBox error={ch.error} /> : !ch.data?.entreprises?.length ? <Empty title="Aucune pièce pour ce lot">Aucune pièce financière ou contractuelle lue ne porte sur ce lot.</Empty> :
+        ch.data.entreprises.map((e: any) => { const t = e.totaux; return <Card key={e.company_id || e.company} title={e.company || "Émetteur non identifié"} pad={false}>
+          <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 p-4">
+            <Stat label="Offre retenue" value={eur(num(t.offre_ht), 0)} hint={e.etapes[0].pieces[0] || "aucune"} />
+            <Stat label="Marché" value={eur(num(t.marche_ht), 0)} />
+            <Stat label="Avenants" value={eur(num(t.avenants_ht), 0)} hint={`actualisé ${eur(num(t.actualise_ht), 0)}`} />
+            <Stat label="Demandé net" value={eur(num(t.net_demande_ht), 0)} hint={[num(t.avoirs_ht) ? `avoirs − ${eur(num(t.avoirs_ht), 0)}` : "", t.avancement_pct !== null && t.avancement_pct !== undefined ? `marché consommé à ${qte(t.avancement_pct)} %` : ""].filter(Boolean).join(" · ") || undefined} />
+            <Stat label="Hors pièces contractuelles" value={eur(num(t.hors_contrat_ht), 0)} />
+            <Stat label="Solde du marché à facturer" value={t.solde_ht === null ? "—" : eur(num(t.solde_ht), 0)} />
+          </div>
+          {e.notes.length > 0 && <div className="px-4 pb-3"><Notice tone="warn"><ul className="list-disc pl-4">{e.notes.map((n: string, i: number) => <li key={i}>{n}</li>)}</ul></Notice></div>}
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
+            <thead><tr><th>Poste</th><th className="min-w-[220px]">Désignation</th><th className="text-right">Offre</th><th className="text-right">Marché</th><th className="text-right">Avenants</th><th className="text-right">Facturé</th><th className="text-right">Reste</th></tr></thead>
+            <tbody>{e.postes.map((r: any, i: number) => <tr key={i} className={r.origine === "hors_contrat" ? "bg-warn/5" : ""}>
+              <td className="tabular-nums">{r.code || "—"}</td>
+              <td>{r.designation}{r.origine !== "marche" && <span className={`chip ml-2 ${r.origine === "hors_contrat" ? "bg-warn/15 text-warn" : "bg-info/15 text-info"}`}>{r.origine === "avenant" ? "avenant" : "hors pièces contractuelles"}</span>}</td>
+              <td className="text-right tabular-nums">{r.offre ? eur(num(r.offre.total_ht)) : "—"}</td><td className="text-right tabular-nums">{r.marche ? eur(num(r.marche.total_ht)) : "—"}</td>
+              <td className="text-right tabular-nums">{num(r.avenants) ? eur(num(r.avenants)) : "—"}</td><td className="text-right tabular-nums">{eur(num(r.facture_ht))}</td>
+              <td className="text-right tabular-nums">{r.reste_ht === null ? "—" : eur(num(r.reste_ht))}</td></tr>)}</tbody></table></div>
+          <div className="p-3 text-mini text-muted">Étapes : {e.etapes.map((s: any) => `${s.libelle} (${s.pieces.length})`).join(" → ")}. Une situation à l'avancement global n'est pas détaillée par poste.</div>
+        </Card>; }))}
+    </div>
+  );
+}
+
 function ProjectFinances({ projectId }: { projectId: string }) {
   const { perms, toast, toastError } = useApp();
   const s = useApi<any>(`/api/projects/${projectId}/finances`);
@@ -125,8 +274,11 @@ function ProjectFinances({ projectId }: { projectId: string }) {
   const [kind, setKind] = useState("");
   const [edit, setEdit] = useState<any>(null);
   const [tab, setTab] = useState("synthese");
+  const [piece, setPiece] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const pieces = useApi<any[]>(`/api/analysis/pieces?project_id=${projectId}`);
   const control = useApi<any>(`/api/finances/control?project_id=${projectId}`);
-  const reload = () => { s.reload(); entries.reload(); blines.reload(); control.reload(); };
+  const reload = () => { s.reload(); entries.reload(); blines.reload(); control.reload(); pieces.reload(); setTick((t) => t + 1); };
   useEffect(() => {
     // Écriture proposée depuis l'import d'une pièce financière (facture, avoir, situation…) : rien n'est enregistré sans validation
     if (!window.location.href.includes("proposition=1")) return;
@@ -165,7 +317,10 @@ function ProjectFinances({ projectId }: { projectId: string }) {
       </div>
       {d.alerts.length > 0 && <Notice tone="warn"><ul className="list-disc pl-4">{d.alerts.map((a: any, i: number) => <li key={i}>{a.message}</li>)}</ul></Notice>}
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "synthese", label: "Synthèse par lot" }, { id: "marches", label: `Marchés et contrôles${control.data?.alerts?.length ? ` (${control.data.alerts.length} alerte${control.data.alerts.length > 1 ? "s" : ""})` : ""}` },
+        { id: "pieces", label: `Pièces lues (${pieces.data?.length || 0})` }, { id: "chaine", label: "Chaîne du lot" },
         { id: "ecritures", label: `Écritures (${entries.data?.length || 0})` }, { id: "budget", label: "Budget" }]} />
+      {tab === "pieces" && <PiecesLues tick={tick} projectId={projectId} lots={lots.data || []} onOpen={setPiece} />}
+      {tab === "chaine" && <ChaineLot projectId={projectId} lots={lots.data || []} />}
       {tab === "marches" && <Contracts data={control.data} onOpen={(eid: string) => { const e = (entries.data || []).find((x) => x.id === eid); if (e) setEdit({ ...e }); }} />}
       {tab === "synthese" && <div className="grid lg:grid-cols-2 gap-6">
         <Card title="Budget, engagements et facturation par lot">{d.by_lot.length ? <LotBars lots={d.by_lot} /> : <Empty title="Aucun lot" />}</Card>
@@ -199,6 +354,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
                   <td className="text-right tabular-nums">{eur((parseNum(b.current_amount) ?? 0) - (parseNum(b.initial_amount) ?? 0), 0)}</td>
                   <td>{perms.write && <AsyncButton className="btn-secondary py-1" onClick={() => saveBudget(b)}>Enregistrer</AsyncButton>}</td></tr>))}</tbody></table>)}
         </Card>)}
+      {piece && <PieceModal id={piece} lots={lots.data || []} onClose={() => setPiece(null)} onChanged={reload} />}
       {edit && <EntryModal entry={edit} projectId={projectId} lots={lots.data || []} companies={companies.data || []}
         contracts={(entries.data || []).filter((e) => ["marche", "bon_commande"].includes(e.kind) && e.status !== "annule")} onClose={() => setEdit(null)} onSaved={reload} />}
     </div>

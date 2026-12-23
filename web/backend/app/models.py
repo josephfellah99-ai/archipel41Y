@@ -529,6 +529,59 @@ class FinanceEntry(SyncMixin, Base):
     document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
+class FinancePiece(SyncMixin, Base):
+    """Pièce financière lue ligne par ligne (phase 4 de l'analyse des marchés) : facture, situation, acompte, décompte,
+    avoir, avenant, marché. Le document original reste dans la GED, inchangé ; la lecture est conservée ici. Une pièce
+    n'entre dans le suivi financier (finance_entries) que lorsqu'une personne enregistre sa ventilation : une écriture
+    par lot (et par taux de TVA), jamais une facture multi-lots affectée en entier à un seul lot."""
+
+    __tablename__ = "finance_pieces"
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id"), index=True)
+    document_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # facture|situation|acompte|decompte|avoir|avenant|travaux_supp|marche|bon_commande
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)  # lot indiqué à l'import (contexte)
+    company_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    company_name_raw: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    piece_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    numero: Mapped[int | None] = mapped_column(Integer, nullable=True)  # numéro de situation ou d'avenant
+    declared_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    declared_tva: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    declared_ttc: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    # Mentions financières lues, chacune avec sa page : montant cumulé, cumul antérieur, retenue, acomptes déduits…
+    mentions: Mapped[dict] = mapped_column(JSONType, default=dict)
+    clauses: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    lecture: Mapped[dict] = mapped_column(JSONType, default=dict)  # pages, avertissements, empreinte du fichier, version lue
+    status: Mapped[str] = mapped_column(String(20), default="lue")  # lue|enregistree|ecartee
+    entries: Mapped[list] = mapped_column(JSONType, default=list)  # écritures finance_entries créées à l'enregistrement
+    recorded_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    recorded_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class FinancePieceLine(SyncMixin, Base):
+    __tablename__ = "finance_piece_lines"
+    piece_id: Mapped[str] = mapped_column(String(36), ForeignKey("finance_pieces.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    section: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    code: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    designation: Mapped[str] = mapped_column(Text)
+    quantity: Mapped[float | None] = mapped_column(Numeric(14, 3), nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    unit_price: Mapped[float | None] = mapped_column(Numeric(14, 4), nullable=True)
+    total_ht: Mapped[float | None] = mapped_column(Numeric(14, 2), nullable=True)
+    vat_rate: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="inclus")
+    page: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    raw: Mapped[str | None] = mapped_column(Text, nullable=True)
+    location: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    provenance: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # Lot de la ligne (mêmes règles que quote_lines : rempli seulement si classée avec assez de confiance ou confirmée)
+    lot_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    lot_node_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    lot_classification: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+
+
 # --------------------------------------------------------------------------- Urbanisme
 class ParcelAnalysis(SyncMixin, Base):
     __tablename__ = "parcel_analyses"
@@ -1280,6 +1333,8 @@ SYNC_MODELS: dict[str, type] = {
     "comparisons": Comparison,
     "budget_lines": BudgetLine,
     "finance_entries": FinanceEntry,
+    "finance_pieces": FinancePiece,
+    "finance_piece_lines": FinancePieceLine,
     "parcel_analyses": ParcelAnalysis,
     "reports": Report,
     "conversations": Conversation,
