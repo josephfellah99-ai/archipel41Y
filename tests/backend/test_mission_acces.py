@@ -386,3 +386,55 @@ def test_p2_planning_et_tableau_de_bord_avec_un_cycle(client):
     s = client.get(f"/api/projects/{p['id']}/schedule", headers=h)
     assert s.status_code == 200 and s.json()["cycles"]
     assert client.get("/api/dashboard", headers=h).status_code == 200
+
+
+# ---------------------------------------------------------------- passe 2 : phases de mission
+def test_p2_ordre_des_phases_exige_l_ecriture_sur_le_projet(client):
+    a = new_agency(("admin", "member"))
+    p = _project(client, a["admin"], "PH-1", team=[{"user_id": a["member_id"]}])
+    ph = client.get(f"/api/projects/{p['id']}/phases", headers=a["admin"]).json()["phases"]
+    order = [x["id"] for x in reversed(ph)]
+    client.put(f"/api/users/{a['member_id']}", json={"permissions": {"projects": {p["id"]: "read"}}}, headers=a["admin"])
+    assert client.post(f"/api/projects/{p['id']}/phases/reorder", json={"ids": order}, headers=a["member"]).status_code == 403
+    after = [x["id"] for x in client.get(f"/api/projects/{p['id']}/phases", headers=a["admin"]).json()["phases"]]
+    assert after == [x["id"] for x in ph]  # ordre inchangé
+    assert client.post(f"/api/projects/{p['id']}/phases/reorder", json={"ids": "abc"}, headers=a["admin"]).status_code == 422
+    assert client.post(f"/api/projects/{p['id']}/phases/reorder", json={"ids": order}, headers=a["admin"]).status_code == 200
+    r = client.post(f"/api/mission-phases/{ph[0]['id']}/validate", json={"comment": {"x": 1}, "force": True}, headers=a["admin"])
+    assert r.status_code == 422
+
+
+# ---------------------------------------------------------------- passe 2 : analyse du règlement (urbanisme)
+def test_p2_analyse_du_reglement_exige_le_module_documents(client):
+    a = new_agency(("admin", "member"))
+    p = _project(client, a["admin"], "PLU-1", team=[{"user_id": a["member_id"]}])
+    up = client.post("/api/documents/upload", files={"files": ("Reglement_PLU.txt", b"Article UB 10 : hauteur maximale 9 m. CLAUSEPLU")},
+                     data={"project_id": p["id"], "category": "urbanisme"}, headers=a["admin"])
+    doc = up.json()["documents"][0]["id"]
+    from app.db import SessionLocal
+    from app.models import ParcelAnalysis
+
+    db = SessionLocal()
+    an = ParcelAnalysis(agency_id=a["agency_id"], project_id=p["id"], query_type="adresse", query="1 rue de l'Essai", results={})
+    db.add(an)
+    db.commit()
+    aid = an.id
+    db.close()
+    client.put(f"/api/users/{a['member_id']}", json={"permissions": {"modules": {"documents": "none", "terrain": "write"}}},
+               headers=a["admin"])
+    r = client.post(f"/api/urbanisme/analyses/{aid}/plu", json={"document_id": doc}, headers=a["member"])
+    assert r.status_code == 403 and "CLAUSEPLU" not in r.text
+    assert client.post(f"/api/urbanisme/analyses/{aid}/plu", json={"document_id": doc}, headers=a["admin"]).status_code == 200
+
+
+# ---------------------------------------------------------------- passe 2 : commercial — taux d'une proposition
+def test_p2_taux_de_proposition_borne(client):
+    a = new_agency(("admin",))
+    o = client.post("/api/opportunities", json={"title": "Opportunité taux"}, headers=a["admin"]).json()
+    for bad in ("950", "-3", "NaN", "abc"):
+        r = client.post(f"/api/opportunities/{o['id']}/proposals", json={"mode": "pourcentage", "rate_percent": bad,
+                                                                         "lines": [{"label": "ESQ", "amount_ht": 1000}]}, headers=a["admin"])
+        assert r.status_code == 422, (bad, r.status_code, r.text[:200])
+    r = client.post(f"/api/opportunities/{o['id']}/proposals", json={"mode": "pourcentage", "rate_percent": "9,2",
+                                                                     "lines": [{"label": "ESQ", "amount_ht": 1000}]}, headers=a["admin"])
+    assert r.status_code == 201 and r.json()["rate_percent"] == 9.2

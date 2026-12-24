@@ -84,6 +84,11 @@ def analyse_reglement(analysis_id: str, payload: dict, request: Request, user: U
                       db: Session = Depends(get_db)):
     """Analyse du règlement écrit (document importé) pour la zone du terrain."""
     a = get_owned(db, ParcelAnalysis, analysis_id, user)
+    from ..security import module_level
+
+    if module_level(user, "documents") == "none":
+        # audit de mission (passe 2) : l'analyse recopie des extraits du règlement ; module Documents fermé → refus
+        raise HTTPException(403, "L'analyse du règlement lit un document : le module « Documents » ne fait pas partie de vos accès.")
     doc = get_owned(db, Document, payload.get("document_id") or "", user)
     zone = payload.get("zone") or next((z.get("code") for z in (a.results or {}).get("zones", []) if z.get("code")), None)
     ex = docsvc.extract_from_version(docsvc.current_version(db, doc))
