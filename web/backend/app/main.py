@@ -127,6 +127,28 @@ class IdempotencyStore:
 IDEMPOTENCY = IdempotencyStore()
 
 
+def _session_still_valid(payload: dict) -> bool:
+    """Le jeton d'une réponse rejouée doit encore ouvrir une session valide (non fermée, non expirée, compte actif)."""
+    from fastapi import HTTPException as _HTTPException
+
+    from .db import SessionLocal
+    from .models import User
+    from .security import _check_session
+
+    if payload.get("typ") != "access":
+        return False
+    db = SessionLocal()
+    try:
+        _check_session(db, payload)
+        user = db.get(User, payload.get("sub"))
+        return bool(user and user.active and not user.deleted and user.agency_id == payload.get("agency")
+                    and not getattr(user, "must_change_password", False))
+    except _HTTPException:
+        return False
+    finally:
+        db.close()
+
+
 class Idempotency(BaseHTTPMiddleware):
     """Rejeu sans doublon des créations (POST) portant un identifiant client X-Client-Id : si la même personne renvoie la
     même création (coupure réseau, file hors connexion), la réponse déjà obtenue est renvoyée et rien n'est recréé.
@@ -149,13 +171,17 @@ class Idempotency(BaseHTTPMiddleware):
 
         auth = request.headers.get("authorization", "")
         try:
-            sub = decode_token(auth.split(" ", 1)[1]).get("sub") if auth.lower().startswith("bearer ") else None
+            payload = decode_token(auth.split(" ", 1)[1]) if auth.lower().startswith("bearer ") else {}
         except Exception:  # noqa: BLE001 — jeton invalide : la route le refusera elle-même
-            sub = None
+            payload = {}
+        sub = payload.get("sub")
         if not sub:
             return await call_next(request)
         key = hashlib.sha256(f"{sub}|{cid}|{path}".encode()).hexdigest()
         hit = await run_in_threadpool(IDEMPOTENCY.get, key)
+        if hit and not await run_in_threadpool(_session_still_valid, payload):
+            # audit de mission S09 : session fermée, expirée ou compte désactivé → pas de rejeu ; la route répond 401/403
+            return await call_next(request)
         if hit:
             return Response(content=hit[1], status_code=hit[0], media_type="application/json", headers={"X-Idempotent-Replay": "1"})
         response = await call_next(request)

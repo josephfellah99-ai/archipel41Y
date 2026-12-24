@@ -293,3 +293,20 @@ def test_s08_services_de_l_administrateur_sans_requete_locale(client):
         assert hits == []  # le serveur local n'a reçu aucune requête
     finally:
         srv.shutdown()
+
+
+# ---------------------------------------------------------------- S09 : rejeu anti-doublon après déconnexion
+def test_s09_pas_de_rejeu_pour_une_session_fermee(client):
+    import uuid
+
+    a = new_agency(("member",))
+    t = client.post("/api/auth/login", json={"email": a["member_email"], "password": PASSWORD}).json()["token"]
+    h = {"Authorization": f"Bearer {t}", "X-Client-Id": str(uuid.uuid4())}
+    r1 = client.post("/api/clients", json={"name": "Client rejeu S09"}, headers=h)
+    assert r1.status_code == 201, r1.text[:200]
+    # session ouverte : le rejeu fonctionne toujours (même réponse, rien n'est recréé)
+    r2 = client.post("/api/clients", json={"name": "Client rejeu S09"}, headers=h)
+    assert r2.status_code == 201 and r2.headers.get("x-idempotent-replay") == "1" and r2.json()["id"] == r1.json()["id"]
+    assert client.post("/api/auth/logout", headers=h).status_code == 200
+    r3 = client.post("/api/clients", json={"name": "Autre contenu"}, headers=h)
+    assert r3.status_code == 401 and r3.headers.get("x-idempotent-replay") is None
