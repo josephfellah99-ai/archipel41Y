@@ -94,14 +94,28 @@ def _snapshot(agency_id):
         db.close()
 
 
+# Routes protégées dont FastAPI valide les paramètres de requête AVANT la dépendance d'authentification (422 sans rien
+# lire ni écrire) ; elles exigent ensuite le jeton d'invité. Vérifié : avec les paramètres, réponse 401.
+AVANT_AUTH = {("/api/guest/comments", "GET"), ("/api/guest/documents/{doc_id}/page/{n}", "GET")}
+
+
 def test_sec01_aucune_route_sans_authentification(client):
     leaks = []
     lc = _lenient(client)
+    # /api/demo n'est public qu'à l'installation (aucune agence réelle) ; ensuite il exige un administrateur (S03)
+    installe = client.get("/api/setup/status").json()["has_real_agency"]
+    doc = str(uuid.uuid4())
+    assert lc.get("/api/guest/comments", params={"entity": "projects", "entity_id": doc}).status_code == 401
+    assert lc.get(f"/api/guest/documents/{doc}/page/1").status_code == 401
     for m, path in _routes(client):
         if path in PUBLIC or path.startswith("/api/share/") or path.startswith("/api/calendar/ics/") or path.startswith("/api/calendar/oauth/"):
             continue
         r = lc.request(m, _fill(path, str(uuid.uuid4())), json={})
-        if 200 <= r.status_code < 300 or r.status_code >= 500:
+        # mission T02 : toute autre réponse que 401/403 (un 422 de validation du corps, par exemple) signifiait qu'une
+        # route sans authentification traitait la requête — /api/demo anonyme (S03) passait ainsi inaperçu
+        if path == "/api/demo" and not installe:
+            continue
+        if r.status_code not in (401, 403) and (path, m) not in AVANT_AUTH:
             leaks.append(f"{m} {path} → {r.status_code}")
     assert not leaks, leaks
 
