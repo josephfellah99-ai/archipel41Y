@@ -217,7 +217,8 @@ def calculer(lots: list[dict], operations: list[dict], *, base: str = "equilibre
         if not q and e["ind"]:
             q = min(e["ind"], key=lambda k: D(e["ind"][k].get("montant_calcule_ht")) or Decimal("1e18"))
             titre = "montant le plus bas"
-        e["quote_id"], e["motif"] = q, f"lecture « {titre} »"
+        # espaces insécables dans les guillemets : le « » » ne part pas seul à la ligne dans une colonne étroite
+        e["quote_id"], e["motif"] = q, f"lecture «\u00a0{titre}\u00a0»"
     for op in operations:
         appliquer(etats, op)
 

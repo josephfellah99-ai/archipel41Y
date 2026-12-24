@@ -40,6 +40,11 @@ calculent à partir d'eux, sans les modifier.
   de la suite lot3, présents depuis la base 1.12.0, sont levés (28/28). Au-delà de 99, le nom dit « plus de 99 »,
   comme la pastille.
 - Suites navigateur après le correctif des notifications : 474/474.
+- Corbeilles : un bouton de suppression réduit à son icône prend la taille des boutons-icônes de l'application
+  (32 px, comme la cloche), dans le style commun `.btn-delete` : 11 boutons sur 9 écrans, de 21 à 27 px auparavant.
+  Les boutons de suppression avec texte ne changent pas.
+- Motif d'un lot de scénario : « lecture « Moins-disant » » prend des espaces insécables dans ses guillemets, le
+  guillemet fermant ne part plus seul à la ligne dans la colonne « Entreprise ».
 - Non-régression : SQLite 427 réussis ; PostgreSQL 426 réussis, 1 ignoré ; navigateur 464/467 (seuls les 3 contrôles
   de `lot3`, déjà en échec sur la base 1.12.0) ; `niveaux` 22/22 avec les deux contrôles ajoutés.
 

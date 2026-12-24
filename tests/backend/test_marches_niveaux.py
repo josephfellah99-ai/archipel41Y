@@ -401,3 +401,10 @@ def test_appariement_verifie_chaque_offre():
     assert ref["cells"]["A"].get("appariement_presume") and ref["cells"]["B"]["status"] == "non_renseigne"
     ex = next(r for r in out["rows"] if r["key"] == "ex")
     assert ex["cells"]["B"]["status"] == "inclus" and ex["cells"]["A"]["status"] == "non_renseigne"
+
+
+def test_motif_de_lecture_sans_guillemet_orphelin():
+    """Critique 9 : « lecture « Moins-disant » » ne se coupe pas avant le guillemet fermant (espaces insécables)."""
+    r = S.calculer(_lot_pur({"quote_id": "A", "montant_calcule_ht": 100, "montant_recale_ht": 100}), [], base="economique")
+    motif = r["lots"][0]["motif"]
+    assert motif == "lecture «\u00a0Moins-disant\u00a0»", repr(motif)

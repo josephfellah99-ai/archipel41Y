@@ -172,6 +172,9 @@ with httpx.Client(base_url=base, timeout=900) as c:
   await dlg.locator("label", { hasText: "Ajouter une opération" }).locator("select").selectOption("hausse");
   await dlg.locator("label", { hasText: "Variation des prix" }).locator("input").fill("5");
   await dlg.getByRole("button", { name: "Ajouter l'opération" }).click();
+  const corb = await dlg.getByRole("button", { name: "Retirer l'opération" }).first().boundingBox();
+  check("Corbeille d'une opération : cible de 32 px au moins, comme les boutons-icônes", corb && corb.width >= 32 && corb.height >= 32,
+    corb ? `${Math.round(corb.width)} × ${Math.round(corb.height)} px` : "absente");
   check("Les opérations sont écrites en clair", (await dlg.locator("ol li").count()) === 2 && /Hausse des prix de 5 %/.test(await dlg.locator("ol").innerText()));
   await dlg.getByRole("button", { name: "Calculer" }).click();
   await dlg.getByText("Aperçu, rien n'est enregistré").waitFor();
