@@ -390,6 +390,9 @@ export function Layout({ children }: { children: ReactNode }) {
   };
   return (
     <div className="h-full flex">
+      {/* U21 : lien d'évitement (HashRouter : le focus est déplacé sans toucher à l'adresse) */}
+      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] btn-primary"
+        onClick={(e) => { e.preventDefault(); document.getElementById("contenu")?.focus(); }}>Aller au contenu</a>
       <aside className={`hidden lg:block shrink-0 border-r border-line bg-surface no-print transition-[width] duration-200 motion-reduce:transition-none ${mini ? "w-[68px]" : "w-60"}`}>{side(mini)}</aside>
       {mobile && (
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setMobile(false)}>
