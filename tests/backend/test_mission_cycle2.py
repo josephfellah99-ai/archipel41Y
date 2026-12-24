@@ -132,3 +132,66 @@ def test_b28_synchronisation_rejette_le_changement_fautif_sans_annuler_le_lot(cl
     r = client.post("/api/sync/push", json={"device_id": "poste-test", "changes": [
         {"entity": "clients", "id": ok1, "base_version": 1, "data": {"name": "Client fictif B28-1 bis"}}]}, headers=h).json()
     assert r["results"][0]["status"] == "accepted", r
+
+
+# ---------------------------------------------------------------- B29 : restauration — empreinte des fichiers, identifiants
+def _backup(client, h):
+    return client.get(f"/api/backups/{client.post('/api/backups', headers=h).json()['name']}", headers=h).content
+
+
+def _rezip(data, change):
+    import io
+    import zipfile
+
+    z = zipfile.ZipFile(io.BytesIO(data))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as out:
+        for i in z.infolist():
+            out.writestr(i, change(i.filename, z.read(i)))
+    return buf.getvalue()
+
+
+def test_b29_restauration_verifie_l_empreinte_des_fichiers(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B29-F")
+    original = b"Compte rendu fictif B29 : contenu d'origine."
+    up = client.post("/api/documents/upload", files={"files": ("CR_B29.txt", original)}, data={"project_id": p["id"]}, headers=h)
+    doc = up.json()["documents"][0]
+    data = _backup(client, h)
+    tampered = _rezip(data, lambda name, c: b"Contenu substitue dans l'archive." if name.startswith("files/") else c)
+    r = client.post("/api/restore?confirm=RESTAURER", files={"file": ("b.zip", tampered)}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    res = r.json()
+    assert res["files"] == 0 and res["files_rejected"] == 1 and "empreinte" in res["notice"], res
+    got = client.get(f"/api/documents/{doc['id']}/download", headers=h)
+    assert got.status_code == 200 and got.content == original  # le fichier n'a pas été remplacé par un autre contenu
+    # archive intacte : le fichier est restauré comme avant
+    r = client.post("/api/restore?confirm=RESTAURER", files={"file": ("b.zip", data)}, headers=h)
+    assert r.status_code == 200 and r.json()["files"] == 1 and not r.json().get("files_rejected"), r.text[:300]
+
+
+def test_b29_restauration_refuse_un_identifiant_d_une_autre_agence_avant_toute_suppression(client):
+    import json
+    import uuid
+
+    a, b = new_agency(("admin",)), new_agency(("admin",))
+    pa = _project(client, a["admin"], "B29-A")
+    _project(client, b["admin"], "B29-B")
+    data = _backup(client, a["admin"])
+    ghost = str(uuid.uuid4())  # agence d'origine absente de ce serveur : la restauration n'est pas refusée d'emblée
+
+    def change(name, c):
+        if name in ("manifest.json", "data/agency.json"):
+            m = json.loads(c)
+            m["agency_id" if name == "manifest.json" else "id"] = ghost
+            if name == "manifest.json":
+                m["sha256"] = {}  # contrôle d'empreinte des tables écarté ici : seul le conflit d'identifiant est en cause
+            return json.dumps(m).encode()
+        return c
+
+    r = client.post("/api/restore?confirm=RESTAURER", files={"file": ("x.zip", _rezip(data, change))}, headers=b["admin"])
+    assert r.status_code == 422, r.text[:300]
+    assert "autre agence" in r.json()["detail"] and "Aucune donnée n'a été modifiée" in r.json()["detail"]
+    assert [p["code"] for p in client.get("/api/projects", headers=b["admin"]).json()] == ["B29-B"]
+    assert client.get(f"/api/projects/{pa['id']}", headers=a["admin"]).status_code == 200
