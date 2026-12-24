@@ -399,8 +399,8 @@ def crud_router(
     def list_items(
         request: Request,
         q: str | None = None,
-        limit: int = Query(500, le=5000),
-        offset: int = 0,
+        limit: int = Query(500, ge=1, le=5000),  # audit de mission B14 : négatif → erreur SQL sous PostgreSQL
+        offset: int = Query(0, ge=0),
         user: User = Depends(require("read")),
         db: Session = Depends(get_db),
     ):

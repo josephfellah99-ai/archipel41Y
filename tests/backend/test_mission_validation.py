@@ -173,3 +173,14 @@ def test_b08_annotation_et_transmission_valeurs_mal_typees(client, agency, proje
         assert r.status_code == 422, (patch, r.text[:300])
     r = client.put(f"/api/quotes/{_quote(client, agency, project)['id']}/lines", json={"lines": ["x"]}, headers=h)
     assert r.status_code == 422, r.text[:300]
+
+
+# ---------------------------------------------------------------- B14 : paramètres de liste
+def test_b14_parametres_de_liste_bornes(client, agency, project):
+    h = agency["admin"]
+    for url in ("/api/lots?limit=-1", "/api/lots?offset=-1", "/api/lots?limit=0", "/api/documents?limit=-1",
+                "/api/documents?date_from=2026-13-45", "/api/documents?date_to=hier", "/api/notifications?limit=-5"):
+        r = client.get(url, headers=h)
+        assert r.status_code == 422, (url, r.status_code, r.text[:200])
+    assert client.get("/api/documents?date_from=2026-01-01&date_to=2026-12-31", headers=h).status_code == 200
+    assert client.get("/api/lots?limit=10&offset=0", headers=h).status_code == 200

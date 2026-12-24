@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import io
 import zipfile
+from datetime import date as DateType
 from pathlib import Path
 from urllib.parse import quote as urlquote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -40,19 +41,20 @@ def categories(user: User = Depends(require("read"))):
 
 @router.get("")
 def list_documents(project_id: str | None = None, category: str | None = None, q: str | None = None,
-                   tag: str | None = None, folder: str | None = None, status: str | None = None, limit: int = 500,
+                   tag: str | None = None, folder: str | None = None, status: str | None = None, limit: int = Query(500, ge=1),
                    doc_kind: str | None = None, kind_pending: bool = False, company_id: str | None = None,
-                   lot_id: str | None = None, date_from: str | None = None, date_to: str | None = None,
+                   lot_id: str | None = None, date_from: DateType | None = None, date_to: DateType | None = None,
                    user: User = Depends(require("read")), db: Session = Depends(get_db)):
     query = scoped_query(db, Document, user)
     if doc_kind:
         query = query.filter(Document.doc_kind == doc_kind)
     if kind_pending:
         query = query.filter(Document.doc_kind_status == "a_valider")
+    # audit de mission B14 : dates contrôlées (422 si illisibles) avant d'entrer dans la requête
     if date_from:
-        query = query.filter(Document.created_at >= date_from)
+        query = query.filter(Document.created_at >= date_from.isoformat())
     if date_to:
-        query = query.filter(Document.created_at <= date_to + "T23:59:59")
+        query = query.filter(Document.created_at <= date_to.isoformat() + "T23:59:59")
     if folder == "__none__":
         query = query.filter(or_(Document.folder.is_(None), Document.folder == ""))
     elif folder:
