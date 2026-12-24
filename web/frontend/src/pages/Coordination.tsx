@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, blobUrl, download } from "../lib/api";
+import { api, blobUrl, download, isVersionConflict, VERSION_CONFLICT_TEXT } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
 import { overlayTasks, PendingChip, usePending, useReloadWhenSent, type PendingKind } from "../lib/pending";
 import { MenuPlus } from "../components/MenuPlus";
@@ -22,6 +22,13 @@ import { QuickTimeModal } from "./Erp";
 import { confirmer } from "../lib/confirm";
 
 const today = () => new Date().toISOString().slice(0, 10);
+/** Échec d'un changement de statut : un conflit de version (ou d'état) recharge l'élément pour montrer son état réel ;
+ *  le motif saisi reste dans sa zone de texte. Les autres erreurs s'affichent telles quelles. */
+function conflictOrError(e: any, toast: (t: string, k?: "ok" | "error" | "info") => void, toastError: (e: unknown) => void, reload: () => void, kept: boolean) {
+  if (isVersionConflict(e)) toast(VERSION_CONFLICT_TEXT + (kept ? " Votre commentaire est conservé." : ""), "error");
+  else toastError(e);
+  if (e?.status === 409) reload();
+}
 function useLabels() { return useApi<any>("/api/coordination/labels").data; }
 const Chip = ({ cls = "bg-sunken", children }: { cls?: string; children: ReactNode }) => <span className={`chip ${cls}`}>{children}</span>;
 
@@ -107,9 +114,11 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
   if (!a) return <Modal open onClose={onClose} title="Tâche"><Spinner /></Modal>;
   const go = async (to: string, needs?: boolean) => {
     if (needs && !comment.trim()) { toast("Indiquez le motif dans la zone de texte.", "error"); return; }
-    try { const r = await api.post(`/api/actions/${a.id}/transition`, { to, comment: comment || undefined }, `Statut de « ${a.title} » : ${L?.task_statuses?.[to] || to}`);
+    // verrou optimiste (B10) : la version lue part avec la transition ; une tâche déjà modifiée sur cet appareil (en attente
+    // d'envoi) n'en porte pas, sa version serveur n'étant plus celle affichée. Conflit : message, fiche rechargée, motif conservé.
+    try { const r = await api.post(`/api/actions/${a.id}/transition`, { to, comment: comment || undefined, version: a.__pending ? undefined : a.version }, `Statut de « ${a.title} » : ${L?.task_statuses?.[to] || to}`);
       if (r.__queued) toast("Changement de statut enregistré sur cet appareil : il partira au retour du réseau.", "info");
-      (r.warnings || []).forEach((w: string) => toast(w, "error")); setComment(""); if (!r.__queued) reload(); onChanged?.(); } catch (e) { toastError(e); }
+      (r.warnings || []).forEach((w: string) => toast(w, "error")); setComment(""); if (!r.__queued) reload(); onChanged?.(); } catch (e) { conflictOrError(e, toast, toastError, reload, !!comment.trim()); }
   };
   const isResp = a.responsible_id === user?.id;
   const isValidator = a.validator_id === user?.id || a.creator_id === user?.id || (perms.validate && !isResp);
@@ -292,9 +301,9 @@ function Kanban({ rows, labels, onOpen, onMoved }: { rows: any[]; labels: any; o
   const [ask, setAsk] = useState<{ id: string; title: string; options: string[]; to: string; comment: string } | null>(null);
   const send = async (id: string, to: string, comment: string) => {
     const task = rows.find((x) => x.id === id);
-    try { const r = await api.post(`/api/actions/${id}/transition`, { to, comment: comment || undefined }, `Statut de « ${task?.title || "tâche"} » : ${labels?.task_statuses?.[to] || to}`);
+    try { const r = await api.post(`/api/actions/${id}/transition`, { to, comment: comment || undefined, version: task?.__pending ? undefined : task?.version }, `Statut de « ${task?.title || "tâche"} » : ${labels?.task_statuses?.[to] || to}`);
       if (r.__queued) toast("Changement de statut enregistré sur cet appareil : il partira au retour du réseau.", "info");
-      (r.warnings || []).forEach((w: string) => toast(w, "error")); onMoved(); } catch (e) { toastError(e); }
+      (r.warnings || []).forEach((w: string) => toast(w, "error")); onMoved(); } catch (e) { conflictOrError(e, toast, toastError, onMoved, false); }
   };
   const drop = (id: string, col: (typeof KANBAN_COLUMNS)[number]) => {
     const task = rows.find((x) => x.id === id);
@@ -592,6 +601,7 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
   const { perms, toast, toastError } = useApp();
   const L = useLabels();
   const { data: o, reload } = useApi<any>(`/api/observations/${id}`);
+  const pending = usePending();
   const companies = useApi<any[]>("/api/companies");
   const [tab, setTab] = useState("fiche");
   const [comment, setComment] = useState("");
@@ -600,9 +610,9 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
   if (!o) return <Modal open onClose={onClose} title="Observation"><Spinner /></Modal>;
   const S = L?.obs_statuses || {};
   const go = async (to: string) => {
-    try { const r = await api.post(`/api/observations/${o.id}/transition`, { to, comment: comment || undefined }, `Réserve « ${o.title || o.number || ""} » : ${to}`);
+    try { const r = await api.post(`/api/observations/${o.id}/transition`, { to, comment: comment || undefined, version: pending.some((it) => it.url.startsWith(`/api/observations/${o.id}`)) ? undefined : o.version }, `Réserve « ${o.title || o.number || ""} » : ${to}`);
       if (r.__queued) toast("Changement enregistré sur cet appareil : il partira au retour du réseau.", "info");
-      setComment(""); if (!r.__queued) reload(); onChanged(); } catch (e) { toastError(e); }
+      setComment(""); if (!r.__queued) reload(); onChanged(); } catch (e) { conflictOrError(e, toast, toastError, () => { reload(); onChanged(); }, !!comment.trim()); }
   };
   const patch = async (data: any) => { try { await api.call("PUT", `/api/observations/${o.id}`, { ...data, version: o.version }); reload(); onChanged(); return true; } catch (e) { toastError(e); return false; } };
   const addPhotos = async (files: File[], phase: string) => {

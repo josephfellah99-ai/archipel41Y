@@ -3,7 +3,7 @@ import L from "leaflet";
 import { Map as MapIcon, Layers, Ruler, Square, MapPin, Search, Download, Printer, Eye, EyeOff, Trash2, Crosshair, Upload, Globe, Info } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, apiUrl, download } from "../lib/api";
+import { api, apiUrl, download, isVersionConflict, VERSION_CONFLICT_TEXT } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { DOC_CATEGORIES, dateFr, num } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
@@ -240,7 +240,7 @@ function MapView({ project, layers, onChanged }: { project: any; layers: any[]; 
           {!layers.length ? <div className="text-sm text-muted">Aucune couche : importez des données dans l'onglet « Couches et imports ».</div> : (
             <ul className="space-y-1.5">{layers.map((l) => (
               <li key={l.id} className="flex items-center gap-2 text-sm">
-                <button className="btn-ghost p-1" aria-label={l.visible ? "Masquer" : "Afficher"} onClick={async () => { try { await api.call("PUT", `/api/geo/layers/${l.id}`, { visible: !l.visible }); onChanged(); } catch (e) { toastError(e); } }}>
+                <button className="btn-ghost p-1" aria-label={l.visible ? "Masquer" : "Afficher"} onClick={async () => { try { await api.call("PUT", `/api/geo/layers/${l.id}`, { visible: !l.visible, version: l.version }); onChanged(); } catch (e) { if (isVersionConflict(e)) { toast(VERSION_CONFLICT_TEXT, "error"); onChanged(); } else toastError(e); } }}>
                   {l.visible ? <Eye size={14} /> : <EyeOff size={14} className="text-muted" />}</button>
                 <span className="h-2.5 w-2.5 rounded-md shrink-0" style={{ background: l.style?.color || "#58675D" }} />
                 <span className={`flex-1 truncate ${l.visible ? "" : "text-muted"}`} title={l.notes || ""}>{l.name}</span>
