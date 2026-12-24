@@ -28,6 +28,12 @@ calculent à partir d'eux, sans les modifier.
   (N3-054…) ne sont plus affichés : un lien dit « Ouvrir dans l'analyse technique ». Une opération s'écrit « simuler
   avec » et non « retenir ». « Comparer à » propose par défaut un autre scénario que le point de départ. La ligne de
   contexte ne répète plus le titre du comparatif.
+- Ligne citée par l'analyse : la fiche du devis s'ouvre en lecture, sous un bandeau qui rappelle la ligne (désignation,
+  quantité × prix unitaire = montant HT, page), avec « Revenir à l'analyse » et « Modifier le devis ». La zone de la
+  ligne est entourée sur la page du document (surlignée 2 s), à partir de la position enregistrée à l'extraction.
+- Vue 2 en tableau : pour chaque poste, un critère technique par ligne (épaisseurs, performances thermiques,
+  acoustique, pose et fixation, compatibilités) et une entreprise par colonne ; un constat commun à toutes les offres
+  s'écrit sous le critère. Chaque case ouvre son élément et ses sources. Les éléments hors tableau restent listés.
 - Non-régression : SQLite 427 réussis ; PostgreSQL 426 réussis, 1 ignoré ; navigateur 464/467 (seuls les 3 contrôles
   de `lot3`, déjà en échec sur la base 1.12.0) ; `niveaux` 22/22 avec les deux contrôles ajoutés.
 

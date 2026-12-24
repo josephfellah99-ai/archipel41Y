@@ -951,7 +951,12 @@ export function QuoteReview() {
     if (q?.document_id) blobUrl(`/api/documents/${q.document_id}/download?inline=true`).then((u) => { url = u; setPreview(u); }).catch(() => setPreview(null));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [q?.document_id]);
-  const canEdit = perms.write;
+  // ouverte depuis une analyse, la fiche est d'abord en lecture : on vient vérifier une ligne, pas la modifier
+  const [lecture, setLecture] = useState(!!ligneCitee);
+  useEffect(() => { setLecture(!!ligneCitee); }, [ligneCitee]);
+  const [flash, setFlash] = useState(true);
+  useEffect(() => { if (!ligneCitee) return; setFlash(true); const t = window.setTimeout(() => setFlash(false), 2000); return () => window.clearTimeout(t); }, [ligneCitee]);
+  const canEdit = perms.write && !lecture;
   const upd = (i: number, k: string, v: any) => { setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l))); setDirty(true); };
   const liveTotal = useMemo(() => lines.reduce((s, l) => {
     if (l.status !== "inclus") return s;
@@ -983,6 +988,8 @@ export function QuoteReview() {
   if (loading && !q) return <Spinner />;
   if (error || !q || !head) return <ErrorBox error={error} />;
   const anomalies = q.anomalies || [];
+  const citee = ligneCitee ? lines.find((l) => l.id === ligneCitee) : null;
+  const zone = citee?.location?.bbox && citee.location.page ? (() => { const [x0, y0, x1, y1] = citee.location.bbox; return { page: Number(citee.location.page), x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; })() : null;
   return (
     <div>
       <PageHeader title={q.company_name || "Devis – entreprise non identifiée"} icon={<FileSpreadsheet size={22} />}
@@ -994,9 +1001,21 @@ export function QuoteReview() {
           {canEdit && <button className="btn-secondary" disabled={busy} onClick={() => action(`/api/quotes/${id}/reextract?method=regles`, "Extraction relancée (moteur de règles).")}><RefreshCw size={15} /> Ré-extraire</button>}
           {canEdit && ai.data?.available && <button className="btn-secondary" disabled={busy} onClick={() => action(`/api/quotes/${id}/reextract?method=ia`, "Extraction relancée par l'IA – vérifiez chaque ligne.")}><Sparkles size={15} /> Extraire avec l'IA</button>}
           {canEdit && <button className="btn-primary" disabled={busy || !dirty} onClick={saveAll}><Save size={15} /> Enregistrer les corrections</button>}
-          {perms.validate && <button className="btn-primary" disabled={busy || dirty || q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by)}
+          {perms.validate && !lecture && <button className="btn-primary" disabled={busy || dirty || q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by)}
             title={dirty ? "Enregistrez d'abord vos corrections" : q.doc_kind === "a_classer" ? "Confirmez d'abord la nature de la pièce" : ""} onClick={() => action(`/api/quotes/${id}/validate`, "Devis validé.")}><CheckCircle2 size={15} /> Valider</button>}
         </>} />
+      {ligneCitee && <div className="mb-4"><Notice tone="info"><div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="font-medium">Ligne citée par l'analyse Trois niveaux{lecture ? " — fiche ouverte en lecture" : ""}</div>
+          {citee ? <div className="text-xs mt-0.5 tabular-nums">Ligne {citee.code || lines.indexOf(citee) + 1} : {citee.designation}
+            {citee.quantity !== null && citee.quantity !== "" && citee.unit_price !== null && citee.unit_price !== "" ? ` — ${num(Number(citee.quantity))} ${citee.unit || ""} × ${eur(Number(citee.unit_price))}` : ""}
+            {citee.total_ht !== null && citee.total_ht !== "" ? ` = ${eur(Number(citee.total_ht))} HT` : ""}{citee.page ? ` · page ${citee.page}` : ""}</div>
+            : <div className="text-xs mt-0.5">Cette ligne n'existe plus dans le devis (supprimée ou ré-extraite depuis l'analyse).</div>}
+        </div>
+        <div className="flex gap-2 shrink-0">
+          <button className="btn-secondary py-1" onClick={() => (window.history.length > 1 ? nav(-1) : nav("/devis?onglet=niveaux"))}>← Revenir à l'analyse</button>
+          {perms.write && lecture && <button className="btn-ghost py-1" onClick={() => setLecture(false)}>Modifier le devis</button>}
+        </div></div></Notice></div>}
       {(q.doc_kind === "a_classer" || (q.classification?.pending && !q.classification?.validated_by)) && canEdit && (
         <div className="mb-4"><Card title="Nature de la pièce à confirmer">
           <p className="text-sm text-muted mb-2">L'analyse n'a pas pu établir avec certitude s'il s'agit d'un devis, d'une facture ou d'une autre pièce. Tant que la nature n'est pas confirmée, la pièce n'entre dans aucune comparaison.</p>
@@ -1038,7 +1057,7 @@ export function QuoteReview() {
               <Field label="Total HT déclaré"><input className="input" disabled={!canEdit} value={head.declared_ht} onChange={(e) => { setHead({ ...head, declared_ht: e.target.value }); setDirty(true); }} /></Field>
               <Field label="TVA déclarée"><input className="input" disabled={!canEdit} value={head.declared_tva} onChange={(e) => { setHead({ ...head, declared_tva: e.target.value }); setDirty(true); }} /></Field>
               <Field label="Total TTC déclaré"><input className="input" disabled={!canEdit} value={head.declared_ttc} onChange={(e) => { setHead({ ...head, declared_ttc: e.target.value }); setDirty(true); }} /></Field>
-              <Field label="Statut"><Select disabled={!perms.validate} value={head.status} onChange={(v) => { setHead({ ...head, status: v }); setDirty(true); }} options={Object.entries(QUOTE_STATUS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
+              <Field label="Statut"><Select disabled={!perms.validate || lecture} value={head.status} onChange={(v) => { setHead({ ...head, status: v }); setDirty(true); }} options={Object.entries(QUOTE_STATUS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
               <Field label="Conditions de paiement" className="sm:col-span-2 lg:col-span-4"><input className="input" disabled={!canEdit} value={head.payment_terms} onChange={(e) => { setHead({ ...head, payment_terms: e.target.value }); setDirty(true); }} /></Field>
             </div>
             <div className="grid md:grid-cols-2 gap-4 mt-4">
@@ -1082,7 +1101,8 @@ export function QuoteReview() {
         </div>
         {showDoc && preview && (
           <div className="card overflow-hidden xl:sticky xl:top-4 h-[80vh]">
-            {docExt.toLowerCase() === "pdf" ? <div className="h-full overflow-y-auto scrollbar-thin p-3"><PdfPages docId={q.document_id} /></div>
+            {docExt.toLowerCase() === "pdf" ? <div className="h-full overflow-y-auto scrollbar-thin p-3"><PdfPages docId={q.document_id}
+              overlay={zone ? (n) => n === zone.page ? <AnnotLayer page={n} items={[]} drawing={false} onCreate={() => {}} cible={{ x: zone.x, y: zone.y, w: zone.w, h: zone.h, flash }} /> : null : undefined} /></div>
               : ["png", "jpg", "jpeg", "webp", "gif"].includes(docExt.toLowerCase())
               ? <div className="h-full overflow-auto p-3"><img src={preview} alt="Document source" className="w-full" /></div>
               : <div className="p-4 overflow-auto h-full"><div className="text-xs text-muted mb-2">Texte extrait du document source</div><pre className="text-xs whitespace-pre-wrap">{docText}</pre></div>}
@@ -1594,6 +1614,42 @@ const IMPL_CLS: Record<string, string> = { inclus: "bg-ok/15 text-ok", exclu: "b
   non_identifie: "bg-sunken text-muted", sans_objet: "border border-dashed border-line text-muted" };
 const IMPL_LABEL: Record<string, string> = { inclus: "Inclus", exclu: "Exclu", a_confirmer: "À confirmer", non_identifie: "Non identifié", sans_objet: "Sans objet" };
 
+const CRITERES = ["epaisseurs", "performances", "acoustique", "fixation", "compatibilites"];
+
+/** Vue 2 en tableau : pour chaque poste, un critère par ligne et une entreprise par colonne. Chaque case ouvre son
+ *  élément (source, calcul) ; un constat qui porte sur toutes les offres est écrit sous le critère, sur toute la largeur. */
+function MatriceTechnique({ v2, offres, byId, sel, onSel }: { v2: any; offres: any[]; byId: Record<string, any>; sel: any; onSel: (id: string) => void }) {
+  const sansNom = (e: any, nom: string) => { const t = e.texte.startsWith(`${nom} : `) ? e.texte.slice(nom.length + 3) : e.texte; return t.charAt(0).toUpperCase() + t.slice(1); };
+  const cellule = (e: any, texte: string) => (
+    <button key={e.id} className={`w-full text-left rounded-md px-2 py-1.5 hover:bg-sunken/50 ${sel?.id === e.id ? "bg-sunken ring-1 ring-forest" : ""}`}
+      aria-current={sel?.id === e.id} onClick={() => onSel(e.id)}>
+      <div className="mb-1 [&>.chip]:whitespace-normal"><TypeChip e={e} /></div><div className="text-xs">{texte}</div></button>);
+  return (
+    <div className="divide-y divide-line">{(v2.postes || []).map((p: any) => {
+      const lignes = CRITERES.map((c) => [c, (p[c] || []).map((id: string) => byId[id]).filter(Boolean)] as [string, any[]]).filter(([, xs]) => xs.length);
+      if (!lignes.length) return null;
+      return (
+        <div key={p.key} className="pb-2">
+          <div className="px-4 pt-3 pb-1"><div className="text-sm font-medium">{p.designation}</div>
+            {p.ouvrage && <div className="text-xs text-muted">{p.ouvrage.libelle}</div>}</div>
+          <div className="overflow-x-auto scrollbar-thin" tabIndex={0} role="region" aria-label={`Critères techniques par entreprise : ${p.designation}`}>
+            <table className="table text-xs table-fixed">
+              <colgroup><col className="w-44" />{offres.map((o) => <col key={o.quote_id} />)}</colgroup>
+              <thead><tr><th scope="col">Critère</th>{offres.map((o) => <th key={o.quote_id} scope="col" className="!whitespace-normal">{o.entreprise}</th>)}</tr></thead>
+              <tbody>{lignes.map(([c, xs]) => {
+                const communs = xs.filter((e) => !e.quote_id);
+                return [
+                  <tr key={c} className="align-top"><th scope="row" className="text-xs font-medium text-ink !normal-case !tracking-normal !whitespace-normal">{RUBRIQUES[c] || c}</th>
+                    {offres.map((o) => { const mine = xs.filter((e) => e.quote_id === o.quote_id);
+                      return <td key={o.quote_id} className="p-1">{mine.length ? mine.map((e) => cellule(e, sansNom(e, o.entreprise))) : <span className="px-2 text-muted">—</span>}</td>; })}</tr>,
+                  ...communs.map((e) => <tr key={e.id} className="align-top"><td /><td colSpan={offres.length} className="p-1">{cellule(e, e.texte)}</td></tr>),
+                ];
+              })}</tbody>
+            </table></div>
+        </div>);
+    })}</div>);
+}
+
 function TypeChip({ e }: { e: any }) {
   // un fait qui constate une absence ne prend pas la pastille verte des valeurs trouvées
   if (e.type === "fait" && e.manque) return <span className="chip bg-warn/15 text-warn" title={`Absent de la pièce : ${e.manque}`}>Absent de la pièce</span>;
@@ -1780,6 +1836,17 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
         <>
           {vue === "3" && <MontantsTable v3={d.vues["3"]} />}
           <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
+            {vue === "2" && (d.vues["2"].postes || []).length > 0 ? (() => {
+              const dansMatrice = new Set((d.vues["2"].postes || []).flatMap((p: any) => CRITERES.flatMap((c) => p[c] || [])));
+              const autres = els.filter((e: any) => !dansMatrice.has(e.id) && !["implicites", "interfaces"].includes(e.rubrique));
+              return <Card title={`Critères techniques par entreprise (${els.length} éléments)`} pad={false}>
+                <MatriceTechnique v2={d.vues["2"]} offres={d.vues["1"].offres || []} byId={byId} sel={sel} onSel={setSelId} />
+                {autres.length > 0 && <div className="border-t border-line"><div className={`${SECTION} px-4 pt-3`}>Autres éléments du niveau 2</div>
+                  <ul className="divide-y divide-line">{autres.map((e: any) => (
+                    <li key={e.id}><button className={`w-full text-left px-4 py-2 text-sm hover:bg-sunken/50 ${sel?.id === e.id ? "bg-sunken" : ""}`} aria-current={sel?.id === e.id} onClick={() => setSelId(e.id)}>
+                      <span className="mr-2"><TypeChip e={e} /></span>{RUBRIQUES[e.rubrique] ? <span className="text-muted">{RUBRIQUES[e.rubrique]} · </span> : null}{e.texte}</button></li>))}</ul></div>}
+                <div className="px-5 py-3 border-t border-line text-xs text-muted">« — » : rien d'écrit pour ce critère dans l'offre. Les prestations implicites et les interfaces sont détaillées plus bas.</div>
+              </Card>; })() :
             <Card title={`Éléments du niveau ${vue} (${els.length})`} pad={false}>
               {els.length === 0 ? <Empty title="Aucun élément à ce niveau" /> : (
                 <div className="max-h-[36rem] overflow-y-auto scrollbar-thin">{groupes.map(([r, xs]) => (
@@ -1788,7 +1855,7 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
                       <li key={e.id}><button className={`w-full text-left px-4 py-2 text-sm hover:bg-sunken/50 ${sel?.id === e.id ? "bg-sunken" : ""}`} aria-current={sel?.id === e.id} onClick={() => setSelId(e.id)}>
                         <span className="mr-2"><TypeChip e={e} /></span>{e.texte}</button></li>))}</ul>
                   </div>))}</div>)}
-            </Card>
+            </Card>}
             <Card title="Élément">{sel ? <ElementDetail e={sel} byId={byId} onPick={pick} /> : <div className="text-sm text-muted">Choisissez un élément.</div>}</Card>
           </div>
           {vue === "2" && <ImplicitesTable v2={d.vues["2"]} />}

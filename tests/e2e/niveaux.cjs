@@ -112,6 +112,10 @@ with httpx.Client(base_url=base, timeout=900) as c:
   check("Vue 2 : prestations implicites et matrice des interfaces", await page.getByText("Prestations implicites").first().isVisible()
     && await page.getByText("Matrice des interfaces et des responsabilités").isVisible() && await page.getByText("Chiffré des deux côtés").first().isVisible());
   check("Une absence porte la pastille « Absent de la pièce », pas celle d'un fait trouvé", await page.getByText("Absent de la pièce").first().isVisible());
+  const mat = page.locator("section", { hasText: "Critères techniques par entreprise" }).first();
+  const entetes = await mat.locator("thead th").allInnerTexts();
+  check("Vue 2 en tableau : un critère par ligne, une colonne par entreprise", ["Isolation Alpha SARL", "Bêta Plâtrerie Ouest", "Gamma Écomatériaux"].every((n) => entetes.some((t) => t.toLowerCase().includes(n.toLowerCase())))
+    && await mat.getByRole("rowheader", { name: "Performances thermiques" }).first().isVisible(), entetes.join(" | "));
   await shot(page, "p7_03_vue2");
   const urlAvant = page.url();
 
@@ -123,8 +127,18 @@ with httpx.Client(base_url=base, timeout=900) as c:
   const bb = await ligne.boundingBox();
   check("La fiche du devis met en évidence la ligne citée et l'amène à l'écran", await ligne.isVisible() && /ligne=/.test(page.url())
     && bb && bb.y >= 0 && bb.y + bb.height <= 1000, bb ? `y = ${Math.round(bb.y)}` : "");
+  const bandeau = page.getByText("Ligne citée par l'analyse Trois niveaux");
+  check("Bandeau : ligne citée, fiche ouverte en lecture, montant lisible", await bandeau.isVisible() && /en lecture/.test(await bandeau.innerText())
+    && /€ HT/.test(await page.locator("main").getByText(/^Ligne .*= .*€ HT/).first().innerText()));
+  check("Fiche en lecture : la ligne citée ne se modifie pas par mégarde", await ligne.locator("textarea").first().isDisabled()
+    && !(await page.getByRole("button", { name: "Enregistrer les corrections" }).count()));
+  const cible = page.locator("[data-testid=cible]");
+  await cible.first().waitFor({ timeout: 8000 }).catch(() => {});
+  check("La zone de la ligne est entourée sur la page du document", await cible.count() > 0);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "p7_04_ligne.png") });
-  await page.goBack();
+  await page.getByRole("button", { name: "Modifier le devis" }).click();
+  check("« Modifier le devis » rend la fiche modifiable", await ligne.locator("textarea").first().isEnabled());
+  await page.getByRole("button", { name: "← Revenir à l'analyse" }).click();
   await page.waitForSelector("text=Matrice des interfaces et des responsabilités");
   check("Retour : même onglet, même lot, même vue, même élément", page.url() === urlAvant
     && (await page.getByRole("tab", { name: "2 · Analyse technique" }).getAttribute("aria-selected")) === "true");
