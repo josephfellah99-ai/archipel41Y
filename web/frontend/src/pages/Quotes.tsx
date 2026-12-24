@@ -152,7 +152,7 @@ export function LotChip({ l, lots }: { l: any; lots: Record<string, any> }) {
   if (c.statut === "confirmee" && lot) return <span className="chip bg-ok/15 text-ok" title={`Confirmé le ${dateFr(v?.le)}`}>Lot {lot.code} · confirmé</span>;
   if (c.statut === "classee" && lot) return <span className="chip bg-sunken text-muted" title={c.explication}>Lot {lot.code} · {pct(c.confiance)}</span>;
   return <span><span className="chip bg-warn/15 text-warn" title={c.explication}>À valider</span>
-    {prop?.code && <div className="text-micro text-muted mt-0.5">proposé : lot {prop.code}</div>}</span>;
+    {prop?.code && <div className="text-xs text-muted mt-0.5">proposé : lot {prop.code}</div>}</span>;
 }
 
 /** File « À valider » : J/K suivant/précédent, A accepter, C corriger, R rejeter, S passer ; Ctrl Z annule la dernière décision. */
@@ -246,7 +246,7 @@ function LotQueue({ projectId, lotId, lots, onChanged }: { projectId: string; lo
           <ul data-lot-queue className="divide-y divide-line max-h-[32rem] overflow-y-auto scrollbar-thin">{list.map((it, i) => (
             <li key={it.line_id}><button className={`w-full text-left px-4 py-2 ${it === cur ? "bg-sunken" : "hover:bg-sunken/50"}`} aria-current={it === cur} onClick={() => setIdx(i)}>
               <div className="text-sm truncate">{it.designation}</div>
-              <div className="flex flex-wrap items-center gap-1 mt-0.5 text-micro text-muted"><span className={`chip ${MOTIF_TONE[it.classement.motif_file] || "bg-sunken text-muted"}`}>{it.classement.motif_libelle}</span>
+              <div className="flex flex-wrap items-center gap-1 mt-0.5 text-xs text-muted"><span className={`chip ${MOTIF_TONE[it.classement.motif_file] || "bg-sunken text-muted"}`}>{it.classement.motif_libelle}</span>
                 <span>{it.company || "Entreprise non identifiée"}</span>{it.classement.proposition?.code && <span>· proposé : lot {it.classement.proposition.code} ({pct(it.classement.confiance)})</span>}</div>
             </button></li>))}</ul>
           <div className="p-3 text-mini text-muted flex flex-wrap gap-x-3 gap-y-1"><span><Key k="J" /> <Key k="K" /> suivante / précédente</span><span><Key k="A" /> accepter</span>
@@ -1087,7 +1087,7 @@ export function QuoteReview() {
                     <td><input className="input py-1 w-12" disabled={!canEdit} value={l.unit || ""} onChange={(e) => upd(i, "unit", e.target.value)} /></td>
                     <td><input className="input py-1 w-20 text-right" disabled={!canEdit} value={l.unit_price ?? ""} onChange={(e) => upd(i, "unit_price", e.target.value)} /></td>
                     <td><input className={`input py-1 w-24 text-right ${mismatch ? "border-danger text-danger" : ""}`} disabled={!canEdit} value={l.total_ht ?? ""} onChange={(e) => upd(i, "total_ht", e.target.value)} />
-                      {mismatch && <div className="text-micro text-danger">calcul : {num(calc)}</div>}
+                      {mismatch && <div className="text-xs text-danger">calcul : {num(calc)}</div>}
                       {!mismatch && calc !== null && t !== null && <div className="text-micro text-ok" title="Quantité × prix unitaire = montant : les trois nombres sont cohérents">✓ {num(qn)} × {num(pu)}</div>}</td>
                     <td><input className="input py-1 w-14 text-right" disabled={!canEdit} value={l.vat_rate ?? ""} onChange={(e) => upd(i, "vat_rate", e.target.value)} /></td>
                     <td><Select className="py-1 w-28" disabled={!canEdit} value={l.status} onChange={(v) => upd(i, "status", v)} options={Object.entries(LINE_STATUS).map(([v, lb]) => ({ value: v, label: lb }))} /></td>
@@ -1375,7 +1375,7 @@ function Decision({ c, reload }: { c: any; reload: () => void }) {
                   <li key={m.code}><span className={`chip mr-1 ${m.bloquant ? "bg-danger/15 text-danger" : "bg-warn/15 text-warn"}`}>{m.bloquant ? "Bloquant" : "Réserve"}</span>{m.libelle}
                     <span className="text-muted"> — {m.detail.map((d: any) => `${d.entreprise} : ${d.valeur ?? "non précisé"}`).join(" ; ")}</span></li>))}</ul>
                   {p.points_examen && <details className="mt-1.5"><summary className="text-sage cursor-pointer">Les 13 points d'examen</summary>
-                    <table className="table text-micro mt-1"><thead><tr><th>Point</th>{Object.keys(p.points_examen).map((q) => <th key={q}>{nom(q)}</th>)}</tr></thead>
+                    <table className="table text-xs mt-1"><thead><tr><th>Point</th>{Object.keys(p.points_examen).map((q) => <th key={q}>{nom(q)}</th>)}</tr></thead>
                       <tbody>{p.points_examen[Object.keys(p.points_examen)[0]].map((pt: any, i: number) => <tr key={pt.point}><td>{pt.libelle}</td>
                         {Object.keys(p.points_examen).map((q) => { const v = p.points_examen[q][i]; return <td key={q} className={v.renseigne ? "" : "text-muted"}>{v.renseigne ? v.valeur : "non renseigné"}</td>; })}</tr>)}</tbody></table></details>}</td>
               </tr>))}</tbody></table></div>)}
@@ -1388,12 +1388,12 @@ function Decision({ c, reload }: { c: any; reload: () => void }) {
             <thead><tr><th className="min-w-[220px]">Prescription</th>{S.map((s) => <th key={s.quote_id} className="min-w-[200px]">{s.company}</th>)}</tr></thead>
             <tbody>{am.cctp.map((a: any) => (
               <tr key={a.article}>
-                <td><div className="font-medium">Art. {a.article} {a.titre}{a.page ? <span className="text-muted font-normal"> · p. {a.page}</span> : null}</div><div className="text-micro text-muted">{a.texte}</div></td>
+                <td><div className="font-medium">Art. {a.article} {a.titre}{a.page ? <span className="text-muted font-normal"> · p. {a.page}</span> : null}</div><div className="text-xs text-muted">{a.texte}</div></td>
                 {S.map((s) => { const v = a.offres[s.quote_id]; if (!v) return <td key={s.quote_id} />; return (
                   <td key={s.quote_id}><span className={`chip ${ETAT_CCTP_CLS[v.etat]}`}>{({ conforme_apparent: "Conforme en apparence", equivalence_possible: "Équivalence possible", a_clarifier: "À clarifier", non_renseigne: "Non renseigné", proposition_non_retrouvee: "Non retrouvée", non_conforme_presume: "Non-conformité présumée", non_evalue: "Non évalué" } as Record<string, string>)[v.etat]}</span>
-                    {v.proposition && <div className="text-micro text-muted mt-0.5">« {v.proposition.designation} »{v.proposition.page ? ` · p. ${v.proposition.page}` : ""}</div>}
+                    {v.proposition && <div className="text-xs text-muted mt-0.5">« {v.proposition.designation} »{v.proposition.page ? ` · p. ${v.proposition.page}` : ""}</div>}
                     {v.controles.filter((k: any) => k.etat !== "conforme_apparent").map((k: any, i: number) => (
-                      <div key={i} className="text-micro mt-0.5"><b>{k.libelle_etat}</b>{k.prescrit ? ` — prescrit : ${k.prescrit}` : ""}{k.propose ? ` · proposé : ${k.propose}` : ""}{k.ecart?.calcul ? ` · ${k.ecart.calcul}` : ""}</div>))}
+                      <div key={i} className="text-xs mt-0.5"><b>{k.libelle_etat}</b>{k.prescrit ? ` — prescrit : ${k.prescrit}` : ""}{k.propose ? ` · proposé : ${k.propose}` : ""}{k.ecart?.calcul ? ` · ${k.ecart.calcul}` : ""}</div>))}
                   </td>); })}
               </tr>))}</tbody></table></div>)}
         <div className="px-5 py-3 border-t border-line text-xs text-muted">Une non-conformité n'est que présumée, et seulement si une performance écrite est inférieure au minimum ou si la solution est expressément exclue. Quand une équivalence de performance reste possible, une justification est demandée. R = e / λ est calculé seulement si l'épaisseur et λ sont écrits ; il porte sur l'isolant seul, pas sur la paroi.</div>

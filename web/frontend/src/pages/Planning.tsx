@@ -119,10 +119,10 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
             <div className="h-11 border-b border-line relative">
               {months.map((m) => <div key={m.x} className="absolute top-1 text-micro text-muted capitalize" style={{ left: m.x + 3 }}>{m.label}</div>)}
               {Array.from({ length: ndays }, (_, i) => { const d = addDays(start, i); return (
-                <div key={i} className={`absolute bottom-0 text-[9px] text-center ${d.getDay() === 0 || d.getDay() === 6 ? "text-muted/50" : "text-muted"}`} style={{ left: i * zoom, width: zoom }}>{zoom >= 16 ? d.getDate() : d.getDay() === 1 ? d.getDate() : ""}</div>); })}
+                <div key={i} className={`absolute bottom-0 text-micro text-center text-muted ${d.getDay() === 0 || d.getDay() === 6 ? "bg-sunken" : ""}`} style={{ left: i * zoom, width: zoom }}>{zoom >= 16 ? d.getDate() : d.getDay() === 1 ? d.getDate() : ""}</div>); })}
             </div>
             {Array.from({ length: ndays }, (_, i) => { const d = addDays(start, i); return (d.getDay() === 0 || d.getDay() === 6) ? <div key={i} className="absolute bg-sunken/70" style={{ left: i * zoom, width: zoom, top: 44, bottom: 0 }} /> : null; })}
-            {todayX > 0 && <div className="absolute w-px bg-danger/70 z-10" style={{ left: todayX, top: 30, bottom: 0 }}><span className="absolute -top-1 -left-5 text-[9px] text-danger">auj.</span></div>}
+            {todayX > 0 && <div className="absolute w-px bg-danger/70 z-10" style={{ left: todayX, top: 30, bottom: 0 }}><span className="absolute -top-3 left-0 -translate-x-1/2 leading-none text-micro text-danger bg-surface px-0.5">auj.</span></div>}
             <svg className="absolute inset-0 pointer-events-none z-10" width={ndays * zoom} height={44 + tasks.length * row}>
               <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="rgb(var(--muted))" /></marker></defs>
               {tasks.flatMap((t: any) => (t.depends_on || []).filter((d: string) => idx[d] !== undefined).map((d: string) => {
