@@ -201,7 +201,8 @@ def test_demo_invitation(client, agency):
     r = client.post("/api/invitations", json={"kind": "demo", "label": "Découverte"}, headers=agency["admin"]).json()
     res = client.post("/api/guest/redeem", json={"code": r["code"]})
     if res.status_code == 409:   # espace de démonstration non créé
-        assert client.post("/api/demo", json={"password": "Demo#Archipel41"}).status_code in (200, 201, 409)
+        assert client.post("/api/demo", json={"password": "Demo#Archipel41"}).status_code == 401  # mission S03
+        assert client.post("/api/demo", json={"password": "Demo#Archipel41"}, headers=agency["admin"]).status_code in (200, 201, 409)
         res = client.post("/api/guest/redeem", json={"code": r["code"]})
     assert res.status_code == 200 and res.json()["kind"] == "demo"
     h = {"Authorization": f"Bearer {res.json()['token']}"}

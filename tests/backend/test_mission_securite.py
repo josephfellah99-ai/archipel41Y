@@ -76,3 +76,18 @@ def test_s06_taille_plafonnee_pendant_la_lecture(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_upload_mb", 1)
     r = client.put(f"/api/sync/files/{vid}", content=b"y" * (1024 * 1024 + 1), headers=a["admin"])
     assert r.status_code == 413, r.text[:200]
+
+
+# ---------------------------------------------------------------- S03 : espace de démonstration après l'installation
+def test_s03_demo_reservee_a_un_administrateur_apres_installation(client):
+    a = new_agency(("admin", "manager"))  # une agence réelle existe : l'installation est faite
+    assert client.post("/api/demo", json={"password": PASSWORD}).status_code == 401
+    r = client.post("/api/demo", json={"password": PASSWORD}, headers=a["manager"])
+    assert r.status_code == 403 and "administrateur" in r.json()["detail"]
+    # un administrateur réel garde la fonction (201/200 à la première création, 409 si elle existe déjà)
+    assert client.post("/api/demo", json={"password": PASSWORD}, headers=a["admin"]).status_code in (200, 409)
+    # l'administrateur de l'agence FICTIVE ne peut pas, lui, recréer ou piloter cette création
+    tok = client.post("/api/auth/login", json={"email": "demo@archipel41.demo", "password": PASSWORD})
+    if tok.status_code == 200:
+        hd = {"Authorization": "Bearer " + tok.json()["token"]}
+        assert client.post("/api/demo", json={"password": PASSWORD}, headers=hd).status_code == 403

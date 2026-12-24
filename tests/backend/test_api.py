@@ -439,10 +439,15 @@ def test_backup_and_restore_roundtrip(client):
 
 def test_demo_space_is_separate(client):
     st = client.get("/api/setup/status").json()
+    assert st["has_real_agency"]  # la suite crée des agences réelles : la démonstration demande un administrateur
+    adm = new_agency(("admin", "member"))
+    # mission S03 : après l'installation, ni un anonyme ni un non-administrateur ne crée l'espace de démonstration
+    assert client.post("/api/demo", json={"password": PASSWORD}).status_code == 401
+    assert client.post("/api/demo", json={"password": PASSWORD}, headers=adm["member"]).status_code == 403
     if not st["has_demo"]:
-        assert client.post("/api/demo", json={"password": "faible"}).status_code == 422
-        assert client.post("/api/demo", json={"password": PASSWORD}).status_code == 200
-    assert client.post("/api/demo", json={"password": PASSWORD}).status_code == 409
+        assert client.post("/api/demo", json={"password": "faible"}, headers=adm["admin"]).status_code == 422
+        assert client.post("/api/demo", json={"password": PASSWORD}, headers=adm["admin"]).status_code == 200
+    assert client.post("/api/demo", json={"password": PASSWORD}, headers=adm["admin"]).status_code == 409
     tok = client.post("/api/auth/login", json={"email": "demo@archipel41.demo", "password": PASSWORD}).json()
     assert tok["agency"]["is_demo"] is True
     hd = {"Authorization": "Bearer " + tok["token"]}

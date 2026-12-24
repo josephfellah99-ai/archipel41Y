@@ -424,9 +424,20 @@ def audit_log(limit: int = 200, user: User = Depends(require("admin")), db: Sess
 
 # ------------------------------------------------------------------ démonstration
 @router.post("/demo")
-def create_demo(payload: dict, db: Session = Depends(get_db)):
-    """Crée l'espace de DÉMONSTRATION (agence fictive séparée, comptes dédiés)."""
+def create_demo(payload: dict, request: Request, db: Session = Depends(get_db)):
+    """Crée l'espace de DÉMONSTRATION (agence fictive séparée, comptes dédiés).
+
+    Sans compte seulement à l'installation (aucune agence réelle, comme l'écran de mise en service) ; ensuite, réservé
+    à un administrateur d'une agence réelle (audit de mission S03 : n'importe qui créait l'agence fictive et en
+    devenait administrateur, avec accès aux requêtes sortantes et à l'énumération des adresses de connexion)."""
     from ..config import get_settings as _gs
+    from ..security import get_current_user
+
+    if db.query(Agency).filter(Agency.is_demo.is_(False)).count():
+        u = get_current_user(request, db)
+        agency = db.get(Agency, u.agency_id)
+        if u.role != "admin" or not agency or agency.is_demo:
+            raise HTTPException(403, "Seul un administrateur de l'agence peut créer l'espace de démonstration.")
 
     if _gs().demo_environment:
         raise HTTPException(409, "Cet environnement de démonstration contient déjà son agence fictive.")
