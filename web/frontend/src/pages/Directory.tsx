@@ -66,7 +66,7 @@ export function Directory() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const path = tab === "clients" ? "clients" : "companies";
-  const { data, loading, reload } = useApi<any[]>(`/api/${path}${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+  const { data, loading, reload } = useApi<any[]>(`/api/${path}${q ? `?q=${encodeURIComponent(q)}` : ""}`, [], { keep: path });
   const [create, setCreate] = useState<any>(null);
   const nav = useNavigate();
   const save = async () => {

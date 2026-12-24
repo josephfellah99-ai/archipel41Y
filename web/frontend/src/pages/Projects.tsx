@@ -55,7 +55,7 @@ export function ProjectsList() {
   const { perms, toastError, toast, reloadProjects } = useApp();
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const { data, loading, error, reload } = useApi<any[]>(`/api/projects?${new URLSearchParams({ ...(status ? { status } : {}), ...(q ? { q } : {}) })}`);
+  const { data, loading, error, reload } = useApi<any[]>(`/api/projects?${new URLSearchParams({ ...(status ? { status } : {}), ...(q ? { q } : {}) })}`, [], { keep: "projets" });
   const clients = useApi<any[]>("/api/clients");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>(emptyProject);
@@ -284,6 +284,8 @@ export function ProjectDetail() {
   const nav = useNavigate();
   useEffect(() => { if (id) setProjectId(id); }, [id, setProjectId]);
   const save = async (patch: any) => {
+    // garde : jamais d'enregistrement sur un autre projet que celui de l'URL (données d'une réponse périmée)
+    if (!data?.project || data.project.id !== id) { toast("Fiche en cours de chargement : réessayez dans un instant.", "error"); return false; }
     try {
       const r = await api.put(`/api/projects/${id}`, { ...clean(patch), version: data.project.version }, `Projet ${data.project.code}`);
       toast(r.__queued ? "Modification enregistrée hors ligne." : "Projet enregistré.");

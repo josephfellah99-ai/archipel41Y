@@ -174,35 +174,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Chargement de données avec rechargement et état hors connexion. */
-export function useApi<T = any>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!path);
-  const [cachedAt, setCachedAt] = useState<string | null>(null);
+/**
+ * Chargement de données avec rechargement et état hors connexion.
+ *
+ * Garde contre les réponses périmées : seule la DERNIÈRE requête lancée peut mettre à jour l'état
+ * (une réponse lente d'un ancien chemin — autre projet, autre lot, autre filtre — est ignorée), et les données
+ * sont rattachées au chemin qui les a produites : dès que `path` change, `data` vaut `null` (et `loading` vrai)
+ * jusqu'à la réponse du nouveau chemin. Un simple `reload()` du même chemin conserve l'affichage.
+ * `keep: "<groupe>"` (filtres d'une même liste, ex. recherche par texte) garde les données précédentes affichées
+ * pendant le chargement du nouveau chemin tant que le groupe ne change pas, sans jamais accepter une réponse périmée.
+ */
+type ApiState<T> = { key: string | null; group: string | null; data: T | null; error: string | null; loading: boolean; cachedAt: string | null };
+export function useApi<T = any>(path: string | null, deps: any[] = [], opts: { keep?: string } = {}) {
+  const keep = opts.keep ?? null;
+  const [st, setSt] = useState<ApiState<T>>({ key: path, group: keep, data: null, error: null, loading: !!path, cachedAt: null });
+  const seq = useRef(0);
+  const pathRef = useRef(path);
+  pathRef.current = path;
   const load = useCallback(async () => {
+    const my = ++seq.current;
     if (!path) {
-      setData(null);
-      setLoading(false);
+      setSt({ key: path, group: keep, data: null, error: null, loading: false, cachedAt: null });
       return;
     }
-    setLoading(true);
+    setSt((s) => (s.key === path ? { ...s, loading: true } : { key: path, group: keep, data: keep !== null && s.group === keep ? s.data : null, error: null, loading: true, cachedAt: null }));
     try {
       const d: any = await api.get<T>(path);
-      setCachedAt(d?.__cached || null);
-      setData(d);
-      setError(null);
+      if (my !== seq.current) return; // réponse périmée : une requête plus récente a été lancée
+      setSt({ key: path, group: keep, data: d, error: null, loading: false, cachedAt: d?.__cached || null });
     } catch (e: any) {
-      setError(e?.message || "Erreur de chargement");
-    } finally {
-      setLoading(false);
+      if (my !== seq.current) return;
+      setSt((s) => ({ ...(s.key === path ? s : { data: null, cachedAt: null }), key: path, group: keep, error: e?.message || "Erreur de chargement", loading: false }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, ...deps]);
+  }, [path, keep, ...deps]);
   useEffect(() => {
     load();
   }, [load]);
-  return { data, error, loading, reload: load, setData, cachedAt };
+  // Ignore aussi une requête en vol au démontage (aucune mise à jour d'état après coup).
+  useEffect(() => () => { seq.current++; }, []);
+  const setData = useCallback((v: T | null | ((prev: T | null) => T | null)) => {
+    setSt((s) => {
+      const cur = s.key === pathRef.current ? s.data : null;
+      const next = typeof v === "function" ? (v as (p: T | null) => T | null)(cur) : v;
+      return { ...s, key: pathRef.current, data: next };
+    });
+  }, []);
+  const same = st.key === path;
+  const data = same || (keep !== null && st.group === keep) ? st.data : null;
+  return { data, error: same ? st.error : null, loading: same ? st.loading : !!path, reload: load, setData, cachedAt: same ? st.cachedAt : null };
 }
 
 /**
