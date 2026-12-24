@@ -20,6 +20,7 @@ from ..services import coordination as co
 from ..services import documents as docsvc
 from ..services import exports, settings_store, storage
 from ..services.collab import notify
+from ..validation import dict_list, integer, text
 
 router = APIRouter(prefix="/api", tags=["coordination"])
 public = APIRouter(prefix="/api/share", tags=["portail externe"])
@@ -275,12 +276,18 @@ def action_transition(aid: str, payload: dict, request: Request, user: User = De
     - seul le validateur (ou un gestionnaire) accepte (« terminée », clôture) ou refuse (retour « en cours », motif requis) ;
     - « bloquée », « en attente » et « annulée » exigent un motif ; un commentaire seul ne change jamais le statut."""
     a = get_owned(db, Action, aid, user)
+    # audit de mission B10 : consultation seule sur l'opération → aucune transition ; version facultative comparée
+    # (deux transitions simultanées ne s'écrasent plus en silence)
+    check_project_access(db, user, a.project_id, write=True)
+    _check_version(payload, a)
     to = payload.get("to")
-    comment = (payload.get("comment") or "").strip()
+    comment = text(payload.get("comment"), "Commentaire", max_len=100000) or ""
     if to not in co.TASK_STATUSES and to not in ("accepter", "refuser"):
         raise HTTPException(422, "Statut inconnu.")
-    # le responsable ne valide jamais son propre résultat (sauf s'il est lui-même le validateur désigné)
-    is_validator = user.id in (a.validator_id, a.creator_id) or (_can_decide(user, "planning") and user.id != a.responsible_id)
+    # le responsable ne valide jamais son propre résultat (sauf s'il est lui-même le validateur désigné) ; quand un
+    # validateur est désigné, le créateur ne le remplace pas (mission B10)
+    is_validator = user.id == a.validator_id or (user.id != a.responsible_id and (
+        _can_decide(user, "planning") or (not a.validator_id and user.id == a.creator_id)))
     before = a.status
     warnings = []
     if to in ("accepter", "refuser"):
@@ -370,9 +377,21 @@ def transmittal_out(db: Session, t: Transmittal, user: User | None = None, full:
 
 
 def _visible_transmittals(db: Session, user: User):
-    """Bordereaux du projet accessible ; un bordereau d'agence sans projet n'est visible que de l'émetteur et des destinataires."""
+    """Bordereaux du projet accessible ; un bordereau d'agence sans projet n'est visible que de l'émetteur, des destinataires
+    internes et des administrateurs (audit de mission B06 : la règle n'était pas appliquée, tout lecteur les voyait)."""
     qy = scoped_query(db, Transmittal, user)
+    if user.role != "admin":
+        mine = db.query(TransmittalRecipient.transmittal_id).filter(TransmittalRecipient.user_id == user.id,
+                                                                    TransmittalRecipient.deleted.is_(False))
+        qy = qy.filter(or_(Transmittal.project_id.isnot(None), Transmittal.sender_id == user.id, Transmittal.id.in_(mine)))
     return qy
+
+
+def _get_transmittal(db: Session, tid: str, user: User) -> Transmittal:
+    t = get_owned(db, Transmittal, tid, user)
+    if not t.project_id and not co.transmittal_visible(db, user, t):
+        raise HTTPException(404, "Élément introuvable.")
+    return t
 
 
 @router.get("/transmittals")
@@ -392,6 +411,15 @@ def list_transmittals(project_id: str | None = None, box: str | None = None, sta
     return [transmittal_out(db, t, user) for t in rows]
 
 
+def _check_version(payload: dict, obj) -> None:
+    """Verrou optimiste facultatif : si l'écran envoie la version lue, elle doit être la version courante."""
+    if payload.get("version") is None:
+        return
+    v = integer(payload.get("version"), "Version")
+    if v != obj.version:
+        raise HTTPException(409, "Cet élément a été modifié entre-temps par une autre personne : rechargez-le avant de continuer.")
+
+
 @router.post("/transmittals", status_code=201)
 def create_transmittal(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     """Crée un bordereau : documents (version figée), destinataires internes et/ou externes, objet, échéance de réponse.
@@ -399,9 +427,9 @@ def create_transmittal(payload: dict, request: Request, user: User = Depends(req
     pid = payload.get("project_id") or None
     if pid:
         check_project_access(db, user, pid, write=True)
-    subject = (payload.get("subject") or "").strip()
-    items = payload.get("items") or []
-    recipients = payload.get("recipients") or []
+    subject = text(payload.get("subject"), "Objet", max_len=100000) or ""
+    items = dict_list(payload.get("items"), "items")
+    recipients = dict_list(payload.get("recipients"), "Destinataires")
     if not subject:
         raise HTTPException(422, "L'objet de la transmission est obligatoire.")
     if not items:
@@ -414,9 +442,18 @@ def create_transmittal(payload: dict, request: Request, user: User = Depends(req
                                      "lot_id": payload.get("lot_id") or None, "due_date": _date(payload.get("due_date")),
                                      "status": "brouillon"}, user, request)
     for it in items:
+        if not isinstance(it, dict):
+            raise HTTPException(422, "items : liste de documents attendue.")
         d = get_owned(db, Document, it.get("document_id"), user)
         if pid and d.project_id and d.project_id != pid:
             raise HTTPException(422, f"« {d.name} » appartient à une autre opération : une transmission ne mélange jamais les opérations.")
+        if not pid and d.project_id:
+            # audit de mission B06 : hors projet, le bordereau échappe au filtre des projets ; un document d'opération n'en
+            # sort que si la personne peut écrire sur l'opération, et jamais s'il est confidentiel ou si l'opération l'est
+            dp = db.get(Project, d.project_id)
+            if d.confidential or (dp and dp.confidential):
+                raise HTTPException(422, f"« {d.name} » est confidentiel : transmettez-le depuis son opération.")
+            check_project_access(db, user, d.project_id, write=True)
         purpose = it.get("purpose") or "information"
         if purpose not in co.PURPOSES:
             raise HTTPException(422, "Motif de transmission inconnu.")
@@ -439,7 +476,8 @@ def create_transmittal(payload: dict, request: Request, user: User = Depends(req
     db.flush()
     links = []
     if payload.get("issue", True):
-        links = _issue(db, t, user, request, int(payload.get("share_days") or 30), payload.get("permissions") or {})
+        links = _issue(db, t, user, request, integer(payload.get("share_days"), "Durée du lien (jours)", 30, minimum=1, maximum=365),
+                   payload.get("permissions") or {})
     db.commit()
     return transmittal_out(db, t, user) | {"links": links}
 
@@ -498,17 +536,18 @@ def _issue(db: Session, t: Transmittal, user: User, request: Request | None, day
 @router.post("/transmittals/{tid}/issue")
 def issue_transmittal(tid: str, request: Request, payload: dict = Body(default={}), user: User = Depends(require("write")),
                       db: Session = Depends(get_db)):
-    t = get_owned(db, Transmittal, tid, user)
+    t = _get_transmittal(db, tid, user)
     if t.sender_id != user.id and not _can_decide(user, "documents"):
         raise HTTPException(403, "Seul l'émetteur peut émettre ce bordereau.")
-    links = _issue(db, t, user, request, int(payload.get("share_days") or 30), payload.get("permissions") or {})
+    links = _issue(db, t, user, request, integer(payload.get("share_days"), "Durée du lien (jours)", 30, minimum=1, maximum=365),
+                   payload.get("permissions") or {})
     db.commit()
     return transmittal_out(db, t, user) | {"links": links}
 
 
 @router.get("/transmittals/{tid}")
 def get_transmittal(tid: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
-    t = get_owned(db, Transmittal, tid, user)
+    t = _get_transmittal(db, tid, user)
     names = _names(db, user.agency_id)
     out = transmittal_out(db, t, user)
     from ..models import AuditLog
@@ -523,7 +562,7 @@ def get_transmittal(tid: str, user: User = Depends(require("read")), db: Session
 def recipient_state(tid: str, rid: str, payload: dict, request: Request, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     """Traitement par un destinataire interne : accusé de réception, en cours, précision demandée, refus (motivé),
     version corrigée transmise, traitement terminé. Un accusé de réception n'est PAS une validation du contenu."""
-    t = get_owned(db, Transmittal, tid, user)
+    t = _get_transmittal(db, tid, user)
     r = db.get(TransmittalRecipient, rid)
     if not r or r.transmittal_id != t.id:
         raise HTTPException(404, "Destinataire introuvable.")
@@ -573,13 +612,20 @@ def _maybe_answered(db: Session, t: Transmittal) -> None:
 @router.post("/transmittals/{tid}/close")
 def close_transmittal(tid: str, request: Request, payload: dict = Body(default={}), user: User = Depends(require("write")),
                       db: Session = Depends(get_db)):
-    t = get_owned(db, Transmittal, tid, user)
+    t = _get_transmittal(db, tid, user)
     if t.sender_id != user.id and not _can_decide(user, "documents"):
         raise HTTPException(403, "Seul l'émetteur peut clore ou annuler ce bordereau.")
     to = "annule" if payload.get("cancel") else "clos"
     before = t.status
     t.status = to
     t.version += 1
+    if to == "annule":  # audit de mission B05 : les liens externes du bordereau annulé sont révoqués
+        for rec in db.query(TransmittalRecipient).filter(TransmittalRecipient.transmittal_id == t.id, TransmittalRecipient.share_link_id.isnot(None)):
+            link = db.get(ShareLink, rec.share_link_id)
+            if link and not link.revoked_at:
+                link.revoked_at, link.revoked_by = utcnow(), user.id
+                link.version += 1
+                record_change(db, link, "update", user, {"revoked": "bordereau annulé"})
     record_change(db, t, "update", user, {"status": {"avant": before, "apres": to}})
     audit(db, user, "transmission_close", "transmittals", t.id, f"Bordereau {t.number} {'annulé' if to == 'annule' else 'clos'}", request,
           project_id=t.project_id, module="documents")
@@ -590,7 +636,7 @@ def close_transmittal(tid: str, request: Request, payload: dict = Body(default={
 @router.post("/transmittals/{tid}/recipients/{rid}/link")
 def manage_link(tid: str, rid: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     """Lien externe : action=revoke (révoque immédiatement) ou renew (nouveau lien, l'ancien est révoqué)."""
-    t = get_owned(db, Transmittal, tid, user)
+    t = _get_transmittal(db, tid, user)
     r = db.get(TransmittalRecipient, rid)
     if not r or r.transmittal_id != t.id or r.user_id:
         raise HTTPException(404, "Destinataire externe introuvable.")
@@ -604,7 +650,7 @@ def manage_link(tid: str, rid: str, payload: dict, request: Request, user: User 
         db.commit()
         return transmittal_out(db, t, user)
     link, token = co.new_share(db, agency_id=t.agency_id, project_id=t.project_id, kind="transmission", target_id=r.id,
-                               label=f"{t.number} – {r.name}", days=int(payload.get("days") or 30),
+                               label=f"{t.number} – {r.name}", days=integer(payload.get("days"), "Durée du lien (jours)", 30, minimum=1, maximum=365),
                                permissions={"download": True, "respond": True}, created_by=user.id)
     r.share_link_id = link.id
     audit(db, user, "partage_cree", "transmittals", t.id, f"Nouveau lien pour {r.name} ({t.number})", request, project_id=t.project_id,
@@ -616,7 +662,7 @@ def manage_link(tid: str, rid: str, payload: dict, request: Request, user: User 
 @router.get("/transmittals/{tid}/pdf")
 def transmittal_pdf(tid: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     """Bordereau de transmission au format PDF (numéro, date, opération, émetteur, destinataires, documents et versions)."""
-    t = get_owned(db, Transmittal, tid, user)
+    t = _get_transmittal(db, tid, user)
     d = transmittal_out(db, t, user)
     agency = db.get(Agency, t.agency_id)
     blocks = [{"type": "table", "sheet": "Bordereau", "columns": ["Rubrique", "Valeur"], "rows": [
@@ -671,6 +717,18 @@ def _external_comments(db: Session, entity: str, entity_id: str) -> list[dict]:
                                               Comment.deleted.is_(False)).order_by(Comment.created_at)]
 
 
+def _live_transmission(db: Session, link: ShareLink) -> tuple[TransmittalRecipient, Transmittal]:
+    """Destinataire et bordereau d'un lien de transmission : un bordereau annulé ou supprimé ferme tout le portail
+    (consultation, téléchargement, accusé de réception, réponse) — audit de mission B05."""
+    if link.kind != "transmission":
+        raise HTTPException(404, "Action indisponible.")
+    r = db.get(TransmittalRecipient, link.target_id)
+    t = db.get(Transmittal, r.transmittal_id) if r else None
+    if not r or r.deleted or not t or t.deleted or t.status == "annule":
+        raise HTTPException(410, "Cette transmission a été annulée.")
+    return r, t
+
+
 @public.get("/{token}")
 def share_view(token: str, request: Request, db: Session = Depends(get_db)):
     """Ce que voit l'intervenant externe : uniquement ce qui lui est destiné (aucun commentaire interne, aucune autre donnée)."""
@@ -680,10 +738,7 @@ def share_view(token: str, request: Request, db: Session = Depends(get_db)):
     out = {"kind": link.kind, "label": link.label, "agency": agency.name if agency else "", "expires_at": co.share_state(link)["expires_at"],
            "project": f"{project.code} – {project.name}" if project else None, "permissions": link.permissions}
     if link.kind == "transmission":
-        r = db.get(TransmittalRecipient, link.target_id)
-        t = db.get(Transmittal, r.transmittal_id) if r else None
-        if not t or t.deleted or t.status == "annule":
-            raise HTTPException(410, "Cette transmission a été annulée.")
+        r, t = _live_transmission(db, link)
         names = _names(db, t.agency_id)
         items = db.query(TransmittalItem).filter(TransmittalItem.transmittal_id == t.id, TransmittalItem.deleted.is_(False)).all()
         out["transmittal"] = {"number": t.number, "subject": t.subject, "message": t.message, "sender": names.get(t.sender_id),
@@ -716,13 +771,14 @@ def share_download(token: str, item_id: str, request: Request, db: Session = Dep
     link = _resolve_share(db, token, request)
     if link.kind != "transmission" or not (link.permissions or {}).get("download", True):
         raise HTTPException(403, "Téléchargement non autorisé par ce lien.")
-    r = db.get(TransmittalRecipient, link.target_id)
+    r, _t = _live_transmission(db, link)
     it = db.get(TransmittalItem, item_id)
-    if not r or not it or it.transmittal_id != r.transmittal_id or it.deleted:
+    if not it or it.transmittal_id != r.transmittal_id or it.deleted:
         raise HTTPException(404, "Document introuvable.")
     v = db.query(DocumentVersion).filter(DocumentVersion.document_id == it.document_id, DocumentVersion.number == it.version_number).first()
     d = db.get(Document, it.document_id)
-    if not v or not d or d.purged_at or not storage.exists(v.storage_key):
+    # document mis à la corbeille ou purgé : retiré du portail (audit de mission B05)
+    if not v or not d or d.deleted or d.purged_at or not storage.exists(v.storage_key):
         raise HTTPException(410, "Ce document n'est plus disponible.")
     _ext_audit(db, link, "download", "documents", d.id, f"Téléchargement externe de « {v.filename} » (version {v.number}) par {r.name}", request)
     db.commit()
@@ -735,10 +791,7 @@ def share_download(token: str, item_id: str, request: Request, db: Session = Dep
 @public.post("/{token}/ack")
 def share_ack(token: str, request: Request, db: Session = Depends(get_db)):
     link = _resolve_share(db, token, request)
-    if link.kind != "transmission":
-        raise HTTPException(404, "Action indisponible.")
-    r = db.get(TransmittalRecipient, link.target_id)
-    t = db.get(Transmittal, r.transmittal_id)
+    r, t = _live_transmission(db, link)
     if not r.ack_at:
         r.ack_at = utcnow()
         if r.state == "envoye":
@@ -765,8 +818,7 @@ async def share_respond(token: str, request: Request, state: str = Form("termine
     message = (message or "").strip()
     if state in ("precision", "refuse") and not message:
         raise HTTPException(422, "Précisez votre demande ou le motif du refus.")
-    r = db.get(TransmittalRecipient, link.target_id)
-    t = db.get(Transmittal, r.transmittal_id)
+    r, t = _live_transmission(db, link)
     sender = db.get(User, t.sender_id)
     received = []
     for f in files[:20]:
@@ -981,8 +1033,10 @@ def observation_transition(oid: str, payload: dict, request: Request, user: User
     """Cycle de vie. La levée, le refus de levée, la clôture et l'archivage sont réservés à la personne habilitée
     (gestionnaire, administrateur) et exigent un résultat de vérification ; un refus rouvre la réserve sans effacer l'historique."""
     o = get_owned(db, Observation, oid, user)
+    check_project_access(db, user, o.project_id, write=True)  # audit de mission B10
+    _check_version(payload, o)
     to = payload.get("to")
-    comment = (payload.get("comment") or "").strip()
+    comment = text(payload.get("comment"), "Commentaire", max_len=100000) or ""
     if to not in co.OBS_STATUSES and to != "refuser_levee":
         raise HTTPException(422, "Statut inconnu.")
     if to in co.OBS_VERIFY or to == "refuser_levee":
@@ -1118,6 +1172,7 @@ def share_reserves(payload: dict, request: Request, user: User = Depends(require
 
 @router.get("/observations-links")
 def list_reserve_links(project_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    check_project_access(db, user, project_id)  # audit de mission B13 : liens d'une opération confidentielle
     companies = _companies(db, user.agency_id)
     return [co.share_state(l) | {"company": companies.get(l.target_id), "company_id": l.target_id} for l in db.query(ShareLink)
             .filter(ShareLink.agency_id == user.agency_id, ShareLink.kind == "reserves", ShareLink.project_id == project_id).order_by(ShareLink.created_at.desc())]
@@ -1467,7 +1522,7 @@ def coordination_overview(project_id: str | None = None, user: User = Depends(re
     names = _names(db, user.agency_id)
     acts = scoped_query(db, Action, user)
     obs = scoped_query(db, Observation, user)
-    trs = scoped_query(db, Transmittal, user)
+    trs = _visible_transmittals(db, user)  # audit de mission B19 : mêmes règles que la liste
     docs = scoped_query(db, Document, user)
     if project_id:
         acts, obs, trs, docs = (acts.filter(Action.project_id == project_id), obs.filter(Observation.project_id == project_id),

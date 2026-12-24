@@ -110,6 +110,11 @@ def _target(db: Session, user: User, entity: str, entity_id: str):
         raise HTTPException(404, "Élément introuvable.")
     pid = obj.id if model is Project else getattr(obj, "project_id", None)
     check_project_access(db, user, pid)
+    if entity == "transmittals":  # audit de mission B06 : bordereau hors projet réservé à ses participants
+        from ..services.coordination import transmittal_visible
+
+        if not transmittal_visible(db, user, obj):
+            raise HTTPException(404, "Élément introuvable.")
     if entity == "documents" and module_level(user, "documents") == "none":
         raise HTTPException(403, "Accès aux documents non autorisé.")
     return obj, pid
