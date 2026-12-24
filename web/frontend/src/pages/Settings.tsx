@@ -250,7 +250,7 @@ function CoordinationTab() {
       <Card title="Statuts des documents">{edit("doc_statuses")}</Card>
       <Card title="Catégories d'observation">
         <div className="space-y-2">{Object.entries(v.obs_kinds).map(([k, l]: any) => <div key={k} className="flex items-center gap-2 text-xs">
-          <label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" aria-label={`Activer ${l}`} disabled={k === "observation"} checked={!v.disabled.includes(k)} onChange={(e) => setV({ ...v, disabled: e.target.checked ? v.disabled.filter((x: string) => x !== k) : [...v.disabled, k] })} /></label>
+          <label className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><input type="checkbox" aria-label={`Activer ${l}`} disabled={k === "observation"} checked={!v.disabled.includes(k)} onChange={(e) => setV({ ...v, disabled: e.target.checked ? v.disabled.filter((x: string) => x !== k) : [...v.disabled, k] })} /></label>
           <input className="input" value={l} onChange={(e) => setV({ ...v, obs_kinds: { ...v.obs_kinds, [k]: e.target.value } })} aria-label={`Libellé ${k}`} /></div>)}</div>
       </Card>
       <Card title="Rappels">
