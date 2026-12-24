@@ -37,6 +37,7 @@ router = APIRouter(prefix="/api", tags=["invitations"])
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _TRIES: dict[str, list[float]] = defaultdict(list)
 MAX_TRIES, WINDOW = 8, 600
+GUEST_INLINE_IMAGES = {"png", "jpg", "jpeg", "webp", "gif"}  # affichées à l'écran (Guest.tsx), SVG exclu
 GUEST_DOC_CATEGORIES_DEFAULT = ["plan", "rapport", "compte_rendu", "photo", "urbanisme"]
 
 
@@ -306,6 +307,10 @@ def guest_file(doc_id: str, request: Request, download: bool = False, db: Sessio
     d = _guest_doc(db, g, doc_id)
     if download and not g.invitation.can_download:
         raise HTTPException(403, "Le téléchargement n'est pas autorisé pour cette invitation.")
+    if not g.invitation.can_download and (d.extension or "").lower() not in GUEST_INLINE_IMAGES:
+        # audit de mission S05 : sans droit de téléchargement, seul l'affichage d'une image passe par le fichier ;
+        # les autres documents se consultent page par page (/page/{n}), jamais en récupérant le fichier source
+        raise HTTPException(403, "Le téléchargement n'est pas autorisé pour cette invitation : consultez le document page par page.")
     from ..routers.documents import _disposition, _version
     from ..services import storage
 

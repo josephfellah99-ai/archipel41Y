@@ -151,7 +151,9 @@ def test_invitation_project_guest_isolation(client, agency, project):
     assert docs == {"Plan_RDC.pdf"}
     assert client.get(f"/api/guest/documents/{draft['id']}/file", headers=gh).status_code == 403
     assert client.get(f"/api/guest/documents/{secret['id']}/file", headers=gh).status_code == 403
-    assert client.get(f"/api/guest/documents/{plan['id']}/file", headers=gh).status_code == 200
+    # mission S05 : sans droit de téléchargement, le PDF source n'est plus servi (ni « inline ») ; consultation page par page
+    assert client.get(f"/api/guest/documents/{plan['id']}/file", headers=gh).status_code == 403
+    assert client.get(f"/api/guest/documents/{plan['id']}/pages", headers=gh).status_code == 200
     assert client.get(f"/api/guest/documents/{plan['id']}/file?download=true", headers=gh).status_code == 403
     assert client.get(f"/api/guest/projects/{project['id']}/planning", headers=gh).status_code == 403   # module non partagé
     # commentaire invité → notification à l'équipe

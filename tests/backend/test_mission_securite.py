@@ -145,3 +145,34 @@ def test_s04_table_des_echecs_purgee(client, monkeypatch):
     assert r.status_code == 401
     assert len(auth._FAILS) <= 2  # les clés échues sont retirées ; restent celles du dernier essai
     auth._FAILS.clear()
+
+
+# ---------------------------------------------------------------- S05 : invité sans droit de téléchargement
+def test_s05_invite_sans_telechargement_ne_recoit_pas_l_original(client, agency, project):
+    h = agency["admin"]
+
+    def up(name, content):
+        r = client.post("/api/documents/upload", files={"files": (name, content)},
+                        data={"project_id": project["id"], "category": "plan"}, headers=h)
+        assert r.status_code == 201, r.text[:300]
+        return r.json()["documents"][0]["id"]
+
+    dwg = up("Plan_RDC_S05.dwg", b"AC1027 fichier DWG fictif" + b"\0" * 500)
+    png = up("Vue_S05.png", b"\x89PNG\r\n\x1a\n" + b"\0" * 64)
+    svg = up("Logo_S05.svg", b"<svg xmlns='http://www.w3.org/2000/svg'></svg>")
+
+    def guest(can_download):
+        inv = client.post("/api/invitations", json={"kind": "projet", "label": "Client", "project_ids": [project["id"]],
+                                                     "modules": ["fiche", "documents"], "doc_categories": ["plan"],
+                                                     "can_download": can_download}, headers=h).json()
+        return {"Authorization": "Bearer " + client.post("/api/guest/redeem", json={"code": inv["code"]}).json()["token"]}
+
+    g = guest(False)
+    assert client.get(f"/api/guest/documents/{dwg}/file?download=true", headers=g).status_code == 403
+    assert client.get(f"/api/guest/documents/{dwg}/file", headers=g).status_code == 403
+    assert client.get(f"/api/guest/documents/{svg}/file", headers=g).status_code == 403
+    r = client.get(f"/api/guest/documents/{png}/file", headers=g)
+    assert r.status_code == 200 and r.content.startswith(b"\x89PNG")  # l'aperçu d'une image reste possible
+    g2 = guest(True)
+    r = client.get(f"/api/guest/documents/{dwg}/file?download=true", headers=g2)
+    assert r.status_code == 200 and r.content.startswith(b"AC1027")
