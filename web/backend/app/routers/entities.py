@@ -81,9 +81,13 @@ def overview(project_id: str, user: User = Depends(require("read")), db: Session
     count = lambda m: scoped_query(db, m, user).filter(m.project_id == p.id).count()  # noqa: E731
     team_ids = [m.get("user_id") for m in p.team or []]
     team = [{"id": u.id, "full_name": u.full_name, "role": next((m.get("role") for m in p.team if m.get("user_id") == u.id), None)}
-            for u in db.query(User).filter(User.id.in_(team_ids))] if team_ids else []
-    involved = sorted({l["company"] for l in lots if l.get("company")} |
-                      {q.company_name_raw for q in scoped_query(db, Quote, user).filter(Quote.project_id == p.id) if q.company_name_raw})
+            for u in db.query(User).filter(User.id.in_(team_ids), User.agency_id == user.agency_id)] if team_ids else []  # mission B15
+    # audit de mission T01 : les entreprises lues dans les devis ne sont citées que si le module Devis est ouvert
+    from ..security import module_level
+
+    quoted = ({q.company_name_raw for q in scoped_query(db, Quote, user).filter(Quote.project_id == p.id) if q.company_name_raw}
+              if module_level(user, "devis") != "none" else set())
+    involved = sorted({l["company"] for l in lots if l.get("company")} | quoted)
     return {"project": to_dict(p), "client": to_dict(client) if client else None, "lots": lots, "team": team,
             "companies": involved,
             "counts": {"documents": count(Document), "quotes": count(Quote), "tasks": count(Task), "incidents": count(Incident),

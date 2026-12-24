@@ -194,7 +194,7 @@ def test_comparator_distinguishes_statuses():
     assert sB["counts"]["non_inclus"] == 1 and sB["counts"]["non_renseigne"] == 1
     assert sB["adjusted_ht"] > sB["total_ht"]  # mise à niveau du périmètre
     text = rule_based_conclusion(r, "Lot test")
-    assert "Bêta" in text and "Non renseigné".lower() not in text.lower() or True
+    assert "Bêta" in text  # mission T04 : l'ancienne assertion se terminait par « or True » et ne vérifiait rien
     assert "non renseigné" in text
 
 

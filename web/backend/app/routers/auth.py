@@ -24,8 +24,32 @@ _FAILS: dict[str, list[float]] = defaultdict(list)
 MAX_FAILS, MAX_FAILS_IP, WINDOW = 5, 20, 300
 
 
+PURGE_EVERY = 1000  # audit de mission S04 : une clé par adresse e-mail essayée — purge des clés échues
+
+
+def _purge(store: dict, window: float, now: float) -> None:
+    """Retire les clés dont tous les échecs sont plus vieux que la fenêtre (la table ne grossit plus sans fin)."""
+    for k in [k for k, v in store.items() if not v or now - v[-1] >= window]:
+        store.pop(k, None)
+
+
+_DUMMY: list[str] = []
+
+
+def _dummy_hash() -> str:
+    if not _DUMMY:
+        import secrets
+
+        from ..security import hash_password
+
+        _DUMMY.append(hash_password(secrets.token_urlsafe(24)))
+    return _DUMMY[0]
+
+
 def _throttle(*keys: str, limits: tuple[int, ...] | None = None) -> None:
     now = time.time()
+    if len(_FAILS) >= PURGE_EVERY:
+        _purge(_FAILS, WINDOW, now)
     for i, key in enumerate(keys):
         limit = (limits or (MAX_FAILS,) * len(keys))[i]
         _FAILS[key] = [t for t in _FAILS[key] if now - t < WINDOW]
@@ -107,7 +131,10 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
         db.commit()
         raise
     user = db.query(User).filter(User.email == email, User.deleted.is_(False)).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    # audit de mission S10 : sans compte, le mot de passe est quand même vérifié (empreinte factice) — le temps de
+    # réponse ne révèle plus si l'adresse existe
+    password_ok = verify_password(payload.password, user.password_hash if user else _dummy_hash())
+    if not user or not password_ok:
         _fail(key, ipkey)
         audit(db, user, "login_failed", "users", user.id if user else None, email[:120], request)
         log_connection(db, kind=kind, success=False, request=request, identity=email, agency_id=user.agency_id if user else None,
@@ -288,9 +315,12 @@ def logout(request: Request, principal=Depends(get_principal), db: Session = Dep
 
 @router.post("/auth/change-password")
 def change_password(payload: dict, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not verify_password(payload.get("current_password", ""), user.password_hash):
+    current, new = payload.get("current_password", ""), payload.get("new_password", "")
+    if not isinstance(current, str) or not verify_password(current, user.password_hash):
         raise HTTPException(403, "Mot de passe actuel incorrect.")
-    validate_password_strength(payload.get("new_password", ""))
+    if not isinstance(new, str):  # audit de mission B08 : une valeur non textuelle provoquait une erreur serveur
+        raise HTTPException(422, "Nouveau mot de passe : texte attendu.")
+    validate_password_strength(new)
     user.password_hash = hash_password(payload["new_password"])
     user.must_change_password = False
     user.version += 1
@@ -394,6 +424,11 @@ def update_user(user_id: str, payload: UserUpdate, request: Request, current: Us
         if admins <= 1:
             raise HTTPException(409, "Impossible de retirer les droits du dernier administrateur.")
     pw = data.pop("password", None)
+    if pw and target.id == current.id:
+        # audit de mission B02 : changer SON mot de passe exige le mot de passe actuel et ferme les autres sessions ;
+        # seule la route prévue le fait. Ici, une session volée suffisait à prendre le compte.
+        raise HTTPException(422, "Pour changer votre propre mot de passe, utilisez « Mon compte › Mot de passe » : "
+                                 "le mot de passe actuel y est demandé et vos autres sessions sont fermées.")
     was_active, old_role = target.active, target.role
     update_obj(db, target, data, current, version, request)
     if pw:

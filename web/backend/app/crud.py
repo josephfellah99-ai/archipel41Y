@@ -2,6 +2,7 @@
 journal des modifications (historique + synchronisation) et audit."""
 
 import functools
+import math
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable
@@ -24,8 +25,13 @@ ENTITY_BY_MODEL = {m: name for name, m in SYNC_MODELS.items()}
 
 
 def jsonable(value: Any) -> Any:
+    # Une valeur non finie (NaN, Infinity) enregistrée avant le contrôle des saisies (audit de mission B01) est
+    # présentée comme absente : sans cela, chaque lecture de la ligne échouait (JSON ne connaît pas ces valeurs).
+    # La base n'est pas modifiée ; le contrôle d'intégrité signale la ligne.
     if isinstance(value, Decimal):
-        return float(value)
+        return float(value) if value.is_finite() else None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, datetime):
         return value.isoformat()
     if isinstance(value, date):
@@ -255,6 +261,8 @@ def check_refs(db: Session, user, model, data: dict) -> None:
             target, values = REFS[k] or model, [v]
         elif k in LIST_REFS and isinstance(v, list):
             target, values = (getattr(M, LIST_REFS[k]) if LIST_REFS[k] else model), [x for x in v if isinstance(x, str) and x]
+        elif k == "team" and isinstance(v, list):  # équipe d'un projet : comptes de l'agence seulement (audit de mission B15)
+            target, values = M.User, [m["user_id"] for m in v if isinstance(m, dict) and isinstance(m.get("user_id"), str) and m["user_id"]]
         if target is None:
             continue
         for oid in values:
@@ -391,8 +399,8 @@ def crud_router(
     def list_items(
         request: Request,
         q: str | None = None,
-        limit: int = Query(500, le=5000),
-        offset: int = 0,
+        limit: int = Query(500, ge=1, le=5000),  # audit de mission B14 : négatif → erreur SQL sous PostgreSQL
+        offset: int = Query(0, ge=0),
         user: User = Depends(require("read")),
         db: Session = Depends(get_db),
     ):

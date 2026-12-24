@@ -72,9 +72,9 @@ def schedule(tasks: list[dict], today: date | None = None) -> dict:
     if info:
         last = max(info.values(), key=lambda x: x["end"])
         cur = last["id"]
-        while cur:
+        while cur and cur not in critical:  # audit de mission (passe 2) : sur un cycle, la remontée bouclait sans fin
             critical.add(cur)
-            deps = [d for d in by_id[cur].get("depends_on") or [] if d in info]
+            deps = [d for d in by_id[cur].get("depends_on") or [] if d in info and d not in critical]
             if not deps:
                 break
             cur = max(deps, key=lambda d: info[d]["end"])
@@ -122,6 +122,9 @@ def propagate(project_id: str, user: User = Depends(require("write")), db: Sessi
 
 @router.post("/projects/{project_id}/baseline")
 def set_baseline(project_id: str, user: User = Depends(require("validate")), db: Session = Depends(get_db)):
+    # audit de mission (passe 2) : contrôle explicite du projet. L'écriture était déjà refusée tâche par tâche par
+    # update_obj (403) ; mais un projet inconnu, d'une autre agence ou sans tâche répondait « ok » sans contrôle.
+    check_project_access(db, user, project_id, write=True)
     for t in scoped_query(db, Task, user).filter(Task.project_id == project_id).all():
         d = to_dict(t)
         update_obj(db, t, {"baseline_start": t.start_date, "baseline_end": task_end(d)}, user, None)
@@ -202,11 +205,19 @@ def list_proposals(project_id: str | None = None, status: str | None = "en_atten
 
 def _shift_with_successors(db: Session, user: User, task: Task, new_start: date, request: Request | None) -> list[str]:
     delta = (new_start - task.start_date).days
+    tasks = {t.id: t for t in db.query(Task).filter(Task.project_id == task.project_id, Task.deleted.is_(False))}
+    if delta > 0:
+        # audit de mission (passe 2) : sur des dépendances circulaires (A → B → A), le report des successeurs ne
+        # s'arrêtait jamais (chaque tâche repoussait l'autre, des milliers d'écritures dans une seule requête)
+        cycles = schedule([to_dict(t) for t in tasks.values()])["cycles"]
+        if cycles:
+            names = ", ".join(sorted({tasks[c].name for c in cycles if c in tasks}))
+            raise HTTPException(409, f"Le planning contient des dépendances circulaires ({names}) : corrigez-les avant de décaler.")
     moved = [task.name]
     update_obj(db, task, {"start_date": new_start}, user, None, request)
     if delta <= 0:
         return moved
-    tasks = {t.id: t for t in db.query(Task).filter(Task.project_id == task.project_id, Task.deleted.is_(False))}
+    tasks[task.id] = task
     frontier = [task.id]
     while frontier:
         cur = frontier.pop()
@@ -225,6 +236,9 @@ def decide(proposal_id: str, decision: str, request: Request, user: User = Depen
     if decision not in ("accept", "reject"):
         raise HTTPException(404, "Action inconnue.")
     p = get_owned(db, Proposal, proposal_id, user)
+    # audit de mission (passe 2) : décider modifie le planning du projet → droit d'écriture sur ce projet (un refus
+    # passait sans contrôle pour un accès en consultation seule ; l'acceptation n'était bloquée qu'au décalage)
+    check_project_access(db, user, p.project_id, write=True)
     if p.status != "en_attente":
         raise HTTPException(409, "Cette proposition a déjà été traitée.")
     moved = []

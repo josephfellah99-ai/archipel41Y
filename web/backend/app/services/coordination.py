@@ -76,9 +76,14 @@ def labels(db: Session, agency_id: str) -> dict:
 
 # ------------------------------------------------------------------ numérotation
 def next_transmittal_number(db: Session, agency_id: str) -> str:
+    """Numéro suivant d'après le plus grand numéro de l'année (audit de mission B11 : « nombre + 1 » redonnait un numéro
+    existant après une suppression définitive). Lecture numérique : « BT-2026-10000 » suit « BT-2026-9999 »."""
     year = date.today().year
-    n = db.query(func.count(Transmittal.id)).filter(Transmittal.agency_id == agency_id, Transmittal.number.like(f"BT-{year}-%")).scalar() or 0
-    return f"BT-{year}-{n + 1:04d}"
+    prefix = f"BT-{year}-"
+    nums = [int(x[len(prefix):]) for (x,) in db.query(Transmittal.number).filter(Transmittal.agency_id == agency_id,
+                                                                                  Transmittal.number.like(f"{prefix}%"))
+            if x and x[len(prefix):].isdigit()]
+    return f"{prefix}{max(nums, default=0) + 1:04d}"
 
 
 def next_observation_number(db: Session, agency_id: str, project_id: str) -> int:
@@ -186,3 +191,14 @@ def run_reminders(db: Session, user: User) -> int:
            level="urgent" if late or obs_late else "action")
     db.commit()
     return 1
+
+
+def transmittal_visible(db: Session, user, t) -> bool:
+    """Un bordereau sans projet n'est visible que de son émetteur, de ses destinataires internes et des administrateurs
+    (audit de mission B06). Un bordereau d'opération suit les droits de l'opération (contrôlés ailleurs)."""
+    from ..models import TransmittalRecipient
+
+    if t.project_id or user.role == "admin" or t.sender_id == user.id:
+        return True
+    return db.query(TransmittalRecipient.id).filter(TransmittalRecipient.transmittal_id == t.id, TransmittalRecipient.user_id == user.id,
+                                                    TransmittalRecipient.deleted.is_(False)).first() is not None

@@ -14,6 +14,8 @@ Module de droits : « Devis et marchés » (security.PATH_RULES).
 """
 from __future__ import annotations
 
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -25,6 +27,8 @@ from ..models import (AnalysisObservation, CctpRequirement, Company, Comparison,
                       LotNode, Quote, QuoteLine, User)
 from ..security import PERMISSIONS, check_project_access, require
 from ..services import tracabilite as tr
+from ..validation import integer
+from ..validation import text as text_field
 
 router = APIRouter(prefix="/api/analysis", tags=["analyse des marchés"])
 
@@ -268,7 +272,7 @@ def create_node(payload: dict, request: Request, user: User = Depends(require("w
                                  "unit": (str(payload.get("unit") or "").strip()[:20] or None),
                                  "keywords": _clean_list(payload.get("keywords"), "Mots-clés"),
                                  "exclusions": _clean_list(payload.get("exclusions"), "Exclusions"), "source": "saisie",
-                                 "position": int(payload.get("position") or 0)}, user, request)
+                                 "position": integer(payload.get("position"), "Position", 0)}, user, request)
     db.commit()
     return to_dict(n)
 
@@ -845,6 +849,10 @@ def observation_source(oid: str, user: User = Depends(require("read")), db: Sess
 def annotations_document(doc_id: str, version: int | None = None, rejetees: bool = False, user: User = Depends(require("read")),
                          db: Session = Depends(get_db)):
     """Du document vers l'analyse : annotations liées à des observations, avec leurs observations."""
+    from ..security import module_level
+
+    if module_level(user, "documents") == "none":  # audit de mission (revue) : texte des annotations d'un document
+        raise HTTPException(403, "Le module « Documents » ne fait pas partie de vos accès.")
     d = get_owned(db, Document, doc_id, user)
     return [tr.annotation_out(db, a) for a in tr.annotations_de(db, user.agency_id, document_id=d.id, version=version or d.current_version,
                                                                  inclure_rejetees=rejetees)]
@@ -886,6 +894,8 @@ def _forme(payload: dict) -> tuple[str, dict, dict | None]:
             raise HTTPException(422, "Position de l'annotation invalide.")
         if kind in ("zone", "surlignage") and (geometry["w"] <= 0 or geometry["h"] <= 0):
             raise HTTPException(422, "Faites glisser pour tracer la zone.")
+    if not all(math.isfinite(v) for v in geometry.values()):  # audit de mission (revue) : NaN passait les bornes
+        raise HTTPException(422, "Position de l'annotation invalide.")
     if min(geometry.values()) < 0 or geometry["x"] + geometry["w"] > 1.0001 or geometry["y"] + geometry["h"] > 1.0001:
         raise HTTPException(422, "L'annotation doit rester dans les limites de la page.")
     return kind, {k: round(v, 5) for k, v in geometry.items()}, arrow
@@ -899,21 +909,18 @@ def annoter(payload: dict, request: Request, user: User = Depends(require("write
     if not d.project_id:
         raise HTTPException(422, "Seul un document rattaché à un projet peut porter une annotation d'analyse.")
     check_project_access(db, user, d.project_id, write=True)
-    ver = int(payload.get("version_number") or d.current_version)
+    ver = integer(payload.get("version_number"), "Version", d.current_version)  # audit de mission B08 : 422, jamais 500
     if not db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.number == ver,
                                             DocumentVersion.deleted.is_(False)).first():
         raise HTTPException(404, "Version introuvable.")
-    try:
-        page = int(payload.get("page") or 1)
-    except (TypeError, ValueError):
-        raise HTTPException(422, "Page inexistante.")
+    page = integer(payload.get("page"), "Page", 1)
     if page < 1 or (d.page_count and page > d.page_count):
         raise HTTPException(422, "Page inexistante.")
     atype = payload.get("annotation_type")
     if atype not in T.TYPES:
         raise HTTPException(422, "Type d'annotation inconnu (" + ", ".join(T.TYPES) + ").")
     kind, geometry, arrow = _forme(payload)
-    text = (payload.get("text") or "").strip()[:2000]
+    text = (text_field(payload.get("text"), "Texte de l'annotation", max_len=100000) or "")[:2000]
     if payload.get("observation_ids"):
         obs = _obs_du_projet(db, user, payload["observation_ids"], d.project_id)
     elif isinstance(payload.get("observation"), dict):
@@ -1040,10 +1047,19 @@ def list_scenarios(project_id: str, user: User = Depends(require("read")), db: S
             "bases": {k: {"nom": v["nom"], "principe": v["principe"]} for k, v in sc_engine.PREDEFINIS.items()}}
 
 
+def _scenario_project(payload: dict) -> str:
+    """Un scénario appartient toujours à un projet (audit de mission, revue) : sans projet, check_project_access ne
+    contrôlait rien et le scénario, enregistré sans projet, devenait visible de toute l'agence."""
+    project_id = payload.get("project_id")
+    if not isinstance(project_id, str) or not project_id:
+        raise HTTPException(422, "Indiquez le projet du scénario.")
+    return project_id
+
+
 @router.post("/scenarios/calculer")
 def preview_scenario(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     """Calcul sans enregistrement : rien n'est écrit."""
-    project_id = payload.get("project_id")
+    project_id = _scenario_project(payload)
     check_project_access(db, user, project_id)
     p = _scenario_payload(payload, db, user, project_id)
     try:
@@ -1054,7 +1070,7 @@ def preview_scenario(payload: dict, user: User = Depends(require("read")), db: S
 
 @router.post("/scenarios", status_code=201)
 def create_scenario(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
-    project_id = payload.get("project_id")
+    project_id = _scenario_project(payload)
     check_project_access(db, user, project_id, write=True)
     name = (payload.get("name") or "").strip()
     if not name:

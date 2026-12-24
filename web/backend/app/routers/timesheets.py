@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -35,19 +36,27 @@ def _date(v, label="Date") -> date:
         raise HTTPException(422, f"{label} invalide.")
 
 
+def _finite(txt: str) -> float:
+    """Nombre fini lu dans une saisie (« 3,5 ») ; « abc », « nan », « inf » → ValueError (audit de mission B08 : erreur serveur)."""
+    x = float(txt)
+    if not math.isfinite(x):
+        raise ValueError(txt)
+    return x
+
+
 def _minutes(payload: dict) -> int:
-    if payload.get("minutes") not in (None, ""):
-        m = int(float(str(payload["minutes"]).replace(",", ".")))
-    else:
-        txt = str(payload.get("hours") if payload.get("hours") is not None else "").strip().replace(",", ".")
-        if ":" in txt:  # 3:30
-            h, mm = txt.split(":", 1)
-            m = int(h or 0) * 60 + int(mm or 0)
+    try:
+        if payload.get("minutes") not in (None, ""):
+            m = int(_finite(str(payload["minutes"]).replace(",", ".")))
         else:
-            try:
-                m = round(float(txt) * 60)
-            except ValueError:
-                raise HTTPException(422, "Durée invalide (ex. 3,5 ou 3:30).")
+            txt = str(payload.get("hours") if payload.get("hours") is not None else "").strip().replace(",", ".")
+            if ":" in txt:  # 3:30
+                h, mm = txt.split(":", 1)
+                m = int(h or 0) * 60 + int(mm or 0)
+            else:
+                m = round(_finite(txt) * 60)
+    except ValueError:
+        raise HTTPException(422, "Durée invalide (ex. 3,5 ou 3:30).") from None
     if not 0 < m <= 24 * 60:
         raise HTTPException(422, "Durée comprise entre quelques minutes et 24 heures.")
     return m
@@ -197,7 +206,10 @@ def save_week(payload: dict, request: Request, user: User = Depends(require("wri
         base = _check_refs(db, user, {k: row.get(k) for k in ("project_id", "phase_code", "category", "action_id") if row.get(k)})
         for i, raw in enumerate((row.get("days") or [])[:7]):
             day = d0 + timedelta(days=i)
-            m = int(round(float(str(raw or 0).replace(",", ".")) * (60 if row.get("unit") == "hours" else 1)))
+            try:
+                m = int(round(_finite(str(raw or 0).replace(",", ".")) * (60 if row.get("unit") == "hours" else 1)))
+            except ValueError:
+                raise HTTPException(422, f"Durée invalide le {day:%d/%m} (ex. 3,5).") from None
             if m < 0 or m > 24 * 60:
                 raise HTTPException(422, f"Durée invalide le {day:%d/%m}.")
             existing = [e for e in db.query(TimeEntry).filter(TimeEntry.user_id == user.id, TimeEntry.work_date == day, TimeEntry.deleted.is_(False),

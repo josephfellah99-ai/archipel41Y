@@ -75,6 +75,11 @@ def info(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return out
 
 
+# adresses de services interrogées par le serveur (l'adresse du fournisseur d'IA en est exclue : serveur local admis)
+SERVICE_URL_FIELDS = {"weather": ("base_url", "geocoder"),
+                      "urbanisme": ("apicarto", "georisques", "geocoder", "legifrance_oauth", "legifrance_api")}
+
+
 @router.get("/settings/{key}")
 def get_setting(key: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     if key not in EDITABLE | {"sync"}:
@@ -88,6 +93,14 @@ def put_setting(key: str, payload: dict, request: Request, user: User = Depends(
         raise HTTPException(404, "Paramètre inconnu.")
     if key == "ai" and payload.get("provider") not in (None, "aucun", "anthropic", "openai_compat"):
         raise HTTPException(422, "Fournisseur d'IA inconnu.")
+    if key in SERVICE_URL_FIELDS:
+        from ..services.net import check_outbound_url
+
+        for field in SERVICE_URL_FIELDS[key]:
+            if payload.get(field):  # audit de mission S08 : refus immédiat (422) d'une adresse locale ou réservée
+                if not isinstance(payload[field], str):
+                    raise HTTPException(422, f"{field} : adresse http(s) attendue.")
+                check_outbound_url(payload[field].strip(), allow_private=True)
     before = settings_store.get_public(db, user.agency_id, key)
     out = settings_store.put(db, user.agency_id, key, payload)
     audit(db, user, "settings", "settings", None, f"Paramètres « {key} » modifiés", request, changes=settings_store.diff(before, out))
@@ -123,14 +136,18 @@ def test_service(key: str, user: User = Depends(require("admin")), db: Session =
         raise HTTPException(422, "Adresse du service non configurée : complétez les paramètres puis relancez le test.")
     if not targets:
         raise HTTPException(404, "Aucun test pour ce service.")
+    from ..services.net import BlockedAddress, guarded_client
+
     res = []
-    for url in targets:
-        try:
-            r = httpx.get(url, params={"latitude": 47.2, "longitude": -1.55, "daily": "temperature_2m_max"} if "open-meteo" in url else None,
-                          timeout=10, headers={"User-Agent": "Archipel41/1.0"})
-            res.append({"url": url.split("?")[0], "ok": r.status_code < 500, "status": r.status_code})
-        except httpx.HTTPError as exc:
-            res.append({"url": url.split("?")[0], "ok": False, "status": type(exc).__name__})
+    with guarded_client(timeout=10, headers={"User-Agent": "Archipel41/1.0"}) as http:  # audit de mission S08
+        for url in targets:
+            try:
+                r = http.get(url, params={"latitude": 47.2, "longitude": -1.55, "daily": "temperature_2m_max"} if "open-meteo" in url else None)
+                res.append({"url": url.split("?")[0], "ok": r.status_code < 500, "status": r.status_code})
+            except BlockedAddress as exc:
+                res.append({"url": url.split("?")[0], "ok": False, "status": "adresse refusée", "message": str(exc)})
+            except httpx.HTTPError as exc:
+                res.append({"url": url.split("?")[0], "ok": False, "status": type(exc).__name__})
     return {"ok": all(x["ok"] for x in res), "results": res}
 
 
@@ -232,7 +249,9 @@ def sync_pull(since: int = 0, user: User = Depends(require("admin")), db: Sessio
 
 
 @router.get("/sync/files/{version_id}")
-def sync_file_get(version_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def sync_file_get(version_id: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    # audit de mission B18 / S06 : réservé au compte de synchronisation (administrateur), comme /sync/push et /sync/pull ;
+    # en lecture, tout compte récupérait un fichier, même module Documents fermé
     v = db.get(DocumentVersion, version_id)
     if not v or v.agency_id != user.agency_id:
         raise HTTPException(404, "Fichier introuvable.")
@@ -250,14 +269,26 @@ def sync_file_get(version_id: str, user: User = Depends(require("read")), db: Se
 
 
 @router.put("/sync/files/{version_id}")
-async def sync_file_put(version_id: str, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+async def sync_file_put(version_id: str, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Dépôt du fichier d'une version par un poste synchronisé (audit de mission S06) : compte de synchronisation
+    (administrateur) seulement ; taille plafonnée à max_upload_mb pendant la lecture ; empreinte contrôlée AVANT
+    l'écriture sur disque (un contenu refusé n'est plus jamais stocké)."""
+    import hashlib
+
     v = db.get(DocumentVersion, version_id)
     if not v or v.agency_id != user.agency_id:
         raise HTTPException(404, "Version inconnue : synchronisez d'abord les métadonnées.")
-    data = await request.body()
-    key, sha = storage.store_bytes(user.agency_id, data)
-    if sha != v.sha256:
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(413, f"Fichier trop volumineux (plus de {get_settings().max_upload_mb} Mo).")
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if hashlib.sha256(data).hexdigest() != v.sha256:
         raise HTTPException(422, "Empreinte SHA-256 du fichier incorrecte.")
+    key, sha = storage.store_bytes(user.agency_id, data)
     v.storage_key, v.file_synced = key, True
     db.commit()
     return {"ok": True}
@@ -410,9 +441,20 @@ def audit_log(limit: int = 200, user: User = Depends(require("admin")), db: Sess
 
 # ------------------------------------------------------------------ démonstration
 @router.post("/demo")
-def create_demo(payload: dict, db: Session = Depends(get_db)):
-    """Crée l'espace de DÉMONSTRATION (agence fictive séparée, comptes dédiés)."""
+def create_demo(payload: dict, request: Request, db: Session = Depends(get_db)):
+    """Crée l'espace de DÉMONSTRATION (agence fictive séparée, comptes dédiés).
+
+    Sans compte seulement à l'installation (aucune agence réelle, comme l'écran de mise en service) ; ensuite, réservé
+    à un administrateur d'une agence réelle (audit de mission S03 : n'importe qui créait l'agence fictive et en
+    devenait administrateur, avec accès aux requêtes sortantes et à l'énumération des adresses de connexion)."""
     from ..config import get_settings as _gs
+    from ..security import get_current_user
+
+    if db.query(Agency).filter(Agency.is_demo.is_(False)).count():
+        u = get_current_user(request, db)
+        agency = db.get(Agency, u.agency_id)
+        if u.role != "admin" or not agency or agency.is_demo:
+            raise HTTPException(403, "Seul un administrateur de l'agence peut créer l'espace de démonstration.")
 
     if _gs().demo_environment:
         raise HTTPException(409, "Cet environnement de démonstration contient déjà son agence fictive.")

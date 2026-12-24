@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,7 @@ COMMENTABLE = {"projects": Project, "documents": Document, "tasks": Task, "event
 
 # ------------------------------------------------------------------ notifications
 @router.get("/notifications")
-def my_notifications(unread: bool = False, limit: int = 50, level: str | None = None, user: User = Depends(get_current_user),
+def my_notifications(unread: bool = False, limit: int = Query(50, ge=1), level: str | None = None, user: User = Depends(get_current_user),
                      db: Session = Depends(get_db)):
     from ..services.coordination import run_reminders
 
@@ -110,6 +110,11 @@ def _target(db: Session, user: User, entity: str, entity_id: str):
         raise HTTPException(404, "Élément introuvable.")
     pid = obj.id if model is Project else getattr(obj, "project_id", None)
     check_project_access(db, user, pid)
+    if entity == "transmittals":  # audit de mission B06 : bordereau hors projet réservé à ses participants
+        from ..services.coordination import transmittal_visible
+
+        if not transmittal_visible(db, user, obj):
+            raise HTTPException(404, "Élément introuvable.")
     if entity == "documents" and module_level(user, "documents") == "none":
         raise HTTPException(403, "Accès aux documents non autorisé.")
     return obj, pid
@@ -140,8 +145,10 @@ def add_comment(payload: dict, request: Request, user: User = Depends(require("w
     _, pid = _target(db, user, entity, entity_id)
     mentions = mentions_in(db, user.agency_id, body)
     visibility = "externe" if payload.get("visibility") == "externe" else "interne"
-    if visibility == "externe" and entity not in ("transmittals", "observations"):
-        raise HTTPException(422, "Un commentaire visible des intervenants externes se rattache à une transmission ou à une réserve.")
+    # « externe » : lu par les intervenants (transmission, réserve) ou par les invités du portail (projet, document) ;
+    # un commentaire interne ne leur est jamais montré (audit de mission B07)
+    if visibility == "externe" and entity not in ("transmittals", "observations", "projects", "documents"):
+        raise HTTPException(422, "Un commentaire visible de l'extérieur se rattache à un projet, un document, une transmission ou une réserve.")
     cid = request.headers.get("x-client-id")
     if cid and len(cid) == 36:
         existing = db.get(Comment, cid)

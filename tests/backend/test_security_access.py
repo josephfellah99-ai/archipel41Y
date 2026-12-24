@@ -151,7 +151,9 @@ def test_invitation_project_guest_isolation(client, agency, project):
     assert docs == {"Plan_RDC.pdf"}
     assert client.get(f"/api/guest/documents/{draft['id']}/file", headers=gh).status_code == 403
     assert client.get(f"/api/guest/documents/{secret['id']}/file", headers=gh).status_code == 403
-    assert client.get(f"/api/guest/documents/{plan['id']}/file", headers=gh).status_code == 200
+    # mission S05 : sans droit de téléchargement, le PDF source n'est plus servi (ni « inline ») ; consultation page par page
+    assert client.get(f"/api/guest/documents/{plan['id']}/file", headers=gh).status_code == 403
+    assert client.get(f"/api/guest/documents/{plan['id']}/pages", headers=gh).status_code == 200
     assert client.get(f"/api/guest/documents/{plan['id']}/file?download=true", headers=gh).status_code == 403
     assert client.get(f"/api/guest/projects/{project['id']}/planning", headers=gh).status_code == 403   # module non partagé
     # commentaire invité → notification à l'équipe
@@ -201,7 +203,8 @@ def test_demo_invitation(client, agency):
     r = client.post("/api/invitations", json={"kind": "demo", "label": "Découverte"}, headers=agency["admin"]).json()
     res = client.post("/api/guest/redeem", json={"code": r["code"]})
     if res.status_code == 409:   # espace de démonstration non créé
-        assert client.post("/api/demo", json={"password": "Demo#Archipel41"}).status_code in (200, 201, 409)
+        assert client.post("/api/demo", json={"password": "Demo#Archipel41"}).status_code == 401  # mission S03
+        assert client.post("/api/demo", json={"password": "Demo#Archipel41"}, headers=agency["admin"]).status_code in (200, 201, 409)
         res = client.post("/api/guest/redeem", json={"code": r["code"]})
     assert res.status_code == 200 and res.json()["kind"] == "demo"
     h = {"Authorization": f"Bearer {res.json()['token']}"}

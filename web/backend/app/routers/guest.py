@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -36,6 +37,7 @@ router = APIRouter(prefix="/api", tags=["invitations"])
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _TRIES: dict[str, list[float]] = defaultdict(list)
 MAX_TRIES, WINDOW = 8, 600
+GUEST_INLINE_IMAGES = {"png", "jpg", "jpeg", "webp", "gif"}  # affichées à l'écran (Guest.tsx), SVG exclu
 GUEST_DOC_CATEGORIES_DEFAULT = ["plan", "rapport", "compte_rendu", "photo", "urbanisme"]
 
 
@@ -145,6 +147,10 @@ def _guest_token(sess: GuestSession, inv: Invitation) -> str:
 def redeem(payload: dict, request: Request, db: Session = Depends(get_db)):
     ip = request.client.host if request.client else "?"
     now_t = time.time()
+    if len(_TRIES) >= 1000:  # audit de mission S04 : purge des adresses dont les essais sont échus
+        from .auth import _purge
+
+        _purge(_TRIES, WINDOW, now_t)
     _TRIES[ip] = [t for t in _TRIES[ip] if now_t - t < WINDOW]
     if len(_TRIES[ip]) >= MAX_TRIES:
         log_connection(db, kind="invite", success=False, request=request, reason="trop de tentatives", security_event="limitation_tentatives")
@@ -301,6 +307,10 @@ def guest_file(doc_id: str, request: Request, download: bool = False, db: Sessio
     d = _guest_doc(db, g, doc_id)
     if download and not g.invitation.can_download:
         raise HTTPException(403, "Le téléchargement n'est pas autorisé pour cette invitation.")
+    if not g.invitation.can_download and (d.extension or "").lower() not in GUEST_INLINE_IMAGES:
+        # audit de mission S05 : sans droit de téléchargement, seul l'affichage d'une image passe par le fichier ;
+        # les autres documents se consultent page par page (/page/{n}), jamais en récupérant le fichier source
+        raise HTTPException(403, "Le téléchargement n'est pas autorisé pour cette invitation : consultez le document page par page.")
     from ..routers.documents import _disposition, _version
     from ..services import storage
 
@@ -355,8 +365,11 @@ def guest_planning(project_id: str, request: Request, db: Session = Depends(get_
 def guest_comments(entity: str, entity_id: str, request: Request, db: Session = Depends(get_db)):
     g = _guest(request, db)
     pid = _comment_target_project(db, g, entity, entity_id)
+    # audit de mission B07 : l'invité ne lit que les échanges qui le concernent (ses messages et ceux que l'agence a rendus
+    # visibles de l'extérieur), jamais les commentaires internes de l'équipe
     rows = db.query(Comment).filter(Comment.agency_id == g.agency_id, Comment.entity == entity, Comment.entity_id == entity_id,
-                                    Comment.deleted.is_(False), Comment.project_id == pid).order_by(Comment.created_at).all()
+                                    Comment.deleted.is_(False), Comment.project_id == pid,
+                                    or_(Comment.guest.is_(True), Comment.visibility == "externe")).order_by(Comment.created_at).all()
     return [{"id": c.id, "author_name": c.author_name, "guest": c.guest, "body": c.body, "created_at": c.created_at.isoformat()} for c in rows]
 
 

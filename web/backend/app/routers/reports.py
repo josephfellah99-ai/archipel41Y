@@ -112,15 +112,28 @@ def blocks_synthese(db: Session, user: User, p: Project) -> list[dict]:
               {"type": "table", "columns": ["Phase", "Intitulé", "Début", "Fin", "Statut", "Avancement"],
                "rows": [[ph["code"], ph.get("label") or PHASE_LABELS.get(ph["code"], ""), _d(ph.get("start")), _d(ph.get("end")),
                          _lbl(ph.get("status")), f"{ph.get('progress', 0)} %"] for ph in p.phases if ph.get("enabled", True)]}]
-    quotes = scoped_query(db, Quote, user).filter(Quote.project_id == p.id).all()
+    # audit de mission (revue) : chaque partie suit l'autorisation de son module, comme le tableau de bord (S02)
+    quotes = scoped_query(db, Quote, user).filter(Quote.project_id == p.id).all() if _module_open(user, "devis") else []
     if quotes:
         b += [{"type": "h2", "text": "Devis"}, {"type": "table", "columns": ["Référence", "Entreprise", "Total HT (recalculé)", "Statut", "Anomalies"],
               "rows": [[q.reference or "—", q.company_name_raw or "—", eur((q.computed or {}).get("total_ht")), _lbl(q.status),
                         str(len(q.anomalies or []))] for q in quotes]}]
-    fb, _ = blocks_financier(db, user, p)
-    b += [x for x in fb[1:] if x["type"] != "kv" or x is fb[2]]
+    if _module_open(user, "finances"):
+        fb, _ = blocks_financier(db, user, p)
+        b += [x for x in fb[1:] if x["type"] != "kv" or x is fb[2]]
     b += blocks_chantier(db, user, p)[1:]
     return b
+
+
+# module dont relève le contenu de chaque rapport (la route /api/reports relève, elle, du module Rapports)
+REPORT_MODULES = {"chantier": "projets", "synthese": "projets", "financier": "finances", "devis": "devis",
+                  "urbanisme": "terrain", "compte_rendu": "agenda"}
+
+
+def _module_open(user: User, module: str) -> bool:
+    from ..security import module_level
+
+    return module_level(user, module) != "none"
 
 
 def blocks_urbanisme(db: Session, a: ParcelAnalysis) -> list[dict]:
@@ -207,6 +220,13 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
         raise HTTPException(422, "Type de rapport inconnu.")
     if fmt not in ("pdf", "xlsx", "csv", "docx"):
         raise HTTPException(422, "Format inconnu (pdf, xlsx, csv, docx).")
+    module = "devis" if kind in ra.KINDS else REPORT_MODULES.get(kind)
+    if module and not _module_open(user, module):
+        # audit de mission (revue) : un module fermé par l'administrateur (finances, devis, agenda…) ne s'ouvrait plus
+        # par l'édition d'un rapport, qui en recopiait le contenu dans un document
+        from ..security import MODULES
+
+        raise HTTPException(403, f"Ce rapport reprend le module « {MODULES[module]} », qui ne fait pas partie de vos accès.")
     agency = db.get(Agency, user.agency_id)
     meta = {"agency": agency.name, "demo": agency.is_demo}
     project = None

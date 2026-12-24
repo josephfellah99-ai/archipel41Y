@@ -80,8 +80,11 @@ def test_int04_reinitialisation_par_administrateur(client):
     assert client.put(f"/api/users/{a['member_id']}", json={"password": tmp}, headers=a["admin"]).status_code == 200
     assert client.get("/api/projects", headers=_h(old)).status_code == 401  # sessions ouvertes fermées
     _must_change_cycle(client, a["member_email"], tmp)
-    # l'administrateur qui change SON propre mot de passe n'est pas bloqué
-    assert client.put(f"/api/users/{a['admin_id']}", json={"password": "Admin#Nouveau-2026"}, headers=a["admin"]).status_code == 200
+    # l'administrateur qui change SON propre mot de passe n'est pas bloqué (mission B02 : par la route prévue, qui demande
+    # le mot de passe actuel ; la fiche Équipe le refuse désormais pour son propre compte)
+    assert client.put(f"/api/users/{a['admin_id']}", json={"password": "Admin#Nouveau-2026"}, headers=a["admin"]).status_code == 422
+    assert client.post("/api/auth/change-password", json={"current_password": PASSWORD, "new_password": "Admin#Nouveau-2026"},
+                       headers=a["admin"]).status_code == 200
     tok = _login(client, a["admin_email"], "Admin#Nouveau-2026").json()["token"]
     assert client.get("/api/projects", headers=_h(tok)).status_code == 200
 

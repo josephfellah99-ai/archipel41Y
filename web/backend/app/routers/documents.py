@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import io
 import zipfile
+from datetime import date as DateType
 from pathlib import Path
 from urllib.parse import quote as urlquote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -40,19 +41,20 @@ def categories(user: User = Depends(require("read"))):
 
 @router.get("")
 def list_documents(project_id: str | None = None, category: str | None = None, q: str | None = None,
-                   tag: str | None = None, folder: str | None = None, status: str | None = None, limit: int = 500,
+                   tag: str | None = None, folder: str | None = None, status: str | None = None, limit: int = Query(500, ge=1),
                    doc_kind: str | None = None, kind_pending: bool = False, company_id: str | None = None,
-                   lot_id: str | None = None, date_from: str | None = None, date_to: str | None = None,
+                   lot_id: str | None = None, date_from: DateType | None = None, date_to: DateType | None = None,
                    user: User = Depends(require("read")), db: Session = Depends(get_db)):
     query = scoped_query(db, Document, user)
     if doc_kind:
         query = query.filter(Document.doc_kind == doc_kind)
     if kind_pending:
         query = query.filter(Document.doc_kind_status == "a_valider")
+    # audit de mission B14 : dates contrôlées (422 si illisibles) avant d'entrer dans la requête
     if date_from:
-        query = query.filter(Document.created_at >= date_from)
+        query = query.filter(Document.created_at >= date_from.isoformat())
     if date_to:
-        query = query.filter(Document.created_at <= date_to + "T23:59:59")
+        query = query.filter(Document.created_at <= date_to.isoformat() + "T23:59:59")
     if folder == "__none__":
         query = query.filter(or_(Document.folder.is_(None), Document.folder == ""))
     elif folder:
@@ -852,17 +854,19 @@ def list_annotations(doc_id: str, version: int | None = None, user: User = Depen
 @router.post("/{doc_id}/annotations", status_code=201)
 def add_annotation(doc_id: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
-    ver = int(payload.get("version_number") or d.current_version)
+    from ..validation import integer, text as _text
+
+    ver = integer(payload.get("version_number"), "Version", d.current_version)  # audit de mission B08 : 422, jamais 500
     if not db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.number == ver,
                                             DocumentVersion.deleted.is_(False)).first():
         raise HTTPException(404, "Version introuvable.")
-    page = int(payload.get("page") or 1)
+    page = integer(payload.get("page"), "Page", 1)
     if page < 1 or (d.page_count and page > d.page_count):
         raise HTTPException(422, "Page inexistante.")
     kind = payload.get("kind") or "zone"
     if kind not in ("zone", "repere", "note"):
         raise HTTPException(422, "Type d'annotation inconnu.")
-    text = (payload.get("text") or "").strip()[:2000]
+    text = (_text(payload.get("text"), "Texte de l'annotation", max_len=100000) or "")[:2000]
     if not text:
         raise HTTPException(422, "Saisissez le texte de l'annotation.")
     a = create_obj(db, DocumentAnnotation, {"document_id": d.id, "project_id": d.project_id, "version_number": ver, "page": page,

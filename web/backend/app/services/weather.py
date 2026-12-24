@@ -52,7 +52,9 @@ ACTIVITY_LABELS = {
 
 
 def http_client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT, headers={"User-Agent": "Archipel41/1.0"})
+    from .net import guarded_client
+
+    return guarded_client(timeout=TIMEOUT, headers={"User-Agent": "Archipel41/1.0"})  # audit de mission S08
 
 
 def geocode(address: str, geocoder_url: str, client: httpx.Client | None = None) -> dict | None:

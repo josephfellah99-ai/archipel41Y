@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     frontend_dist: Path = ROOT_DIR / "web" / "frontend" / "dist"
     host: str = "127.0.0.1"
     port: int = 8041
+    # Adresses (ou réseaux CIDR) des proxys dont l'en-tête X-Forwarded-For / X-Forwarded-Proto est cru (audit de mission
+    # S04) : sans cela, derrière le Caddy du docker-compose, toutes les requêtes portaient l'adresse du conteneur proxy
+    # (limitation des tentatives commune à toute l'agence, journal des connexions faux, schéma http).
+    trusted_proxies: str = "127.0.0.1,::1"
     max_upload_mb: int = 200
     # Taille maximale d'une requête (envoi de plusieurs fichiers compris), refusée AVANT lecture (audit 1.9) ;
     # la restauration d'une sauvegarde (administrateur) et la synchronisation n'y sont pas soumises

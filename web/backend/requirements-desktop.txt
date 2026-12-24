@@ -10,6 +10,8 @@ pyjwt==2.15.1
 python-multipart==0.0.34
 httpx==0.28.1
 pdfplumber==0.11.11
+# moteur de rendu des pages PDF (aperçus, ai/document_analysis/pdfium_safe.py), importé directement : version figée
+pypdfium2==5.16.0
 openpyxl==3.1.5
 xlrd==2.0.1
 python-docx==1.1.2

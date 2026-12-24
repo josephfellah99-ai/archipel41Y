@@ -54,6 +54,10 @@ def may_send(db: Session, agency_id: str, confidential: bool) -> tuple[bool, str
 
 def retrieve(db: Session, user: User, query: str, project_id: str | None = None, k: int = 8,
              exclude_confidential: bool = False) -> list[dict]:
+    from ..security import module_level
+
+    if module_level(user, "documents") == "none":  # audit de mission S02 : passages tirés de documents fermés à la personne
+        return []
     q = scoped_query(db, Document, user)
     if project_id:
         q = q.filter(Document.project_id == project_id)

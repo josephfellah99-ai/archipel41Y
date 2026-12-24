@@ -57,3 +57,28 @@ def check_outbound_url(url: str, allow_private: bool = False) -> None:
             raise HTTPException(422, "Adresse refusée : adresse locale ou réservée (le serveur n'interroge pas ces adresses).")
         if ip.is_private and not allow_private:
             raise HTTPException(403, "Adresse du réseau interne : seul un administrateur peut ajouter un service de l'intranet.")
+
+
+class BlockedAddress(httpx.RequestError):
+    """Requête sortante refusée avant toute connexion (adresse locale, de liaison locale ou réservée)."""
+
+
+def _guard_request(request: httpx.Request) -> None:
+    from fastapi import HTTPException
+
+    try:
+        check_outbound_url(str(request.url), allow_private=True)
+    except HTTPException as exc:
+        raise BlockedAddress(str(exc.detail), request=request) from None
+
+
+def guarded_client(**kwargs) -> httpx.Client:
+    """Client httpx des services configurés par l'administrateur (météo, géocodeur, urbanisme) — audit de mission S08.
+
+    Chaque requête (redirections comprises) passe par check_outbound_url(allow_private=True) : un serveur de l'intranet
+    reste possible, la machine elle-même (boucle locale), les adresses de liaison locale (métadonnées cloud) et les
+    adresses réservées sont refusées AVANT toute connexion ; un port fermé ou ouvert ne se distingue donc plus.
+    Le fournisseur d'IA (souvent un serveur local, ex. Ollama) n'utilise pas ce client : exception voulue."""
+    hooks = kwargs.pop("event_hooks", {}) or {}
+    hooks = {**hooks, "request": [*hooks.get("request", []), _guard_request]}
+    return httpx.Client(event_hooks=hooks, **kwargs)

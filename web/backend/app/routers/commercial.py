@@ -43,6 +43,16 @@ def _amount(v, label):
     return None if x is None else fs.money(x)
 
 
+def _rate_percent(v) -> float | None:
+    """Taux d'honoraires d'une proposition : 0 à 100 %, comme le contrat qui le reprend (audit de mission, passe 2)."""
+    if v in (None, ""):
+        return None
+    x = _amount(v, "Taux")
+    if x is None or x < 0 or x > 100:
+        raise HTTPException(422, "Taux : un taux compris entre 0 et 100 % est attendu.")
+    return float(x)
+
+
 @router.get("/commercial/meta")
 def meta(user: User = Depends(require("read"))):
     return {"stages": STAGES, "sources": SOURCES, "proposal_statuses": PROPOSAL_STATUSES, "modes": fs.MODES}
@@ -152,7 +162,7 @@ def add_proposal(oid: str, payload: dict, request: Request, user: User = Depends
     x = create_obj(db, FeeProposal, {"opportunity_id": o.id, "version_number": n, "title": (payload.get("title") or f"Proposition d'honoraires v{n}")[:300],
                                      "mode": payload.get("mode") if payload.get("mode") in fs.MODES else "forfait",
                                      "works_amount_ht": _amount(payload.get("works_amount_ht"), "Montant des travaux"),
-                                     "rate_percent": float(_amount(payload.get("rate_percent"), "Taux")) if payload.get("rate_percent") not in (None, "") else None,
+                                     "rate_percent": _rate_percent(payload.get("rate_percent")),
                                      "lines": lines, "total_ht": total, "status": "brouillon", "notes": payload.get("notes")}, user, request)
     if o.stage == "demande":
         update_obj(db, o, {"stage": "etude"}, user, None, request)

@@ -254,8 +254,13 @@ def add_phase(pid: str, payload: dict, request: Request, user: User = Depends(re
 @router.post("/projects/{pid}/phases/reorder")
 def reorder_phases(pid: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     p = get_owned(db, Project, pid, user)
+    # audit de mission (passe 2) : l'ordre est écrit directement (sans update_obj) → droit d'écriture vérifié ici
+    check_project_access(db, user, p.id, write=True)
+    raw = payload.get("ids") or []
+    if not isinstance(raw, list):
+        raise HTTPException(422, "L'ordre doit être une liste d'identifiants de phases.")
     rows = {r.id: r for r in ms.ensure_phases(db, p, user)}
-    ids = [i for i in payload.get("ids") or [] if i in rows]
+    ids = [i for i in raw if isinstance(i, str) and i in rows]
     if len(ids) != len(rows):
         raise HTTPException(422, "L'ordre doit citer toutes les phases de l'opération.")
     for i, x in enumerate(ids):
@@ -280,8 +285,10 @@ def validate_phase(phid: str, payload: dict, request: Request, user: User = Depe
     p = get_owned(db, Project, r.project_id, user)
     if not _can_decide(user):
         raise HTTPException(403, "La validation d'une phase est réservée aux personnes habilitées (gestion complète du module Projets).")
+    from ..validation import text
+
     reopen = bool(payload.get("reopen"))
-    comment = (payload.get("comment") or "").strip()
+    comment = text(payload.get("comment"), "Commentaire", 2000) or ""  # audit de mission (passe 2) : 422, jamais 500
     if reopen:
         if r.status != "validee":
             raise HTTPException(409, "Cette phase n'est pas validée.")

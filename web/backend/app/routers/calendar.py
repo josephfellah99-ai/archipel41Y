@@ -85,11 +85,13 @@ def connect(provider: str, request: Request, user: User = Depends(require("read"
 
 def _page(title: str, msg: str, ok: bool, back: str) -> HTMLResponse:
     color = "#253A33" if ok else "#9c3b29"
+    # audit de mission S11 : retour automatique par <meta http-equiv="refresh"> (aucun script : la page n'en exécute pas)
     return HTMLResponse(f"""<!doctype html><html lang="fr"><meta charset="utf-8"><title>Archipel41</title>
+<meta http-equiv="refresh" content="3;url={html.escape(back)}">
 <body style="font-family:Inter,Segoe UI,sans-serif;background:#F8F7F2;color:#2E3230;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
 <div style="max-width:460px;border-top:3px solid {color};background:#fff;padding:28px 32px"><h1 style="font-size:20px;margin:0 0 8px">{html.escape(title)}</h1>
 <p style="font-size:14px;line-height:1.5">{html.escape(msg)}</p><p><a href="{html.escape(back)}" style="color:{color}">Revenir à Archipel41</a></p></div>
-<script>setTimeout(function(){{location.href={back!r}}},2500)</script></body></html>""", status_code=200 if ok else 400)
+</body></html>""", status_code=200 if ok else 400)
 
 
 @router.get("/oauth/callback", include_in_schema=False)
