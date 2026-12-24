@@ -5,6 +5,7 @@ import { useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { RowLink } from "../components/ui";
 
 const SEV: Record<string, { label: string; cls: string }> = {
   info: { label: "Information", cls: "bg-info/15 text-info" },
@@ -72,7 +73,7 @@ function Activity() {
           <tbody>{data.items.map((a: any) => (
             <Fragment key={a.id}>
               <tr className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(open === a.id ? null : a.id)}>
-                <td>{a.changes ? (open === a.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : null}</td>
+                <td>{a.changes ? <button type="button" className="h-6 w-6 inline-flex items-center justify-center rounded-md hover:bg-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50" aria-expanded={open === a.id} aria-label={`Détail des modifications : ${a.action_label}`}>{open === a.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button> : null}</td>
                 <td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(a.at)}</td><td className="min-w-[9rem]">{a.user}</td><td className="text-muted min-w-[8rem]">{a.module_label}</td>
                 <td className="text-muted max-w-[140px] truncate" title={a.project || undefined}>{a.project || "—"}</td><td>{a.action_label}</td><td className="max-w-[240px] truncate" title={a.summary || undefined}>{a.summary}</td>
                 <td>{a.result === "succes" ? <span className="chip bg-ok/15 text-ok">réussi</span> : <span className="chip bg-danger/15 text-danger">{a.result}</span>}</td>
@@ -182,7 +183,7 @@ function Diagnostic() {
             <thead><tr><th>Référence</th><th>Date et heure</th><th>Gravité</th><th>Origine</th><th>Module</th><th>Explication</th></tr></thead>
             <tbody>{errs.data.items.map((e: any) => (
               <tr key={e.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setSel(e.ref)}>
-                <td className="font-mono text-xs">{e.ref}</td><td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(e.at)}</td>
+                <td className="font-mono text-xs"><RowLink label={`Erreur ${e.ref}`}>{e.ref}</RowLink></td><td className="whitespace-nowrap tabular-nums text-muted">{dateTimeFr(e.at)}</td>
                 <td><span className={`chip ${SEV[e.severity]?.cls}`}>{SEV[e.severity]?.label}</span></td><td>{SRC[e.source] || e.source}</td><td className="text-muted">{e.module_label || "—"}</td>
                 <td className="max-w-[380px] truncate" title={e.message}>{e.explanation || e.message}</td></tr>))}</tbody></table></div>)}
         {errs.data && <Pager page={page} total={errs.data.total} limit={30} onPage={setPage} />}

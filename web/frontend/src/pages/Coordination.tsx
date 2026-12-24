@@ -16,6 +16,7 @@ import { MenuPlus } from "../components/MenuPlus";
 import { dateFr, dateTimeFr, OBS_STATUS_TONE, PRIORITY_TONE, TASK_STATUS_TONE, VALIDITY } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { Comments } from "../components/Comments";
+import { RowLink, TableScroll } from "../components/ui";
 import { PdfPages } from "./Documents";
 import { QuickTimeModal } from "./Erp";
 import { confirmer } from "../lib/confirm";
@@ -182,7 +183,7 @@ function TaskTable({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen:
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
       <thead><tr><th>Tâche</th><th>Opération</th><th>Responsable</th><th>Échéance</th><th>Priorité</th><th>Statut</th></tr></thead>
       <tbody>{rows.map((a) => <tr key={a.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(a.id)}>
-        <td className="font-medium">{a.title}{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-mini text-muted">{a.source_label}</div>}
+        <td className="font-medium"><RowLink>{a.title}</RowLink>{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-mini text-muted">{a.source_label}</div>}
           {a.blocking?.length > 0 && <div className="text-mini text-warn">Dépendances non terminées</div>}</td>
         <td className="text-muted text-xs">{a.project || "—"}</td>
         <td>{a.responsible_name || <span className="text-warn text-xs">à attribuer</span>}</td>
@@ -315,7 +316,7 @@ function Kanban({ rows, labels, onOpen, onMoved }: { rows: any[]; labels: any; o
           <div className="text-xs font-medium mb-2 flex justify-between"><span>{c.label}</span><span className="text-muted">{list.length}</span></div>
           <div className="space-y-2 min-h-[40px]">{list.map((a) => <div key={a.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", a.id)} onClick={() => onOpen(a.id)}
             className="card p-2 text-xs cursor-pointer hover:ring-1 hover:ring-sage">
-            <div className="font-medium text-sm">{a.title}</div>
+            <div className="font-medium text-sm"><RowLink>{a.title}</RowLink></div>
             {c.statuses.length > 1 && <div className="mt-1"><Chip cls={TASK_STATUS_TONE[a.status]}>{labels?.task_statuses?.[a.status] || a.status}</Chip></div>}
             <div className="text-muted mt-1">{a.responsible_name || "à attribuer"} · <span className={a.overdue ? "text-danger" : ""}>{dateFr(a.due_date)}</span></div>
             {a.__pending && <div className="mt-1"><PendingChip kind={a.__pending as PendingKind} /></div>}
@@ -366,7 +367,7 @@ function Timeline({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen: 
       <div className="relative h-4 text-muted"><span className="absolute" style={{ left: 0 }}>{dateFr(new Date(min).toISOString())}</span>
         <span className="absolute -translate-x-1/2 text-sage" style={{ left: `${pct(Date.now())}%` }}>aujourd'hui</span><span className="absolute right-0">{dateFr(new Date(max).toISOString())}</span></div>
       {dated.map((a) => <div key={a.id} className="flex items-center gap-2 cursor-pointer" onClick={() => onOpen(a.id)}>
-        <div className="w-56 truncate">{a.title}</div>
+        <div className="w-56 truncate" title={a.title}><RowLink>{a.title}</RowLink></div>
         <div className="relative flex-1 h-4 bg-sunken rounded-lg">
           <div className={`absolute h-4 rounded-lg ${a.overdue ? "bg-danger/60" : a.status === "terminee" ? "bg-ok/50" : "bg-sage/60"}`}
             style={{ left: `${pct(start(a))}%`, width: `${Math.max(1, pct(new Date(a.due_date).getTime() + 86400000) - pct(start(a)))}%` }} title={labels?.task_statuses?.[a.status]} />
@@ -517,11 +518,11 @@ export function TransmittalsPage() {
       </div>
       <Card pad={false}>
         {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucune transmission">Transmettez des documents depuis cette page ou depuis la fiche d'un document.</Empty> : (
-          <table className="table text-sm"><thead><tr><th>N°</th><th>Objet</th><th>Opération</th><th>Émetteur</th><th>Émis le</th><th>Réponse attendue</th><th>En attente</th><th>Statut</th></tr></thead>
+          <TableScroll><table className="table text-sm"><thead><tr><th>N°</th><th>Objet</th><th>Opération</th><th>Émetteur</th><th>Émis le</th><th>Réponse attendue</th><th>En attente</th><th>Statut</th></tr></thead>
             <tbody>{data.map((t) => <tr key={t.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(t.id)}>
-              <td className="font-mono text-xs">{t.number}</td><td className="font-medium">{t.subject}{t.obsolete_items > 0 && <div className="text-mini text-warn">version remplacée depuis l'envoi</div>}</td>
+              <td className="font-mono text-xs">{t.number}</td><td className="font-medium"><RowLink>{t.subject}</RowLink>{t.obsolete_items > 0 && <div className="text-mini text-warn">version remplacée depuis l'envoi</div>}</td>
               <td className="text-xs text-muted">{t.project || "—"}</td><td>{t.sender_name}</td><td>{dateFr(t.issued_at)}</td>
-              <td className={t.overdue ? "text-danger font-medium" : ""}>{dateFr(t.due_date)}</td><td>{t.pending || "—"}</td><td><Chip>{t.status}</Chip></td></tr>)}</tbody></table>)}
+              <td className={t.overdue ? "text-danger font-medium" : ""}>{dateFr(t.due_date)}</td><td>{t.pending || "—"}</td><td><Chip>{t.status}</Chip></td></tr>)}</tbody></table></TableScroll>)}
       </Card>
       {create && <TransmitModal initial={{ project_id: scope || projectId || "" }} onClose={() => setCreate(false)} onDone={() => reload()} />}
       {open && <TransmittalDetail id={open} onClose={() => setOpen(null)} onChanged={reload} />}
@@ -734,12 +735,12 @@ export function ReservesPage() {
         </div>
       </div>
       <Card pad={false}>{loading && !data ? <Spinner /> : !rows.length ? <Empty title="Aucun constat" /> : (
-        <table className="table text-sm"><thead><tr><th>N°</th><th>Catégorie</th><th>Constat</th><th>Localisation</th><th>Entreprise</th><th>Échéance</th><th>Statut</th></tr></thead>
+        <TableScroll><table className="table text-sm"><thead><tr><th>N°</th><th>Catégorie</th><th>Constat</th><th>Localisation</th><th>Entreprise</th><th>Échéance</th><th>Statut</th></tr></thead>
           <tbody>{rows.map((o) => <tr key={o.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(o.id)}>
             <td className="font-mono text-xs">{o.ref}</td><td className="text-xs">{L?.obs_kinds?.[o.kind] || o.kind}</td>
-            <td className="font-medium">{o.title}{o.photo_count > 0 && <span className="text-xs text-muted"> · {o.photo_count} photo(s)</span>}{o.anchor_state?.outdated && <div className="text-mini text-warn">repère sur une version antérieure du plan</div>}</td>
+            <td className="font-medium"><RowLink>{o.title}</RowLink>{o.photo_count > 0 && <span className="text-xs text-muted"> · {o.photo_count} photo(s)</span>}{o.anchor_state?.outdated && <div className="text-mini text-warn">repère sur une version antérieure du plan</div>}</td>
             <td className="text-xs text-muted">{[o.building, o.level, o.room].filter(Boolean).join(" · ") || "—"}</td><td>{o.company_name || <span className="text-warn text-xs">à désigner</span>}</td>
-            <td className={o.overdue ? "text-danger font-medium" : ""}>{dateFr(o.due_date)}</td><td><Chip cls={OBS_STATUS_TONE[o.status]}>{L?.obs_statuses?.[o.status] || o.status}</Chip></td></tr>)}</tbody></table>)}
+            <td className={o.overdue ? "text-danger font-medium" : ""}>{dateFr(o.due_date)}</td><td><Chip cls={OBS_STATUS_TONE[o.status]}>{L?.obs_statuses?.[o.status] || o.status}</Chip></td></tr>)}</tbody></table></TableScroll>)}
       </Card>
       {perms.write && <Card title="Espaces de suivi des entreprises" className="mt-4">
         <p className="text-xs text-muted mb-2">Lien sécurisé limité aux réserves attribuées à une entreprise sur cette opération : elle consulte et déclare ses corrections, elle ne peut jamais lever une réserve. Aucun courriel n'est envoyé : transmettez le lien.</p>

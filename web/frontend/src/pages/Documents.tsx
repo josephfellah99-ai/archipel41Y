@@ -9,6 +9,7 @@ import { MenuPlus } from "../components/MenuPlus";
 import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS, VALIDITY } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs, useDebounced, AsyncButton } from "../components/ui";
 import { AnnotLayer, AnnotList, StructuredView, useAnnotations, type Annotation } from "../components/DocViewers";
+import { RowLink } from "../components/ui";
 import { confirmer, saisir } from "../lib/confirm";
 
 const PREVIEWABLE = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "txt", "md"]);
@@ -263,7 +264,7 @@ function SimilarTab({ doc, onOpen }: { doc: any; onOpen: (d: any) => void }) {
   return (
     <ul className="space-y-2">{sim.data.map((s) => (
       <li key={s.id} className="rounded-lg border border-line p-3 hover:bg-sunken/40 cursor-pointer" onClick={() => onOpen(s)}>
-        <div className="text-sm font-medium">{s.name}<span className="text-xs text-muted float-right">proximité {Math.round(s.score * 100)} %</span></div>
+        <div className="text-sm font-medium"><RowLink>{s.name}</RowLink><span className="text-xs text-muted float-right">proximité {Math.round(s.score * 100)} %</span></div>
         {s.excerpt && <div className="text-xs text-muted mt-1 line-clamp-2">{s.excerpt}</div>}</li>))}</ul>
   );
 }

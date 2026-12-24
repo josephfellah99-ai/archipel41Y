@@ -12,6 +12,7 @@ import { dateFr, eur } from "../lib/format";
 import { MenuPlus } from "../components/MenuPlus";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { RowLink, TableScroll } from "../components/ui";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const h = (v: any) => (v == null ? "—" : `${Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} h`);
@@ -276,7 +277,7 @@ export function ProductionPanel({ projectId }: { projectId: string }) {
       actions={canModule(perms, "temps", "write") && <button className="btn-secondary py-1" onClick={() => setAdd(true)}><Timer size={13} /> Saisir du temps</button>}>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th><th className="text-right">Prévu</th><th className="text-right">Saisi</th><th className="text-right">Validé</th><th className="text-right">Reste</th><th>Consommation</th></tr></thead>
         <tbody>{data.phases.map((p: any) => [<tr key={p.code} className="cursor-pointer hover:bg-sunken/40" onClick={() => setOpen(open === p.code ? null : p.code)}>
-          <td><b>{p.code}</b> <span className="text-muted">{p.label}</span></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
+          <td><button type="button" className="text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50" aria-expanded={open === p.code}><b>{p.code}</b> <span className="text-muted">{p.label}</span></button></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
           <td className="text-right tabular-nums">{h(p.validated_hours)}</td><td className={`text-right tabular-nums ${p.overrun ? "text-danger font-medium" : ""}`}>{h(p.remaining_hours)}</td>
           <td className="w-40">{p.consumed_pct != null ? <><div className="h-1.5 bg-sunken rounded-lg"><div className={`h-1.5 rounded-lg ${p.overrun ? "bg-danger" : p.consumed_pct > 90 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, p.consumed_pct)}%` }} /></div>
             <span className="text-mini text-muted">{p.consumed_pct} % du temps · avancement {p.progress} %</span></> : <span className="text-xs text-muted">pas de temps prévu</span>}</td></tr>,
@@ -595,12 +596,12 @@ export function CommercialPage() {
           <Stat label="Honoraires en jeu" value={money(data.open_fees)} /><Stat label="Pondérés par la probabilité" value={money(data.weighted_fees)} tone="sage" />
           <Stat label="Gagnées / perdues" value={`${data.won} / ${data.lost}`} tone="info" /></div>
         <div className="flex flex-wrap gap-1 mb-3 text-xs">{Object.entries(meta?.stages || {}).map(([k, l]: any) => <Chip key={k}>{l} : {data.pipeline[k] || 0}</Chip>)}</div>
-        <Card pad={false}>{!data.rows.length ? <Empty title="Aucune opportunité" /> : <table className="table text-sm"><thead><tr><th>Affaire</th><th>Client / prospect</th><th>Étape</th><th className="text-right">Honoraires est.</th><th className="text-right">Probabilité</th><th>Réponse le</th><th>Opération</th></tr></thead>
+        <Card pad={false}>{!data.rows.length ? <Empty title="Aucune opportunité" /> : <TableScroll><table className="table text-sm"><thead><tr><th>Affaire</th><th>Client / prospect</th><th>Étape</th><th className="text-right">Honoraires est.</th><th className="text-right">Probabilité</th><th>Réponse le</th><th>Opération</th></tr></thead>
           <tbody>{data.rows.map((r: any) => <tr key={r.id} className="cursor-pointer hover:bg-sunken/50" onClick={() => setOpen(r.id)}>
-            <td className="font-medium">{r.title}<div className="text-mini text-muted">{meta?.sources?.[r.source] || ""}</div></td><td>{r.client_name || "—"}</td>
+            <td className="font-medium"><RowLink>{r.title}</RowLink><div className="text-mini text-muted">{meta?.sources?.[r.source] || ""}</div></td><td>{r.client_name || "—"}</td>
             <td><Chip cls={r.stage === "gagnee" ? "bg-ok/15 text-ok" : ["perdue", "abandonnee"].includes(r.stage) ? "bg-sunken text-muted" : "bg-info/15 text-info"}>{r.stage_label}</Chip></td>
             <td className="text-right tabular-nums">{money(r.estimated_fees_ht)}</td><td className="text-right">{r.probability != null ? `${r.probability} %` : "—"}</td><td>{dateFr(r.response_date)}</td>
-            <td>{r.project_id ? <Link className="text-sage" to={`/projets/${r.project_id}`} onClick={(e) => e.stopPropagation()}>Ouvrir</Link> : "—"}</td></tr>)}</tbody></table>}</Card>
+            <td>{r.project_id ? <Link className="text-sage" to={`/projets/${r.project_id}`} onClick={(e) => e.stopPropagation()}>Ouvrir</Link> : "—"}</td></tr>)}</tbody></table></TableScroll>}</Card>
       </>}
       {cur && <Modal open onClose={() => setOpen(null)} title={cur.title} wide footer={<button className="btn-secondary" onClick={() => setOpen(null)}>Fermer</button>}>
         <div className="flex flex-wrap gap-2 mb-3 text-xs"><Chip>{cur.stage_label}</Chip>{cur.client_name && <Chip>{cur.client_name}</Chip>}{cur.estimated_fees_ht && <Chip>{money(cur.estimated_fees_ht)} HT estimés</Chip>}</div>

@@ -10,6 +10,7 @@ import { saisir } from "../lib/confirm";
 import { CMP_STATUS, dateFr, DOC_KINDS, eur, LINE_STATUS, num, OFFER_KINDS, parseNum, QUOTE_STATUS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { PageImage, PdfPages } from "./Documents";
+import { RowLink, TableScroll } from "../components/ui";
 import { AnnotLayer, type Annotation, type Outil } from "../components/DocViewers";
 
 export function NeedProject({ what }: { what: string }) {
@@ -871,11 +872,11 @@ export function QuotesPage() {
       {tab === "cmp" && (
         <Card title="Comparatifs enregistrés" pad={false}>
           {!cmps.data?.length ? <Empty title="Aucun comparatif">Sélectionnez au moins deux devis dans l'onglet « Devis » puis cliquez sur « Comparer ».</Empty> : (
-            <table className="table"><thead><tr><th>Titre</th><th>Entreprises</th><th>Date</th><th>Statut</th><th>Conclusion</th></tr></thead>
+            <TableScroll><table className="table"><thead><tr><th>Titre</th><th>Entreprises</th><th>Date</th><th>Statut</th><th>Conclusion</th></tr></thead>
               <tbody>{cmps.data.map((c) => <tr key={c.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/comparatifs/${c.id}`)}>
-                <td className="font-medium">{c.title}</td><td className="text-muted">{c.companies.join(", ")}</td><td>{dateFr(c.created_at)}</td>
+                <td className="font-medium"><RowLink to={`/comparatifs/${c.id}`}>{c.title}</RowLink></td><td className="text-muted">{c.companies.join(", ")}</td><td>{dateFr(c.created_at)}</td>
                 <td>{c.status === "valide" ? <span className="chip bg-ok/15 text-ok">Validée</span> : <span className="chip bg-warn/15 text-warn">Provisoire</span>}</td>
-                <td>{c.conclusion_source === "moteur_regles" ? "Moteur de règles" : "IA + moteur de règles"}</td></tr>)}</tbody></table>)}
+                <td>{c.conclusion_source === "moteur_regles" ? "Moteur de règles" : "IA + moteur de règles"}</td></tr>)}</tbody></table></TableScroll>)}
         </Card>
       )}
     </div>

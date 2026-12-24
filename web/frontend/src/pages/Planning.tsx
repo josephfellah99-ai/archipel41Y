@@ -5,6 +5,7 @@ import { useApi, useApp } from "../lib/app";
 import { ACTIVITY_LABELS, addDays, dateFr, isoDate, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { NeedProject } from "./Quotes";
+import { RowLink } from "../components/ui";
 import { confirmer } from "../lib/confirm";
 
 const DAY_MS = 86400000;
@@ -246,14 +247,14 @@ export default function Planning() {
           <thead><tr><th>Tâche</th><th>Activité</th><th>Début</th><th>Fin</th><th>Durée</th><th>Avancement</th><th>État</th></tr></thead>
           <tbody>{[...data.tasks].sort((a: any, b: any) => a.start_date.localeCompare(b.start_date)).map((t: any) => (
             <tr key={t.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setEdit(t)}>
-              <td className="font-medium">{t.milestone && <Flag size={12} className="inline mr-1" />}{t.name}{t.kind === "todo" && <span className="chip bg-info/15 text-info ml-2">à faire</span>}</td>
+              <td className="font-medium">{t.milestone && <Flag size={12} className="inline mr-1" />}<RowLink>{t.name}</RowLink>{t.kind === "todo" && <span className="chip bg-info/15 text-info ml-2">à faire</span>}</td>
               <td className="text-muted">{ACTIVITY_LABELS[t.activity]}</td><td>{dateFr(t.start_date)}</td><td>{dateFr(t.end_date)}</td><td>{t.duration_days} j</td>
               <td>{t.progress} % <span className="text-xs text-muted">(attendu {t.expected_progress} %)</span></td>
               <td>{t.late ? <span className="chip bg-warn/15 text-warn">En retard{t.late_days ? ` ${t.late_days} j` : ""}</span> : t.critical ? <span className="chip bg-danger/15 text-danger">Critique</span> : <span className="chip bg-ok/15 text-ok">Conforme</span>}
                 {t.baseline_drift ? <span className="text-xs text-muted ml-1">({t.baseline_drift > 0 ? "+" : ""}{t.baseline_drift} j / réf.)</span> : null}</td>
             </tr>))}</tbody></table></div></Card>
       )}
-      {todos.length > 0 && tab === "gantt" && <div className="mt-4"><Card title="Tâches à faire (hors Gantt)"><ul className="text-sm space-y-1">{todos.map((t: any) => <li key={t.id} className="cursor-pointer hover:text-sage" onClick={() => setEdit(t)}>• {t.name} – {dateFr(t.start_date)} {t.late && <span className="text-warn">(en retard)</span>}</li>)}</ul></Card></div>}
+      {todos.length > 0 && tab === "gantt" && <div className="mt-4"><Card title="Tâches à faire (hors Gantt)"><ul className="text-sm space-y-1">{todos.map((t: any) => <li key={t.id} className="cursor-pointer hover:text-sage" onClick={() => setEdit(t)}>• <RowLink>{t.name}</RowLink> – {dateFr(t.start_date)} {t.late && <span className="text-warn">(en retard)</span>}</li>)}</ul></Card></div>}
       {edit && <TaskModal task={edit} tasks={data?.tasks || []} projectId={projectId} onClose={() => setEdit(null)} onSaved={reload} />}
     </div>
   );

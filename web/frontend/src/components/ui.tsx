@@ -10,6 +10,24 @@ import { _brancherHote, _marquerOuverte, confirmer, type ConfirmRequest } from "
  *  quel que soit l'ordre d'inscription des écouteurs (fenêtres imbriquées, confirmation par-dessus). */
 const pileFenetres: object[] = [];
 
+/**
+ * Intitulé principal d'une ligne de tableau ou de liste cliquable (U01) : la ligne devient atteignable au clavier
+ * (Tab, puis Entrée ou Espace) sans changer le clic sur la ligne.
+ *  - `to` : vrai lien de navigation (le clic sur le lien ne déclenche pas en plus celui de la ligne) ;
+ *  - sinon : bouton sans action propre, dont le clic remonte au gestionnaire `onClick` de la ligne.
+ * Ne pas y imbriquer d'autre élément interactif.
+ */
+export function RowLink({ to, children, className = "", label }: { to?: string; children: ReactNode; className?: string; label?: string }) {
+  const cls = `text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50 ${className}`;
+  if (to) return <Link to={to} className={cls} aria-label={label} onClick={(e) => e.stopPropagation()}>{children}</Link>;
+  return <button type="button" className={cls} aria-label={label}>{children}</button>;
+}
+
+/** Conteneur défilant d'un tableau large (U06) : c'est le tableau qui défile, jamais la page ; focalisable au clavier. */
+export function TableScroll({ children, label = "Tableau (défilement horizontal)", className = "" }: { children: ReactNode; label?: string; className?: string }) {
+  return <div className={`overflow-x-auto scrollbar-thin ${className}`} tabIndex={0} role="region" aria-label={label}>{children}</div>;
+}
+
 /** En-tête de page : fil d'Ariane, titre, action(s) principale(s), réglages du module (⚙), puis les sous-pages de la
  *  rubrique en onglets. Fil d'Ariane et onglets sont déduits de l'adresse (lib/nav.ts) : aucune page ne les déclare. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {

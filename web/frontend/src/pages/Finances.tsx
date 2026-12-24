@@ -6,6 +6,7 @@ import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, FIN_ATTACHABLE, FIN_STATUS, FINANCE_KINDS, parseNum, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { RowLink, TableScroll } from "../components/ui";
 import { LotChip } from "./Quotes";
 
 /** Écart engagé / budget : sans aucun marché signé, il n'y a pas encore d'écart à mesurer (« — », et non « −100 % »). */
@@ -100,7 +101,7 @@ function Contracts({ data, onOpen }: { data: any; onOpen: (id: string) => void }
             <thead><tr><th>Marché</th><th className="text-right">Initial</th><th className="text-right">Avenants</th><th className="text-right">Actualisé</th><th className="text-right">Demandé</th>
               <th className="text-right">Avoirs</th><th className="text-right">Net demandé</th><th className="text-right">Disponible</th><th className="text-right">Réglé TTC</th><th className="text-right">Reste à payer TTC</th></tr></thead>
             <tbody>{data.contracts.map((c: any) => <tr key={c.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(c.id)}>
-              <td><span className="font-medium">{c.label}</span>{c.reference ? <span className="text-muted"> · {c.reference}</span> : null}
+              <td><RowLink className="font-medium">{c.label}</RowLink>{c.reference ? <span className="text-muted"> · {c.reference}</span> : null}
                 <div className="text-muted">{[c.lot, c.company].filter(Boolean).join(" · ") || "—"} · {c.pieces.length} pièce(s) rattachée(s)</div></td>
               <td className="text-right tabular-nums">{eur(c.initial_ht, 0)}</td><td className="text-right tabular-nums">{eur(c.avenants_ht, 0)}</td>
               <td className="text-right tabular-nums font-medium">{eur(c.actualise_ht, 0)}</td><td className="text-right tabular-nums">{eur(c.demande_ht, 0)}</td>
@@ -109,8 +110,8 @@ function Contracts({ data, onOpen }: { data: any; onOpen: (id: string) => void }
               <td className="text-right tabular-nums">{eur(c.regle_ttc, 0)}</td><td className="text-right tabular-nums">{eur(c.reste_a_payer_ttc, 0)}</td></tr>)}</tbody></table></div>)}
       </Card>
       {data.unattached.length > 0 && <Card title={`Pièces non rattachées à un marché (${data.unattached.length})`} pad={false}>
-        <table className="table text-xs"><tbody>{data.unattached.map((u: any) => <tr key={u.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(u.id)}>
-          <td>{dateFr(u.date)}</td><td><span className="chip bg-sunken">{FINANCE_KINDS[u.kind] || u.kind}</span></td><td>{u.label}</td><td className="text-right tabular-nums">{eur(u.amount_ht)}</td></tr>)}</tbody></table>
+        <TableScroll><table className="table text-xs"><tbody>{data.unattached.map((u: any) => <tr key={u.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(u.id)}>
+          <td>{dateFr(u.date)}</td><td><span className="chip bg-sunken">{FINANCE_KINDS[u.kind] || u.kind}</span></td><td><RowLink>{u.label}</RowLink></td><td className="text-right tabular-nums">{eur(u.amount_ht)}</td></tr>)}</tbody></table></TableScroll>
       </Card>}
     </div>
   );
@@ -134,7 +135,7 @@ function PiecesLues({ projectId, lots, onOpen, tick }: { projectId: string; lots
           <thead><tr><th>Date</th><th>Pièce</th><th>Répartition par lot (HT)</th><th className="text-right">HT lu</th><th>À examiner</th><th>Statut</th></tr></thead>
           <tbody>{list.data.map((p) => <tr key={p.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(p.id)}>
             <td>{dateFr(p.date)}</td>
-            <td><span className="font-medium">{p.label}</span><div className="text-muted">{p.company || "Émetteur non identifié"}{p.document ? ` · ${p.document.name}` : ""}</div></td>
+            <td><RowLink className="font-medium">{p.label}</RowLink><div className="text-muted">{p.company || "Émetteur non identifié"}{p.document ? ` · ${p.document.name}` : ""}</div></td>
             <td><div className="flex flex-wrap gap-1">{p.ventilation.par_lot.map((v: any) => <span key={v.lot_id} className="chip bg-sunken">{v.lot.split(" ").slice(0, 2).join(" ")} · {eur(num(v.ht), 0)}</span>)}
               {p.ventilation.non_ventile && <span className="chip bg-warn/15 text-warn">{p.ventilation.non_ventile.lignes.length} ligne(s) sans lot</span>}</div></td>
             <td className="text-right tabular-nums">{eur(num(p.declared_ht))}</td>
@@ -338,7 +339,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
               <thead><tr><th>Date</th><th>Nature</th><th>Libellé</th><th>Entreprise</th><th className="text-right">HT</th><th className="text-right">TTC</th><th>Échéance</th><th>Statut</th></tr></thead>
               <tbody>{rows.map((e) => (
                 <tr key={e.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setEdit({ ...e })}>
-                  <td>{dateFr(e.entry_date)}</td><td><span className="chip bg-sunken">{FINANCE_KINDS[e.kind]}</span></td><td>{e.label}{e.situation_number ? ` (n°${e.situation_number})` : ""}</td>
+                  <td>{dateFr(e.entry_date)}</td><td><span className="chip bg-sunken">{FINANCE_KINDS[e.kind]}</span></td><td><RowLink>{e.label}{e.situation_number ? ` (n°${e.situation_number})` : ""}</RowLink></td>
                   <td className="text-muted">{company[e.company_id] || "—"}</td><td className="text-right tabular-nums">{eur(e.amount_ht)}</td><td className="text-right tabular-nums">{eur(e.amount_ttc)}</td>
                   <td className={e.due_date && e.status !== "paye" && e.due_date < new Date().toISOString().slice(0, 10) ? "text-danger" : "text-muted"}>{dateFr(e.due_date)}</td>
                   <td><span className={`chip ${e.status === "paye" ? "bg-ok/15 text-ok" : e.status === "annule" ? "bg-sunken text-muted" : "bg-info/15 text-info"}`}>{FIN_STATUS[e.status]}</span></td></tr>))}</tbody></table></div>)}
@@ -373,7 +374,7 @@ export default function Finances() {
           {!ov.data?.length ? <Empty title="Aucun projet" /> : <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
             <thead><tr><th>Projet</th><th className="text-right">Budget actualisé</th><th className="text-right">Engagé</th><th className="text-right">Facturé</th><th className="text-right">Payé</th><th className="text-right">Écart</th><th>Alertes</th></tr></thead>
             <tbody>{ov.data.map((p) => <tr key={p.project_id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setProjectId(p.project_id)}>
-              <td className="font-medium">{p.code} – {p.name}</td><td className="text-right tabular-nums">{eur(p.budget_actualise, 0)}</td><td className="text-right tabular-nums">{eur(p.engage, 0)}</td>
+              <td className="font-medium"><RowLink label={`Choisir le projet ${p.code} – ${p.name}`}>{p.code} – {p.name}</RowLink></td><td className="text-right tabular-nums">{eur(p.budget_actualise, 0)}</td><td className="text-right tabular-nums">{eur(p.engage, 0)}</td>
               <td className="text-right tabular-nums">{eur(p.facture, 0)}</td><td className="text-right tabular-nums">{eur(p.paye, 0)}</td>
               <td className={`text-right tabular-nums ${p.ecart_pct > 0 ? "text-danger" : "text-muted"}`} title={!p.engage ? "Aucun marché signé : pas encore d'écart à mesurer" : "Engagé comparé au budget actualisé"}>{ecartTxt(p)}</td><td>{p.alerts || ""}</td></tr>)}</tbody></table></div>}
         </Card>)}
