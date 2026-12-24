@@ -16,7 +16,7 @@ import { MenuPlus } from "../components/MenuPlus";
 import { dateFr, dateTimeFr, OBS_STATUS_TONE, PRIORITY_TONE, TASK_STATUS_TONE, VALIDITY } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { Comments } from "../components/Comments";
-import { RowLink, TableScroll } from "../components/ui";
+import { RowLink, TableScroll, Segmented } from "../components/ui";
 import { PdfPages } from "./Documents";
 import { QuickTimeModal } from "./Erp";
 import { confirmer } from "../lib/confirm";
@@ -230,20 +230,16 @@ export function TasksPage() {
     <div>
       <PageHeader title="Tâches" icon={<ListChecks size={22} />} subtitle="Qui fait quoi, pour quand, à partir de quel document."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouvelle tâche</button>} />
-      <div className="flex flex-wrap gap-2 mb-3">
-        {[["mes", "Mes tâches"], ["a_valider", "À valider par moi"], ["retard", "En retard"], ["bloquees", "Bloquées"], ["sans_responsable", "Sans responsable"], ["ouvertes", "Toutes les ouvertes"], ["toutes", "Toutes"]].map(([v, l]) =>
-          <button key={v} className={view === v ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setView(v)}>{l}</button>)}
-      </div>
-      <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <Select className="w-56" value={scope} onChange={setScope} placeholder="Toutes les opérations" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Opération" />
-        <Select className="w-48" value={status} onChange={setStatus} placeholder="Tous les statuts" options={Object.entries(L?.task_statuses || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Statut" />
-        <Select className="w-48" value={resp} onChange={setResp} placeholder="Tous les responsables" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Responsable" />
-        <Select className="w-40" value={prio} onChange={setPrio} placeholder="Toutes priorités" options={Object.entries(L?.priorities || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Priorité" />
-        <Select className="w-48" value={group} onChange={setGroup} placeholder="Sans regroupement" options={[{ value: "operation", label: "Par opération" }, { value: "collaborateur", label: "Par collaborateur" }, { value: "entreprise", label: "Par entreprise" }]} aria-label="Regroupement" />
-        <div className="ml-auto flex flex-wrap gap-1" role="tablist" aria-label="Mode d'affichage">
-          {[["liste", "Liste", List], ["kanban", "Tableau", Columns3], ["calendrier", "Calendrier", CalendarDays], ["chronologie", "Chronologie", GanttChart]].map(([m, l, I]: any) =>
-            <button key={m} role="tab" aria-selected={mode === m} title={l} className={mode === m ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setMode(m)}><I size={14} /> {l}</button>)}
-        </div>
+      <Segmented className="mb-3" label="Tâches affichées" value={view} onChange={setView}
+        options={[["mes", "Mes tâches"], ["a_valider", "À valider par moi"], ["retard", "En retard"], ["bloquees", "Bloquées"], ["sans_responsable", "Sans responsable"], ["ouvertes", "Toutes les ouvertes"], ["toutes", "Toutes"]].map(([id, label]) => ({ id, label }))} />
+      <div className="grid grid-cols-2 gap-2 mb-4 items-center sm:flex sm:flex-wrap">
+        <Select className="w-full sm:w-56" value={scope} onChange={setScope} placeholder="Toutes les opérations" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Opération" />
+        <Select className="w-full sm:w-48" value={status} onChange={setStatus} placeholder="Tous les statuts" options={Object.entries(L?.task_statuses || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Statut" />
+        <Select className="w-full sm:w-48" value={resp} onChange={setResp} placeholder="Tous les responsables" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Responsable" />
+        <Select className="w-full sm:w-40" value={prio} onChange={setPrio} placeholder="Toutes priorités" options={Object.entries(L?.priorities || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Priorité" />
+        <Select className="w-full sm:w-48" value={group} onChange={setGroup} placeholder="Sans regroupement" options={[{ value: "operation", label: "Par opération" }, { value: "collaborateur", label: "Par collaborateur" }, { value: "entreprise", label: "Par entreprise" }]} aria-label="Regroupement" />
+        <Segmented className="col-span-2 justify-self-start sm:ml-auto" label="Mode d'affichage" value={mode} onChange={(m) => setMode(m as any)}
+          options={[["liste", "Liste", List], ["kanban", "Tableau", Columns3], ["calendrier", "Calendrier", CalendarDays], ["chronologie", "Chronologie", GanttChart]].map(([id, l, I]: any) => ({ id, label: l, title: l, icon: <I size={14} /> }))} />
       </div>
       {loading && !data ? <Spinner /> : !rows.length ? <Card><Empty title="Aucune tâche dans cette vue">Créez une tâche ici, ou depuis un document, une transmission, une réserve ou un point de réunion.</Empty></Card> : (
         groups.map(([g, list]) => <Card key={g || "all"} title={g || undefined} pad={mode !== "liste"} className="mb-4">
@@ -513,7 +509,7 @@ export function TransmittalsPage() {
       <PageHeader title="Transmissions" icon={<Send size={22} />} subtitle="Envois de documents par bordereau et suivi des réponses."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouvelle transmission</button>} />
       <div className="flex flex-wrap gap-2 mb-4">
-        {[["recus", "Reçues"], ["envoyes", "Envoyées"], ["toutes", "Toutes"]].map(([v, l]) => <button key={v} className={box === v ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setBox(v)}>{l}</button>)}
+        <Segmented label="Transmissions affichées" value={box} onChange={setBox} options={[["recus", "Reçues"], ["envoyes", "Envoyées"], ["toutes", "Toutes"]].map(([id, label]) => ({ id, label }))} />
         <Select className="w-64" value={scope} onChange={setScope} placeholder="Toutes les opérations" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Opération" />
       </div>
       <Card pad={false}>

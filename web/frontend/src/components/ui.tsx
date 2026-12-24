@@ -367,6 +367,26 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
   );
 }
 
+/**
+ * Choix exclusif d'un filtre ou d'un mode d'affichage (U11) : même dessin que les onglets internes (Tabs), sans le
+ * poids d'un bouton d'action — l'action principale de l'écran reste le seul bouton plein. L'état est exposé par
+ * aria-pressed ; la rangée passe à la ligne en petit écran.
+ */
+export function Segmented({ options, value, onChange, label, className = "" }: {
+  options: { id: string; label: ReactNode; icon?: ReactNode; title?: string }[]; value: string; onChange: (id: string) => void; label: string; className?: string;
+}) {
+  return (
+    <div className={`inline-flex flex-wrap gap-0.5 rounded-lg bg-sunken p-0.5 ${className}`} role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-md whitespace-nowrap transition ${value === o.id ? "bg-surface text-ink font-medium ring-1 ring-line" : "text-muted hover:text-ink"}`}>
+          {o.icon}{o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Progress({ value, tone = "forest", label = "Avancement" }: { value: number; tone?: string; label?: string }) {
   return (
     <div className="h-1.5 w-full min-w-[3rem] flex-1 rounded-full bg-sunken overflow-hidden" role="progressbar" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>

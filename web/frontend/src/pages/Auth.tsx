@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
-import { ErrorBox, Field, Notice } from "../components/ui";
+import { ErrorBox, Field, Notice, Segmented } from "../components/ui";
 import logo from "../logo.svg";
 
 declare const __APP_VERSION__: string;
@@ -160,10 +160,8 @@ function Setup() {
   };
   return (
     <Shell title="Bienvenue dans Archipel41" subtitle="Première ouverture : créez votre agence et le compte administrateur.">
-      <div className="flex gap-2 mb-5">
-        <button className={tab === "agence" ? "btn-primary" : "btn-secondary"} onClick={() => setTab("agence")}><ShieldCheck size={15} /> Créer mon agence</button>
-        <button className={tab === "demo" ? "btn-primary" : "btn-secondary"} onClick={() => setTab("demo")}><Sparkles size={15} /> Explorer la démonstration</button>
-      </div>
+      <Segmented className="mb-5" label="Première ouverture" value={tab} onChange={(v) => setTab(v as any)} options={[
+        { id: "agence", label: "Créer mon agence", icon: <ShieldCheck size={15} /> }, { id: "demo", label: "Explorer la démonstration", icon: <Sparkles size={15} /> }]} />
       {tab === "agence" ? (
         <form onSubmit={submit} className="space-y-3">
           <Field label="Nom de l'agence *"><input className="input" required value={f.agency_name} onChange={set("agency_name")} placeholder="Atelier …" /></Field>

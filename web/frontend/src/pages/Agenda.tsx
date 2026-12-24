@@ -6,6 +6,7 @@ import { useApi, useApp } from "../lib/app";
 import { addDays, EVENT_COLORS, EVENT_KINDS, isoDate, startOfWeek, timeFr } from "../lib/format";
 import { AsyncButton, Field, Markdown, Modal, Notice, PageHeader, Select, Spinner } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { Segmented } from "../components/ui";
 
 type View = "jour" | "semaine" | "mois";
 const HOURS = Array.from({ length: 13 }, (_, i) => i + 7); // 7h → 19h
@@ -161,11 +162,13 @@ export default function Agenda() {
     <div>
       <PageHeader title="Agenda" icon={<CalendarDays size={22} />} subtitle={<span className="first-letter:uppercase inline-block">{title}</span>}
         actions={<>
-          <div className="flex rounded-lg border border-line overflow-hidden">{(["jour", "semaine", "mois"] as View[]).map((v) => (
-            <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 text-sm capitalize ${view === v ? "bg-forest text-white dark:text-bg" : "bg-surface hover:bg-sunken"}`}>{v}</button>))}</div>
+          <Segmented label="Période affichée" value={view} onChange={(v) => setView(v as View)} options={[["jour", "Jour"], ["semaine", "Semaine"], ["mois", "Mois"]].map(([id, label]) => ({ id, label }))} />
+          {/* U15 : précédent, aujourd'hui et suivant restent groupés sur une même ligne */}
+          <div className="flex gap-2 shrink-0">
           <button className="btn-secondary px-2" onClick={() => move(-1)} aria-label="Précédent"><ChevronLeft size={16} /></button>
           <button className="btn-secondary" onClick={() => setCursor(new Date())}>Aujourd'hui</button>
           <button className="btn-secondary px-2" onClick={() => move(1)} aria-label="Suivant"><ChevronRight size={16} /></button>
+          </div>
           {perms.write && <button className="btn-primary" onClick={() => newEvent(cursor)}><Plus size={16} /> Rendez-vous</button>}
         </>} />
       <div className="flex flex-wrap gap-3 mb-4 items-center">
