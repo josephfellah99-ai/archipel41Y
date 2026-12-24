@@ -9,7 +9,7 @@ import { confirmer } from "../lib/confirm";
 
 /** Fil d'échanges rattaché à un élément (projet, document, tâche, rendez-vous).
  *  Mentionnez un collaborateur avec « @Prénom » ou « @Prénom Nom » : il reçoit une notification. */
-export function Comments({ entity, entityId, guest = false, canWrite, allowExternal = false }: { entity: string; entityId: string; guest?: boolean; canWrite?: boolean; allowExternal?: boolean }) {
+export function Comments({ entity, entityId, guest = false, canWrite, allowExternal = false, externes = "intervenants externes" }: { entity: string; entityId: string; guest?: boolean; canWrite?: boolean; allowExternal?: boolean; externes?: string }) {
   const { perms, toast, toastError, user } = useApp();
   const url = guest ? `/api/guest/comments?entity=${entity}&entity_id=${entityId}` : `/api/comments?entity=${entity}&entity_id=${entityId}`;
   const list0 = useApi<any[]>(url);
@@ -61,7 +61,7 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
             <div className="min-w-0 flex-1">
               <div className="text-xs text-muted"><b className="text-ink font-medium">{c.author_name}</b> · {dateTimeFr(c.created_at)}{c.edited && " · modifié"}
                 {c.__pending && <PendingChip kind={c.__pending} className="ml-2" />}
-                {allowExternal && (c.visibility === "externe" ? <span className="chip bg-warn/15 text-warn ml-2">Visible des intervenants externes</span> : <span className="chip bg-sunken ml-2">Interne à l'agence</span>)}</div>
+                {allowExternal && (c.visibility === "externe" ? <span className="chip bg-warn/15 text-warn ml-2">Visible des {externes}</span> : <span className="chip bg-sunken ml-2">Interne à l'agence</span>)}</div>
               {edit?.id === c.id ? (
                 <div className="mt-1 space-y-2"><textarea className="input min-h-[70px]" value={edit?.body ?? ""} onChange={(e) => setEdit({ id: c.id, body: e.target.value })} />
                   <div className="flex gap-2"><AsyncButton className="btn-primary py-1" onClick={save} disabled={!edit?.body.trim()}>Enregistrer</AsyncButton>
@@ -86,7 +86,7 @@ export function Comments({ entity, entityId, guest = false, canWrite, allowExter
             </div>)}
           <div className="flex justify-end items-center gap-3 mt-2">
             {allowExternal && <label className="text-xs flex items-center gap-1.5 mr-auto"><input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />
-              Visible des intervenants externes (sinon : interne à l'agence)</label>}
+              Visible des {externes} (sinon : interne à l'agence)</label>}
             <AsyncButton onClick={send} disabled={!body.trim()}>Publier</AsyncButton></div>
         </div>
       )}

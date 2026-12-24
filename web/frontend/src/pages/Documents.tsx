@@ -430,7 +430,7 @@ function DocModal({ doc, onClose, onChanged, onOpen }: { doc: any; onClose: () =
                 <button className="btn-ghost p-1" onClick={() => download(`/api/documents/${doc.id}/download?version=${v.number}`).catch(toastError)} title="Télécharger"><Download size={14} /></button></> : <span className="text-xs text-warn">non synchronisé</span>}</td></tr>))}</tbody></table></>) : <Spinner />)}
       {tab === "circulation" && <CirculationTab docId={doc.id} />}
       {tab === "similaires" && <SimilarTab doc={doc} onOpen={onOpen} />}
-      {tab === "echanges" && <Comments entity="documents" entityId={doc.id} />}
+      {tab === "echanges" && <Comments entity="documents" entityId={doc.id} allowExternal externes="invités du portail" />}
       {tab === "historique" && <ul className="space-y-2">{(hist.data || []).map((h, i) => <li key={i} className="text-sm"><span className="font-medium">{h.user}</span> · {h.op} · <span className="text-muted">{dateTimeFr(h.at)}</span>
         {h.changes && <span className="text-xs text-muted"> — {Object.keys(h.changes).join(", ")}</span>}</li>)}</ul>}
       {transmit && <TransmitModal initial={{ project_id: d.project_id || "", document_ids: [d.id] }} onClose={() => setTransmit(false)} onDone={() => { full.reload(); hist.reload(); onChanged(); }} />}

@@ -373,7 +373,7 @@ export function ProjectDetail() {
       {tab === "equipe" && <Team project={p} users={users.data || []} onSave={save} canEdit={perms.write} />}
       {tab === "incidents" && <Incidents projectId={p.id} incidents={data.incidents} reload={reload} />}
       {tab === "documents" && <DocumentsTable projectId={p.id} />}
-      {tab === "echanges" && <Card title="Échanges sur le projet"><Comments entity="projects" entityId={p.id} /></Card>}
+      {tab === "echanges" && <Card title="Échanges sur le projet"><Comments entity="projects" entityId={p.id} allowExternal externes="invités du portail" /></Card>}
       <Confirm open={del} onClose={() => setDel(false)} title={`Supprimer l'opération ${p.code} ?`} confirmLabel={`Supprimer ${p.code}`}
         message={<>Le projet <b>{p.name}</b> sera supprimé (suppression logique, conservée dans l'historique et les sauvegardes).</>}
         onConfirm={async () => { try { await api.del(`/api/projects/${p.id}?version=${p.version}`); await reloadProjects(); setProjectId(null); nav("/projets"); } catch (e) { toastError(e); } }} />

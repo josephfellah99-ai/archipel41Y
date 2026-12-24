@@ -399,6 +399,34 @@ async function main() {
   await page.unroute(`**/api/quotes/${qa[0]}/lines`);
   });
 
+  // ---------------------------------------------------------- B07 : échanges d'une fiche projet et invité du portail
+  // Le serveur ne montre plus à l'invité que ses messages et les réponses rendues visibles de l'extérieur : l'équipe
+  // doit donc pouvoir choisir, sur la fiche projet, ce qui part vers le portail (sinon l'invité ne reçoit plus rien).
+  await etape("B07", async () => {
+  const { A } = await pair(7);
+  await rafraichir();
+  await page.goto(BASE + `#/projets/${A.id}?onglet=echanges`);
+  await page.waitForSelector("h1:has-text('Projet Alpha (fictif)')");
+  const zone = page.getByLabel("Nouveau commentaire");
+  const caseExt = page.getByLabel(/Visible des invités du portail/);
+  check("B07 : la fiche projet propose « Visible des invités du portail »", (await caseExt.count()) === 1);
+  await zone.fill("Note interne de l'équipe (fictive)");
+  await page.getByRole("button", { name: "Publier" }).click();
+  await page.waitForSelector("text=Note interne de l'équipe (fictive)");
+  // le champ n'est vidé qu'à la fin de l'envoi, parfois après l'affichage du message : attendre qu'il le soit
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="Nouveau commentaire"]')?.value === "");
+  await zone.fill("Réponse destinée à l'invité (fictive)");
+  await caseExt.check();
+  await page.getByRole("button", { name: "Publier" }).click();
+  await page.waitForSelector("text=Réponse destinée à l'invité (fictive)");
+  const inv = await api("POST", "/api/invitations", { kind: "projet", label: "MOA (fictive)", project_ids: [A.id], modules: ["fiche"], can_comment: true });
+  const g = (await call(null, "POST", "/api/guest/redeem", { code: inv.code })).token;
+  const vus = (await call(g, "GET", `/api/guest/comments?entity=projects&entity_id=${A.id}`)).map((c) => c.body);
+  check("B07 : l'invité reçoit la réponse marquée visible", vus.includes("Réponse destinée à l'invité (fictive)"), JSON.stringify(vus));
+  check("B07 : l'invité ne lit pas la note interne", !vus.includes("Note interne de l'équipe (fictive)"), JSON.stringify(vus));
+  check("B07 : l'équipe voit la pastille « Visible des invités du portail »", (await page.getByText("Visible des invités du portail", { exact: true }).count()) === 1);
+  });
+
   // ---------------------------------------------------------- F09 : « ?onglet= » sur une fiche déjà ouverte
   await etape("F09", async () => {
   const { A } = await pair(9);
