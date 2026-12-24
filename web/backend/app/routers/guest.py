@@ -146,6 +146,10 @@ def _guest_token(sess: GuestSession, inv: Invitation) -> str:
 def redeem(payload: dict, request: Request, db: Session = Depends(get_db)):
     ip = request.client.host if request.client else "?"
     now_t = time.time()
+    if len(_TRIES) >= 1000:  # audit de mission S04 : purge des adresses dont les essais sont échus
+        from .auth import _purge
+
+        _purge(_TRIES, WINDOW, now_t)
     _TRIES[ip] = [t for t in _TRIES[ip] if now_t - t < WINDOW]
     if len(_TRIES[ip]) >= MAX_TRIES:
         log_connection(db, kind="invite", success=False, request=request, reason="trop de tentatives", security_event="limitation_tentatives")

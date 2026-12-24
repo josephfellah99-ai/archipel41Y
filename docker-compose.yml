@@ -22,6 +22,11 @@ services:
       dockerfile: web/backend/Dockerfile
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Le proxy Caddy est un autre conteneur, sur un réseau Docker privé : ses en-têtes X-Forwarded-* sont crus
+      # (adresse réelle de la personne pour la limitation des tentatives et le journal, schéma https).
+      # Le port 8041 n'est pas publié (expose) : seul le proxy joint l'application.
+      ARCHIPEL_TRUSTED_PROXIES: ${ARCHIPEL_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
     depends_on:
       db:
         condition: service_healthy

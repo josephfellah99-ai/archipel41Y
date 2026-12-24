@@ -24,8 +24,19 @@ _FAILS: dict[str, list[float]] = defaultdict(list)
 MAX_FAILS, MAX_FAILS_IP, WINDOW = 5, 20, 300
 
 
+PURGE_EVERY = 1000  # audit de mission S04 : une clé par adresse e-mail essayée — purge des clés échues
+
+
+def _purge(store: dict, window: float, now: float) -> None:
+    """Retire les clés dont tous les échecs sont plus vieux que la fenêtre (la table ne grossit plus sans fin)."""
+    for k in [k for k, v in store.items() if not v or now - v[-1] >= window]:
+        store.pop(k, None)
+
+
 def _throttle(*keys: str, limits: tuple[int, ...] | None = None) -> None:
     now = time.time()
+    if len(_FAILS) >= PURGE_EVERY:
+        _purge(_FAILS, WINDOW, now)
     for i, key in enumerate(keys):
         limit = (limits or (MAX_FAILS,) * len(keys))[i]
         _FAILS[key] = [t for t in _FAILS[key] if now - t < WINDOW]

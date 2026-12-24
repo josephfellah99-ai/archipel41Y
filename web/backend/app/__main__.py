@@ -26,6 +26,12 @@ def _report_previous_crash(s) -> None:
     crash.rename(s.logs_dir / f"crash-{time.strftime('%Y%m%d-%H%M%S')}{'-' + ref if ref else ''}.log")
 
 
+def uvicorn_options(s) -> dict:
+    """Options d'uvicorn : en-têtes de proxy crus uniquement depuis ARCHIPEL_TRUSTED_PROXIES (audit de mission S04)."""
+    return {"host": s.host, "port": s.port, "log_level": "warning", "proxy_headers": True,
+            "forwarded_allow_ips": s.trusted_proxies}
+
+
 if __name__ == "__main__":
     s = get_settings()
     app = create_app()
@@ -35,4 +41,4 @@ if __name__ == "__main__":
         pass
     crash_file = open(s.logs_dir / "crash.log", "a", encoding="utf-8")  # noqa: SIM115 – ouvert pour toute la durée du processus
     faulthandler.enable(crash_file, all_threads=True)
-    uvicorn.run(app, host=s.host, port=s.port, log_level="warning", proxy_headers=True)
+    uvicorn.run(app, **uvicorn_options(s))

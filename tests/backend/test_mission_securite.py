@@ -91,3 +91,57 @@ def test_s03_demo_reservee_a_un_administrateur_apres_installation(client):
     if tok.status_code == 200:
         hd = {"Authorization": "Bearer " + tok.json()["token"]}
         assert client.post("/api/demo", json={"password": PASSWORD}, headers=hd).status_code == 403
+
+
+# ---------------------------------------------------------------- S04 : adresse réelle derrière le proxy
+def _seen_client(trusted, client_ip, xff):
+    import asyncio
+
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    seen = {}
+
+    async def inner(scope, receive, send):
+        seen["client"], seen["scheme"] = scope.get("client"), scope.get("scheme")
+
+    mw = ProxyHeadersMiddleware(inner, trusted_hosts=trusted)
+    scope = {"type": "http", "client": (client_ip, 50000), "scheme": "http",
+             "headers": [(b"x-forwarded-for", xff.encode()), (b"x-forwarded-proto", b"https")]}
+    asyncio.run(mw(scope, None, None))
+    return seen
+
+
+def test_s04_adresse_du_client_derriere_le_proxy_docker():
+    import re
+
+    from app.__main__ import uvicorn_options
+    from app.config import ROOT_DIR, Settings
+
+    # hors Docker (poste, serveur nu) : seul le proxy local est cru ; une adresse distante ne peut pas usurper l'en-tête
+    opts = uvicorn_options(Settings())
+    assert opts["proxy_headers"] is True and opts["forwarded_allow_ips"] == "127.0.0.1,::1"
+    assert _seen_client(opts["forwarded_allow_ips"], "203.0.113.50", "198.51.100.1")["client"][0] == "203.0.113.50"
+    # docker-compose : le conteneur Caddy (réseau privé de Docker) est cru → adresse réelle et schéma https
+    compose = (ROOT_DIR / "docker-compose.yml").read_text(encoding="utf-8")
+    m = re.search(r"ARCHIPEL_TRUSTED_PROXIES: \$\{ARCHIPEL_TRUSTED_PROXIES:-([^}]+)\}", compose)
+    assert m, "docker-compose : ARCHIPEL_TRUSTED_PROXIES absent du service app"
+    opts = uvicorn_options(Settings(trusted_proxies=m.group(1)))
+    seen = _seen_client(opts["forwarded_allow_ips"], "172.18.0.4", "203.0.113.7")
+    assert seen["client"][0] == "203.0.113.7" and seen["scheme"] == "https"
+    # un client public qui joindrait directement l'application n'est pas cru
+    assert _seen_client(opts["forwarded_allow_ips"], "203.0.113.50", "198.51.100.1")["client"][0] == "203.0.113.50"
+
+
+def test_s04_table_des_echecs_purgee(client, monkeypatch):
+    import time
+
+    from app.routers import auth
+
+    auth._FAILS.clear()
+    old = time.time() - auth.WINDOW - 10
+    for i in range(auth.PURGE_EVERY):
+        auth._FAILS[f"vieux{i}@nulle-part.fr|x"] = [old]
+    r = client.post("/api/auth/login", json={"email": "personne@nulle-part.fr", "password": "x"})
+    assert r.status_code == 401
+    assert len(auth._FAILS) <= 2  # les clés échues sont retirées ; restent celles du dernier essai
+    auth._FAILS.clear()
