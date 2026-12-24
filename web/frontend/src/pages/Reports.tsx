@@ -1,34 +1,39 @@
 import { FileText, Download } from "lucide-react";
 import { useState } from "react";
 import { api, download } from "../lib/api";
-import { useApi, useApp } from "../lib/app";
+import { canModule, useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
 import { Card, Empty, Field, Notice, PageHeader, Select } from "../components/ui";
 
+// module dont relève le contenu de chaque type de rapport (mêmes règles que le serveur, routers/reports.py) : un module
+// fermé (« Aucun accès ») rend le type indisponible, il n'est donc pas proposé
 const KINDS = [
-  { code: "devis", label: "Rapport d'analyse des devis", needs: "comparison", desc: "Synthèse des offres, tableau comparatif coloré, contrôle CCTP, conclusion argumentée." },
-  { code: "analyse_generale", label: "Rapport général d'analyse des offres", needs: "project", desc: "17 parties : budgets plancher et probable, lots, entreprises, prix unitaires, manques, risques, scénarios ; chaque remarque renvoie à sa source." },
-  { code: "analyse_lot", label: "Rapport d'analyse d'un lot", needs: "lot", desc: "Montants comparés, poste par poste, écarts de prix, prestations non chiffrées, réserves, recommandation argumentée." },
-  { code: "technique_lot", label: "Rapport technique d'un lot", needs: "lot", desc: "18 parties : CCTP, caractéristiques, matériaux, performances, quantités, mise en œuvre, conclusion technique." },
-  { code: "synthese_moa", label: "Synthèse pour le maître d'ouvrage", needs: "project", desc: "Du moins-disant au budget probable, décision par lot, synthèse par entreprise, prochaines étapes." },
-  { code: "courriers", label: "Courriers de questions aux entreprises", needs: "project", desc: "Un courrier par entreprise, regroupant ses questions sur tous ses lots, avec la référence de chaque observation." },
-  { code: "urbanisme", label: "Rapport urbanistique et de faisabilité", needs: "analysis", desc: "Zonage, servitudes, risques, extraits du règlement, indicateurs, sources et incertitudes." },
-  { code: "chantier", label: "Rapport de chantier", needs: "project", desc: "Planning, avancement attendu/réel, retards, lots et entreprises, incidents." },
-  { code: "compte_rendu", label: "Compte rendu de réunion", needs: "event", desc: "Objet, participants, ordre du jour, compte rendu, documents associés." },
-  { code: "financier", label: "Rapport financier", needs: "project", desc: "Budgets, marchés, TS, facturation, paiements, écarts par lot, alertes." },
-  { code: "synthese", label: "Synthèse de projet", needs: "project", desc: "Fiche projet, phases, devis, finances et chantier en un seul document." },
+  { code: "devis", module: "devis", label: "Rapport d'analyse des devis", needs: "comparison", desc: "Synthèse des offres, tableau comparatif coloré, contrôle CCTP, conclusion argumentée." },
+  { code: "analyse_generale", module: "devis", label: "Rapport général d'analyse des offres", needs: "project", desc: "17 parties : budgets plancher et probable, lots, entreprises, prix unitaires, manques, risques, scénarios ; chaque remarque renvoie à sa source." },
+  { code: "analyse_lot", module: "devis", label: "Rapport d'analyse d'un lot", needs: "lot", desc: "Montants comparés, poste par poste, écarts de prix, prestations non chiffrées, réserves, recommandation argumentée." },
+  { code: "technique_lot", module: "devis", label: "Rapport technique d'un lot", needs: "lot", desc: "18 parties : CCTP, caractéristiques, matériaux, performances, quantités, mise en œuvre, conclusion technique." },
+  { code: "synthese_moa", module: "devis", label: "Synthèse pour le maître d'ouvrage", needs: "project", desc: "Du moins-disant au budget probable, décision par lot, synthèse par entreprise, prochaines étapes." },
+  { code: "courriers", module: "devis", label: "Courriers de questions aux entreprises", needs: "project", desc: "Un courrier par entreprise, regroupant ses questions sur tous ses lots, avec la référence de chaque observation." },
+  { code: "urbanisme", module: "terrain", label: "Rapport urbanistique et de faisabilité", needs: "analysis", desc: "Zonage, servitudes, risques, extraits du règlement, indicateurs, sources et incertitudes." },
+  { code: "chantier", module: "projets", label: "Rapport de chantier", needs: "project", desc: "Planning, avancement attendu/réel, retards, lots et entreprises, incidents." },
+  { code: "compte_rendu", module: "agenda", label: "Compte rendu de réunion", needs: "event", desc: "Objet, participants, ordre du jour, compte rendu, documents associés." },
+  { code: "financier", module: "finances", label: "Rapport financier", needs: "project", desc: "Budgets, marchés, TS, facturation, paiements, écarts par lot, alertes." },
+  { code: "synthese", module: "projets", label: "Synthèse de projet", needs: "project", desc: "Fiche projet, phases, devis, finances et chantier en un seul document." },
 ];
 const FORMATS = [{ value: "pdf", label: "PDF" }, { value: "xlsx", label: "Excel (XLSX)" }, { value: "docx", label: "Word (DOCX)" }, { value: "csv", label: "CSV" }];
 
 export default function Reports() {
   const { projectId, projects, perms, toast, toastError } = useApp();
-  const [kind, setKind] = useState("synthese");
+  const kinds = KINDS.filter((x) => canModule(perms, x.module));
+  // le rapport est remis comme un document de l'opération : sans le module Documents, il ne pourrait pas être téléchargé
+  const docs = canModule(perms, "documents");
+  const [kind, setKind] = useState(() => (kinds.some((x) => x.code === "synthese") ? "synthese" : kinds[0]?.code || ""));
   const [fmt, setFmt] = useState("pdf");
   const [pid, setPid] = useState(projectId || "");
   const [target, setTarget] = useState("");
   const [entreprise, setEntreprise] = useState("");
   const [busy, setBusy] = useState(false);
-  const k = KINDS.find((x) => x.code === kind)!;
+  const k = kinds.find((x) => x.code === kind) || kinds[0] || { code: "", module: "", label: "", needs: "project", desc: "" };
   const cmps = useApi<any[]>(k.needs === "comparison" ? `/api/comparisons${pid ? `?project_id=${pid}` : ""}` : null, [kind]);
   const analyses = useApi<any[]>(k.needs === "analysis" ? "/api/urbanisme/analyses" : null, [kind]);
   const events = useApi<any[]>(k.needs === "event" ? `/api/events${pid ? `?project_id=${pid}` : ""}` : null, [kind]);
@@ -61,11 +66,12 @@ export default function Reports() {
     <div>
       <PageHeader title="Rapports" icon={<FileText size={22} />} subtitle="Rapports PDF, XLSX, DOCX et CSV aux couleurs de l'agence." />
       <div className="grid lg:grid-cols-[1fr_380px] gap-6">
-        <div className="grid sm:grid-cols-2 gap-3">{KINDS.map((x) => (
+        <div className="grid sm:grid-cols-2 gap-3">{!kinds.length && <div className="sm:col-span-2"><Empty title="Aucun type de rapport disponible">Chaque rapport reprend le contenu d'un module (projets, devis, finances, agenda, terrain) ; aucun ne fait partie de vos accès.</Empty></div>}{kinds.map((x) => (
           <button key={x.code} onClick={() => { setKind(x.code); setTarget(""); setEntreprise(""); }} className={`card p-4 text-left transition ${kind === x.code ? "ring-2 ring-sage" : "hover:border-sage"}`}>
             <div className="font-medium text-sm">{x.label}</div><div className="text-xs text-muted mt-1">{x.desc}</div></button>))}</div>
         <Card title="Paramètres du rapport">
           <div className="space-y-3">
+            {!docs && <Notice tone="warn">Un rapport est remis sous la forme d'un document classé dans les documents de l'opération. Le module « Documents » ne fait pas partie de vos accès : la génération n'est pas disponible. Un administrateur peut vous l'ouvrir.</Notice>}
             <Field label="Projet"><Select value={pid} onChange={(v) => { setPid(v); setTarget(""); setEntreprise(""); }} placeholder="— Tous —" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} /></Field>
             {k.needs !== "project" && <Field label={k.needs === "comparison" ? "Comparatif" : k.needs === "analysis" ? "Analyse urbanistique" : k.needs === "lot" ? "Lot" : "Rendez-vous"}>
               <Select value={target} onChange={setTarget} placeholder="— Choisir —" options={options} /></Field>}
@@ -73,14 +79,14 @@ export default function Reports() {
             {kind === "courriers" && pid && <Field label="Entreprise"><Select value={entreprise} onChange={setEntreprise} placeholder="— Toutes, un courrier chacune —" options={companies.map((c) => ({ value: c, label: c }))} /></Field>}
             {(k.needs === "project" && !pid && ["analyse_generale", "synthese_moa", "courriers"].includes(kind)) && <Notice>Choisissez le projet dont les offres ont été comparées.</Notice>}
             <Field label="Format"><Select value={fmt} onChange={setFmt} options={FORMATS} /></Field>
-            <button className="btn-primary w-full" disabled={!ready || busy || !perms.write} onClick={gen}><Download size={15} /> {busy ? "Génération…" : "Générer et télécharger"}</button>
+            <button className="btn-primary w-full" disabled={!ready || busy || !perms.write || !docs || !k.code} onClick={gen}><Download size={15} /> {busy ? "Génération…" : "Générer et télécharger"}</button>
           </div>
         </Card>
       </div>
       <div className="mt-6"><Card title="Rapports générés" pad={false}>
         {!list.data?.length ? <Empty title="Aucun rapport généré" /> : <table className="table"><thead><tr><th>Titre</th><th>Format</th><th>Date</th><th /></tr></thead>
           <tbody>{list.data.map((r) => <tr key={r.id}><td>{r.title}</td><td className="uppercase text-xs">{r.fmt}</td><td className="text-muted">{dateTimeFr(r.created_at)}</td>
-            <td><button className="btn-ghost p-1" onClick={() => download(r.download_url).catch(toastError)} aria-label="Télécharger"><Download size={15} /></button></td></tr>)}</tbody></table>}
+            <td>{docs && <button className="btn-ghost p-1" onClick={() => download(r.download_url).catch(toastError)} aria-label="Télécharger"><Download size={15} /></button>}</td></tr>)}</tbody></table>}
       </Card></div>
     </div>
   );

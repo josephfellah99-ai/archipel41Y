@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Circle,
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { useApi, useApp } from "../lib/app";
+import { canModule, useApi, useApp } from "../lib/app";
 import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, STATUS_PROJECT_TONE, timeFr } from "../lib/format";
 import { CoordinationPanel } from "./Coordination";
 import { eur as eurFmt } from "../lib/format";
@@ -118,6 +118,13 @@ function Demarrage({ data, onHide }: { data: any; onHide: () => void }) {
   );
 }
 
+/** Module dont relève chaque bloc de l'accueil : un bloc d'un module fermé (« Aucun accès ») n'est ni affiché, ni proposé
+ *  dans les vues détaillées ou « Personnaliser » (le serveur en renvoie déjà les données vides). */
+const BLOCK_MODULE: Record<string, string> = {
+  projets: "projets", urgences: "planning", charge: "planning", coordination: "planning", meteo: "planning", planning: "planning",
+  budgets: "finances", rendez_vous: "agenda", devis: "devis",
+};
+
 const URG: { id: string; label: string; dot: string }[] = [
   { id: "retard", label: "En retard", dot: "bg-danger" }, { id: "semaine", label: "Sous 7 jours", dot: "bg-warn" },
   { id: "plus_tard", label: "Plus tard", dot: "bg-sage" }, { id: "sans_echeance", label: "Sans échéance", dot: "bg-muted" },
@@ -179,18 +186,22 @@ export default function Dashboard() {
   const [opened, setOpened] = useState<string[]>([]);
   const [custom, setCustom] = useState<string[] | null>(null);
   const hello = new Date().getHours() < 18 ? "Bonjour" : "Bonsoir";
-  const main: string[] = layout.data?.principal || ["projets", "urgences", "charge", "activite"];
-  const blocks: Record<string, string> = layout.data?.blocs || {};
+  // modules ouverts : réponse du tableau de bord (champ « modules ») quand elle le donne, sinon autorisations de la session
+  const open = (m: string) => (data?.modules && m in data.modules ? !!data.modules[m] : canModule(perms, m));
+  const visible = (b: string) => !BLOCK_MODULE[b] || open(BLOCK_MODULE[b]);
+  const savedMain: string[] = layout.data?.principal || ["projets", "urgences", "charge", "activite"];
+  const main = savedMain.filter(visible);
+  const blocks: Record<string, string> = Object.fromEntries(Object.entries(layout.data?.blocs || {}).filter(([b]) => visible(b))) as Record<string, string>;
   const s = synth.data;
   const setDemarrage = async (masque: boolean) => {
     try { demarrage.setData(await api.call("PUT", "/api/demarrage", { masque })); } catch (e) { toastError(e); }
   };
   const saveLayout = async () => {
-    try { layout.setData(await api.call("PUT", "/api/me/accueil", { principal: custom })); setCustom(null); toast("Disposition de l'accueil enregistrée."); } catch (e) { toastError(e); }
+    try { layout.setData(await api.call("PUT", "/api/me/accueil", { principal: [...(custom || []), ...savedMain.filter((b) => !visible(b))] })); setCustom(null); toast("Disposition de l'accueil enregistrée."); } catch (e) { toastError(e); }
   };
 
   const render = (id: string) => {
-    if (!data) return null;
+    if (!data || !visible(id)) return null;
     switch (id) {
       case "projets": return (
         <Card key={id} title="Projets actifs" actions={<Link to="/projets" className="text-xs text-sage">Tous les projets</Link>}>
@@ -217,7 +228,7 @@ export default function Dashboard() {
                 <div className="text-muted">{dateFr(a.at)} {timeFr(a.at)}</div></li>))}</ul>)}
         </Card>);
       case "coordination": return (
-        <Card key={id} title="Coordination : à faire, à valider, en attente" actions={<span className="flex gap-3 text-xs"><Link to="/taches" className="text-sage">Tâches</Link><Link to="/transmissions" className="text-sage">Transmissions</Link><Link to="/pilotage" className="text-sage">Pilotage</Link></span>}>
+        <Card key={id} title="Coordination : à faire, à valider, en attente" actions={<span className="flex gap-3 text-xs"><Link to="/taches" className="text-sage">Tâches</Link>{canModule(perms, "documents") && <Link to="/transmissions" className="text-sage">Transmissions</Link>}<Link to="/pilotage" className="text-sage">Pilotage</Link></span>}>
           <CoordinationPanel projectId={pid || null} />
         </Card>);
       case "economie": return <AgencyEconomy key={id} />;
@@ -301,12 +312,14 @@ export default function Dashboard() {
       {loading && !data ? <Spinner /> : data && (
         <div className="space-y-6">
           {demarrage.data && !demarrage.data.masque && <Demarrage data={demarrage.data} onHide={() => setDemarrage(true)} />}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" data-testid="kpis">
-            <Stat label="Projets actifs" to="/projets" value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
+          <div className={`grid grid-cols-2 md:grid-cols-3 gap-3 ${open("planning") ? "xl:grid-cols-6" : ""}`} data-testid="kpis">
+            <Stat label="Projets actifs" to={open("projets") ? "/projets" : undefined} value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
             <Stat label="Chantiers en cours" value={data.kpis.chantiers} icon={<HardHat size={18} />} tone="sage" />
+            {open("planning") && <>
             <Stat label="Tâches en retard" to="/taches?vue=retard" value={na(s?.counts?.retard ?? "…")} hint={naHint} icon={<AlertTriangle size={18} />} tone="danger" />
             <Stat label="Échéance sous 7 jours" value={na(s?.counts?.semaine ?? "…")} hint={naHint} icon={<CalendarClock size={18} />} tone="warn" />
             <Stat label="À valider par moi" to="/taches?vue=a_valider" value={na(s?.counts?.a_valider_moi ?? "…")} hint={naHint || (s?.counts?.bloquees ? `${s.counts.bloquees} tâche(s) bloquée(s)` : undefined)} icon={<ListChecks size={18} />} tone="info" />
+            </>}
             <Stat label="Alertes" value={data.kpis.alertes} icon={<ShieldAlert size={18} />} tone="danger" onClick={voirAlertes} />
           </div>
           <div className="grid lg:grid-cols-2 gap-6 items-start" data-testid="blocs-principaux">{main.map(render)}</div>
@@ -325,7 +338,7 @@ export default function Dashboard() {
         </div>
       )}
       <Modal open={!!custom} onClose={() => setCustom(null)} title="Personnaliser l'accueil"
-        footer={<><button className="btn-ghost" onClick={() => setCustom(layout.data?.defaut || [])}>Disposition par défaut</button><button className="btn-ghost" onClick={() => setCustom(null)}>Annuler</button><button className="btn-primary" onClick={saveLayout}>Enregistrer</button></>}>
+        footer={<><button className="btn-ghost" onClick={() => setCustom((layout.data?.defaut || []).filter(visible))}>Disposition par défaut</button><button className="btn-ghost" onClick={() => setCustom(null)}>Annuler</button><button className="btn-primary" onClick={saveLayout}>Enregistrer</button></>}>
         {custom && (
           <div className="space-y-3" data-testid="personnaliser">
             <p className="text-sm text-muted">Les blocs cochés s'affichent d'emblée, dans cet ordre ; les autres restent accessibles dans « Vues détaillées ». Cette disposition n'est enregistrée que pour vous.</p>

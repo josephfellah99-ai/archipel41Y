@@ -142,7 +142,7 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
           {a.result && <p><b>Résultat déclaré :</b> {a.result}</p>}
           {a.blocked_reason && a.status === "bloquee" && <Notice tone="danger">Blocage : {a.blocked_reason}</Notice>}
           {a.blocking.length > 0 && <Notice tone="warn">Dépend de tâches non terminées : {a.blocking.map((x: any) => x.title).join(", ")}</Notice>}
-          {a.documents.length > 0 && <div><b>Documents :</b> {a.documents.map((d: any) => <Link key={d.id} className="text-sage mr-2" to={`/documents?doc=${d.id}`}>{d.name} (v{d.current_version})</Link>)}</div>}
+          {a.documents.length > 0 && canModule(perms, "documents") && <div><b>Documents :</b> {a.documents.map((d: any) => <Link key={d.id} className="text-sage mr-2" to={`/documents?doc=${d.id}`}>{d.name} (v{d.current_version})</Link>)}</div>}
           {(isResp || isValidator || perms.write) && <div className="border-t border-line pt-3 space-y-2">
             <textarea className="input" rows={2} placeholder="Motif (blocage, attente, refus) ou commentaire de l'étape…" value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Motif" />
             {/* 1.10, lot 3 : l'étape principale reste visible ; les autres changements de statut et la saisie de temps
@@ -833,24 +833,27 @@ export function MeetingsPage() {
 
 // ============================================================================================== PILOTAGE
 export function CoordinationPanel({ projectId }: { projectId?: string | null }) {
+  const { perms } = useApp();
   const { data } = useApi<any>(`/api/coordination/overview${projectId ? `?project_id=${projectId}` : ""}`);
   if (!data) return <Spinner />;
+  // Transmissions et documents relèvent du module Documents : fermé (« Aucun accès »), ni compteur ni lien qui y mène
+  const docs = canModule(perms, "documents");
   const c = (k: string, list: string) => data.compteurs?.[k] ?? data[list].length;
   // une seule rangée de compteurs (cliquables vers la liste filtrée), puis seulement les listes qui contiennent quelque chose
   const lists = [
     { title: "À faire", rows: data.mes_taches, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <>{r.title} <span className="text-xs text-muted">· {dateFr(r.due_date)}</span></> },
     { title: "En retard", rows: data.taches_en_retard, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <><span className="text-danger">{dateFr(r.due_date)}</span> {r.title} <span className="text-xs text-muted">· {r.responsible || "à attribuer"}</span></> },
     { title: "Bloqué", rows: data.taches_bloquees, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <>{r.title} <span className="text-xs text-muted">· {r.reason}</span></> },
-    { title: "En attente de réponse", rows: data.transmissions_en_attente, link: (r: any) => `/transmissions?bordereau=${r.id}`, render: (r: any) => <>{r.number} {r.subject} <span className={`text-xs ${r.overdue ? "text-danger" : "text-muted"}`}>· {r.pending} en attente</span></> },
-    { title: "À valider", rows: [...data.a_valider_par_moi, ...data.documents_a_valider.map((d: any) => ({ ...d, doc: true }))], link: (r: any) => r.doc ? `/documents?doc=${r.id}` : `/taches?tache=${r.id}`, render: (r: any) => r.doc ? <>Document : {r.name}</> : <>Tâche : {r.title}</> },
-    { title: "Échéances (14 jours)", rows: data.echeances, link: (r: any) => r.kind === "tache" ? `/taches?tache=${r.id}` : r.kind === "reserve" ? `/reserves?obs=${r.id}` : `/transmissions?bordereau=${r.id}`, render: (r: any) => <><CalendarClock size={12} className="inline" /> {dateFr(r.date)} · {r.label}</> },
+    { title: "En attente de réponse", rows: docs ? data.transmissions_en_attente : [], link: (r: any) => `/transmissions?bordereau=${r.id}`, render: (r: any) => <>{r.number} {r.subject} <span className={`text-xs ${r.overdue ? "text-danger" : "text-muted"}`}>· {r.pending} en attente</span></> },
+    { title: "À valider", rows: [...data.a_valider_par_moi, ...(docs ? data.documents_a_valider : []).map((d: any) => ({ ...d, doc: true }))], link: (r: any) => r.doc ? `/documents?doc=${r.id}` : `/taches?tache=${r.id}`, render: (r: any) => r.doc ? <>Document : {r.name}</> : <>Tâche : {r.title}</> },
+    { title: "Échéances (14 jours)", rows: docs ? data.echeances : data.echeances.filter((r: any) => r.kind !== "transmission"), link: (r: any) => r.kind === "tache" ? `/taches?tache=${r.id}` : r.kind === "reserve" ? `/reserves?obs=${r.id}` : `/transmissions?bordereau=${r.id}`, render: (r: any) => <><CalendarClock size={12} className="inline" /> {dateFr(r.date)} · {r.label}</> },
   ].filter((l) => l.rows.length > 0);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3" data-testid="coordination-compteurs">
+      <div className={`grid grid-cols-2 md:grid-cols-4 gap-3 ${docs ? "xl:grid-cols-8" : "xl:grid-cols-7"}`} data-testid="coordination-compteurs">
         <Stat label="Mes tâches" value={c("mes_taches", "mes_taches")} to={`/taches?vue=mes`} /><Stat label="À valider par moi" value={c("a_valider_par_moi", "a_valider_par_moi")} to={`/taches?vue=a_valider`} />
         <Stat label="En retard" value={c("taches_en_retard", "taches_en_retard")} tone="danger" to={`/taches?vue=retard`} /><Stat label="Bloquées" value={c("taches_bloquees", "taches_bloquees")} tone="danger" to={`/taches?vue=bloquees`} />
-        <Stat label="Sans responsable" value={c("taches_sans_responsable", "taches_sans_responsable")} tone="warn" to={`/taches?vue=sans_responsable`} /><Stat label="Réponses attendues" value={c("transmissions_en_attente", "transmissions_en_attente")} to="/transmissions" />
+        <Stat label="Sans responsable" value={c("taches_sans_responsable", "taches_sans_responsable")} tone="warn" to={`/taches?vue=sans_responsable`} />{docs && <Stat label="Réponses attendues" value={c("transmissions_en_attente", "transmissions_en_attente")} to="/transmissions" />}
         <Stat label="Réserves à vérifier" value={data.reserves.a_verifier} tone="warn" to="/reserves" /><Stat label="Réserves ouvertes" value={data.reserves.ouvertes + data.reserves.en_traitement} to="/reserves" />
       </div>
       {lists.length === 0 ? <Card><Empty title="Rien à traiter pour l'instant">Aucune tâche, réponse, validation ou échéance dans les 14 prochains jours{projectId ? " sur cette opération" : ""}.</Empty></Card> : (

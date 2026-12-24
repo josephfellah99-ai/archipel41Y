@@ -289,7 +289,9 @@ export function ProjectDetail() {
   // onglet lu dans l'adresse à chaque rendu : une notification « /projets/X?onglet=mission » change d'onglet même si la
   // fiche de X est déjà ouverte ; changer d'onglet met l'adresse à jour (sans nouvelle entrée d'historique)
   const [params, setParams] = useSearchParams();
-  const tab = params.get("onglet") || "ensemble";
+  const asked = params.get("onglet") || "ensemble";
+  // un lien « ?onglet=documents » ouvert sans accès au module Documents mène à la vue d'ensemble, pas à un onglet refusé
+  const tab = asked === "documents" && !canModule(perms, "documents") ? "ensemble" : asked;
   const setTab = (t: string) => setParams((cur) => { const n = new URLSearchParams(cur); t === "ensemble" ? n.delete("onglet") : n.set("onglet", t); return n; }, { replace: true });
   // la fiche ne suit que ses propres champs : un rechargement (équipe, terrain, phase) ne la rend pas « périmée »
   const fe = useEditable(data?.project, ficheOf);
@@ -322,15 +324,16 @@ export function ProjectDetail() {
     { id: "mission", label: "Mission", subs: [{ id: "mission", label: "Phases" }, { id: "intervenants", label: "Intervenants" }, { id: "equipe", label: `Équipe (${data.team.length})` }, { id: "lots", label: `Lots (${data.lots.length})` }] },
     { id: "economie", label: "Économie", subs: [...(canModule(perms, "honoraires") ? [{ id: "honoraires", label: "Honoraires" }] : []), ...(canModule(perms, "temps") ? [{ id: "temps", label: "Temps" }] : []), { id: "economie", label: "Coûts et marge" }] },
     { id: "chantier", label: "Chantier", subs: [{ id: "terrain", label: "Terrain" }, { id: "incidents", label: `Incidents (${data.incidents.length})` }, { id: "coordination", label: "Coordination" }] },
-    { id: "documents", label: "Documents", subs: [{ id: "documents", label: `Documents (${data.counts.documents})` }, { id: "echanges", label: "Échanges" }] },
+    // module Documents fermé (« Aucun accès ») : l'onglet n'est pas proposé (la liste serait refusée) ; les échanges restent
+    { id: "documents", label: canModule(perms, "documents") ? "Documents" : "Échanges", subs: [...(canModule(perms, "documents") ? [{ id: "documents", label: `Documents (${data.counts.documents})` }] : []), { id: "echanges", label: "Échanges" }] },
   ];
   const group = groups.find((g) => g.subs.some((x) => x.id === tab)) || groups[0];
   return (
     <div>
       <PageHeader title={p.name} subtitle={<span>{p.code} · {STATUS_PROJECT[p.status]} · phase {p.current_phase || "—"} {p.confidential && <span className="chip bg-sunken ml-1"><Lock size={11} /> confidentiel</span>}</span>}
         actions={<>
-          <Link className="btn-secondary" to="/devis">Devis ({data.counts.quotes})</Link>
-          <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>
+          {canModule(perms, "devis") && <Link className="btn-secondary" to="/devis">Devis ({data.counts.quotes})</Link>}
+          {canModule(perms, "planning") && <Link className="btn-secondary" to="/planning">Planning ({data.counts.tasks})</Link>}
           {/* action rare et sensible : rangée dans le menu « … », loin des raccourcis Devis / Planning */}
           {perms.delete && <MenuPlus testId="projet-plus" items={[{ label: "Supprimer l'opération…", icon: <Trash2 size={14} />, danger: true, onSelect: () => setDel(true) }]} />}
         </>} />
@@ -361,7 +364,7 @@ export function ProjectDetail() {
         </Card>
       )}
       {tab === "ensemble" && <OperationSummary projectId={p.id} />}
-      {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link><Link className="text-sage" to="/transmissions">Transmissions</Link>
+      {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link>{canModule(perms, "documents") && <Link className="text-sage" to="/transmissions">Transmissions</Link>}
         <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
       {tab === "mission" && <MissionPhases projectId={p.id} onChanged={reload} />}
       {tab === "intervenants" && <PartiesPanel projectId={p.id} />}
