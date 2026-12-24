@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Route, Routes, useParams } from "react-router-dom";
 import { Layout, NotFound } from "./components/Layout";
-import { Spinner } from "./components/ui";
+import { ErrorBox, Spinner } from "./components/ui";
 import { useApp } from "./lib/app";
 import AuthGate, { ForcePasswordChange } from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
@@ -40,10 +40,16 @@ function ParId({ children }: { children: ReactNode }) {
 const shareToken = () => { const m = /^#\/partage\/([A-Za-z0-9_-]{20,})/.exec(window.location.hash); return m ? m[1] : null; };
 
 export default function App() {
-  const { user, loading, guest } = useApp();
+  const { user, loading, guest, bootError, refreshMe } = useApp();
   const token = shareToken();
   if (token) return <SharePortal token={token} />;
   if (loading) return <div className="h-full flex items-center justify-center"><Spinner label="Démarrage d'Archipel41…" /></div>;
+  if (!user && bootError) return (
+    <div className="h-full flex items-center justify-center p-6"><div className="max-w-md w-full space-y-3">
+      <ErrorBox error={`Archipel41 ne peut pas joindre le serveur (${bootError}). Votre session est conservée.`} />
+      <button className="btn-primary" onClick={() => { refreshMe(); }}>Réessayer</button>
+    </div></div>
+  );
   if (!user) return <AuthGate />;
   if (guest) return <GuestApp />;
   if (user.must_change_password) return <ForcePasswordChange />;

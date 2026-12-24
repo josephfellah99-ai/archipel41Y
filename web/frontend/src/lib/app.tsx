@@ -20,6 +20,9 @@ type Ctx = {
   guest: GuestScope | null;
   mode: string;
   loading: boolean;
+  /** Démarrage impossible pour une autre raison qu'une session refusée (serveur indisponible, réseau sans cache) :
+   * le jeton est conservé et l'écran propose de réessayer, au lieu de l'écran de connexion. */
+  bootError: string | null;
   login: (token: string) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
@@ -63,6 +66,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState<GuestScope | null>(null);
   const [mode, setMode] = useState("server");
   const [loading, setLoading] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
   const [projectId, setProjectIdState] = useState<string | null>(ls("a41.project"));
   const [projects, setProjects] = useState<any[]>([]);
   const [theme, setTheme] = useState<"light" | "dark">(
@@ -108,8 +112,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setGuest(me.guest || null);
       setMode(me.mode);
       if (!me.guest) await reloadProjects();
+      setBootError(null);
     } catch (e: any) {
-      if (e?.status === 401) setUser(null);
+      if (e?.status === 401) { setUser(null); setBootError(null); }
+      else setBootError(e?.message || "Le serveur ne répond pas.");
     } finally {
       setLoading(false);
     }
@@ -153,10 +159,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(
     () => ({
-      user, agency, perms, guest, mode, loading, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects,
+      user, agency, perms, guest, mode, loading, bootError, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects,
       theme, toggleTheme: () => setTheme((t) => (t === "dark" ? "light" : "dark")), toast, toastError, assistantOpen, setAssistantOpen,
     }),
-    [user, agency, perms, guest, mode, loading, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects, theme, toast, toastError, assistantOpen],
+    [user, agency, perms, guest, mode, loading, bootError, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects, theme, toast, toastError, assistantOpen],
   );
 
   return (
