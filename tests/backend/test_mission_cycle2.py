@@ -95,3 +95,40 @@ def test_b27_reglement_d_un_autre_projet_refuse(client):
         r = client.post(f"/api/urbanisme/analyses/{an}/plu", json={"document_id": doc}, headers=a["admin"])
         assert r.status_code == 200, r.text[:300]
         assert r.json()["rules"]["plu"]["document_id"] == doc
+
+
+# ---------------------------------------------------------------- B28 : synchronisation — valeur mal formée, NaN, Infinity
+def test_b28_synchronisation_rejette_le_changement_fautif_sans_annuler_le_lot(client):
+    import uuid
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    ok1, ok2 = str(uuid.uuid4()), str(uuid.uuid4())
+    bad = {k: str(uuid.uuid4()) for k in ("date", "nan", "inf", "texte", "json")}
+    changes = [
+        {"entity": "clients", "id": ok1, "data": {"name": "Client fictif B28-1"}},
+        {"entity": "projects", "id": bad["date"], "data": {"code": "B28-D", "name": "Date", "start_date": "pas une date"}},
+        {"entity": "projects", "id": bad["nan"], "data": {"code": "B28-N", "name": "NaN", "budget_initial": float("nan")}},
+        {"entity": "projects", "id": bad["inf"], "data": {"code": "B28-I", "name": "Infini", "surface_m2": float("inf")}},
+        {"entity": "projects", "id": bad["texte"], "data": {"code": "B28-T", "name": "Texte", "budget_initial": "beaucoup"}},
+        {"entity": "projects", "id": bad["json"], "data": {"code": "B28-J", "name": "Json", "terrain": {"zone": float("nan")}}},
+        {"entity": "clients", "id": ok2, "data": {"name": "Client fictif B28-2"}},
+    ]
+    import json
+
+    # NaN et Infinity tels qu'un poste peut les envoyer (json.dumps les écrit par défaut)
+    r = client.post("/api/sync/push", content=json.dumps({"device_id": "poste-test", "changes": changes}),
+                    headers={**h, "Content-Type": "application/json"})
+    assert r.status_code == 200, r.text[:500]
+    st = {x["id"]: x for x in r.json()["results"]}
+    assert st[ok1]["status"] == st[ok2]["status"] == "accepted"
+    for k, oid in bad.items():
+        assert st[oid]["status"] == "rejected" and st[oid]["reason"], (k, st[oid])
+    names = {c["name"] for c in client.get("/api/clients", headers=h).json()}
+    assert {"Client fictif B28-1", "Client fictif B28-2"} <= names
+    codes = {p["code"] for p in client.get("/api/projects", headers=h).json()}
+    assert not codes & {"B28-D", "B28-N", "B28-I", "B28-T", "B28-J"}
+    # un changement valide d'une ligne existante passe toujours, et le lot suivant n'est pas gêné
+    r = client.post("/api/sync/push", json={"device_id": "poste-test", "changes": [
+        {"entity": "clients", "id": ok1, "base_version": 1, "data": {"name": "Client fictif B28-1 bis"}}]}, headers=h).json()
+    assert r["results"][0]["status"] == "accepted", r
