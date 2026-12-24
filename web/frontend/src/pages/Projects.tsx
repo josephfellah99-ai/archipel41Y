@@ -285,8 +285,11 @@ export function ProjectDetail() {
   const clients = useApi<any[]>("/api/clients");
   const companies = useApi<any[]>("/api/companies");
   const users = useApi<any[]>("/api/users");
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("onglet") || "ensemble");
+  // onglet lu dans l'adresse à chaque rendu : une notification « /projets/X?onglet=mission » change d'onglet même si la
+  // fiche de X est déjà ouverte ; changer d'onglet met l'adresse à jour (sans nouvelle entrée d'historique)
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("onglet") || "ensemble";
+  const setTab = (t: string) => setParams((cur) => { const n = new URLSearchParams(cur); t === "ensemble" ? n.delete("onglet") : n.set("onglet", t); return n; }, { replace: true });
   // la fiche ne suit que ses propres champs : un rechargement (équipe, terrain, phase) ne la rend pas « périmée »
   const fe = useEditable(data?.project, ficheOf);
   const form = fe.value;
