@@ -232,7 +232,9 @@ def sync_pull(since: int = 0, user: User = Depends(require("admin")), db: Sessio
 
 
 @router.get("/sync/files/{version_id}")
-def sync_file_get(version_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+def sync_file_get(version_id: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    # audit de mission B18 / S06 : réservé au compte de synchronisation (administrateur), comme /sync/push et /sync/pull ;
+    # en lecture, tout compte récupérait un fichier, même module Documents fermé
     v = db.get(DocumentVersion, version_id)
     if not v or v.agency_id != user.agency_id:
         raise HTTPException(404, "Fichier introuvable.")
@@ -250,14 +252,26 @@ def sync_file_get(version_id: str, user: User = Depends(require("read")), db: Se
 
 
 @router.put("/sync/files/{version_id}")
-async def sync_file_put(version_id: str, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
+async def sync_file_put(version_id: str, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Dépôt du fichier d'une version par un poste synchronisé (audit de mission S06) : compte de synchronisation
+    (administrateur) seulement ; taille plafonnée à max_upload_mb pendant la lecture ; empreinte contrôlée AVANT
+    l'écriture sur disque (un contenu refusé n'est plus jamais stocké)."""
+    import hashlib
+
     v = db.get(DocumentVersion, version_id)
     if not v or v.agency_id != user.agency_id:
         raise HTTPException(404, "Version inconnue : synchronisez d'abord les métadonnées.")
-    data = await request.body()
-    key, sha = storage.store_bytes(user.agency_id, data)
-    if sha != v.sha256:
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(413, f"Fichier trop volumineux (plus de {get_settings().max_upload_mb} Mo).")
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if hashlib.sha256(data).hexdigest() != v.sha256:
         raise HTTPException(422, "Empreinte SHA-256 du fichier incorrecte.")
+    key, sha = storage.store_bytes(user.agency_id, data)
     v.storage_key, v.file_synced = key, True
     db.commit()
     return {"ok": True}

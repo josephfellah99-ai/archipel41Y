@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..crud import create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict
 from ..db import get_db, utcnow
 from ..models import Client, Comparison, Company, Conversation, Document, Event, FinanceEntry, Project, Quote, Task, User
-from ..security import check_project_access, require
+from ..security import check_project_access, module_level, require
 from ..services import ai as ai_service
 
 router = APIRouter(prefix="/api", tags=["assistant"])
@@ -82,6 +82,7 @@ def global_search(q: str, user: User = Depends(require("read")), db: Session = D
         return {"results": [], "passages": []}
     like = f"%{q.strip()}%"
     out = []
+    # audit de mission S02 : chaque famille de résultats suit l'autorisation de son module (module fermé → rien)
     specs = [
         (Project, "projet", [Project.name, Project.code, Project.city, Project.address], lambda o: f"{o.code} – {o.name}", "/projets/{id}"),
         (Client, "client", [Client.name, Client.email, Client.city], lambda o: o.name, "/annuaire/clients/{id}"),
@@ -94,7 +95,12 @@ def global_search(q: str, user: User = Depends(require("read")), db: Session = D
          "/finances"),
         (Comparison, "comparaison", [Comparison.title], lambda o: o.title, "/comparatifs/{id}"),
     ]
+    module_of = {Project: "projets", Client: "annuaire", Company: "annuaire", Quote: "devis", Task: "planning", Event: "agenda",
+                 Document: "documents", FinanceEntry: "finances", Comparison: "devis"}
+    readable = lambda m: module_level(user, m) != "none"  # noqa: E731
     for model, kind, cols, label, link in specs:
+        if not readable(module_of[model]):
+            continue
         for o in scoped_query(db, model, user).filter(or_(*[c.ilike(like) for c in cols])).limit(8):
             out.append({"kind": kind, "id": o.id, "label": label(o),
                         "link": link.replace("{id}", o.id).replace("{project_id}", getattr(o, "project_id", "") or "")})
@@ -111,10 +117,11 @@ def global_search(q: str, user: User = Depends(require("read")), db: Session = D
             amount = None
     if amount is not None and amount >= 1:
         a = float(amount)
-        for e in scoped_query(db, FinanceEntry, user).filter(or_(FinanceEntry.amount_ht.between(a - 0.005, a + 0.005),
-                                                                 FinanceEntry.amount_ttc.between(a - 0.005, a + 0.005))).limit(10):
+        fin = scoped_query(db, FinanceEntry, user).filter(or_(FinanceEntry.amount_ht.between(a - 0.005, a + 0.005),
+                                                              FinanceEntry.amount_ttc.between(a - 0.005, a + 0.005)))
+        for e in fin.limit(10) if readable("finances") else []:
             out.append({"kind": "montant", "id": e.id, "label": f"{e.label} – {a:,.2f} € ({e.kind})".replace(",", " "), "link": "/finances"})
-        for qo in scoped_query(db, Quote, user).filter(or_(Quote.declared_ht.between(a - 0.005, a + 0.005),
+        for qo in [] if not readable("devis") else scoped_query(db, Quote, user).filter(or_(Quote.declared_ht.between(a - 0.005, a + 0.005),
                                                            Quote.declared_ttc.between(a - 0.005, a + 0.005))).limit(10):
             out.append({"kind": "montant", "id": qo.id, "label": f"Devis {qo.reference or ''} {qo.company_name_raw or ''} – {a:,.2f} €".replace(",", " "),
                         "link": f"/devis/{qo.id}"})

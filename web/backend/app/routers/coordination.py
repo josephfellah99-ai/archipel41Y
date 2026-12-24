@@ -1539,9 +1539,11 @@ def coordination_overview(project_id: str | None = None, user: User = Depends(re
             if pend:
                 tr_wait.append({"id": t.id, "number": t.number, "subject": t.subject, "pending": pend, "due_date": t.due_date.isoformat() if t.due_date else None,
                                 "overdue": bool(t.due_date and t.due_date < today), "project": _proj_label(db, t.project_id)})
+    see_docs = module_level(user, "documents") != "none"  # audit de mission T01 : module Documents fermé → aucun nom de document
     received = [{"id": d.id, "name": d.name, "from": (d.linked or {}).get("from_external"), "at": d.created_at.isoformat()}
-                for d in docs.filter(Document.created_at >= utcnow() - timedelta(days=7)).order_by(Document.created_at.desc()).limit(15)]
-    to_validate = [{"id": d.id, "name": d.name, "status": d.status} for d in docs.filter(Document.status.in_(["a_verifier", "attente_validation"])).limit(50)]
+                for d in docs.filter(Document.created_at >= utcnow() - timedelta(days=7)).order_by(Document.created_at.desc()).limit(15)] if see_docs else []
+    to_validate = ([{"id": d.id, "name": d.name, "status": d.status} for d in docs.filter(Document.status.in_(["a_verifier", "attente_validation"])).limit(50)]
+                   if see_docs else [])
     obs_groups = {"ouvertes": [o for o in obs if o.status in ("constatee", "enregistree", "qualifiee", "attribuee", "notifiee")],
                   "en_traitement": [o for o in obs if o.status in ("intervention_programmee", "correction_en_cours", "rouverte")],
                   "a_verifier": [o for o in obs if o.status == "correction_declaree"],

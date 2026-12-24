@@ -14,7 +14,7 @@ from ..crud import get_owned, scoped_query, to_dict, visible_audit_entries
 from ..db import get_db, utcnow
 from ..models import (AuditLog, BudgetLine, Company, Event, FinanceEntry, Incident, Lot, Project, Proposal, Quote,
                       SyncConflict, Task, User)
-from ..security import check_project_access, require
+from ..security import check_project_access, module_level, require
 from ..services import ai as ai_service
 from ..services import settings_store
 from ..services import weather as wx
@@ -131,13 +131,17 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
     if user_id:
         projects = [p for p in projects if any(m.get("user_id") == user_id for m in p.team or [])] or projects
     pids = {p.id for p in projects}
-    quotes = [q for q in scoped_query(db, Quote, me).filter(Quote.status == "a_verifier") if q.project_id in pids]
-    events = scoped_query(db, Event, me).filter(Event.start >= now - timedelta(hours=2), Event.start <= horizon).order_by(Event.start).all()
+    # audit de mission S02 : chaque bloc suit l'autorisation du module dont il relève (comme /dashboard/synthese) ;
+    # un module fermé par l'administrateur ne livre plus ses montants, devis, rendez-vous ou tâches par le tableau de bord
+    can = {m: module_level(me, m) != "none" for m in ("finances", "devis", "agenda", "planning", "projets")}
+    quotes = [q for q in scoped_query(db, Quote, me).filter(Quote.status == "a_verifier") if q.project_id in pids] if can["devis"] else []
+    events = (scoped_query(db, Event, me).filter(Event.start >= now - timedelta(hours=2), Event.start <= horizon).order_by(Event.start).all()
+              if can["agenda"] else [])
     if project_id:
         events = [e for e in events if e.project_id == project_id]
     if user_id:
         events = [e for e in events if e.organizer_id == user_id or any(p.get("user_id") == user_id for p in e.participants or [])]
-    tasks_all = [t for t in scoped_query(db, Task, me).filter(Task.progress < 100) if t.project_id in pids]
+    tasks_all = [t for t in scoped_query(db, Task, me).filter(Task.progress < 100) if t.project_id in pids] if can["planning"] else []
     if user_id:
         tasks_all = [t for t in tasks_all if t.responsible_id == user_id]
     # regroupement par opération en une passe (audit 1.6 : l'ancien filtrage par opération était quadratique)
@@ -159,7 +163,7 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
              "project": codes.get(t.project_id, "")} for t, s in prio_rows[:12]]
     late_prio = [light(t, s) | {"project": codes.get(t.project_id, "")} for t, s in prio_rows if s.get("late")]
     budgets, alerts = [], []
-    for p in projects:
+    for p in projects if can["finances"] else []:
         s = finance_summary(db, me, p)
         budgets.append({"project_id": p.id, "code": p.code, "name": p.name, "budget": s["budget_actualise"], "engage": s["engage"],
                         "facture": s["facture"], "ecart_pct": s["ecart_pct"]})
@@ -175,10 +179,10 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
             alerts.append({"level": "moyenne", "project": codes.get(q.project_id, ""), "module": "devis",
                            "project_id": q.project_id, "message": f"Devis {q.reference or ''} ({q.company_name_raw or 'entreprise ?'}) : {len(hi)} anomalie(s) de calcul."})
     for i in scoped_query(db, Incident, me).filter(Incident.status != "clos", Incident.severity.in_(["haute", "critique"])):
-        if i.project_id in pids:
+        if i.project_id in pids and can["projets"]:
             alerts.append({"level": "haute" if i.severity == "critique" else "moyenne", "module": "chantier", "project_id": i.project_id,
                            "project": codes.get(i.project_id, ""), "message": f"Incident {i.severity} : {i.title}"})
-    pending = [p for p in scoped_query(db, Proposal, me).filter(Proposal.status == "en_attente") if p.project_id in pids]
+    pending = [p for p in scoped_query(db, Proposal, me).filter(Proposal.status == "en_attente") if p.project_id in pids] if can["planning"] else []
     if pending:
         alerts.append({"level": "basse", "module": "planning", "message": f"{len(pending)} proposition(s) d'ajustement du planning à valider."})
     conflicts = db.query(SyncConflict).filter(SyncConflict.agency_id == me.agency_id, SyncConflict.status == "ouvert").count()
@@ -200,6 +204,7 @@ def dashboard(period: int = 30, project_id: str | None = None, user_id: str | No
         "quotes": [{"id": q.id, "reference": q.reference, "company": q.company_name_raw, "project_id": q.project_id,
                     "total_ht": (q.computed or {}).get("total_ht"), "anomalies": len(q.anomalies or [])} for q in quotes[:10]],
         "events": [to_dict(e) for e in events[:12]], "tasks": prio, "budgets": budgets, "alerts": alerts[:30],
+        "modules": can,
         "activity": [{"at": a.at.isoformat(), "user": names.get(a.user_id, "—"), "action": a.action, "entity": a.entity,
                       "summary": a.summary} for a in acts],
     }

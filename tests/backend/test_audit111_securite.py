@@ -197,3 +197,67 @@ def test_sec111_collaborateur_ne_modifie_pas_les_modules_fermes(client):
     changed = [k for k in after if before.get(k) != after[k]]
     # la saisie de temps du collaborateur lui-même reste permise (module « Temps passés » ouvert en écriture) : hors champ
     assert tried > 50 and not changed, changed
+
+
+# Mission d'audit T01 : la matrice ci-dessus ne confronte aux modules fermés que les routes dont l'URL nomme un module,
+# et seulement avec les niveaux par défaut des rôles. Ce balayage-ci ferme UN module par autorisation fine (« Aucun accès »
+# posé par l'administrateur), marque les données de ce module, puis appelle TOUTES les routes GET (identifiants réels,
+# paramètre de recherche marqué) : aucune réponse ne doit contenir le marqueur du module fermé.
+MODULE_MARKS = {"finances": "ZQFINQZ", "documents": "ZQDOCQZ", "devis": "ZQDEVQZ"}
+
+
+def _module_dataset(client):
+    from app.db import SessionLocal
+    from app.models import DocumentVersion
+
+    from conftest import new_agency
+
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = client.post("/api/projects", json={"code": "MODF", "name": "Projet modules fermés", "budget_initial": 50000,
+                                           "team": [{"user_id": a["member_id"]}]}, headers=h).json()
+    ids = {"project": p["id"]}
+    fin = MODULE_MARKS["finances"]
+    ids["finance"] = client.post("/api/finance-entries", json={"project_id": p["id"], "kind": "marche", "label": f"Marché {fin}",
+                                                               "reference": fin, "entry_date": "2026-03-02", "amount_ht": 12345.67},
+                                 headers=h).json()["id"]
+    doc = MODULE_MARKS["documents"]
+    up = client.post("/api/documents/upload", files={"files": (f"Note {doc}.txt", f"Clause {doc} sur les pénalités".encode())},
+                     data={"project_id": p["id"]}, headers=h)
+    ids["document"] = up.json()["documents"][0]["id"]
+    db = SessionLocal()
+    ids["version"] = db.query(DocumentVersion).filter(DocumentVersion.document_id == ids["document"]).first().id
+    db.close()
+    dev = MODULE_MARKS["devis"]
+    ids["quote"] = client.post("/api/quotes", json={"project_id": p["id"], "company_name_raw": f"Entreprise {dev}", "reference": dev},
+                               headers=h).json()["id"]
+    return a, ids
+
+
+def test_sec111_modules_fermes_par_autorisation_fine(client):
+    a, ids = _module_dataset(client)
+    lc = _lenient(client)
+    fuites = []
+    for module, mark in MODULE_MARKS.items():
+        uid, h = _user(a["agency_id"], "member", {"modules": {module: "none"}})
+        # le compte fait partie de l'équipe : seul le module fermé peut expliquer un refus
+        from app.db import SessionLocal
+        from app.models import Project
+
+        db = SessionLocal()
+        pr = db.get(Project, ids["project"])
+        pr.team = [*(pr.team or []), {"user_id": uid}]
+        db.commit()
+        db.close()
+        for m, path in _routes(client):
+            if m != "GET" or OPEN.search(path):
+                continue
+            candidates = list(ids.values()) if "{" in path else [None]
+            for v in candidates:
+                url = _fill(path, v) if v else path
+                r = lc.get(url, params={"q": mark}, headers=h)
+                if 200 <= r.status_code < 300 and mark in r.text:
+                    fuites.append(f"module « {module} » fermé : GET {path} ({v or 'sans identifiant'})")
+                    break
+    print("\n".join(fuites))
+    assert not fuites, "\n".join(fuites)

@@ -125,4 +125,5 @@ def test_sync_file_respects_confidential_projects(client):
     vid = db.query(DocumentVersion).filter(DocumentVersion.agency_id == a["agency_id"]).first().id
     db.close()
     assert client.get(f"/api/sync/files/{vid}", headers=a["admin"]).status_code == 200
-    assert client.get(f"/api/sync/files/{vid}", headers=a["member"]).status_code == 404
+    # mission B18 / S06 : la route est réservée au compte de synchronisation (administrateur) → 403 avant même le projet
+    assert client.get(f"/api/sync/files/{vid}", headers=a["member"]).status_code in (403, 404)
