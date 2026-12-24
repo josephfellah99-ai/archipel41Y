@@ -9,6 +9,7 @@ import { MenuPlus } from "../components/MenuPlus";
 import { bytes, dateFr, dateTimeFr, DOC_CATEGORIES, DOC_KINDS, VALIDITY } from "../lib/format";
 import { Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs, useDebounced, AsyncButton } from "../components/ui";
 import { AnnotLayer, AnnotList, StructuredView, useAnnotations, type Annotation } from "../components/DocViewers";
+import { RowLink } from "../components/ui";
 import { confirmer, saisir } from "../lib/confirm";
 
 const PREVIEWABLE = new Set(["pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "txt", "md"]);
@@ -263,7 +264,7 @@ function SimilarTab({ doc, onOpen }: { doc: any; onOpen: (d: any) => void }) {
   return (
     <ul className="space-y-2">{sim.data.map((s) => (
       <li key={s.id} className="rounded-lg border border-line p-3 hover:bg-sunken/40 cursor-pointer" onClick={() => onOpen(s)}>
-        <div className="text-sm font-medium">{s.name}<span className="text-xs text-muted float-right">proximité {Math.round(s.score * 100)} %</span></div>
+        <div className="text-sm font-medium"><RowLink>{s.name}</RowLink><span className="text-xs text-muted float-right">proximité {Math.round(s.score * 100)} %</span></div>
         {s.excerpt && <div className="text-xs text-muted mt-1 line-clamp-2">{s.excerpt}</div>}</li>))}</ul>
   );
 }
@@ -457,7 +458,7 @@ function FolderTree({ projectId, value, onChange }: { projectId: string; value: 
     return (
       <li key={f.path}>
         <div className={`flex items-center gap-1 rounded-md pr-1 ${value === f.path ? "bg-forest text-white" : "hover:bg-sunken"}`}>
-          <button className="p-0.5 opacity-70" aria-label={isOpen ? "Replier" : "Déplier"} disabled={!kids.length} onClick={() => setOpen((o) => { const n = new Set(o); n.has(f.path) ? n.delete(f.path) : n.add(f.path); return n; })}>
+          <button className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-md opacity-70" aria-label={isOpen ? "Replier" : "Déplier"} disabled={!kids.length} onClick={() => setOpen((o) => { const n = new Set(o); n.has(f.path) ? n.delete(f.path) : n.add(f.path); return n; })}>
             {kids.length ? (isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : <span className="inline-block w-[13px]" />}</button>
           <button className="flex-1 text-left truncate text-[13px] py-0.5" title={f.fonction} onClick={() => { onChange(value === f.path ? "" : f.path); setInfo(f); }}>
             {isOpen ? <FolderOpen size={13} className="inline mr-1" /> : <Folder size={13} className="inline mr-1" />}{f.label}{f.custom && <span className="text-micro opacity-70"> · projet</span>}</button>
@@ -540,8 +541,8 @@ function ToFile({ projectId, onDone }: { projectId: string; onDone?: () => void 
             const sug = it.suggestion;
             return (
               <tr key={it.id} data-testid="a-classer-ligne">
-                <td><input type="checkbox" disabled={!perms.write || !choice[it.id]} checked={checked.has(it.id) && !!choice[it.id]} onChange={() => toggle(it.id)}
-                  aria-label={`Classer « ${it.name} »`} title={choice[it.id] ? "" : "Choisissez d'abord un dossier"} /></td>
+                <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" disabled={!perms.write || !choice[it.id]} checked={checked.has(it.id) && !!choice[it.id]} onChange={() => toggle(it.id)}
+                  aria-label={`Classer « ${it.name} »`} title={choice[it.id] ? "" : "Choisissez d'abord un dossier"} /></label></td>
                 <td><span className="chip bg-sunken text-muted uppercase mr-2">{it.extension}</span><span className="font-medium">{it.name}</span>
                   <div className="text-mini text-muted">Déposé le {dateTimeFr(it.created_at)}</div></td>
                 <td className="min-w-[260px]"><Select className="w-full" disabled={!perms.write} value={choice[it.id] || ""} placeholder="— Choisir un dossier —" options={folderOpts}
@@ -637,7 +638,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
             <thead><tr><th className="w-8" /><th>Nom</th>{projectId && <th>Dossier</th>}<th>Statut</th><th>Catégorie</th><th>Version</th><th>Modifié</th><th /></tr></thead>
             <tbody>{data.map((d) => (
               <tr key={d.id} className="hover:bg-sunken/50">
-                <td><input type="checkbox" checked={sel.has(d.id)} onChange={() => setSel((s) => { const n = new Set(s); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })} aria-label="Sélectionner" /></td>
+                <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={sel.has(d.id)} onChange={() => setSel((s) => { const n = new Set(s); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })} aria-label="Sélectionner" /></label></td>
                 <td><span className="chip bg-sunken text-muted uppercase mr-2">{d.extension}</span>
                   {/* 1.10, lot 3 : le nom ouvre la fiche (bouton atteignable au clavier) ; remplace l'icône « Ouvrir » qui doublait ce geste */}
                   <button type="button" data-action="ouvrir" className="font-medium text-left hover:text-sage focus-visible:underline" onClick={() => setOpen(d)}>{d.name}</button>{d.confidential && <Lock size={12} className="inline ml-1 text-muted" aria-label="Confidentiel" />}

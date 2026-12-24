@@ -6,6 +6,7 @@ import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, ROLE_LABELS } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { RowLink } from "../components/ui";
 
 export const POSITIONS: Record<string, string> = { direction: "Direction", associe: "Associé(e)", chef_projet: "Chef(fe) de projet", architecte: "Architecte",
   assistant: "Assistant(e)", raf: "Responsable administratif et financier", externe: "Collaborateur externe", autre: "Autre" };
@@ -178,15 +179,15 @@ function Members() {
           <li key={u.id} className={`px-5 py-3 flex items-center gap-3 cursor-pointer hover:bg-sunken/50 ${sel === u.id ? "bg-sunken/60" : ""}`} onClick={() => setSel(u.id)}>
             <Avatar name={u.full_name} color={u.color} />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium truncate">{u.full_name}{u.id === user?.id && <span className="text-xs text-muted font-normal"> (vous)</span>}
+              <div className="text-sm font-medium break-words"><RowLink label={`Afficher la fiche de ${u.full_name}`}>{u.full_name}</RowLink>{u.id === user?.id && <span className="text-xs text-muted font-normal"> (vous)</span>}
                 {!u.active && <span className="chip bg-sunken text-muted ml-2">désactivé</span>}</div>
-              <div className="text-xs text-muted truncate">{[POSITIONS[u.position] || u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
+              <div className="text-xs text-muted break-words">{[POSITIONS[u.position] || u.job_title, u.role_label].filter(Boolean).join(" · ")}</div>
             </div>
             <div className="hidden md:block text-xs text-muted text-right w-44 truncate">{u.projects.length ? u.projects.map((p: any) => p.code).join(", ") : "aucun projet"}</div>
             {/* tâches du PLANNING de chantier (les tâches de coordination sont comptées dans Pilotage) */}
-            <div className="text-xs w-24 text-right">{u.open_tasks ? <span className="chip bg-info/15 text-info" title="Tâches du planning de chantier non terminées (les tâches de coordination sont dans Pilotage › Tâches)">{u.open_tasks} au planning</span> : ""}</div>
+            <div className={`text-xs text-right ${u.open_tasks ? "shrink-0 sm:w-24" : "hidden sm:block w-24"}`}>{u.open_tasks ? <span className="chip bg-info/15 text-info" title="Tâches du planning de chantier non terminées (les tâches de coordination sont dans Pilotage › Tâches)">{u.open_tasks} au planning</span> : ""}</div>
             {perms.admin && full[u.id] && <div onClick={(e) => e.stopPropagation()}>
-              <button className="btn-ghost px-2 py-1 text-xs" title="Modifier le compte et les autorisations" aria-label={`Modifier le compte de ${u.full_name}`} onClick={() => setEdit({ ...full[u.id], password: "" })}><ShieldCheck size={14} /> Modifier</button>
+              <button className="btn-ghost px-2 py-1 text-xs" title="Modifier le compte et les autorisations" aria-label={`Modifier le compte de ${u.full_name}`} onClick={() => setEdit({ ...full[u.id], password: "" })}><ShieldCheck size={14} /> <span className="hidden sm:inline">Modifier</span></button>
             </div>}
           </li>))}</ul>
       </Card>

@@ -16,6 +16,7 @@ import { MenuPlus } from "../components/MenuPlus";
 import { dateFr, dateTimeFr, OBS_STATUS_TONE, PRIORITY_TONE, TASK_STATUS_TONE, VALIDITY } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { Comments } from "../components/Comments";
+import { RowLink, TableScroll, Segmented } from "../components/ui";
 import { PdfPages } from "./Documents";
 import { QuickTimeModal } from "./Erp";
 import { confirmer } from "../lib/confirm";
@@ -182,7 +183,7 @@ function TaskTable({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen:
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
       <thead><tr><th>Tâche</th><th>Opération</th><th>Responsable</th><th>Échéance</th><th>Priorité</th><th>Statut</th></tr></thead>
       <tbody>{rows.map((a) => <tr key={a.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => onOpen(a.id)}>
-        <td className="font-medium">{a.title}{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-mini text-muted">{a.source_label}</div>}
+        <td className="font-medium"><RowLink>{a.title}</RowLink>{a.__pending && <div><PendingChip kind={a.__pending} /></div>}{a.source_label && <div className="text-mini text-muted">{a.source_label}</div>}
           {a.blocking?.length > 0 && <div className="text-mini text-warn">Dépendances non terminées</div>}</td>
         <td className="text-muted text-xs">{a.project || "—"}</td>
         <td>{a.responsible_name || <span className="text-warn text-xs">à attribuer</span>}</td>
@@ -229,20 +230,16 @@ export function TasksPage() {
     <div>
       <PageHeader title="Tâches" icon={<ListChecks size={22} />} subtitle="Qui fait quoi, pour quand, à partir de quel document."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouvelle tâche</button>} />
-      <div className="flex flex-wrap gap-2 mb-3">
-        {[["mes", "Mes tâches"], ["a_valider", "À valider par moi"], ["retard", "En retard"], ["bloquees", "Bloquées"], ["sans_responsable", "Sans responsable"], ["ouvertes", "Toutes les ouvertes"], ["toutes", "Toutes"]].map(([v, l]) =>
-          <button key={v} className={view === v ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setView(v)}>{l}</button>)}
-      </div>
-      <div className="flex flex-wrap gap-2 mb-4 items-center">
-        <Select className="w-56" value={scope} onChange={setScope} placeholder="Toutes les opérations" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Opération" />
-        <Select className="w-48" value={status} onChange={setStatus} placeholder="Tous les statuts" options={Object.entries(L?.task_statuses || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Statut" />
-        <Select className="w-48" value={resp} onChange={setResp} placeholder="Tous les responsables" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Responsable" />
-        <Select className="w-40" value={prio} onChange={setPrio} placeholder="Toutes priorités" options={Object.entries(L?.priorities || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Priorité" />
-        <Select className="w-48" value={group} onChange={setGroup} placeholder="Sans regroupement" options={[{ value: "operation", label: "Par opération" }, { value: "collaborateur", label: "Par collaborateur" }, { value: "entreprise", label: "Par entreprise" }]} aria-label="Regroupement" />
-        <div className="ml-auto flex gap-1" role="tablist" aria-label="Mode d'affichage">
-          {[["liste", "Liste", List], ["kanban", "Tableau", Columns3], ["calendrier", "Calendrier", CalendarDays], ["chronologie", "Chronologie", GanttChart]].map(([m, l, I]: any) =>
-            <button key={m} role="tab" aria-selected={mode === m} title={l} className={mode === m ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setMode(m)}><I size={14} /> {l}</button>)}
-        </div>
+      <Segmented className="mb-3" label="Tâches affichées" value={view} onChange={setView}
+        options={[["mes", "Mes tâches"], ["a_valider", "À valider par moi"], ["retard", "En retard"], ["bloquees", "Bloquées"], ["sans_responsable", "Sans responsable"], ["ouvertes", "Toutes les ouvertes"], ["toutes", "Toutes"]].map(([id, label]) => ({ id, label }))} />
+      <div className="grid grid-cols-2 gap-2 mb-4 items-center sm:flex sm:flex-wrap">
+        <Select className="w-full sm:w-56" value={scope} onChange={setScope} placeholder="Toutes les opérations" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Opération" />
+        <Select className="w-full sm:w-48" value={status} onChange={setStatus} placeholder="Tous les statuts" options={Object.entries(L?.task_statuses || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Statut" />
+        <Select className="w-full sm:w-48" value={resp} onChange={setResp} placeholder="Tous les responsables" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Responsable" />
+        <Select className="w-full sm:w-40" value={prio} onChange={setPrio} placeholder="Toutes priorités" options={Object.entries(L?.priorities || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Priorité" />
+        <Select className="w-full sm:w-48" value={group} onChange={setGroup} placeholder="Sans regroupement" options={[{ value: "operation", label: "Par opération" }, { value: "collaborateur", label: "Par collaborateur" }, { value: "entreprise", label: "Par entreprise" }]} aria-label="Regroupement" />
+        <Segmented className="col-span-2 justify-self-start sm:ml-auto" label="Mode d'affichage" value={mode} onChange={(m) => setMode(m as any)}
+          options={[["liste", "Liste", List], ["kanban", "Tableau", Columns3], ["calendrier", "Calendrier", CalendarDays], ["chronologie", "Chronologie", GanttChart]].map(([id, l, I]: any) => ({ id, label: l, title: l, icon: <I size={14} /> }))} />
       </div>
       {loading && !data ? <Spinner /> : !rows.length ? <Card><Empty title="Aucune tâche dans cette vue">Créez une tâche ici, ou depuis un document, une transmission, une réserve ou un point de réunion.</Empty></Card> : (
         groups.map(([g, list]) => <Card key={g || "all"} title={g || undefined} pad={mode !== "liste"} className="mb-4">
@@ -315,7 +312,7 @@ function Kanban({ rows, labels, onOpen, onMoved }: { rows: any[]; labels: any; o
           <div className="text-xs font-medium mb-2 flex justify-between"><span>{c.label}</span><span className="text-muted">{list.length}</span></div>
           <div className="space-y-2 min-h-[40px]">{list.map((a) => <div key={a.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", a.id)} onClick={() => onOpen(a.id)}
             className="card p-2 text-xs cursor-pointer hover:ring-1 hover:ring-sage">
-            <div className="font-medium text-sm">{a.title}</div>
+            <div className="font-medium text-sm"><RowLink>{a.title}</RowLink></div>
             {c.statuses.length > 1 && <div className="mt-1"><Chip cls={TASK_STATUS_TONE[a.status]}>{labels?.task_statuses?.[a.status] || a.status}</Chip></div>}
             <div className="text-muted mt-1">{a.responsible_name || "à attribuer"} · <span className={a.overdue ? "text-danger" : ""}>{dateFr(a.due_date)}</span></div>
             {a.__pending && <div className="mt-1"><PendingChip kind={a.__pending as PendingKind} /></div>}
@@ -366,7 +363,7 @@ function Timeline({ rows, labels, onOpen }: { rows: any[]; labels: any; onOpen: 
       <div className="relative h-4 text-muted"><span className="absolute" style={{ left: 0 }}>{dateFr(new Date(min).toISOString())}</span>
         <span className="absolute -translate-x-1/2 text-sage" style={{ left: `${pct(Date.now())}%` }}>aujourd'hui</span><span className="absolute right-0">{dateFr(new Date(max).toISOString())}</span></div>
       {dated.map((a) => <div key={a.id} className="flex items-center gap-2 cursor-pointer" onClick={() => onOpen(a.id)}>
-        <div className="w-56 truncate">{a.title}</div>
+        <div className="w-56 truncate" title={a.title}><RowLink>{a.title}</RowLink></div>
         <div className="relative flex-1 h-4 bg-sunken rounded-lg">
           <div className={`absolute h-4 rounded-lg ${a.overdue ? "bg-danger/60" : a.status === "terminee" ? "bg-ok/50" : "bg-sage/60"}`}
             style={{ left: `${pct(start(a))}%`, width: `${Math.max(1, pct(new Date(a.due_date).getTime() + 86400000) - pct(start(a)))}%` }} title={labels?.task_statuses?.[a.status]} />
@@ -478,19 +475,19 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
         <p className="text-mini text-muted mt-2">L'accusé de réception atteste la réception, pas la validation du contenu.</p></Card>}
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "documents", label: `Documents (${t.items.length})` }, { id: "destinataires", label: `Destinataires (${t.recipients.length})` },
         { id: "echanges", label: "Échanges" }, { id: "historique", label: "Historique" }]} />
-      {tab === "documents" && <table className="table text-sm"><thead><tr><th>Document</th><th>Indice</th><th>Version transmise</th><th>Motif</th><th>Validité</th></tr></thead>
+      {tab === "documents" && <TableScroll><table className="table text-sm"><thead><tr><th>Document</th><th>Indice</th><th>Version transmise</th><th>Motif</th><th>Validité</th></tr></thead>
         <tbody>{t.items.map((i: any) => <tr key={i.id}><td><Link className="hover:text-sage" to={`/documents?doc=${i.document_id}`}>{i.reference || i.document_name}</Link>{i.observation && <div className="text-xs text-muted">{i.observation}</div>}</td>
           <td>{i.revision || "—"}</td><td>v{i.version_number}{i.current_version > i.version_number && <span className="text-xs text-warn"> (actuelle : v{i.current_version})</span>}</td>
-          <td>{L?.purposes?.[i.purpose] || i.purpose}</td><td><Chip cls={VALIDITY[i.validity]?.cls}>{VALIDITY[i.validity]?.label || i.validity}</Chip></td></tr>)}</tbody></table>}
+          <td>{L?.purposes?.[i.purpose] || i.purpose}</td><td><Chip cls={VALIDITY[i.validity]?.cls}>{VALIDITY[i.validity]?.label || i.validity}</Chip></td></tr>)}</tbody></table></TableScroll>}
       {tab === "destinataires" && <div>
         {newLink && <Notice tone="warn"><div className="text-xs mb-1">Nouveau lien (à transmettre ; il ne sera plus affiché) :</div><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={newLink} /><button aria-label="Copier" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(newLink)}><Copy size={14} /></button></div></Notice>}
-        <table className="table text-sm mt-2"><thead><tr><th>Destinataire</th><th>État</th><th>Accusé de réception</th><th>Réponse</th><th>Lien externe</th></tr></thead>
+        <TableScroll><table className="table text-sm mt-2"><thead><tr><th>Destinataire</th><th>État</th><th>Accusé de réception</th><th>Réponse</th><th>Lien externe</th></tr></thead>
           <tbody>{t.recipients.map((r: any) => <tr key={r.id}><td>{r.name}<div className="text-xs text-muted">{r.organisation || (r.user_id ? "Agence" : "")}{r.role === "copie" ? " · copie" : ""}</div></td>
             <td><Chip cls={["termine", "corrige"].includes(r.state) ? "bg-ok/15 text-ok" : ["refuse", "precision"].includes(r.state) ? "bg-warn/15 text-warn" : ""}>{L?.recipient_states?.[r.state] || r.state}</Chip></td>
             <td>{r.ack_at ? dateTimeFr(r.ack_at) : "—"}</td><td className="text-xs max-w-[240px]">{r.response || "—"}</td>
             <td className="text-xs">{r.share ? <div><Chip cls={r.share.state === "actif" ? "bg-ok/15 text-ok" : "bg-sunken text-muted"}>{r.share.state}</Chip> <span className="text-muted">jusqu'au {dateFr(r.share.expires_at)} · {r.share.access_count} accès</span>
               {perms.write && <div className="flex gap-1 mt-1">{r.share.state === "actif" && <button className="btn-delete py-0.5" onClick={() => link(r.id, "revoke")}><Ban size={12} /> Révoquer</button>}
-                <button className="btn-ghost py-0.5" onClick={() => link(r.id, "renew")}><RefreshCw size={12} /> Nouveau lien</button></div>}</div> : "—"}</td></tr>)}</tbody></table></div>}
+                <button className="btn-ghost py-0.5" onClick={() => link(r.id, "renew")}><RefreshCw size={12} /> Nouveau lien</button></div>}</div> : "—"}</td></tr>)}</tbody></table></TableScroll></div>}
       {tab === "echanges" && <Comments entity="transmittals" entityId={t.id} allowExternal={t.kind === "externe"} />}
       {tab === "historique" && <ul className="space-y-1 text-xs">{t.history.map((h: any, i: number) => <li key={i}><b>{h.user}</b> · {dateTimeFr(h.at)} — {h.summary}</li>)}</ul>}
     </Modal>
@@ -512,16 +509,16 @@ export function TransmittalsPage() {
       <PageHeader title="Transmissions" icon={<Send size={22} />} subtitle="Envois de documents par bordereau et suivi des réponses."
         actions={perms.write && <button className="btn-primary" onClick={() => setCreate(true)}><Plus size={15} /> Nouvelle transmission</button>} />
       <div className="flex flex-wrap gap-2 mb-4">
-        {[["recus", "Reçues"], ["envoyes", "Envoyées"], ["toutes", "Toutes"]].map(([v, l]) => <button key={v} className={box === v ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setBox(v)}>{l}</button>)}
+        <Segmented label="Transmissions affichées" value={box} onChange={setBox} options={[["recus", "Reçues"], ["envoyes", "Envoyées"], ["toutes", "Toutes"]].map(([id, label]) => ({ id, label }))} />
         <Select className="w-64" value={scope} onChange={setScope} placeholder="Toutes les opérations" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} aria-label="Opération" />
       </div>
       <Card pad={false}>
         {loading && !data ? <Spinner /> : !data?.length ? <Empty title="Aucune transmission">Transmettez des documents depuis cette page ou depuis la fiche d'un document.</Empty> : (
-          <table className="table text-sm"><thead><tr><th>N°</th><th>Objet</th><th>Opération</th><th>Émetteur</th><th>Émis le</th><th>Réponse attendue</th><th>En attente</th><th>Statut</th></tr></thead>
+          <TableScroll><table className="table text-sm"><thead><tr><th>N°</th><th>Objet</th><th>Opération</th><th>Émetteur</th><th>Émis le</th><th>Réponse attendue</th><th>En attente</th><th>Statut</th></tr></thead>
             <tbody>{data.map((t) => <tr key={t.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(t.id)}>
-              <td className="font-mono text-xs">{t.number}</td><td className="font-medium">{t.subject}{t.obsolete_items > 0 && <div className="text-mini text-warn">version remplacée depuis l'envoi</div>}</td>
+              <td className="font-mono text-xs">{t.number}</td><td className="font-medium"><RowLink>{t.subject}</RowLink>{t.obsolete_items > 0 && <div className="text-mini text-warn">version remplacée depuis l'envoi</div>}</td>
               <td className="text-xs text-muted">{t.project || "—"}</td><td>{t.sender_name}</td><td>{dateFr(t.issued_at)}</td>
-              <td className={t.overdue ? "text-danger font-medium" : ""}>{dateFr(t.due_date)}</td><td>{t.pending || "—"}</td><td><Chip>{t.status}</Chip></td></tr>)}</tbody></table>)}
+              <td className={t.overdue ? "text-danger font-medium" : ""}>{dateFr(t.due_date)}</td><td>{t.pending || "—"}</td><td><Chip>{t.status}</Chip></td></tr>)}</tbody></table></TableScroll>)}
       </Card>
       {create && <TransmitModal initial={{ project_id: scope || projectId || "" }} onClose={() => setCreate(false)} onDone={() => reload()} />}
       {open && <TransmittalDetail id={open} onClose={() => setOpen(null)} onChanged={reload} />}
@@ -734,12 +731,12 @@ export function ReservesPage() {
         </div>
       </div>
       <Card pad={false}>{loading && !data ? <Spinner /> : !rows.length ? <Empty title="Aucun constat" /> : (
-        <table className="table text-sm"><thead><tr><th>N°</th><th>Catégorie</th><th>Constat</th><th>Localisation</th><th>Entreprise</th><th>Échéance</th><th>Statut</th></tr></thead>
+        <TableScroll><table className="table text-sm"><thead><tr><th>N°</th><th>Catégorie</th><th>Constat</th><th>Localisation</th><th>Entreprise</th><th>Échéance</th><th>Statut</th></tr></thead>
           <tbody>{rows.map((o) => <tr key={o.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setOpen(o.id)}>
             <td className="font-mono text-xs">{o.ref}</td><td className="text-xs">{L?.obs_kinds?.[o.kind] || o.kind}</td>
-            <td className="font-medium">{o.title}{o.photo_count > 0 && <span className="text-xs text-muted"> · {o.photo_count} photo(s)</span>}{o.anchor_state?.outdated && <div className="text-mini text-warn">repère sur une version antérieure du plan</div>}</td>
+            <td className="font-medium"><RowLink>{o.title}</RowLink>{o.photo_count > 0 && <span className="text-xs text-muted"> · {o.photo_count} photo(s)</span>}{o.anchor_state?.outdated && <div className="text-mini text-warn">repère sur une version antérieure du plan</div>}</td>
             <td className="text-xs text-muted">{[o.building, o.level, o.room].filter(Boolean).join(" · ") || "—"}</td><td>{o.company_name || <span className="text-warn text-xs">à désigner</span>}</td>
-            <td className={o.overdue ? "text-danger font-medium" : ""}>{dateFr(o.due_date)}</td><td><Chip cls={OBS_STATUS_TONE[o.status]}>{L?.obs_statuses?.[o.status] || o.status}</Chip></td></tr>)}</tbody></table>)}
+            <td className={o.overdue ? "text-danger font-medium" : ""}>{dateFr(o.due_date)}</td><td><Chip cls={OBS_STATUS_TONE[o.status]}>{L?.obs_statuses?.[o.status] || o.status}</Chip></td></tr>)}</tbody></table></TableScroll>)}
       </Card>
       {perms.write && <Card title="Espaces de suivi des entreprises" className="mt-4">
         <p className="text-xs text-muted mb-2">Lien sécurisé limité aux réserves attribuées à une entreprise sur cette opération : elle consulte et déclare ses corrections, elle ne peut jamais lever une réserve. Aucun courriel n'est envoyé : transmettez le lien.</p>
@@ -786,7 +783,7 @@ export function MeetingsPage() {
           {props && <Notice tone="info"><div className="font-medium mb-1">Propositions à relire (rien n'est créé sans vous) :</div>
             {!props.length ? "Aucune action repérée dans le texte du compte rendu." : <ul className="space-y-1">{props.map((p, i) => <li key={i} className="flex gap-2 items-start text-xs"><span className="flex-1">{p.text} <span className="text-muted">({p.reason})</span></span>
               <button className="btn-secondary py-0.5" onClick={() => { addPoint({ text: p.text, kind: "action", due_date: p.due_date, company_id: p.company_id }); setProps(props.filter((_, j) => j !== i)); }}>Ajouter</button></li>)}</ul>}</Notice>}
-          <table className="table text-sm mt-2"><thead><tr><th>N°</th><th>Point</th><th>Nature</th><th>Responsable / échéance</th><th>Suite donnée</th><th>État</th></tr></thead>
+          <TableScroll><table className="table text-sm mt-2"><thead><tr><th>N°</th><th>Point</th><th>Nature</th><th>Responsable / échéance</th><th>Suite donnée</th><th>État</th></tr></thead>
             <tbody>{pts.data.points.map((p: any) => <tr key={p.id}>
               <td className="font-mono text-xs">{String(p.number).padStart(2, "0")}{p.carried && <div className="text-micro text-muted">reporté</div>}</td>
               <td>{p.text}</td><td className="text-xs">{L?.point_kinds?.[p.kind] || p.kind}</td>
@@ -794,7 +791,7 @@ export function MeetingsPage() {
               <td className="text-xs">{p.action ? <Link className="text-sage" to={`/taches?tache=${p.action.id}`}>Tâche : {L?.task_statuses?.[p.action.status]}</Link>
                 : p.observation ? <Link className="text-sage" to={`/reserves?obs=${p.observation.id}`}>{p.observation.ref} : {L?.obs_statuses?.[p.observation.status]}</Link>
                 : perms.write && p.status === "ouvert" ? <button className="btn-secondary py-0.5" onClick={() => setConv(p)}>Transformer…</button> : "—"}</td>
-              <td><Chip cls={p.status === "resolu" ? "bg-ok/15 text-ok" : p.status === "reporte" ? "bg-sunken text-muted" : "bg-info/15 text-info"}>{p.status === "resolu" ? "Résolu" : p.status === "reporte" ? "Reporté" : "Ouvert"}</Chip></td></tr>)}</tbody></table>
+              <td><Chip cls={p.status === "resolu" ? "bg-ok/15 text-ok" : p.status === "reporte" ? "bg-sunken text-muted" : "bg-info/15 text-info"}>{p.status === "resolu" ? "Résolu" : p.status === "reporte" ? "Reporté" : "Ouvert"}</Chip></td></tr>)}</tbody></table></TableScroll>
           {perms.write && <div className="grid sm:grid-cols-[1fr_160px_auto] gap-2 mt-3">
             <input className="input" placeholder="Nouveau point…" value={np.text} onChange={(e) => setNp({ ...np, text: e.target.value })} aria-label="Nouveau point" />
             <Select value={np.kind} onChange={(v) => setNp({ ...np, kind: v })} options={Object.entries(L?.point_kinds || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Nature du point" />

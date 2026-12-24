@@ -10,6 +10,7 @@ import { useApi, useApp } from "../lib/app";
 import { bytes, dateTimeFr, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { TableScroll } from "../components/ui";
 
 function useSetting(key: string) {
   const s = useApi<any>(`/api/settings/${key}`);
@@ -155,8 +156,8 @@ function SyncTab() {
             return (
               <li key={c.id} className="p-4">
                 <div className="text-sm font-medium flex items-center gap-2"><AlertTriangle size={15} className="text-warn" /> {c.entity} · {c.local_data.name || c.local_data.title || c.local_data.label || c.entity_id}</div>
-                <table className="table text-xs mt-2"><thead><tr><th>Champ</th><th>Ma version (v{c.local_version})</th><th>Version du serveur (v{c.remote_version})</th></tr></thead>
-                  <tbody>{keys.map((k) => <tr key={k}><td>{k}</td><td>{String(JSON.stringify(c.local_data[k])).slice(0, 120)}</td><td>{String(JSON.stringify(c.remote_data[k])).slice(0, 120)}</td></tr>)}</tbody></table>
+                <TableScroll><table className="table text-xs mt-2"><thead><tr><th>Champ</th><th>Ma version (v{c.local_version})</th><th>Version du serveur (v{c.remote_version})</th></tr></thead>
+                  <tbody>{keys.map((k) => <tr key={k}><td>{k}</td><td>{String(JSON.stringify(c.local_data[k])).slice(0, 120)}</td><td>{String(JSON.stringify(c.remote_data[k])).slice(0, 120)}</td></tr>)}</tbody></table></TableScroll>
                 <div className="flex gap-2 mt-2"><button className="btn-secondary" onClick={() => resolve(c.id, "local")}>Garder ma version</button><button className="btn-secondary" onClick={() => resolve(c.id, "remote")}>Garder la version du serveur</button></div>
               </li>);
           })}</ul>)}
@@ -198,9 +199,9 @@ function BackupTab() {
     <div className="space-y-6">
       <Card title="Créer une sauvegarde" actions={<button className="btn-primary" onClick={make} disabled={busy}><Download size={15} /> {busy ? "Sauvegarde…" : "Sauvegarder maintenant"}</button>}>
         <p className="text-sm text-muted">L'archive ZIP contient toutes les données de l'agence (projets, devis, agenda, finances, paramètres, historique) et les fichiers des documents, avec un manifeste et des empreintes SHA-256 pour vérifier son intégrité. Les clés API restent chiffrées.</p>
-        <table className="table mt-3"><thead><tr><th>Sauvegarde</th><th>Taille</th><th>Date</th><th /></tr></thead>
+        <TableScroll><table className="table mt-3"><thead><tr><th>Sauvegarde</th><th>Taille</th><th>Date</th><th /></tr></thead>
           <tbody>{(list.data || []).map((b) => <tr key={b.name}><td>{b.name}</td><td>{bytes(b.size)}</td><td>{new Date(b.created_at * 1000).toLocaleString("fr-FR")}</td>
-            <td><button aria-label="Télécharger" className="btn-ghost p-1" onClick={() => download(`/api/backups/${b.name}`, b.name).catch(toastError)}><Download size={15} /></button></td></tr>)}</tbody></table>
+            <td><button aria-label="Télécharger" className="btn-ghost p-1" onClick={() => download(`/api/backups/${b.name}`, b.name).catch(toastError)}><Download size={15} /></button></td></tr>)}</tbody></table></TableScroll>
       </Card>
       <Card title="Restaurer une sauvegarde">
         <Notice tone="danger">La restauration <b>remplace</b> toutes les données actuelles de l'agence. Une sauvegarde de sécurité est créée automatiquement juste avant.</Notice>
@@ -249,7 +250,7 @@ function CoordinationTab() {
       <Card title="Statuts des documents">{edit("doc_statuses")}</Card>
       <Card title="Catégories d'observation">
         <div className="space-y-2">{Object.entries(v.obs_kinds).map(([k, l]: any) => <div key={k} className="flex items-center gap-2 text-xs">
-          <input type="checkbox" aria-label={`Activer ${l}`} disabled={k === "observation"} checked={!v.disabled.includes(k)} onChange={(e) => setV({ ...v, disabled: e.target.checked ? v.disabled.filter((x: string) => x !== k) : [...v.disabled, k] })} />
+          <label className="inline-flex h-6 w-6 shrink-0 items-center justify-center"><input type="checkbox" aria-label={`Activer ${l}`} disabled={k === "observation"} checked={!v.disabled.includes(k)} onChange={(e) => setV({ ...v, disabled: e.target.checked ? v.disabled.filter((x: string) => x !== k) : [...v.disabled, k] })} /></label>
           <input className="input" value={l} onChange={(e) => setV({ ...v, obs_kinds: { ...v.obs_kinds, [k]: e.target.value } })} aria-label={`Libellé ${k}`} /></div>)}</div>
       </Card>
       <Card title="Rappels">
@@ -376,7 +377,7 @@ function CalendarAdmin() {
     <Card title="Configuration de l'agence (administrateur)">
       <Notice tone="info">Pour proposer la connexion des agendas, enregistrez Archipel41 comme application auprès de Microsoft (portail Entra ID › Inscriptions d'applications)
         et/ou de Google (Google Cloud Console › API et services › Identifiants, API « Google Calendar » activée), puis reportez ci-dessous l'identifiant et le secret.
-        <div className="mt-2">Adresse de redirection à déclarer : <code className="select-all">{v.redirect_uri}</code></div>
+        <div className="mt-2">Adresse de redirection à déclarer : <code className="select-all break-all">{v.redirect_uri}</code></div>
         <div className="mt-1 text-xs">Autorisations demandées (minimales) — Microsoft : {v.scopes.microsoft.join(", ")} · Google : agenda (événements) et liste des calendriers, adresse e-mail.
           Pour l'application Windows, choisissez le type « application de bureau / mobile » (adresse locale 127.0.0.1 acceptée quel que soit le port).</div></Notice>
       <div className="grid md:grid-cols-2 gap-6 mt-4">
@@ -443,7 +444,7 @@ function CalendarAccounts() {
         <p className="text-sm text-muted">Alternative simple, compatible avec tous les agendas (iPhone, Android, Outlook, Thunderbird…) : abonnez-vous à cette adresse personnelle pour voir vos rendez-vous Archipel41 sur votre téléphone. Ne la partagez pas ; vous pouvez la renouveler à tout moment.</p>
         {ics && <div className="mt-3 flex gap-2"><input className="input font-mono text-xs" readOnly value={ics} onFocus={(e) => e.target.select()} aria-label="Adresse ICS" />
           <button className="btn-secondary" onClick={() => { navigator.clipboard?.writeText(ics); toast("Adresse copiée."); }}><Check size={14} /> Copier</button></div>}
-        <div className="flex gap-2 mt-3"><AsyncButton className="btn-secondary" onClick={async () => { try { setIcs((await api.call("POST", "/api/calendar/ics-token")).url); } catch (e) { toastError(e); } }}>{ics ? "Renouveler l'adresse" : "Générer mon adresse d'abonnement"}</AsyncButton>
+        <div className="flex flex-wrap gap-2 mt-3"><AsyncButton className="btn-secondary" onClick={async () => { try { setIcs((await api.call("POST", "/api/calendar/ics-token")).url); } catch (e) { toastError(e); } }}>{ics ? "Renouveler l'adresse" : "Générer mon adresse d'abonnement"}</AsyncButton>
           <button className="btn-delete" onClick={async () => { if (!(await confirmer("Les agendas abonnés à ce lien ne recevront plus les rendez-vous.", { title: "Révoquer le lien d'abonnement ?", action: "Révoquer" }))) return; try { await api.call("DELETE", "/api/calendar/ics-token"); setIcs(null); toast("Abonnement révoqué."); } catch (e) { toastError(e); } }}>Révoquer</button></div>
       </Card>
       {logs && <Modal open onClose={() => setLogs(null)} title="Historique des synchronisations" wide dismissable>

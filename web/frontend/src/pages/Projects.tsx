@@ -10,6 +10,7 @@ import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, STATUS_PROJECT_TONE, toNum } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Progress, Select, Spinner, Tabs } from "../components/ui";
 import { MenuPlus } from "../components/MenuPlus";
+import { RowLink } from "../components/ui";
 import { DocumentsTable } from "./Documents";
 import { Comments } from "../components/Comments";
 import { confirmer } from "../lib/confirm";
@@ -96,7 +97,7 @@ export function ProjectsList() {
           <thead><tr><th>Code</th><th>Projet</th><th>Maître d'ouvrage</th><th>Commune</th><th>Statut</th><th>Phase</th><th className="w-40">Avancement</th><th className="text-right">Budget HT</th></tr></thead>
           <tbody>{data.map((p) => (
             <tr key={p.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/projets/${p.id}`)}>
-              <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#58675D" }} />{p.code}</td>
+              <td className="font-medium whitespace-nowrap"><span className="inline-block h-2.5 w-2.5 rounded-full mr-2 align-middle" style={{ background: p.color || "#58675D" }} /><RowLink to={`/projets/${p.id}`} label={`${p.code} – ${p.name}`}>{p.code}</RowLink></td>
               <td>{p.name} {p.confidential && <Lock size={12} className="inline text-muted" />}</td><td className="text-muted">{clientName[p.client_id] || "—"}</td>
               <td className="text-muted">{p.city || "—"}</td><td><span className={`chip ${STATUS_PROJECT_TONE[p.status] || "bg-sunken"}`}>{STATUS_PROJECT[p.status]}</span></td><td>{p.current_phase || "—"}</td>
               <td><div className="flex items-center gap-2"><Progress value={p.progress} /><span className="text-xs text-muted w-10 whitespace-nowrap">{p.progress} %</span></div></td>
@@ -104,7 +105,7 @@ export function ProjectsList() {
         </table></div>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title="Nouvelle opération" wide
-        footer={<><button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button><AsyncButton onClick={create} disabled={!form.code?.trim() || !form.name?.trim()}>Créer le projet</AsyncButton></>}>
+        footer={<><button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button><AsyncButton onClick={create} disabled={!form.code?.trim() || !form.name?.trim()} disabledReason="Renseignez le code et le nom du projet.">Créer le projet</AsyncButton></>}>
         <ProjectForm value={form} onChange={setForm} clients={clients.data || []} />
         <p className="text-xs text-muted mt-3">Les phases ESQ, APS, APD, PC, PRO, DCE, ACT, EXE/VISA, DET et AOR sont créées automatiquement ; vous pourrez les adapter à la mission.</p>
       </Modal>
@@ -139,14 +140,14 @@ function Lots({ projectId, companies }: { projectId: string; companies: any[] })
           <thead><tr><th>Lot</th><th>Désignation</th><th>Entreprise</th><th>Statut</th><th className="text-right">Budget HT</th><th className="text-right">Marché HT</th><th>Avancement</th></tr></thead>
           <tbody>{data.map((l) => (
             <tr key={l.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => perms.write && setEdit({ ...l, budget: l.budget ?? "", contract_amount: l.contract_amount ?? "", company_id: l.company_id || "" })}>
-              <td className="font-medium">{l.code}</td><td>{l.name}</td><td className="text-muted">{l.company_id ? <Link className="hover:text-sage" onClick={(e) => e.stopPropagation()} to={`/annuaire/entreprises/${l.company_id}`}>{company[l.company_id]}</Link> : "Non attribué"}</td>
+              <td className="font-medium">{perms.write ? <RowLink label={`Modifier le lot ${l.code} – ${l.name}`}>{l.code}</RowLink> : l.code}</td><td>{l.name}</td><td className="text-muted">{l.company_id ? <Link className="hover:text-sage" onClick={(e) => e.stopPropagation()} to={`/annuaire/entreprises/${l.company_id}`}>{company[l.company_id]}</Link> : "Non attribué"}</td>
               <td><span className="chip bg-sunken">{LOT_STATUS[l.status]}</span></td><td className="text-right tabular-nums">{eur(l.budget, 0)}</td><td className="text-right tabular-nums">{eur(l.contract_amount, 0)}</td>
               <td className="w-32"><Progress value={l.progress} /></td></tr>))}</tbody>
         </table></div>
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Lot ${edit.code}` : "Nouveau lot"}
         footer={<>{edit?.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { if (!(await confirmer("Le lot sera retiré de l'opération.", { title: `Supprimer le lot ${edit.code || ""} ?`.replace("  ", " "), action: "Supprimer" }))) return; try { await api.del(`/api/lots/${edit.id}`); setEdit(null); reload(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
-          <button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.code?.trim() || !edit?.name?.trim()}>Enregistrer</AsyncButton></>}>
+          <button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.code?.trim() || !edit?.name?.trim()} disabledReason="Renseignez le n° de lot et la désignation.">Enregistrer</AsyncButton></>}>
         {edit && <div className="grid sm:grid-cols-2 gap-3">
           <Field label="N° de lot *"><input className="input" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value })} /></Field>
           <Field label="Statut"><Select value={edit.status} onChange={(v) => setEdit({ ...edit, status: v })} options={Object.entries(LOT_STATUS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
@@ -178,11 +179,11 @@ function Incidents({ projectId, incidents, reload }: { projectId: string; incide
         <ul className="divide-y divide-line">{incidents.map((i) => (
           <li key={i.id} className="py-3 flex gap-3 cursor-pointer" onClick={() => perms.write && setEdit(i)}>
             <span className={`chip h-fit ${sev[i.severity]}`}>{i.severity}</span>
-            <div className="flex-1 min-w-0"><div className="text-sm font-medium">{i.title}</div><div className="text-xs text-muted">{dateFr(i.date)} · {i.status.replace("_", " ")}</div>
+            <div className="flex-1 min-w-0"><div className="text-sm font-medium">{perms.write ? <RowLink>{i.title}</RowLink> : i.title}</div><div className="text-xs text-muted">{dateFr(i.date)} · {i.status.replace("_", " ")}</div>
               {i.description && <div className="text-sm text-ink/80 mt-1">{i.description}</div>}{i.resolution && <div className="text-xs text-ok mt-1">Résolution : {i.resolution}</div>}</div>
           </li>))}</ul>
       )}
-      <Modal open={!!edit} onClose={() => setEdit(null)} title="Incident" footer={<><button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.title?.trim() || !edit?.date}>Enregistrer</AsyncButton></>}>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Incident" footer={<><button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.title?.trim() || !edit?.date} disabledReason="Renseignez le titre et la date.">Enregistrer</AsyncButton></>}>
         {edit && <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Date"><input className="input" type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} /></Field>
           <Field label="Gravité"><Select value={edit.severity} onChange={(v) => setEdit({ ...edit, severity: v })} options={["faible", "moyenne", "haute", "critique"].map((v) => ({ value: v, label: v }))} /></Field>
@@ -206,10 +207,10 @@ function Team({ project, users, onSave, canEdit }: { project: any; users: any[];
     <Card title="Équipe affectée" actions={canEdit && <AsyncButton onClick={async () => { if (await onSave({ team })) ed.markSaved(); }}><Save size={15} /> Enregistrer</AsyncButton>}>
       <StaleNotice stale={ed.stale} onDiscard={ed.discard} />
       <ul className="divide-y divide-line">{team.map((m, i) => (
-        <li key={m.user_id} className="py-2 flex items-center gap-3">
+        <li key={m.user_id} className="py-2 flex flex-wrap sm:flex-nowrap items-center gap-3">
           <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#58675D" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
-          <div className="flex-1"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
-          <input className="input w-56" placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
+          <div className="flex-1 min-w-0"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
+          <input className="input w-full sm:w-56 order-last sm:order-none" aria-label={`Rôle de ${name[m.user_id]?.full_name || "l'utilisateur"} sur le projet`} placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
           {canEdit && <button className="btn-delete p-1.5" onClick={() => setTeam(team.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={15} /></button>}
         </li>))}</ul>
       {canEdit && free.length > 0 && <div className="mt-3 max-w-xs"><Select value="" onChange={(v) => v && setTeam([...team, { user_id: v, role: "" }])} placeholder="+ Ajouter un collaborateur" options={free.map((u) => ({ value: u.id, label: u.full_name }))} /></div>}

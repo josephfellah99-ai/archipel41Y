@@ -5,6 +5,7 @@ import { useApi, useApp } from "../lib/app";
 import { ACTIVITY_LABELS, addDays, dateFr, isoDate, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { NeedProject } from "./Quotes";
+import { RowLink } from "../components/ui";
 import { confirmer } from "../lib/confirm";
 
 const DAY_MS = 86400000;
@@ -118,10 +119,10 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
             <div className="h-11 border-b border-line relative">
               {months.map((m) => <div key={m.x} className="absolute top-1 text-micro text-muted capitalize" style={{ left: m.x + 3 }}>{m.label}</div>)}
               {Array.from({ length: ndays }, (_, i) => { const d = addDays(start, i); return (
-                <div key={i} className={`absolute bottom-0 text-[9px] text-center ${d.getDay() === 0 || d.getDay() === 6 ? "text-muted/50" : "text-muted"}`} style={{ left: i * zoom, width: zoom }}>{zoom >= 16 ? d.getDate() : d.getDay() === 1 ? d.getDate() : ""}</div>); })}
+                <div key={i} className={`absolute bottom-0 text-micro text-center text-muted ${d.getDay() === 0 || d.getDay() === 6 ? "bg-sunken" : ""}`} style={{ left: i * zoom, width: zoom }}>{zoom >= 16 ? d.getDate() : d.getDay() === 1 ? d.getDate() : ""}</div>); })}
             </div>
             {Array.from({ length: ndays }, (_, i) => { const d = addDays(start, i); return (d.getDay() === 0 || d.getDay() === 6) ? <div key={i} className="absolute bg-sunken/70" style={{ left: i * zoom, width: zoom, top: 44, bottom: 0 }} /> : null; })}
-            {todayX > 0 && <div className="absolute w-px bg-danger/70 z-10" style={{ left: todayX, top: 30, bottom: 0 }}><span className="absolute -top-1 -left-5 text-[9px] text-danger">auj.</span></div>}
+            {todayX > 0 && <div className="absolute w-px bg-danger/70 z-10" style={{ left: todayX, top: 30, bottom: 0 }}><span className="absolute -top-3 left-0 -translate-x-1/2 leading-none text-micro text-danger bg-surface px-0.5">auj.</span></div>}
             <svg className="absolute inset-0 pointer-events-none z-10" width={ndays * zoom} height={44 + tasks.length * row}>
               <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="rgb(var(--muted))" /></marker></defs>
               {tasks.flatMap((t: any) => (t.depends_on || []).filter((d: string) => idx[d] !== undefined).map((d: string) => {
@@ -248,14 +249,14 @@ export default function Planning() {
           <thead><tr><th>Tâche</th><th>Activité</th><th>Début</th><th>Fin</th><th>Durée</th><th>Avancement</th><th>État</th></tr></thead>
           <tbody>{[...data.tasks].sort((a: any, b: any) => a.start_date.localeCompare(b.start_date)).map((t: any) => (
             <tr key={t.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => setEdit(t)}>
-              <td className="font-medium">{t.milestone && <Flag size={12} className="inline mr-1" />}{t.name}{t.kind === "todo" && <span className="chip bg-info/15 text-info ml-2">à faire</span>}</td>
+              <td className="font-medium">{t.milestone && <Flag size={12} className="inline mr-1" />}<RowLink>{t.name}</RowLink>{t.kind === "todo" && <span className="chip bg-info/15 text-info ml-2">à faire</span>}</td>
               <td className="text-muted">{ACTIVITY_LABELS[t.activity]}</td><td>{dateFr(t.start_date)}</td><td>{dateFr(t.end_date)}</td><td>{t.duration_days} j</td>
               <td>{t.progress} % <span className="text-xs text-muted">(attendu {t.expected_progress} %)</span></td>
               <td>{t.late ? <span className="chip bg-warn/15 text-warn">En retard{t.late_days ? ` ${t.late_days} j` : ""}</span> : t.critical ? <span className="chip bg-danger/15 text-danger">Critique</span> : <span className="chip bg-ok/15 text-ok">Conforme</span>}
                 {t.baseline_drift ? <span className="text-xs text-muted ml-1">({t.baseline_drift > 0 ? "+" : ""}{t.baseline_drift} j / réf.)</span> : null}</td>
             </tr>))}</tbody></table></div></Card>
       )}
-      {todos.length > 0 && tab === "gantt" && <div className="mt-4"><Card title="Tâches à faire (hors Gantt)"><ul className="text-sm space-y-1">{todos.map((t: any) => <li key={t.id} className="cursor-pointer hover:text-sage" onClick={() => setEdit(t)}>• {t.name} – {dateFr(t.start_date)} {t.late && <span className="text-warn">(en retard)</span>}</li>)}</ul></Card></div>}
+      {todos.length > 0 && tab === "gantt" && <div className="mt-4"><Card title="Tâches à faire (hors Gantt)"><ul className="text-sm space-y-1">{todos.map((t: any) => <li key={t.id} className="cursor-pointer hover:text-sage" onClick={() => setEdit(t)}>• <RowLink>{t.name}</RowLink> – {dateFr(t.start_date)} {t.late && <span className="text-warn">(en retard)</span>}</li>)}</ul></Card></div>}
       {edit && <TaskModal task={edit} tasks={data?.tasks || []} projectId={projectId} onClose={() => setEdit(null)} onSaved={reload} />}
     </div>
   );

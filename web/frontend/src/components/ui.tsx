@@ -10,6 +10,79 @@ import { _brancherHote, _marquerOuverte, confirmer, type ConfirmRequest } from "
  *  quel que soit l'ordre d'inscription des écouteurs (fenêtres imbriquées, confirmation par-dessus). */
 const pileFenetres: object[] = [];
 
+/** Éléments atteignables à la tabulation dans un conteneur (visibles, non désactivés). */
+const FOCALISABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+export function focalisables(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return [];
+  return [...root.querySelectorAll<HTMLElement>(FOCALISABLES)].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"));
+}
+/** Tab / Maj+Tab bouclent dans le conteneur (fenêtre modale, tiroir). */
+function boucler(e: KeyboardEvent, root: HTMLElement | null) {
+  const els = focalisables(root);
+  if (!root || !els.length) { e.preventDefault(); root?.focus(); return; }
+  const first = els[0], last = els[els.length - 1], a = document.activeElement as HTMLElement | null;
+  if (e.shiftKey && (a === first || a === root || !root.contains(a))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (a === last || !root.contains(a))) { e.preventDefault(); first.focus(); }
+}
+/** Rend le focus à l'élément mémorisé s'il existe encore et que le focus est perdu (corps de la page). */
+function rendreFocus(el: HTMLElement | null) {
+  const a = document.activeElement;
+  if (el && el.isConnected && (!a || a === document.body)) el.focus();
+}
+
+/** Pile des menus et tiroirs ouverts (useDismiss) : Échap ne ferme que le dernier ouvert. */
+const pileCalques: object[] = [];
+
+/**
+ * Menus et tiroirs (U03) : Échap ferme le dernier calque ouvert et rend le focus à son déclencheur (l'élément qui avait
+ * le focus à l'ouverture). Une fenêtre modale ouverte par-dessus garde la priorité sur Échap.
+ * `dialog` (tiroirs) : focus placé dans le calque à l'ouverture (élément [data-autofocus], sinon le premier atteignable),
+ * tabulation bouclée, focus rendu au déclencheur à la
+ * fermeture, quelle qu'en soit la cause.
+ */
+export function useDismiss(open: boolean, close: () => void, ref: { current: HTMLElement | null }, { dialog = false }: { dialog?: boolean } = {}) {
+  const fermer = useRef(close);
+  fermer.current = close;
+  const jeton = useRef({}).current;
+  useEffect(() => {
+    if (!open) return;
+    const retour = document.activeElement as HTMLElement | null;
+    pileCalques.push(jeton);
+    if (dialog && ref.current && !ref.current.contains(document.activeElement))
+      (ref.current.querySelector<HTMLElement>("[data-autofocus]") || focalisables(ref.current)[0] || ref.current).focus();
+    const key = (e: KeyboardEvent) => {
+      if (pileFenetres.length || pileCalques[pileCalques.length - 1] !== jeton) return;
+      if (e.key === "Escape") { e.preventDefault(); fermer.current(); if (retour?.isConnected) retour.focus(); }
+      else if (dialog && e.key === "Tab") boucler(e, ref.current);
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", key);
+      const i = pileCalques.lastIndexOf(jeton);
+      if (i >= 0) pileCalques.splice(i, 1);
+      if (dialog) rendreFocus(retour);
+    };
+  }, [open, dialog, jeton, ref]);
+}
+
+/**
+ * Intitulé principal d'une ligne de tableau ou de liste cliquable (U01) : la ligne devient atteignable au clavier
+ * (Tab, puis Entrée ou Espace) sans changer le clic sur la ligne.
+ *  - `to` : vrai lien de navigation (le clic sur le lien ne déclenche pas en plus celui de la ligne) ;
+ *  - sinon : bouton sans action propre, dont le clic remonte au gestionnaire `onClick` de la ligne.
+ * Ne pas y imbriquer d'autre élément interactif.
+ */
+export function RowLink({ to, children, className = "", label }: { to?: string; children: ReactNode; className?: string; label?: string }) {
+  const cls = `text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50 ${className}`;
+  if (to) return <Link to={to} className={cls} aria-label={label} onClick={(e) => e.stopPropagation()}>{children}</Link>;
+  return <button type="button" className={cls} aria-label={label}>{children}</button>;
+}
+
+/** Conteneur défilant d'un tableau large (U06) : c'est le tableau qui défile, jamais la page ; focalisable au clavier. */
+export function TableScroll({ children, label = "Tableau (défilement horizontal)", className = "" }: { children: ReactNode; label?: string; className?: string }) {
+  return <div className={`overflow-x-auto scrollbar-thin ${className}`} tabIndex={0} role="region" aria-label={label}>{children}</div>;
+}
+
 /** En-tête de page : fil d'Ariane, titre, action(s) principale(s), réglages du module (⚙), puis les sous-pages de la
  *  rubrique en onglets. Fil d'Ariane et onglets sont déduits de l'adresse (lib/nav.ts) : aucune page ne les déclare. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
@@ -34,7 +107,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-title font-semibold text-ink truncate">{title}</h1>
+          <h1 className="text-title font-semibold text-ink line-clamp-2 break-words sm:line-clamp-none sm:truncate" title={title}>{title}</h1>
           {subtitle && <div className="text-sm text-muted mt-1 max-w-3xl">{subtitle}</div>}
         </div>
         {(actions || settings.length > 0) && <div className="flex flex-wrap items-center gap-2">
@@ -63,9 +136,10 @@ function SettingsMenu({ items }: { items: { label: string; tab: string }[] }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+  useDismiss(open, () => setOpen(false), ref);
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-ghost h-9 w-9 p-0" aria-label="Réglages du module" title="Réglages du module" aria-expanded={open} onClick={() => setOpen(!open)}><Settings2 size={17} /></button>
+      <button className="btn-ghost h-9 w-9 p-0" aria-label="Réglages du module" title="Réglages du module" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Settings2 size={17} /></button>
       {open && <div className="absolute right-0 top-10 z-30 w-56 card p-1.5 shadow-pop" role="menu">
         {items.map((m) => <Link key={m.tab} role="menuitem" to={`/parametres?onglet=${m.tab}`} className="block rounded-md px-3 py-2 text-sm hover:bg-sunken" onClick={() => setOpen(false)}>{m.label}</Link>)}
       </div>}
@@ -77,9 +151,9 @@ export function Card({ title, actions, children, className = "", pad = true, id 
   return (
     <section id={id} className={`card ${className}`}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
+        <header className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2">
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
-          <div className="flex gap-2">{actions}</div>
+          <div className="flex flex-wrap gap-2">{actions}</div>
         </header>
       )}
       <div className={pad ? "px-5 pb-5 pt-1" : ""}>{children}</div>
@@ -100,7 +174,7 @@ export function Stat({ label, value, hint, icon, tone = "forest", to, onClick }:
   const actif = typeof value === "number" && value > 0 && !!STAT_ALERT[tone];
   const inner = <>
     <div className="flex items-start gap-1.5 text-xs leading-4 text-muted">{icon && <span className="shrink-0 mt-px [&>svg]:w-3.5 [&>svg]:h-3.5" aria-hidden>{icon}</span>}<span className="min-w-0">{label}</span></div>
-    <div className={`text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5 ${actif ? STAT_ALERT[tone] : ""}`}>{value}</div>
+    <div className={`text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5 [overflow-wrap:anywhere] ${actif ? STAT_ALERT[tone] : ""}`}>{value}</div>
     {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
   </>;
   const cls = `card p-4 min-w-0 block text-left ${actif ? (tone === "danger" ? "border-l-2 border-l-danger" : "border-l-2 border-l-warn") : ""}`;
@@ -160,14 +234,19 @@ export function NumberInput({ value, onChange, className = "", min, max, integer
  * Bouton d'action asynchrone : désactivé pendant l'exécution (pas de double envoi),
  * indicateur de chargement, erreurs non interceptées affichées par l'appelant.
  */
-export function AsyncButton({ onClick, children, className = "btn-primary", disabled, busyLabel, ...rest }: {
-  onClick: () => Promise<any> | any; children: ReactNode; className?: string; disabled?: boolean; busyLabel?: string; [k: string]: any;
+export function AsyncButton({ onClick, children, className = "btn-primary", disabled, busyLabel, disabledReason, ...rest }: {
+  onClick: () => Promise<any> | any; children: ReactNode; className?: string; disabled?: boolean; busyLabel?: string;
+  /** U10 : ce qui manque pour pouvoir envoyer, affiché à côté du bouton tant qu'il est désactivé (et lié par aria-describedby) */
+  disabledReason?: string; [k: string]: any;
 }) {
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  const idRaison = useRef(`raison-${Math.random().toString(36).slice(2, 9)}`).current;
+  const raison = disabled && !busy && disabledReason ? disabledReason : null;
   useEffect(() => () => { alive.current = false; }, []);
-  return (
-    <button {...rest} type="button" className={className} disabled={disabled || busy} aria-busy={busy}
+  return (<>
+    {raison && <span id={idRaison} className="text-xs text-muted self-center">{raison}</span>}
+    <button {...rest} type="button" className={className} disabled={disabled || busy} aria-busy={busy} aria-describedby={raison ? idRaison : rest["aria-describedby"]}
       onClick={async () => {
         if (busy) return;
         setBusy(true);
@@ -175,7 +254,7 @@ export function AsyncButton({ onClick, children, className = "btn-primary", disa
       }}>
       {busy && <Loader2 size={15} className="animate-spin" />}{busy && busyLabel ? busyLabel : children}
     </button>
-  );
+  </>);
 }
 
 export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?: "ok" | "danger" | "warn" | "info" | "muted" | "forest" | "sage" }) {
@@ -203,7 +282,7 @@ export function Empty({ title, children, icon }: { title: string; children?: Rea
 
 export function ErrorBox({ error }: { error: string | null }) {
   if (!error) return null;
-  return <div className="rounded-lg border border-danger/30 bg-danger/10 text-danger text-sm px-4 py-3 my-3">{error}</div>;
+  return <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 text-danger text-sm px-4 py-3 my-3">{error}</div>;
 }
 
 export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warn" | "danger" | "ok" }) {
@@ -230,8 +309,18 @@ export function Modal({ open, onClose, title, children, footer, wide = false, di
     if (!open) return;
     sale.current = false;
     pileFenetres.push(jeton);
+    // U02 : le focus entre dans la fenêtre (premier champ du contenu, sinon la fenêtre elle-même), sauf si un autoFocus
+    // l'y a déjà placé (confirmations) ; il est rendu à l'élément d'origine à la fermeture.
+    const retour = document.activeElement as HTMLElement | null;
+    const c = cadre.current;
+    if (c && !c.contains(document.activeElement)) {
+      const champ = focalisables(c.querySelector<HTMLElement>("[data-modal-corps]")).find((el) => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
+      (champ || c).focus();
+    }
     const h = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || pileFenetres[pileFenetres.length - 1] !== jeton) return; // une fenêtre est ouverte par-dessus
+      if (pileFenetres[pileFenetres.length - 1] !== jeton) return; // une fenêtre est ouverte par-dessus
+      if (e.key === "Tab") { boucler(e, cadre.current); return; } // la tabulation reste dans la fenêtre
+      if (e.key !== "Escape") return;
       const { onClose: fermer, outsideCloses: libre } = actuel.current;
       if (libre || !sale.current) { fermer(); return; }
       confirmer("Les informations non enregistrées seront perdues.", { title: "Fermer cette fenêtre ?", action: "Fermer sans enregistrer" })
@@ -242,26 +331,43 @@ export function Modal({ open, onClose, title, children, footer, wide = false, di
       window.removeEventListener("keydown", h);
       const i = pileFenetres.lastIndexOf(jeton);
       if (i >= 0) pileFenetres.splice(i, 1);
+      rendreFocus(retour);
     };
   }, [open, jeton]);
   if (!open) return null;
   return (
     <div className={`fixed inset-0 ${top ? "z-[90]" : "z-[70]"} flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4`} onMouseDown={() => outsideCloses && onClose()}>
-      <div ref={cadre} role="dialog" aria-modal="true" aria-label={title}
-        className={`card w-full ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"} max-h-[92vh] flex flex-col rounded-b-none sm:rounded-xl`}
+      <div ref={cadre} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+        className={`card w-full ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"} max-h-[92vh] flex flex-col rounded-b-none sm:rounded-xl focus:outline-none`}
         onMouseDown={(e) => e.stopPropagation()} onInput={marquer} onChange={marquer}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="font-semibold">{title}</h2>
           <button className="btn-ghost p-1.5" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
         </div>
-        <div className="px-5 py-4 overflow-y-auto scrollbar-thin">{children}</div>
+        <div className="px-5 py-4 overflow-y-auto scrollbar-thin" data-modal-corps>{children}</div>
         {footer && <div className="px-5 py-3 border-t border-line flex justify-end gap-2 flex-wrap">{footer}</div>}
       </div>
     </div>
   );
 }
 
-export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: ReactNode }[]; value: string; onChange: (id: string) => void }) {
+export function Tabs({ tabs, value, onChange, variant = "segment", label }: {
+  tabs: { id: string; label: ReactNode }[]; value: string; onChange: (id: string) => void;
+  /** « discret » (U19) : 3e niveau sous des onglets internes — pastilles légères, sans fond de groupe */
+  variant?: "segment" | "discret"; label?: string;
+}) {
+  if (variant === "discret") return (
+    <div className="overflow-x-auto scrollbar-thin">
+      <div className="inline-flex gap-1" role="tablist" aria-label={label}>
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+            className={`px-2.5 py-1 text-xs rounded-full border whitespace-nowrap transition ${value === t.id ? "border-sage bg-sage/10 text-ink font-medium" : "border-line text-muted hover:text-ink hover:border-sage/60"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   // onglets INTERNES à une page : contrôle segmenté, plus discret que les sous-pages de la rubrique (soulignées)
   return (
     <div className="mb-5 overflow-x-auto scrollbar-thin">
@@ -273,6 +379,26 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Choix exclusif d'un filtre ou d'un mode d'affichage (U11) : même dessin que les onglets internes (Tabs), sans le
+ * poids d'un bouton d'action — l'action principale de l'écran reste le seul bouton plein. L'état est exposé par
+ * aria-pressed ; la rangée passe à la ligne en petit écran.
+ */
+export function Segmented({ options, value, onChange, label, className = "" }: {
+  options: { id: string; label: ReactNode; icon?: ReactNode; title?: string }[]; value: string; onChange: (id: string) => void; label: string; className?: string;
+}) {
+  return (
+    <div className={`inline-flex flex-wrap max-w-full gap-0.5 rounded-lg bg-sunken p-0.5 ${className}`} role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-left rounded-md max-w-full break-words transition ${value === o.id ? "bg-surface text-ink font-medium ring-1 ring-line" : "text-muted hover:text-ink"}`}>
+          {o.icon}{o.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -381,6 +507,7 @@ export function Select({ value, onChange, options, placeholder, className = "", 
 }) {
   return (
     <select className={`input ${className}`} value={value ?? ""} onChange={(e) => onChange(e.target.value)}
+      title={options.find((o) => o.value === value)?.label /* libellé complet quand la liste est plus étroite (U19) */}
       aria-label={rest["aria-label"] ?? (rest.id || rest["aria-labelledby"] ? undefined : placeholder)} {...rest}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}

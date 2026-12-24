@@ -3,6 +3,10 @@
  *   node tests/e2e/ergonomie.cjs
  * Pour chaque route : erreurs JavaScript, débordement horizontal, boutons et champs sans nom accessible, règles axe-core
  * (WCAG 2.1 A/AA, contraste compris) ; au bureau : navigation au clavier (Tab) avec focus visible.
+ * Interactions (correctifs U01–U09, U21) : Échap ferme menus et tiroirs et rend le focus au déclencheur ; tiroirs en
+ * fenêtre (role="dialog", aria-modal) ; fenêtre modale — focus déplacé, piégé, rendu ; lien d'évitement ; ligne de
+ * tableau ouverte au clavier ; aucun débordement horizontal de <main> en 390 px sur les écrans à tableaux ; cibles des
+ * cases à cocher d'au moins 24 px (la cible effective est l'étiquette qui contient la case).
  * Le détail des constats est écrit dans tests/reports/ergonomie.json.
  */
 const { chromium } = require("playwright");
@@ -124,10 +128,141 @@ async function main() {
     }
     await ctx.close();
   }
+  report.interactions = await interactions(browser, boot.token, p);
   const dir = path.resolve(__dirname, "../reports");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "ergonomie.json"), JSON.stringify(report, null, 1));
   await browser.close();
+}
+
+// ── Interactions clavier et petit écran ─────────────────────────────────────────────────────────────────────────
+const MAIN_390 = ["/projets/:pid?onglet=equipe", "/projets/:pid?onglet=terrain", "/projets/:pid?onglet=mission", "/projets/:pid?onglet=honoraires",
+  "/taches", "/honoraires", "/charge", "/temps", "/devis", "/agenda", "/equipe", "/parametres?onglet=missions", "/historique", "/page-introuvable"];
+const CASES = ["/projets/:pid?onglet=mission", "/parametres?onglet=missions", "/parametres?onglet=notifications", "/taches"];
+
+async function interactions(browser, token, p) {
+  const out = {};
+  const open = async (page, route) => {
+    await page.goto("about:blank"); await page.goto(BASE + "#" + route.replace(":pid", p.id));
+    await page.waitForLoadState("networkidle").catch(() => {}); await page.waitForTimeout(500);
+  };
+  const newPage = async (vp) => {
+    const ctx = await browser.newContext({ viewport: vp, locale: "fr-FR", timezoneId: "Europe/Paris" });
+    const page = await ctx.newPage();
+    await page.goto(BASE + "#/");
+    await page.evaluate(([t, pid]) => { localStorage.setItem("a41.token", t); localStorage.setItem("a41.project", pid); localStorage.removeItem("a41.nav.mini"); }, [token, p.id]);
+    return { ctx, page };
+  };
+  // le déclencheur est marqué, ouvert au clavier (focus + Entrée) ; on lit l'état puis on appuie sur Échap
+  const trigger = async (page, sel) => {
+    const t = page.locator(sel).first();
+    if (!(await t.count())) return false;
+    await page.evaluate(() => document.querySelectorAll("[data-erg]").forEach((e) => e.removeAttribute("data-erg")));
+    await t.evaluate((el) => { el.setAttribute("data-erg", "declencheur"); el.focus(); });
+    await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+    return true;
+  };
+  const focusBack = (page) => page.evaluate(() => document.activeElement?.getAttribute("data-erg") === "declencheur");
+  const focusIn = (page, sel) => page.evaluate((s) => { const d = document.querySelector(s); return !!d && d.contains(document.activeElement); }, sel);
+
+  // 1. bureau : menus déroulants et tiroir de l'assistant
+  {
+    const { ctx, page } = await newPage({ width: 1440, height: 900 });
+    await open(page, "/projets");
+    const menus = [["Notifications", "header button[aria-label^='Notifications']"], ["Réglages du module", "main button[aria-label='Réglages du module']"],
+      ["Menu personnel", "aside button[aria-haspopup=menu]"]];
+    for (const [nom, sel] of menus) {
+      const ok = await trigger(page, sel);
+      const ouvert = ok && (await page.locator("[data-erg=declencheur]").getAttribute("aria-expanded")) === "true";
+      await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+      const ferme = ok && (await page.locator("[data-erg=declencheur]").getAttribute("aria-expanded")) === "false";
+      const retour = ok && (await focusBack(page));
+      out[`echap_${nom}`] = { trouve: ok, ouvert, ferme, retour };
+      check(`Échap : « ${nom} » s'ouvre au clavier, se ferme à Échap et rend le focus au bouton`, ok && ouvert && ferme && retour, JSON.stringify(out[`echap_${nom}`]));
+    }
+    const DLG = "[role=dialog][aria-label='Assistant Archipel41']";
+    const ok = await trigger(page, "header button[aria-label=Assistant]");
+    const dlg = ok && (await page.locator(DLG).count()) > 0 && (await page.getAttribute(DLG, "aria-modal")) === "true";
+    const dedans = ok && (await focusIn(page, DLG));
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+    const ferme = ok && !(await page.locator(DLG).count());
+    const retour = ok && (await focusBack(page));
+    out.assistant = { trouve: ok, dialog: dlg, focus_dedans: dedans, ferme, retour };
+    check("Échap : le tiroir de l'assistant est une fenêtre (role=dialog, aria-modal), focus dedans, fermé par Échap, focus rendu", ok && dlg && dedans && ferme && retour, JSON.stringify(out.assistant));
+
+    // 2. fenêtre modale « Nouvelle opération » : focus déplacé, piégé, rendu
+    const MOD = "[role=dialog][aria-modal=true][aria-label='Nouvelle opération']";
+    const okm = await trigger(page, "main button:has-text('Nouvelle opération')");
+    const dedansM = okm && (await focusIn(page, MOD));
+    let sorti = -1;
+    for (let i = 0; okm && i < 30; i++) { await page.keyboard.press(i % 7 === 6 ? "Shift+Tab" : "Tab"); if (!(await focusIn(page, MOD))) { sorti = i + 1; break; } }
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+    const fermeM = okm && !(await page.locator(MOD).count());
+    const retourM = okm && (await focusBack(page));
+    out.modale = { trouvee: okm, focus_a_l_ouverture: dedansM, sortie_apres_tab: sorti, fermee: fermeM, retour: retourM };
+    check("Fenêtre modale : focus à l'ouverture, piégé sur 30 tabulations, Échap ferme, focus rendu au bouton", okm && dedansM && sorti === -1 && fermeM && retourM, JSON.stringify(out.modale));
+
+    // 3. lien d'évitement puis ligne du tableau des opérations ouverte au clavier
+    await open(page, "/projets");
+    await page.keyboard.press("Tab");
+    const premier = await page.evaluate(() => (document.activeElement?.textContent || "").trim());
+    await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+    const surMain = await page.evaluate(() => document.activeElement?.id === "contenu");
+    let ligne = null;
+    for (let i = 0; i < 40 && !ligne; i++) {
+      await page.keyboard.press("Tab");
+      ligne = await page.evaluate(() => { const a = document.activeElement; return a && a.closest("tbody") && a.matches("a[href], button") ? a.textContent.trim() : null; });
+    }
+    if (ligne) { await page.keyboard.press("Enter"); await page.waitForTimeout(600); }
+    const url = page.url();
+    out.clavier_ligne = { premier_arret: premier, lien_vers_main: surMain, ligne, url_apres_entree: url.split("#")[1] };
+    check("Clavier : le premier arrêt est « Aller au contenu » et mène à <main>", /Aller au contenu/.test(premier) && surMain, JSON.stringify({ premier, surMain }));
+    check("Clavier : une ligne du tableau des opérations s'atteint par Tab et s'ouvre par Entrée", !!ligne && url.includes(`/projets/${p.id}`), JSON.stringify(out.clavier_ligne));
+
+    // 5. cases à cocher : cible effective (étiquette englobante) d'au moins 24 × 24 px
+    const petites = []; let n = 0;
+    for (const r of CASES) {
+      await open(page, r);
+      const res = await page.evaluate(() => Array.from(document.querySelectorAll("main input[type=checkbox], main input[type=radio]")).filter((c) => c.offsetParent).map((c) => {
+        const lab = c.closest("label"); const rc = (lab || c).getBoundingClientRect();
+        return { w: Math.round(rc.width), h: Math.round(rc.height), nom: c.getAttribute("aria-label") || (lab?.textContent || "").trim().slice(0, 40) };
+      }));
+      n += res.length;
+      for (const x of res) if (x.w < 24 || x.h < 24) petites.push(`${r} : ${x.nom} ${x.w}×${x.h}`);
+    }
+    out.cases = { mesurees: n, sous_24px: petites };
+    check(`Cibles : ${n} case(s) à cocher mesurée(s), toutes d'au moins 24 × 24 px`, n > 0 && !petites.length, petites.slice(0, 4).join(" | "));
+    await ctx.close();
+  }
+
+  // smartphone 390 px : tiroir de navigation, débordement de <main>
+  {
+    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    await open(page, "/");
+    const DRW = "[role=dialog][aria-modal=true][aria-label='Menu de navigation']";
+    const ok = await trigger(page, "header button[aria-label=Menu]");
+    const dlg = ok && (await page.locator(DRW).count()) > 0;
+    const dedans = ok && (await focusIn(page, DRW));
+    let sorti = -1;
+    for (let i = 0; ok && i < 20; i++) { await page.keyboard.press("Tab"); if (!(await focusIn(page, DRW))) { sorti = i + 1; break; } }
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+    const ferme = ok && !(await page.locator(DRW).count());
+    const retour = ok && (await focusBack(page));
+    out.tiroir_mobile = { trouve: ok, dialog: dlg, focus_dedans: dedans, sortie_apres_tab: sorti, ferme, retour };
+    check("390 px : le menu de navigation est une fenêtre, garde le focus, se ferme à Échap et rend le focus au bouton « Menu »", ok && dlg && dedans && sorti === -1 && ferme && retour, JSON.stringify(out.tiroir_mobile));
+    const select = await page.locator("select[aria-label='Projet actif']:visible").count();
+    check("390 px : le projet actif est visible et modifiable", select > 0, `${select} sélecteur(s) visible(s)`);
+    const deb = [];
+    for (const r of MAIN_390) {
+      await open(page, r);
+      const ov = await page.evaluate(() => { const m = document.querySelector("main"); return m ? m.scrollWidth - m.clientWidth : -1; });
+      if (ov > 1) deb.push(`${r} (+${ov}px)`);
+    }
+    out.debordement_main_390 = deb;
+    check(`390 px : aucun débordement horizontal de <main> sur ${MAIN_390.length} écrans à tableaux`, !deb.length, deb.join(", "));
+    await ctx.close();
+  }
+  return out;
 }
 
 main()

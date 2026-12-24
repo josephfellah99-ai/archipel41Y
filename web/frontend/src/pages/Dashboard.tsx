@@ -31,6 +31,8 @@ const ENTITIES: Record<string, string> = {
   clients: "le client", companies: "l'entreprise", finance_entries: "l'écriture", lots: "le lot", incidents: "l'incident", comparisons: "le comparatif",
   document_versions: "la version", dpgf_items: "une ligne DPGF", proposals: "la proposition", budget_lines: "la ligne budgétaire", reports: "le rapport",
   parcel_analyses: "l'analyse urbanistique", users: "l'utilisateur", conversations: "la conversation", cctp_requirements: "une exigence CCTP",
+  fee_invoices: "la facture d'honoraires", fee_contracts: "le contrat d'honoraires", fee_contract_lines: "une ligne de contrat", mission_phases: "la phase",
+  actions: "la tâche",
 };
 
 function Weather() {
@@ -211,7 +213,7 @@ export default function Dashboard() {
         <Card key={id} title="Activité récente" actions={<Link to="/historique" className="text-xs text-sage">Historique</Link>}>
           {data.activity.length === 0 ? <Empty title="Aucune activité récente" /> : (
             <ul className="space-y-2">{data.activity.slice(0, 8).map((a: any, i: number) => (
-              <li key={i} className="text-xs [overflow-wrap:anywhere]"><span className="font-medium">{a.user}</span> {ACTIONS[a.action] || (a.action || "").replace(/_/g, " ")} {ENTITIES[a.entity] || ""} <span className="text-ink/80">{/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test((a.summary || "").trim()) ? "" : (a.summary || "").split(" : ")[0]}</span>
+              <li key={i} className="text-xs [overflow-wrap:anywhere]"><span className="font-medium">{a.user}</span> {ACTIONS[a.action] || (a.action || "").replace(/_/g, " ")} {ENTITIES[a.entity] || "un élément"} <span className="text-ink/80">{/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test((a.summary || "").trim()) ? "" : (a.summary || "").split(" : ")[0]}</span>
                 <div className="text-muted">{dateFr(a.at)} {timeFr(a.at)}</div></li>))}</ul>)}
         </Card>);
       case "coordination": return (

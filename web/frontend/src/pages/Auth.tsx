@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
 import { useApp } from "../lib/app";
-import { ErrorBox, Field, Notice } from "../components/ui";
+import { ErrorBox, Field, Notice, Segmented } from "../components/ui";
 import logo from "../logo.svg";
 
 declare const __APP_VERSION__: string;
@@ -91,11 +91,11 @@ function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boo
           </>
         ) : (
           <>
-            <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required aria-invalid={!!err || undefined} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             {/* champ écrit hors de <Field> (qui est un <label>) : le bouton « afficher » ne doit pas entrer dans le nom du champ */}
             <div><label htmlFor="connexion-mdp" className="label">Mot de passe</label>
               <span className="relative block">
-                <input id="connexion-mdp" className="input pr-11" type={voir ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input id="connexion-mdp" className="input pr-11" type={voir ? "text" : "password"} autoComplete="current-password" required aria-invalid={!!err || undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-muted hover:text-ink rounded-r-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/40"
                   aria-label={voir ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={voir} title={voir ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                   onClick={() => setVoir(!voir)}>{voir ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}</button>
@@ -160,10 +160,8 @@ function Setup() {
   };
   return (
     <Shell title="Bienvenue dans Archipel41" subtitle="Première ouverture : créez votre agence et le compte administrateur.">
-      <div className="flex gap-2 mb-5">
-        <button className={tab === "agence" ? "btn-primary" : "btn-secondary"} onClick={() => setTab("agence")}><ShieldCheck size={15} /> Créer mon agence</button>
-        <button className={tab === "demo" ? "btn-primary" : "btn-secondary"} onClick={() => setTab("demo")}><Sparkles size={15} /> Explorer la démonstration</button>
-      </div>
+      <Segmented className="mb-5" label="Première ouverture" value={tab} onChange={(v) => setTab(v as any)} options={[
+        { id: "agence", label: "Créer mon agence", icon: <ShieldCheck size={15} /> }, { id: "demo", label: "Explorer la démonstration", icon: <Sparkles size={15} /> }]} />
       {tab === "agence" ? (
         <form onSubmit={submit} className="space-y-3">
           <Field label="Nom de l'agence *"><input className="input" required value={f.agency_name} onChange={set("agency_name")} placeholder="Atelier …" /></Field>

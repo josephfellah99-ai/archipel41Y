@@ -119,9 +119,9 @@ export function MissionPhases({ projectId, onChanged }: { projectId: string; onC
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
         <thead><tr><th /><th>Phase</th><th>Responsable</th><th>Dates</th><th>Temps prévu</th><th>Budget HT</th><th>Avancement</th><th>Statut</th><th /></tr></thead>
         <tbody>{phases.map((p, i) => [
-          <tr key={p.id} className={`${p.enabled ? "" : "opacity-50"} hover:bg-sunken/40`}>
+          <tr key={p.id} className={`${p.enabled ? "" : "text-muted"} hover:bg-sunken/40`}>
             <td className="w-10"><button className="btn-ghost p-1" onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={`Détail ${p.code}`} aria-expanded={open === p.id}>{open === p.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
-            <td className="cursor-pointer" onClick={() => setOpen(open === p.id ? null : p.id)}><b>{p.code}</b> <span className="text-muted">{p.label}</span>
+            <td className="cursor-pointer" onClick={() => setOpen(open === p.id ? null : p.id)}><b>{p.code}</b> <span className="text-muted">{p.label}</span>{!p.enabled && <span className="chip bg-sunken text-muted ml-1.5">inactive</span>}
               {p.folder && <div className="text-mini text-muted flex items-center gap-1" title={p.folder}><FolderOpen size={11} className="shrink-0" /> {p.folder.split("/").pop()}</div>}</td>
             <td>{p.responsible_name || "—"}{p.members.length > 0 && <div className="text-mini text-muted">{p.members.map((m: any) => m.name).join(", ")}</div>}</td>
             <td className={`text-xs whitespace-nowrap ${p.late ? "text-danger font-medium" : ""}`}>{p.start_date ? dateFr(p.start_date) : "—"} → {p.end_date ? dateFr(p.end_date) : "—"}</td>
@@ -214,10 +214,10 @@ export function MissionCatalogTab() {
           <td className="w-24"><input className="input py-1" value={c.code} onChange={(e) => upd(i, "code", e.target.value.toUpperCase())} aria-label="Code" /></td>
           <td><input className="input py-1" value={c.label} onChange={(e) => upd(i, "label", e.target.value)} aria-label="Libellé" /></td>
           <td><input className="input py-1 text-xs" value={c.folder || ""} onChange={(e) => upd(i, "folder", e.target.value)} aria-label="Dossier" /></td>
-          <td><input type="checkbox" checked={c.default !== false} onChange={(e) => upd(i, "default", e.target.checked)} aria-label={`Active par défaut ${c.code}`} /></td>
+          <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={c.default !== false} onChange={(e) => upd(i, "default", e.target.checked)} aria-label={`Active par défaut ${c.code}`} /></label></td>
           <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => mv(i, -1)} aria-label="Monter"><ArrowUp size={13} /></button><button className="btn-ghost p-1" onClick={() => mv(i, 1)} aria-label="Descendre"><ArrowDown size={13} /></button>
             <button className="btn-delete p-1" onClick={() => setItems(list.filter((_: any, j: number) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button></td></tr>)}</tbody></table></div>
-      <div className="flex gap-2 mt-3">
+      <div className="flex flex-wrap gap-2 mt-3">
         <button className="btn-secondary" onClick={() => setItems([...list, { code: "", label: "", folder: "", default: true }])}><Plus size={14} /> Phase</button>
         <button className="btn-ghost" onClick={() => setItems(meta.default_catalog)}>Revenir au catalogue ARCHIPEL 41</button>
         <AsyncButton className="btn-primary ml-auto" onClick={async () => { try { await api.call("PUT", "/api/mission/catalog", { items: list }); toast("Catalogue enregistré."); await m.reload(); setItems(null); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton>

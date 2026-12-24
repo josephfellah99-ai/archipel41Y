@@ -10,7 +10,9 @@ import { saisir } from "../lib/confirm";
 import { CMP_STATUS, dateFr, DOC_KINDS, eur, LINE_STATUS, num, OFFER_KINDS, parseNum, QUOTE_STATUS, toNum } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Tabs } from "../components/ui";
 import { PageImage, PdfPages } from "./Documents";
+import { RowLink, TableScroll } from "../components/ui";
 import { AnnotLayer, type Annotation, type Outil } from "../components/DocViewers";
+import { MenuPlus } from "../components/MenuPlus";
 
 export function NeedProject({ what }: { what: string }) {
   const { projects, setProjectId } = useApp();
@@ -72,7 +74,7 @@ function Totals({ q }: { q: any }) {
   const c = q.computed || {};
   const rows = [["Total HT", c.total_ht, q.declared_ht], ["TVA", c.total_tva, q.declared_tva], ["Total TTC", c.total_ttc, q.declared_ttc]];
   return (
-    <table className="table">
+    <TableScroll><table className="table">
       <thead><tr><th></th><th className="text-right">Recalculé (moteur)</th><th className="text-right">Déclaré (devis)</th><th className="text-right">Écart</th></tr></thead>
       <tbody>
         {rows.map(([l, a, b]: any) => {
@@ -85,7 +87,7 @@ function Totals({ q }: { q: any }) {
         {c.variants_ht > 0 && <tr><td className="text-muted">Variantes (non comprises)</td><td className="text-right tabular-nums">{eur(c.variants_ht)}</td><td /><td /></tr>}
         {c.to_check_ht > 0 && <tr><td className="text-muted">Lignes à vérifier (non comprises)</td><td className="text-right tabular-nums">{eur(c.to_check_ht)}</td><td /><td /></tr>}
       </tbody>
-    </table>
+    </table></TableScroll>
   );
 }
 
@@ -150,7 +152,7 @@ export function LotChip({ l, lots }: { l: any; lots: Record<string, any> }) {
   if (c.statut === "confirmee" && lot) return <span className="chip bg-ok/15 text-ok" title={`Confirmé le ${dateFr(v?.le)}`}>Lot {lot.code} · confirmé</span>;
   if (c.statut === "classee" && lot) return <span className="chip bg-sunken text-muted" title={c.explication}>Lot {lot.code} · {pct(c.confiance)}</span>;
   return <span><span className="chip bg-warn/15 text-warn" title={c.explication}>À valider</span>
-    {prop?.code && <div className="text-micro text-muted mt-0.5">proposé : lot {prop.code}</div>}</span>;
+    {prop?.code && <div className="text-xs text-muted mt-0.5">proposé : lot {prop.code}</div>}</span>;
 }
 
 /** File « À valider » : J/K suivant/précédent, A accepter, C corriger, R rejeter, S passer ; Ctrl Z annule la dernière décision. */
@@ -244,11 +246,11 @@ function LotQueue({ projectId, lotId, lots, onChanged }: { projectId: string; lo
           <ul data-lot-queue className="divide-y divide-line max-h-[32rem] overflow-y-auto scrollbar-thin">{list.map((it, i) => (
             <li key={it.line_id}><button className={`w-full text-left px-4 py-2 ${it === cur ? "bg-sunken" : "hover:bg-sunken/50"}`} aria-current={it === cur} onClick={() => setIdx(i)}>
               <div className="text-sm truncate">{it.designation}</div>
-              <div className="flex flex-wrap items-center gap-1 mt-0.5 text-micro text-muted"><span className={`chip ${MOTIF_TONE[it.classement.motif_file] || "bg-sunken text-muted"}`}>{it.classement.motif_libelle}</span>
+              <div className="flex flex-wrap items-center gap-1 mt-0.5 text-xs text-muted"><span className={`chip ${MOTIF_TONE[it.classement.motif_file] || "bg-sunken text-muted"}`}>{it.classement.motif_libelle}</span>
                 <span>{it.company || "Entreprise non identifiée"}</span>{it.classement.proposition?.code && <span>· proposé : lot {it.classement.proposition.code} ({pct(it.classement.confiance)})</span>}</div>
             </button></li>))}</ul>
           <div className="p-3 text-mini text-muted flex flex-wrap gap-x-3 gap-y-1"><span><Key k="J" /> <Key k="K" /> suivante / précédente</span><span><Key k="A" /> accepter</span>
-            <span><Key k="C" /> corriger</span><span><Key k="R" /> rejeter</span><span><Key k="S" /> passer</span></div>
+            <span><Key k="C" /> corriger</span><span><Key k="R" /> aucun lot</span><span><Key k="S" /> passer</span></div>
         </Card>
         <Card title={cur.designation} actions={<span className={`chip ${MOTIF_TONE[c.motif_file] || "bg-sunken text-muted"}`}>{c.motif_libelle}</span>}>
           <div className="space-y-4">
@@ -613,7 +615,7 @@ function LotReferential({ projectId, onChanged }: { projectId: string; onChanged
   const postesOf = (id: string): any[] => childrenOf(id).flatMap((n) => (n.level === "poste" ? [n] : postesOf(n.id)));
   return (
     <div className="space-y-6">
-      <Card title="Classement des lignes par lot" actions={perms.write && <div className="flex gap-2">
+      <Card title="Classement des lignes par lot" actions={perms.write && <div className="flex flex-wrap gap-2">
         <AsyncButton className="btn-secondary" onClick={generate}>Compléter depuis les lots et la DPGF</AsyncButton>
         <AsyncButton onClick={reclass}>Reclasser les lignes</AsyncButton></div>}>
         <div className="grid sm:grid-cols-3 gap-3 items-end">
@@ -798,7 +800,7 @@ export function QuotesPage() {
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={tab === "scenarios"
           ? <span className="chip bg-sunken text-muted" title="Un scénario porte sur tous les lots du projet">Portée : tout le projet</span>
-          : <Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
+          : <Select className="w-64 lg:w-80" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "observations", label: `Observations (${nObs})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }, { id: "niveaux", label: "Trois niveaux" }, { id: "scenarios", label: "Scénarios" }]} />
       {busy && <div className="mb-4"><Notice><span className="flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> {busy}</span></Notice></div>}
       {tab === "devis" && (
@@ -850,8 +852,8 @@ export function QuotesPage() {
                   const replacedBy = quotes.data!.find((x) => x.supersedes_id === q.id);
                   return (
                     <tr key={q.id} className={`hover:bg-sunken/50 ${replacedBy ? "opacity-60" : ""}`}>
-                      <td><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
-                        title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></td>
+                      <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
+                        title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></label></td>
                       <td><Link className="font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link>
                         {replacedBy && <div className="text-mini text-muted">Remplacé par le devis {replacedBy.reference || "rectificatif"}</div>}</td>
                       <td><KindChip q={q} /></td>
@@ -876,11 +878,11 @@ export function QuotesPage() {
       {tab === "cmp" && (
         <Card title="Comparatifs enregistrés" pad={false}>
           {!cmps.data?.length ? <Empty title="Aucun comparatif">Sélectionnez au moins deux devis dans l'onglet « Devis » puis cliquez sur « Comparer ».</Empty> : (
-            <table className="table"><thead><tr><th>Titre</th><th>Entreprises</th><th>Date</th><th>Statut</th><th>Conclusion</th></tr></thead>
+            <TableScroll><table className="table"><thead><tr><th>Titre</th><th>Entreprises</th><th>Date</th><th>Statut</th><th>Conclusion</th></tr></thead>
               <tbody>{cmps.data.map((c) => <tr key={c.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => nav(`/comparatifs/${c.id}`)}>
-                <td className="font-medium">{c.title}</td><td className="text-muted">{c.companies.join(", ")}</td><td>{dateFr(c.created_at)}</td>
+                <td className="font-medium"><RowLink to={`/comparatifs/${c.id}`}>{c.title}</RowLink></td><td className="text-muted">{c.companies.join(", ")}</td><td>{dateFr(c.created_at)}</td>
                 <td>{c.status === "valide" ? <span className="chip bg-ok/15 text-ok">Validée</span> : <span className="chip bg-warn/15 text-warn">Provisoire</span>}</td>
-                <td>{c.conclusion_source === "moteur_regles" ? "Moteur de règles" : "IA + moteur de règles"}</td></tr>)}</tbody></table>)}
+                <td>{c.conclusion_source === "moteur_regles" ? "Moteur de règles" : "IA + moteur de règles"}</td></tr>)}</tbody></table></TableScroll>)}
         </Card>
       )}
     </div>
@@ -1061,11 +1063,11 @@ export function QuoteReview() {
               <Field label="Référence"><input className="input" disabled={!canEdit} value={head.reference} onChange={(e) => { setHead({ ...head, reference: e.target.value }); setDirty(true); }} /></Field>
               <Field label="Date du devis"><input className="input" type="date" disabled={!canEdit} value={head.quote_date} onChange={(e) => { setHead({ ...head, quote_date: e.target.value }); setDirty(true); }} /></Field>
               <Field label="Délai annoncé" className="sm:col-span-2"><input className="input" disabled={!canEdit} value={head.delay_text} onChange={(e) => { setHead({ ...head, delay_text: e.target.value }); setDirty(true); }} /></Field>
-              <Field label="Délai (jours calendaires)"><input className="input" disabled={!canEdit} value={head.delay_days} onChange={(e) => { setHead({ ...head, delay_days: e.target.value }); setDirty(true); }} /></Field>
-              <Field label="Validité (jours)"><input className="input" disabled={!canEdit} value={head.validity_days} onChange={(e) => { setHead({ ...head, validity_days: e.target.value }); setDirty(true); }} /></Field>
-              <Field label="Total HT déclaré"><input className="input" disabled={!canEdit} value={head.declared_ht} onChange={(e) => { setHead({ ...head, declared_ht: e.target.value }); setDirty(true); }} /></Field>
-              <Field label="TVA déclarée"><input className="input" disabled={!canEdit} value={head.declared_tva} onChange={(e) => { setHead({ ...head, declared_tva: e.target.value }); setDirty(true); }} /></Field>
-              <Field label="Total TTC déclaré"><input className="input" disabled={!canEdit} value={head.declared_ttc} onChange={(e) => { setHead({ ...head, declared_ttc: e.target.value }); setDirty(true); }} /></Field>
+              <Field label="Délai (jours calendaires)"><NumberInput integer min={0} suffix="j" disabled={!canEdit} value={head.delay_days} onChange={(v) => { setHead({ ...head, delay_days: v }); setDirty(true); }} /></Field>
+              <Field label="Validité (jours)"><NumberInput integer min={0} suffix="j" disabled={!canEdit} value={head.validity_days} onChange={(v) => { setHead({ ...head, validity_days: v }); setDirty(true); }} /></Field>
+              <Field label="Total HT déclaré"><NumberInput suffix="€" disabled={!canEdit} value={head.declared_ht} onChange={(v) => { setHead({ ...head, declared_ht: v }); setDirty(true); }} /></Field>
+              <Field label="TVA déclarée"><NumberInput suffix="€" disabled={!canEdit} value={head.declared_tva} onChange={(v) => { setHead({ ...head, declared_tva: v }); setDirty(true); }} /></Field>
+              <Field label="Total TTC déclaré"><NumberInput suffix="€" disabled={!canEdit} value={head.declared_ttc} onChange={(v) => { setHead({ ...head, declared_ttc: v }); setDirty(true); }} /></Field>
               <Field label="Statut"><Select disabled={!perms.validate || lecture} value={head.status} onChange={(v) => { setHead({ ...head, status: v }); setDirty(true); }} options={Object.entries(QUOTE_STATUS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
               <Field label="Conditions de paiement" className="sm:col-span-2 lg:col-span-4"><input className="input" disabled={!canEdit} value={head.payment_terms} onChange={(e) => { setHead({ ...head, payment_terms: e.target.value }); setDirty(true); }} /></Field>
             </div>
@@ -1094,7 +1096,7 @@ export function QuoteReview() {
                     <td><input className="input py-1 w-12" disabled={!canEdit} value={l.unit || ""} onChange={(e) => upd(i, "unit", e.target.value)} /></td>
                     <td><input className="input py-1 w-20 text-right" disabled={!canEdit} value={l.unit_price ?? ""} onChange={(e) => upd(i, "unit_price", e.target.value)} /></td>
                     <td><input className={`input py-1 w-24 text-right ${mismatch ? "border-danger text-danger" : ""}`} disabled={!canEdit} value={l.total_ht ?? ""} onChange={(e) => upd(i, "total_ht", e.target.value)} />
-                      {mismatch && <div className="text-micro text-danger">calcul : {num(calc)}</div>}
+                      {mismatch && <div className="text-xs text-danger">calcul : {num(calc)}</div>}
                       {!mismatch && calc !== null && t !== null && <div className="text-micro text-ok" title="Quantité × prix unitaire = montant : les trois nombres sont cohérents">✓ {num(qn)} × {num(pu)}</div>}</td>
                     <td><input className="input py-1 w-14 text-right" disabled={!canEdit} value={l.vat_rate ?? ""} onChange={(e) => upd(i, "vat_rate", e.target.value)} /></td>
                     <td><Select className="py-1 w-28" disabled={!canEdit} value={l.status} onChange={(v) => upd(i, "status", v)} options={Object.entries(LINE_STATUS).map(([v, lb]) => ({ value: v, label: lb }))} /></td>
@@ -1156,10 +1158,13 @@ export function ComparisonView() {
           <FeedbackButton entity="comparisons" id={c.id} />
           {perms.validate && c.status !== "valide" && <button className="btn-primary" disabled={(c.stale || []).length > 0} title={(c.stale || []).length ? "Des devis ont changé : relancez la comparaison" : ""}
             onClick={() => setValidating(true)}><CheckCircle2 size={15} /> Valider l'analyse</button>}
-          <button className="btn-secondary" onClick={() => exp("xlsx")}><Download size={15} /> Excel</button>
-          <button className="btn-secondary" onClick={() => exp("csv")}>CSV</button>
-          <button className="btn-secondary" onClick={() => exp("docx")}>Word</button>
-          {perms.write && <button className="btn-primary" onClick={report}><FileText size={15} /> Rapport PDF</button>}
+          {/* U08 : exports regroupés ; « Valider l'analyse » reste la seule action principale */}
+          <MenuPlus label="Exporter" testId="exporter-comparatif" items={[
+            { label: "Excel", icon: <Download size={15} />, onSelect: () => exp("xlsx") },
+            { label: "CSV", onSelect: () => exp("csv") },
+            { label: "Word", onSelect: () => exp("docx") },
+            perms.write && { label: "Rapport PDF", icon: <FileText size={15} />, onSelect: report },
+          ]} />
         </>} />
       <Modal open={validating} onClose={() => setValidating(false)} title="Valider l'analyse comparative" footer={<>
         <button className="btn-secondary" onClick={() => setValidating(false)}>Annuler</button>
@@ -1201,18 +1206,18 @@ export function ComparisonView() {
       {tab === "reco" && <Recommendations recs={r.recommendations} />}
       {tab === "sources" && <Card title="Documents et versions ayant servi à l'analyse" pad={false}>
         {!r.sources ? <div className="p-4"><Notice tone="warn">Comparatif antérieur au suivi des versions : relancez la comparaison pour l'obtenir.</Notice></div> : (
-          <table className="table"><thead><tr><th>Entreprise</th><th>Référence</th><th>Document</th><th>Version du document</th><th>Version du devis</th><th>Nature</th><th>Statut</th><th className="text-right">HT annoncé</th><th className="text-right">HT recalculé</th></tr></thead>
+          <TableScroll><table className="table"><thead><tr><th>Entreprise</th><th>Référence</th><th>Document</th><th>Version du document</th><th>Version du devis</th><th>Nature</th><th>Statut</th><th className="text-right">HT annoncé</th><th className="text-right">HT recalculé</th></tr></thead>
             <tbody>{r.sources.map((x: any) => <tr key={x.quote_id}>
               <td><Link className="hover:text-sage" to={`/devis/${x.quote_id}`}>{x.company}</Link></td><td className="text-muted">{x.reference || "—"}</td>
               <td>{x.document_id ? <Link className="hover:text-sage" to={`/documents?doc=${x.document_id}`}>{x.document_name}</Link> : "—"}</td>
               <td>v{x.document_version ?? "—"}</td><td>{x.quote_version}</td><td>{DOC_KINDS[x.doc_kind] || x.doc_kind}</td><td>{QUOTE_STATUS[x.status] || x.status}</td>
-              <td className="text-right tabular-nums">{eur(x.declared_ht)}</td><td className="text-right tabular-nums">{eur(x.computed_ht)}</td></tr>)}</tbody></table>)}
+              <td className="text-right tabular-nums">{eur(x.declared_ht)}</td><td className="text-right tabular-nums">{eur(x.computed_ht)}</td></tr>)}</tbody></table></TableScroll>)}
       </Card>}
       {tab === "optim" && r.optimization && <Optimization opt={r.optimization} />}
       {tab === "remarques" && r.optimization && <Remarks remarks={r.optimization.remarks} />}
       {tab === "tableau" && (
         <Card pad={false} title={<span className="flex items-center gap-2"><Filter size={14} /> {rows.length} prestation(s)</span>}
-          actions={<div className="flex items-center gap-3">
+          actions={<div className="flex flex-wrap items-center gap-3">
             <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={showPU} onChange={(e) => setShowPU(e.target.checked)} /> Prix unitaires</label>
             <Select className="py-1 w-56" value={filter} onChange={setFilter} options={[{ value: "tous", label: "Toutes les prestations" }, { value: "ecarts", label: "Écarts et divergences" }, { value: "manquants", label: "Non renseignés / exclus" }, { value: "verifier", label: "À vérifier / non comparables" }]} />
           </div>}>
@@ -1379,7 +1384,7 @@ function Decision({ c, reload }: { c: any; reload: () => void }) {
                   <li key={m.code}><span className={`chip mr-1 ${m.bloquant ? "bg-danger/15 text-danger" : "bg-warn/15 text-warn"}`}>{m.bloquant ? "Bloquant" : "Réserve"}</span>{m.libelle}
                     <span className="text-muted"> — {m.detail.map((d: any) => `${d.entreprise} : ${d.valeur ?? "non précisé"}`).join(" ; ")}</span></li>))}</ul>
                   {p.points_examen && <details className="mt-1.5"><summary className="text-sage cursor-pointer">Les 13 points d'examen</summary>
-                    <table className="table text-micro mt-1"><thead><tr><th>Point</th>{Object.keys(p.points_examen).map((q) => <th key={q}>{nom(q)}</th>)}</tr></thead>
+                    <table className="table text-xs mt-1"><thead><tr><th>Point</th>{Object.keys(p.points_examen).map((q) => <th key={q}>{nom(q)}</th>)}</tr></thead>
                       <tbody>{p.points_examen[Object.keys(p.points_examen)[0]].map((pt: any, i: number) => <tr key={pt.point}><td>{pt.libelle}</td>
                         {Object.keys(p.points_examen).map((q) => { const v = p.points_examen[q][i]; return <td key={q} className={v.renseigne ? "" : "text-muted"}>{v.renseigne ? v.valeur : "non renseigné"}</td>; })}</tr>)}</tbody></table></details>}</td>
               </tr>))}</tbody></table></div>)}
@@ -1392,12 +1397,12 @@ function Decision({ c, reload }: { c: any; reload: () => void }) {
             <thead><tr><th className="min-w-[220px]">Prescription</th>{S.map((s) => <th key={s.quote_id} className="min-w-[200px]">{s.company}</th>)}</tr></thead>
             <tbody>{am.cctp.map((a: any) => (
               <tr key={a.article}>
-                <td><div className="font-medium">Art. {a.article} {a.titre}{a.page ? <span className="text-muted font-normal"> · p. {a.page}</span> : null}</div><div className="text-micro text-muted">{a.texte}</div></td>
+                <td><div className="font-medium">Art. {a.article} {a.titre}{a.page ? <span className="text-muted font-normal"> · p. {a.page}</span> : null}</div><div className="text-xs text-muted">{a.texte}</div></td>
                 {S.map((s) => { const v = a.offres[s.quote_id]; if (!v) return <td key={s.quote_id} />; return (
                   <td key={s.quote_id}><span className={`chip ${ETAT_CCTP_CLS[v.etat]}`}>{({ conforme_apparent: "Conforme en apparence", equivalence_possible: "Équivalence possible", a_clarifier: "À clarifier", non_renseigne: "Non renseigné", proposition_non_retrouvee: "Non retrouvée", non_conforme_presume: "Non-conformité présumée", non_evalue: "Non évalué" } as Record<string, string>)[v.etat]}</span>
-                    {v.proposition && <div className="text-micro text-muted mt-0.5">« {v.proposition.designation} »{v.proposition.page ? ` · p. ${v.proposition.page}` : ""}</div>}
+                    {v.proposition && <div className="text-xs text-muted mt-0.5">« {v.proposition.designation} »{v.proposition.page ? ` · p. ${v.proposition.page}` : ""}</div>}
                     {v.controles.filter((k: any) => k.etat !== "conforme_apparent").map((k: any, i: number) => (
-                      <div key={i} className="text-micro mt-0.5"><b>{k.libelle_etat}</b>{k.prescrit ? ` — prescrit : ${k.prescrit}` : ""}{k.propose ? ` · proposé : ${k.propose}` : ""}{k.ecart?.calcul ? ` · ${k.ecart.calcul}` : ""}</div>))}
+                      <div key={i} className="text-xs mt-0.5"><b>{k.libelle_etat}</b>{k.prescrit ? ` — prescrit : ${k.prescrit}` : ""}{k.propose ? ` · proposé : ${k.propose}` : ""}{k.ecart?.calcul ? ` · ${k.ecart.calcul}` : ""}</div>))}
                   </td>); })}
               </tr>))}</tbody></table></div>)}
         <div className="px-5 py-3 border-t border-line text-xs text-muted">Une non-conformité n'est que présumée, et seulement si une performance écrite est inférieure au minimum ou si la solution est expressément exclue. Quand une équivalence de performance reste possible, une justification est demandée. R = e / λ est calculé seulement si l'épaisseur et λ sont écrits ; il porte sur l'isolant seul, pas sur la paroi.</div>
@@ -1809,7 +1814,7 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <Tabs value={vue} onChange={(v) => majParams(v === "4" && phrase === null ? { vue: v, phrase: "0" } : { vue: v })} tabs={VUES} />
+        <Tabs variant="discret" label="Niveau d'analyse" value={vue} onChange={(v) => majParams(v === "4" && phrase === null ? { vue: v, phrase: "0" } : { vue: v })} tabs={VUES} />
         <div className="text-xs text-muted" title={d.comparison_title}>{d.lot.libelle} · comparatif du {dateFr(d.comparison_date)}{n.loading ? " · actualisation…" : ""}</div>
       </div>
       {vue === "4" ? (
