@@ -94,3 +94,24 @@ def columns(model, data: dict, labels: dict | None = None) -> dict:
         elif isinstance(t, String):
             out[k] = text(v, labels.get(k, k), max_len=t.length or 300)
     return out
+
+
+def integer(v: Any, label: str, default: int | None = None, *, minimum: int | None = None, maximum: int | None = None) -> int | None:
+    """Entier saisi dans un corps libre : absent → valeur par défaut ; illisible ou hors bornes → 422 (audit de mission B08 :
+    `int(...)` sur une saisie erronée renvoyait une erreur serveur)."""
+    if v in (None, ""):
+        return default
+    if isinstance(v, bool):
+        raise HTTPException(422, f"{label} : nombre entier attendu.")
+    try:
+        if isinstance(v, float):
+            if v != v or v in (float("inf"), float("-inf")) or v != int(v):
+                raise ValueError(v)
+            n = int(v)
+        else:
+            n = int(str(v).strip())
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(422, f"{label} : nombre entier attendu.") from None
+    if (minimum is not None and n < minimum) or (maximum is not None and n > maximum):
+        raise HTTPException(422, f"{label} : valeur hors limites.")
+    return n

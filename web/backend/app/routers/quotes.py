@@ -347,6 +347,7 @@ def classify_quote(quote_id: str, payload: dict, request: Request, user: User = 
     - autre nature (facture, avoir, situation…) : le devis est retiré du comparateur (tracé), le document est conservé
       et une écriture financière pré-remplie est proposée."""
     q = get_owned(db, Quote, quote_id, user)
+    check_project_access(db, user, q.project_id, write=True)  # audit de mission B04 : consultation seule sur le projet
     kind = payload.get("doc_kind")
     if kind not in kinds.KINDS or kind == "a_classer":
         raise HTTPException(422, "Nature de pièce inconnue.")
@@ -465,12 +466,22 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
                   db: Session = Depends(get_db)):
     """Enregistre les corrections de l'éditeur de lignes (ajouts, modifications, suppressions)."""
     q = get_owned(db, Quote, quote_id, user)
+    check_project_access(db, user, q.project_id, write=True)  # audit de mission B04 : consultation seule sur le projet
+    # audit de mission B12 : verrou optimiste. Si l'éditeur envoie la version du devis qu'il a lue, une modification
+    # intervenue entre-temps est signalée (409) au lieu d'être écrasée en silence.
+    if payload.get("version") is not None:
+        from ..validation import integer
+
+        if integer(payload.get("version"), "Version") != q.version:
+            raise HTTPException(409, "Ce devis a été modifié entre-temps par une autre personne : rechargez-le avant d'enregistrer vos corrections.")
     existing = {l.id: l for l in lines_of(db, q.id)}
     keep = set()
     allowed = {"inclus", "compris_ailleurs", "exclu", "optionnel", "variante", "a_verifier"}
     fields = ("position", "section", "code", "designation", "quantity", "unit", "unit_price", "total_ht", "vat_rate",
               "status", "dpgf_item_id")
-    for i, row in enumerate(payload.get("lines") or []):
+    from ..validation import dict_list
+
+    for i, row in enumerate(dict_list(payload.get("lines"), "Lignes", max_items=5000)):  # mission B08 : ligne non-objet → 422
         if not str(row.get("designation") or "").strip():
             raise HTTPException(422, f"Ligne {i + 1} : la désignation est obligatoire.")
         if row.get("status") not in allowed:
@@ -532,6 +543,7 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
 @router.post("/quotes/{quote_id}/reextract")
 def reextract(quote_id: str, method: str = "regles", user: User = Depends(require("write")), db: Session = Depends(get_db)):
     q = get_owned(db, Quote, quote_id, user)
+    check_project_access(db, user, q.project_id, write=True)  # audit de mission B04 : consultation seule sur le projet
     if not q.document_id:
         raise HTTPException(409, "Ce devis n'est rattaché à aucun document source.")
     doc = get_owned(db, Document, q.document_id, user)
@@ -547,6 +559,7 @@ def reextract(quote_id: str, method: str = "regles", user: User = Depends(requir
 @router.post("/quotes/{quote_id}/validate")
 def validate_quote(quote_id: str, request: Request, user: User = Depends(require("validate")), db: Session = Depends(get_db)):
     q = get_owned(db, Quote, quote_id, user)
+    check_project_access(db, user, q.project_id, write=True)  # audit de mission B04 : consultation seule sur le projet
     if classification_pending(q):
         raise HTTPException(409, "La nature de cette pièce doit d'abord être confirmée (devis, facture, avoir…) avant sa validation.")
     recompute(db, q)
@@ -563,6 +576,7 @@ def validate_quote(quote_id: str, request: Request, user: User = Depends(require
 def create_company_from_quote(quote_id: str, request: Request, user: User = Depends(require("write")),
                               db: Session = Depends(get_db)):
     q = get_owned(db, Quote, quote_id, user)
+    check_project_access(db, user, q.project_id, write=True)  # audit de mission B04 : consultation seule sur le projet
     if not q.company_name_raw:
         raise HTTPException(422, "Nom d'entreprise non détecté : créez la fiche manuellement.")
     siret = (q.extraction or {}).get("siret")
@@ -656,9 +670,14 @@ def _part_du_lot(db: Session, q: Quote, payload: dict, lot_id: str) -> dict:
 @router.post("/comparisons", status_code=201)
 def run_comparison(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     project_id = payload.get("project_id")
+    if not project_id or not isinstance(project_id, str):  # audit de mission B03 : sans projet, erreur serveur
+        raise HTTPException(422, "Précisez le projet de la comparaison.")
     check_project_access(db, user, project_id, write=True)  # audit 1.9 : refus avant tout calcul ou appel externe
     lot_id = payload.get("lot_id") or None
     ids = payload.get("quote_ids") or []
+    if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+        raise HTTPException(422, "quote_ids : liste d'identifiants de devis attendue.")
+    ids = list(dict.fromkeys(ids))  # un devis cité deux fois ne compte qu'une fois
     superseded = {x.supersedes_id for x in scoped_query(db, Quote, user).filter(Quote.project_id == project_id,
                                                                                   Quote.supersedes_id.isnot(None))}
     if not ids:
@@ -669,6 +688,12 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     if len(ids) < 2:
         raise HTTPException(422, "Sélectionnez au moins deux devis à comparer.")
     quotes = [get_owned(db, Quote, i, user) for i in ids]
+    # audit de mission B03 : la comparaison est lisible par tous ceux qui voient son projet ; un devis d'un autre projet
+    # (confidentiel, par exemple) y serait divulgué
+    foreign = [q for q in quotes if q.project_id != project_id]
+    if foreign:
+        raise HTTPException(422, "Seuls les devis du projet de la comparaison peuvent être comparés : "
+                                 + ", ".join(q.company_name_raw or q.reference or q.id[:6] for q in foreign) + " relève(nt) d'un autre projet.")
     refused = [q for q in quotes if classification_pending(q)]
     if refused:
         names = ", ".join(f"{q.company_name_raw or q.reference or q.id[:6]} ({kinds.KINDS.get(q.doc_kind, q.doc_kind)})" for q in refused)
@@ -778,6 +803,7 @@ def validate_comparison(cmp_id: str, request: Request, payload: dict = Body(defa
     """Validation de l'analyse par un responsable : fige l'analyse (qui, quand, sur quelles versions). Ce n'est PAS
     l'attribution du marché : le choix de l'entreprise reste une décision distincte de l'équipe."""
     cmp = get_owned(db, Comparison, cmp_id, user)
+    check_project_access(db, user, cmp.project_id, write=True)  # audit de mission B04
     stale = comparison_staleness(db, cmp)
     if stale:
         raise HTTPException(409, "Des devis ont changé depuis l'analyse : relancez la comparaison avant de la valider. " + " ".join(stale))
