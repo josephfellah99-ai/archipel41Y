@@ -54,3 +54,44 @@ def test_b26_meteo_enregistre_les_coordonnees_par_update_obj(client, monkeypatch
     hist = client.get(f"/api/history/activity?entity_id={p['id']}", headers=a["admin"])
     assert hist.status_code == 200, hist.text
     assert any("latitude" in (e.get("changes") or {}) for e in hist.json()["items"]), hist.text[:500]  # journalisé
+
+
+# ---------------------------------------------------------------- B27 : règlement d'un autre projet recopié dans l'analyse
+def _analysis(agency_id, project_id):
+    from app.db import SessionLocal
+    from app.models import ParcelAnalysis
+
+    db = SessionLocal()
+    an = ParcelAnalysis(agency_id=agency_id, project_id=project_id, query_type="adresse", query="1 rue Fictive", results={})
+    db.add(an)
+    db.commit()
+    aid = an.id
+    db.close()
+    return aid
+
+
+def _reglement(client, h, project_id=None, marker="CLAUSEPLU"):
+    data = {"category": "urbanisme", **({"project_id": project_id} if project_id else {})}
+    up = client.post("/api/documents/upload", files={"files": ("Reglement_PLU.txt", f"Article UB 10 : hauteur maximale 9 m. {marker}".encode())},
+                     data=data, headers=h)
+    assert up.status_code in (200, 201), up.text
+    return up.json()["documents"][0]["id"]
+
+
+def test_b27_reglement_d_un_autre_projet_refuse(client):
+    a = new_agency(("admin", "member"))
+    secret = _project(client, a["admin"], "B27-C", confidential=True)  # le membre n'y a pas accès
+    cible = _project(client, a["admin"], "B27-P", team=[{"user_id": a["member_id"]}])
+    doc_autre = _reglement(client, a["admin"], secret["id"], "CLAUSESECRETE")
+    aid = _analysis(a["agency_id"], cible["id"])
+    r = client.post(f"/api/urbanisme/analyses/{aid}/plu", json={"document_id": doc_autre}, headers=a["admin"])
+    assert r.status_code == 422, r.text[:300]
+    assert "CLAUSESECRETE" not in client.get(f"/api/urbanisme/analyses/{aid}", headers=a["member"]).text
+    # analyse sans projet (visible de toute l'agence) : un document de projet est refusé aussi
+    aid0 = _analysis(a["agency_id"], None)
+    assert client.post(f"/api/urbanisme/analyses/{aid0}/plu", json={"document_id": doc_autre}, headers=a["admin"]).status_code == 422
+    # parcours prévus : document du même projet, ou document de l'agence sans projet
+    for doc, an in ((_reglement(client, a["admin"], cible["id"]), aid), (_reglement(client, a["admin"]), aid), (_reglement(client, a["admin"]), aid0)):
+        r = client.post(f"/api/urbanisme/analyses/{an}/plu", json={"document_id": doc}, headers=a["admin"])
+        assert r.status_code == 200, r.text[:300]
+        assert r.json()["rules"]["plu"]["document_id"] == doc

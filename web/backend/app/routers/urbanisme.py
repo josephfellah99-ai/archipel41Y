@@ -90,6 +90,12 @@ def analyse_reglement(analysis_id: str, payload: dict, request: Request, user: U
         # audit de mission (passe 2) : l'analyse recopie des extraits du règlement ; module Documents fermé → refus
         raise HTTPException(403, "L'analyse du règlement lit un document : le module « Documents » ne fait pas partie de vos accès.")
     doc = get_owned(db, Document, payload.get("document_id") or "", user)
+    if doc.project_id and doc.project_id != a.project_id:
+        # audit de mission B27 : les extraits recopiés dans l'analyse deviennent visibles de toute l'équipe de son projet
+        # (ou de toute l'agence pour une analyse sans projet), y compris de personnes sans accès au projet du document
+        raise HTTPException(422, "Choisissez un règlement rattaché au projet de cette analyse, ou un document de l'agence "
+                                 "sans projet : les extraits recopiés seraient visibles de personnes qui n'ont pas accès "
+                                 "au projet d'origine du document.")
     zone = payload.get("zone") or next((z.get("code") for z in (a.results or {}).get("zones", []) if z.get("code")), None)
     ex = docsvc.extract_from_version(docsvc.current_version(db, doc))
     plu = analyse_plu(ex, zone)
