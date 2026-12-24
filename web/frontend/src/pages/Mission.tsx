@@ -91,10 +91,13 @@ function PhaseEditor({ ph, users, docs, onSaved, canEdit }: { ph: any; projectId
   );
 }
 
-export function MissionPhases({ projectId }: { projectId: string }) {
+export function MissionPhases({ projectId, onChanged }: { projectId: string; onChanged?: () => void }) {
   const { perms, toastError } = useApp();
   const meta = useMissionMeta();
-  const { data, reload } = useApi<any>(`/api/projects/${projectId}/phases`);
+  const phasesApi = useApi<any>(`/api/projects/${projectId}/phases`);
+  const data = phasesApi.data;
+  // une action sur les phases change aussi la version du projet (phase en cours, phases) : la fiche est rechargée
+  const reload = () => { phasesApi.reload(); onChanged?.(); };
   const users = useApi<any[]>("/api/users");
   const docs = useApi<any[]>(`/api/documents?project_id=${projectId}`);
   const [open, setOpen] = useState<string | null>(null);

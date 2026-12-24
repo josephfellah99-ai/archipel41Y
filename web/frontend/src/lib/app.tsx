@@ -230,11 +230,14 @@ export function useApi<T = any>(path: string | null, deps: any[] = [], opts: { k
  * tant que l'utilisateur a des modifications non enregistrées, une nouvelle version reçue du serveur
  * (rechargement en arrière-plan, synchronisation…) ne remplace jamais sa saisie ; `stale` signale
  * qu'une version plus récente existe. Après un enregistrement réussi, appeler `markSaved()`.
+ * `origin()` rend l'instantané sur lequel la saisie a commencé : enregistrer la différence avec lui (et non la
+ * valeur complète) évite de renvoyer, sur une version plus récente, des champs que la personne n'a pas touchés.
  */
 export function useEditable<S, T = S>(source: S | null | undefined, map?: (s: S) => T) {
   const conv = (s: S) => (map ? map(s) : (s as unknown as T));
   const [value, setRaw] = useState<T | null>(source ? conv(source) : null);
   const base = useRef<string>(source ? JSON.stringify(conv(source)) : "");
+  const originRef = useRef<T | null>(value);
   const dirty = useRef(false);
   const [isDirty, setIsDirty] = useState(false);
   const [stale, setStale] = useState(false);
@@ -245,6 +248,7 @@ export function useEditable<S, T = S>(source: S | null | undefined, map?: (s: S)
     if (key === base.current) return; // rechargement sans changement réel : rien à faire
     base.current = key;
     if (dirty.current) { setStale(true); return; }
+    originRef.current = next;
     setRaw(next);
     setStale(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,8 +261,9 @@ export function useEditable<S, T = S>(source: S | null | undefined, map?: (s: S)
   const markSaved = useCallback(() => { dirty.current = false; setIsDirty(false); setStale(false); }, []);
   const discard = useCallback(() => {
     dirty.current = false; setIsDirty(false); setStale(false);
-    if (source) { const next = conv(source); base.current = JSON.stringify(next); setRaw(next); }
+    if (source) { const next = conv(source); base.current = JSON.stringify(next); originRef.current = next; setRaw(next); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
-  return { value, setValue, dirty: isDirty, stale, markSaved, discard };
+  const origin = useCallback(() => originRef.current, []);
+  return { value, setValue, dirty: isDirty, stale, markSaved, discard, origin };
 }
