@@ -101,6 +101,8 @@ export default function GuestApp() {
           <span className="text-sm hidden md:inline">{user?.full_name}</span>
           <button className="btn-secondary h-8" onClick={logout}><LogOut size={14} /> Quitter</button>
         </div>
+        {/* U22 : en petit écran, le nom et la date d'expiration passent sous le bandeau au lieu de disparaître */}
+        <div className="sm:hidden px-4 pb-2 flex flex-wrap items-center gap-x-1.5 text-xs text-muted"><Clock size={13} />{user?.full_name && <span className="text-ink">{user.full_name} ·</span>} accès valable jusqu'au {new Date(guest.expires_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</div>
       </header>
       <div className="bg-sunken/70 text-xs text-center py-1.5 px-3 text-muted">Accès invité : consultation limitée aux éléments partagés par l'agence (« {guest.invitation} »). Vos consultations sont enregistrées.</div>
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">

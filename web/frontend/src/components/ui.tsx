@@ -392,10 +392,10 @@ export function Segmented({ options, value, onChange, label, className = "" }: {
   options: { id: string; label: ReactNode; icon?: ReactNode; title?: string }[]; value: string; onChange: (id: string) => void; label: string; className?: string;
 }) {
   return (
-    <div className={`inline-flex flex-wrap gap-0.5 rounded-lg bg-sunken p-0.5 ${className}`} role="group" aria-label={label}>
+    <div className={`inline-flex flex-wrap max-w-full gap-0.5 rounded-lg bg-sunken p-0.5 ${className}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.id} type="button" aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-md whitespace-nowrap transition ${value === o.id ? "bg-surface text-ink font-medium ring-1 ring-line" : "text-muted hover:text-ink"}`}>
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-left rounded-md max-w-full break-words transition ${value === o.id ? "bg-surface text-ink font-medium ring-1 ring-line" : "text-muted hover:text-ink"}`}>
           {o.icon}{o.label}
         </button>
       ))}
