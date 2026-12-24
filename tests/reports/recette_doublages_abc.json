@@ -26,8 +26,8 @@
       "plus_conforme": {
         "entreprise": null,
         "ex_aequo": [
-          "Gamma Écomatériaux",
           "Doublages Alpha SARL",
+          "Gamma Écomatériaux",
           "Isolation Bêta Ouest"
         ],
         "confiance": "faible"
@@ -35,8 +35,8 @@
       "plus_complet": {
         "entreprise": null,
         "ex_aequo": [
-          "Gamma Écomatériaux",
           "Doublages Alpha SARL",
+          "Gamma Écomatériaux",
           "Isolation Bêta Ouest"
         ],
         "confiance": "moyenne"
@@ -44,8 +44,8 @@
       "moins_risque": {
         "entreprise": null,
         "ex_aequo": [
-          "Gamma Écomatériaux",
           "Doublages Alpha SARL",
+          "Gamma Écomatériaux",
           "Isolation Bêta Ouest"
         ],
         "confiance": "moyenne"
@@ -64,11 +64,11 @@
       "article": "12.1",
       "page": 1,
       "offres": {
-        "Doublage 140 mm isolant biosourcé": {
+        "Doublage 100 mm laine minérale": {
           "etat": "a_clarifier",
           "page": 1
         },
-        "Doublage 100 mm laine minérale": {
+        "Doublage 140 mm isolant biosourcé": {
           "etat": "a_clarifier",
           "page": 1
         },
@@ -79,14 +79,14 @@
       }
     },
     "questions": {
-      "Gamma Écomatériaux": [
+      "Doublages Alpha SARL": [
         "Préciser les performances acoustiques et la réaction au feu du matériau proposé.",
         "Préciser la résistance thermique R (m².K/W) et la conductivité λ (W/m.K) de l'isolant proposé, avec la fiche technique du produit.",
         "Préciser le mode de pose (le CCTP prescrit : sur ossature métallique).",
         "Préciser la plaque de parement proposée (le CCTP prescrit : plaque de plâtre BA13).",
         "Confirmer que le pare-vapeur prescrit est compris dans le prix."
       ],
-      "Doublages Alpha SARL": [
+      "Gamma Écomatériaux": [
         "Préciser les performances acoustiques et la réaction au feu du matériau proposé.",
         "Préciser la résistance thermique R (m².K/W) et la conductivité λ (W/m.K) de l'isolant proposé, avec la fiche technique du produit.",
         "Préciser le mode de pose (le CCTP prescrit : sur ossature métallique).",
