@@ -57,7 +57,8 @@ async function call(token, method, p, body, form) {
 // champ par son libellé (le libellé d'un champ obligatoire est suivi d'un astérisque, hors du texte comparé)
 // (le filtre « has » se lit depuis le libellé : il est construit à partir de la page, jamais d'une fenêtre)
 const field = (scope, label) => scope.locator("label").filter({ has: (typeof scope.page === "function" ? scope.page() : scope).locator("span.label", { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\*?$`) }) }).locator("input, select, textarea").first();
-const projetActif = (page) => page.locator('select[aria-label="Projet actif"]');
+// Deux sélecteurs existent (en-tête dès sm, rangée dédiée sur smartphone, U04) ; un seul est affiché à une largeur donnée.
+const projetActif = (page) => page.locator('select[aria-label="Projet actif"]:visible');
 const ouvrirFiche = async (page) => {
   await page.getByRole("tab", { name: "Synthèse" }).click();
   await page.getByRole("tab", { name: "Fiche" }).click();
