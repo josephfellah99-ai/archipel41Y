@@ -60,6 +60,17 @@ export const COMPANY_CATEGORIES: Record<string, string> = { entreprise: "Entrepr
 
 const clean = (v: any) => { const o: any = {}; for (const [k, x] of Object.entries(v)) o[k] = x === "" ? null : x; return o; };
 
+/** Champs édités par la fiche (formulaire). L'historique (onglet à part), la version et les champs techniques n'en font
+ * pas partie : une note ajoutée ne rend pas la fiche « périmée » et n'enregistre pas en passant sa saisie en cours. */
+const FICHE_ANNUAIRE = {
+  client: ["name", "kind", "siret", "email", "phone", "address", "postal_code", "city", "contacts", "notes"],
+  company: ["name", "category", "specialties", "siret", "email", "phone", "address", "postal_code", "city", "insurance", "rating", "contacts", "notes"],
+};
+const ficheAnnuaire = {
+  client: (d: any) => Object.fromEntries(FICHE_ANNUAIRE.client.map((k) => [k, d[k] ?? null])),
+  company: (d: any) => Object.fromEntries(FICHE_ANNUAIRE.company.map((k) => [k, d[k] ?? null])),
+};
+
 export function Directory() {
   const { perms, toast, toastError } = useApp();
   const [tab, setTab] = useState("clients");
@@ -101,7 +112,7 @@ function Detail({ kind }: { kind: "client" | "company" }) {
   const path = kind === "client" ? "clients" : "companies";
   const { data, loading, error, reload } = useApi<any>(`/api/${path}/${id}`);
   const rel = useApi<any>(`/api/${path}/${id}/related`);
-  const fe = useEditable<any>(data);
+  const fe = useEditable<any, any>(data, ficheAnnuaire[kind]);
   const f = fe.value;
   const setF = fe.setValue;
   const [tab, setTab] = useState("fiche");
@@ -110,9 +121,18 @@ function Detail({ kind }: { kind: "client" | "company" }) {
   const nav = useNavigate();
   if (loading && !data) return <Spinner />;
   if (error || !f) return <ErrorBox error={error} />;
-  const save = async (patch?: any) => {
-    try { await api.put(`/api/${path}/${id}`, clean({ ...f, ...(patch || {}) }), f.name); fe.markSaved(); toast("Fiche enregistrée."); reload(); return true; }
+  // n'envoie que ce qui change (champs modifiés de la fiche, ou la note) avec la version chargée : un champ modifié
+  // ailleurs entre-temps n'est jamais renvoyé avec son ancienne valeur, et après un conflit (fiche rechargée) le nouvel
+  // essai s'applique sur la version la plus récente au lieu de retomber en conflit
+  const send = async (patch: any, fiche: boolean) => {
+    try { await api.put(`/api/${path}/${id}`, { ...patch, version: data?.version }, f.name); if (fiche) fe.markSaved(); toast("Fiche enregistrée."); reload(); return true; }
     catch (e: any) { if (e.status === 409) { toast("Conflit : fiche modifiée par ailleurs, rechargée.", "error"); reload(); } else toastError(e); return false; }
+  };
+  const save = () => {
+    const now = clean(f), start = fe.origin() || {};
+    const patch: any = {};
+    for (const k of FICHE_ANNUAIRE[kind]) if (JSON.stringify(now[k] ?? null) !== JSON.stringify(start[k] ?? null)) patch[k] = now[k];
+    return send(patch, true);
   };
   const r = rel.data || {};
   return (
@@ -133,9 +153,9 @@ function Detail({ kind }: { kind: "client" | "company" }) {
       {tab === "historique" && (
         <Card title="Historique des échanges">
           {perms.write && <div className="flex gap-2 mb-3"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ajouter une note (appel, courrier, réunion…)" />
-            <AsyncButton disabled={!note.trim()} onClick={async () => { const ok = await save({ history: [{ date: new Date().toISOString(), text: note.trim() }, ...(f.history || [])] }); if (ok) setNote(""); }}>Ajouter</AsyncButton></div>}
-          <ul className="space-y-2">{(f.history || []).map((h: any, i: number) => <li key={i} className="text-sm"><span className="text-muted text-xs">{dateFr(h.date)}</span> — {h.text}</li>)}</ul>
-          {!f.history?.length && <div className="text-sm text-muted">Aucune note.</div>}
+            <AsyncButton disabled={!note.trim()} onClick={async () => { const ok = await send({ history: [{ date: new Date().toISOString(), text: note.trim() }, ...(data?.history || [])] }, false); if (ok) setNote(""); }}>Ajouter</AsyncButton></div>}
+          <ul className="space-y-2">{(data?.history || []).map((h: any, i: number) => <li key={i} className="text-sm"><span className="text-muted text-xs">{dateFr(h.date)}</span> — {h.text}</li>)}</ul>
+          {!data?.history?.length && <div className="text-sm text-muted">Aucune note.</div>}
         </Card>)}
       <Confirm open={del} onClose={() => setDel(false)} title="Supprimer la fiche" message={`Supprimer « ${f.name} » ?`} onConfirm={async () => { try { await api.del(`/api/${path}/${id}`); nav("/annuaire"); } catch (e) { toastError(e); } }} />
     </div>

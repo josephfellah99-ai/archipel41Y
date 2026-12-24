@@ -104,7 +104,10 @@ async function main() {
   await page.waitForSelector("text=/Bon(jour|soir) Claire/");
   // projets créés par l'API après la connexion : la page est rechargée pour que le sélecteur de projet les propose
   const rafraichir = async () => { await page.goto(BASE + "#/"); await page.reload(); await page.waitForSelector("text=/Bon(jour|soir) Claire/"); };
+  // ONLY="F03 (annuaire),F04" : ne joue que ces scénarios (mise au point)
+  const seuls = process.env.ONLY ? process.env.ONLY.split(",").map((x) => x.trim()) : null;
   const etape = async (nom, fn) => {
+    if (seuls && !seuls.includes(nom)) return;
     try { await fn(); } catch (e) { check(`${nom} : scénario interrompu`, false, String(e.message || e).split("\n")[0]); }
   };
 
@@ -188,6 +191,48 @@ async function main() {
   const cc1 = await api("GET", `/api/clients/${c1.id}`), cc2 = await api("GET", `/api/clients/${c2.id}`);
   check("F01 : aucune fiche client écrasée par l'autre", cc1.name === "Client Un (fictif)" && cc2.name === "Client Deux (fictif)", `${cc1.name} / ${cc2.name}`);
 
+  });
+
+  // ---------------------------------------------------------- F03 (annuaire) : la fiche client n'envoie que ses champs modifiés
+  await etape("F03 (annuaire)", async () => {
+    const T2 = (await call(null, "POST", "/api/auth/login", { email: EMAIL2, password: PASSWORD2 })).token;
+    const c3 = await api("POST", "/api/clients", { name: "Client Trois (fictif)", kind: "particulier", city: "Villetrois" });
+    const cput = [];
+    const onReq = (r) => { if (r.method() === "PUT" && r.url().includes(`/api/clients/${c3.id}`)) cput.push(r.postData() || ""); };
+    page.on("request", onReq);
+    try {
+      // 1. un collègue change le téléphone pendant que Claire saisit l'e-mail
+      await page.goto(BASE + `#/annuaire/clients/${c3.id}`);
+      await page.waitForSelector("h1:has-text('Client Trois (fictif)')");
+      await field(page, "E-mail").fill("trois@client-fictif.fr");
+      await call(T2, "PUT", `/api/clients/${c3.id}`, { phone: "02 00 00 00 03", version: c3.version });
+      const enregistrer = page.locator("main").getByRole("button", { name: "Enregistrer" });
+      await enregistrer.click();
+      await page.waitForTimeout(1500);
+      let now = await api("GET", `/api/clients/${c3.id}`);
+      // conflit signalé (attendu : la fiche a changé) → nouvel essai, comme le ferait la personne
+      if (now.email !== "trois@client-fictif.fr") { await enregistrer.click(); await page.waitForTimeout(1500); now = await api("GET", `/api/clients/${c3.id}`); }
+      check("F03 (annuaire) : après un conflit signalé, le nouvel essai enregistre la saisie (pas de conflit en boucle)", now.email === "trois@client-fictif.fr", `${cput.length} PUT, e-mail ${now.email}`);
+      check("F03 (annuaire) : le téléphone modifié par le collègue n'est pas écrasé", now.phone === "02 00 00 00 03", String(now.phone));
+      check("F03 (annuaire) : la fiche n'envoie que les champs modifiés", cput.length > 0 && cput.every((b) => !/"phone"|"city"|"name"/.test(b)), cput.join(" | ").slice(0, 300));
+      // 2. une note ajoutée à l'historique n'enregistre pas en passant la saisie de la fiche
+      cput.length = 0;
+      await page.goto(BASE + "#/");
+      await page.goto(BASE + `#/annuaire/clients/${c3.id}`);
+      await page.waitForSelector("h1:has-text('Client Trois (fictif)')");
+      await field(page, "Ville").fill("Ville non enregistrée");
+      await page.getByRole("tab", { name: "Historique" }).click();
+      await page.getByPlaceholder("Ajouter une note (appel, courrier, réunion…)").fill("Appel du client (fictif)");
+      await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+      await page.waitForTimeout(1500);
+      now = await api("GET", `/api/clients/${c3.id}`);
+      check("F03 (annuaire) : la note est enregistrée", (now.history || []).some((h) => h.text === "Appel du client (fictif)"), JSON.stringify(now.history || []).slice(0, 200));
+      check("F03 (annuaire) : ajouter une note n'enregistre pas la saisie en cours de la fiche", now.city === "Villetrois", `ville ${now.city} — ${cput.join(" | ").slice(0, 200)}`);
+      await page.getByRole("tab", { name: "Fiche" }).click();
+      const ville = await field(page, "Ville").inputValue();
+      const perimee = await page.locator("text=Une version plus récente a été enregistrée entre-temps").count();
+      check("F03 (annuaire) : la saisie de la fiche est conservée, sans fausse alerte « version plus récente »", ville === "Ville non enregistrée" && perimee === 0, `ville « ${ville} », alerte ${perimee}`);
+    } finally { page.off("request", onReq); }
   });
 
   // ---------------------------------------------------------- F02 : réponse lente de A après celle de B (T4)
