@@ -12,6 +12,7 @@ import { MODULE_SETTINGS, SECTIONS, locate, visibleSections } from "../lib/nav";
 import { dateTimeFr } from "../lib/format";
 import logo from "../logo.svg";
 import { AssistantDrawer } from "../pages/Assistant";
+import { useDismiss } from "./ui";
 
 /** Étape 2 (M7) : six états d'enregistrement, sans jamais confondre « gardé sur l'appareil » et « confirmé par le serveur ». */
 const SYNC_LOOK: Record<SyncStatus["state"], { cls: string; Icon: any }> = {
@@ -141,6 +142,7 @@ function Notifications() {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [open]);
+  useDismiss(open, () => setOpen(false), ref);
   const markAll = async () => { try { await api.call("POST", "/api/notifications/read", {}); load(); } catch { /* */ } };
   const go = async (n: any) => {
     setOpen(false);
@@ -152,7 +154,7 @@ function Notifications() {
     <div className="relative" ref={ref}>
       {/* le nombre dit au lecteur d'écran est celui de la pastille, hors parenthèses : axe retire les parenthèses du nom
           accessible avant de vérifier qu'il contient le texte visible (règle label-content-name-mismatch) */}
-      <button className="btn-ghost h-8 w-8 p-0 relative" aria-label={count > 0 ? `Notifications, ${count > 99 ? "plus de 99" : count} non lue${count > 1 ? "s" : ""}` : "Notifications"} title="Notifications" onClick={() => setOpen(!open)}>
+      <button className="btn-ghost h-8 w-8 p-0 relative" aria-label={count > 0 ? `Notifications, ${count > 99 ? "plus de 99" : count} non lue${count > 1 ? "s" : ""}` : "Notifications"} title="Notifications" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Bell size={16} />
         {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-micro leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
       </button>
@@ -299,6 +301,7 @@ function UserMenu({ mini, onNavigate }: { mini: boolean; onNavigate: () => void 
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+  useDismiss(open, () => setOpen(false), ref);
   const initials = (user?.full_name || "").split(" ").map((s) => s[0]).slice(0, 2).join("");
   const item = "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-sm hover:bg-sunken text-left";
   const go = () => { setOpen(false); onNavigate(); };
@@ -339,6 +342,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const [mobile, setMobile] = useState(false);
   const [mini, setMini] = useState(() => { try { return localStorage.getItem("a41.nav.mini") === "1"; } catch { return false; } });
   const [palette, setPalette] = useState(false);
+  const tiroir = useRef<HTMLElement>(null);
+  useDismiss(mobile, () => setMobile(false), tiroir, { dialog: true });
   const loc = useLocation();
   const here = locate(loc.pathname, loc.search, perms);
   const sections = visibleSections(perms);
@@ -389,7 +394,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {mobile && (
         <div className="fixed inset-0 z-50 lg:hidden" onClick={() => setMobile(false)}>
           <div className="absolute inset-0 bg-black/40" />
-          <aside className="absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-line shadow-pop" onClick={(e) => e.stopPropagation()}>{side(false)}</aside>
+          <aside ref={tiroir} role="dialog" aria-modal="true" aria-label="Menu de navigation" tabIndex={-1} className="absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-line shadow-pop focus:outline-none" onClick={(e) => e.stopPropagation()}>{side(false)}</aside>
         </div>
       )}
       <div className="flex-1 min-w-0 flex flex-col">

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr } from "../lib/format";
-import { Card, Markdown, Notice, PageHeader, Select, Spinner } from "../components/ui";
+import { Card, Markdown, Notice, PageHeader, Select, Spinner, useDismiss } from "../components/ui";
 import { confirmer } from "../lib/confirm";
 
 const SUGGESTIONS = [
@@ -87,7 +87,7 @@ function Chat({ compact = false }: { compact?: boolean }) {
           <div ref={end} />
         </div>
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-          <textarea rows={compact ? 2 : 2} className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Posez une question sur vos projets, devis, règlements, réunions…"
+          <textarea rows={compact ? 2 : 2} className="input" data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Posez une question sur vos projets, devis, règlements, réunions…"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q); } }} />
           <button className="btn-primary self-end" disabled={busy || !q.trim()} aria-label="Envoyer"><Send size={16} /></button>
         </form>
@@ -108,11 +108,13 @@ export function AssistantPage() {
 
 export function AssistantDrawer() {
   const { assistantOpen, setAssistantOpen } = useApp();
+  const panneau = useRef<HTMLElement>(null);
+  useDismiss(assistantOpen, () => setAssistantOpen(false), panneau, { dialog: true });
   if (!assistantOpen) return null;
   return (
     <div className="fixed inset-0 z-[60] no-print" onClick={() => setAssistantOpen(false)}>
       <div className="absolute inset-0 bg-black/20" />
-      <aside className="absolute right-0 top-0 bottom-0 w-full sm:w-[480px] bg-bg border-l border-line shadow-pop flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <aside ref={panneau} role="dialog" aria-modal="true" aria-label="Assistant Archipel41" tabIndex={-1} className="absolute right-0 top-0 bottom-0 w-full sm:w-[480px] bg-bg border-l border-line shadow-pop flex flex-col focus:outline-none" onClick={(e) => e.stopPropagation()}>
         <div className="h-14 flex items-center justify-between px-4 border-b border-line"><div className="font-semibold flex items-center gap-2"><Sparkles size={16} className="text-sage" /> Assistant Archipel41</div>
           <button className="btn-ghost p-1.5" onClick={() => setAssistantOpen(false)} aria-label="Fermer"><X size={18} /></button></div>
         <div className="flex-1 min-h-0 p-4"><Chat compact /></div>

@@ -30,6 +30,41 @@ function rendreFocus(el: HTMLElement | null) {
   if (el && el.isConnected && (!a || a === document.body)) el.focus();
 }
 
+/** Pile des menus et tiroirs ouverts (useDismiss) : Échap ne ferme que le dernier ouvert. */
+const pileCalques: object[] = [];
+
+/**
+ * Menus et tiroirs (U03) : Échap ferme le dernier calque ouvert et rend le focus à son déclencheur (l'élément qui avait
+ * le focus à l'ouverture). Une fenêtre modale ouverte par-dessus garde la priorité sur Échap.
+ * `dialog` (tiroirs) : focus placé dans le calque à l'ouverture (élément [data-autofocus], sinon le premier atteignable),
+ * tabulation bouclée, focus rendu au déclencheur à la
+ * fermeture, quelle qu'en soit la cause.
+ */
+export function useDismiss(open: boolean, close: () => void, ref: { current: HTMLElement | null }, { dialog = false }: { dialog?: boolean } = {}) {
+  const fermer = useRef(close);
+  fermer.current = close;
+  const jeton = useRef({}).current;
+  useEffect(() => {
+    if (!open) return;
+    const retour = document.activeElement as HTMLElement | null;
+    pileCalques.push(jeton);
+    if (dialog && ref.current && !ref.current.contains(document.activeElement))
+      (ref.current.querySelector<HTMLElement>("[data-autofocus]") || focalisables(ref.current)[0] || ref.current).focus();
+    const key = (e: KeyboardEvent) => {
+      if (pileFenetres.length || pileCalques[pileCalques.length - 1] !== jeton) return;
+      if (e.key === "Escape") { e.preventDefault(); fermer.current(); if (retour?.isConnected) retour.focus(); }
+      else if (dialog && e.key === "Tab") boucler(e, ref.current);
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", key);
+      const i = pileCalques.lastIndexOf(jeton);
+      if (i >= 0) pileCalques.splice(i, 1);
+      if (dialog) rendreFocus(retour);
+    };
+  }, [open, dialog, jeton, ref]);
+}
+
 /**
  * Intitulé principal d'une ligne de tableau ou de liste cliquable (U01) : la ligne devient atteignable au clavier
  * (Tab, puis Entrée ou Espace) sans changer le clic sur la ligne.
@@ -101,9 +136,10 @@ function SettingsMenu({ items }: { items: { label: string; tab: string }[] }) {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+  useDismiss(open, () => setOpen(false), ref);
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-ghost h-9 w-9 p-0" aria-label="Réglages du module" title="Réglages du module" aria-expanded={open} onClick={() => setOpen(!open)}><Settings2 size={17} /></button>
+      <button className="btn-ghost h-9 w-9 p-0" aria-label="Réglages du module" title="Réglages du module" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Settings2 size={17} /></button>
       {open && <div className="absolute right-0 top-10 z-30 w-56 card p-1.5 shadow-pop" role="menu">
         {items.map((m) => <Link key={m.tab} role="menuitem" to={`/parametres?onglet=${m.tab}`} className="block rounded-md px-3 py-2 text-sm hover:bg-sunken" onClick={() => setOpen(false)}>{m.label}</Link>)}
       </div>}
