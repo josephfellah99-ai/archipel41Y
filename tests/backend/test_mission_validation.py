@@ -92,7 +92,10 @@ def test_b01_valeur_non_finie_deja_enregistree_ne_bloque_plus_les_ecrans(client,
     from app.models import Lot
 
     db = SessionLocal()
-    lot = Lot(agency_id=agency["agency_id"], project_id=project["id"], code="99", name="Lot ancien", budget=Decimal("Infinity"))
+    # Valeur non finie déjà en base : SQLite garde Infinity ; PostgreSQL refuse l'infini dans un NUMERIC(14,2)
+    # (« numeric field overflow ») mais accepte NaN, seule forme non finie possible chez lui.
+    non_finie = Decimal("NaN") if db.bind.dialect.name == "postgresql" else Decimal("Infinity")
+    lot = Lot(agency_id=agency["agency_id"], project_id=project["id"], code="99", name="Lot ancien", budget=non_finie)
     db.add(lot)
     db.commit()
     lot_id = lot.id
