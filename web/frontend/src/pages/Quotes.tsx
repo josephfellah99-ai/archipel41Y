@@ -250,7 +250,7 @@ function LotQueue({ projectId, lotId, lots, onChanged }: { projectId: string; lo
                 <span>{it.company || "Entreprise non identifiée"}</span>{it.classement.proposition?.code && <span>· proposé : lot {it.classement.proposition.code} ({pct(it.classement.confiance)})</span>}</div>
             </button></li>))}</ul>
           <div className="p-3 text-mini text-muted flex flex-wrap gap-x-3 gap-y-1"><span><Key k="J" /> <Key k="K" /> suivante / précédente</span><span><Key k="A" /> accepter</span>
-            <span><Key k="C" /> corriger</span><span><Key k="R" /> rejeter</span><span><Key k="S" /> passer</span></div>
+            <span><Key k="C" /> corriger</span><span><Key k="R" /> aucun lot</span><span><Key k="S" /> passer</span></div>
         </Card>
         <Card title={cur.designation} actions={<span className={`chip ${MOTIF_TONE[c.motif_file] || "bg-sunken text-muted"}`}>{c.motif_libelle}</span>}>
           <div className="space-y-4">
