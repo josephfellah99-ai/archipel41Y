@@ -934,8 +934,8 @@ export function QuoteReview() {
   const loadedVersion = useRef<number | null>(null);
   useEffect(() => {
     if (!q) return;
-    // une saisie non enregistrée n'est jamais écrasée par un rechargement
-    if (dirtyRef.current && loadedVersion.current !== null && q.version !== loadedVersion.current) { setNewer(true); return; }
+    // une saisie non enregistrée n'est jamais écrasée par un rechargement (même version : rien à signaler, saisie gardée)
+    if (dirtyRef.current && loadedVersion.current !== null) { if (q.version !== loadedVersion.current) setNewer(true); return; }
     loadedVersion.current = q.version;
     setNewer(false);
     setLines(q.lines.map((l: any) => ({ ...l })));
@@ -976,8 +976,12 @@ export function QuoteReview() {
       for (const k of Object.keys(lab)) h[k] = toNum(h[k], lab[k]);
       const clean = lines.map((l, i) => ({ ...l, quantity: toNum(l.quantity, `Ligne ${i + 1} – quantité`), unit_price: toNum(l.unit_price, `Ligne ${i + 1} – prix unitaire`),
         total_ht: toNum(l.total_ht, `Ligne ${i + 1} – montant`), vat_rate: toNum(l.vat_rate, `Ligne ${i + 1} – TVA`) }));
-      let r = await api.call("PUT", `/api/quotes/${id}`, { ...h, version: q.version });
-      r = await api.call("PUT", `/api/quotes/${id}/lines`, { lines: clean });
+      // deux requêtes : l'en-tête (avec version), puis les lignes. Si la seconde échoue, l'en-tête est déjà enregistré :
+      // sa nouvelle version est retenue, pour qu'un nouvel essai ne tombe pas en faux conflit et ne recharge pas la fiche
+      // (ce qui perdrait les lignes saisies).
+      let r = await api.call("PUT", `/api/quotes/${id}`, { ...h, version: newer ? q.version : (loadedVersion.current ?? q.version) });
+      if (r?.version != null) { loadedVersion.current = r.version; setNewer(false); }
+      r = await api.call("PUT", `/api/quotes/${id}/lines`, { lines: clean, version: loadedVersion.current });
       dirtyRef.current = false;
       setDirty(false);
       setData(r);
