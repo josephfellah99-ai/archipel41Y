@@ -107,7 +107,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-title font-semibold text-ink truncate">{title}</h1>
+          <h1 className="text-title font-semibold text-ink line-clamp-2 break-words sm:line-clamp-none sm:truncate" title={title}>{title}</h1>
           {subtitle && <div className="text-sm text-muted mt-1 max-w-3xl">{subtitle}</div>}
         </div>
         {(actions || settings.length > 0) && <div className="flex flex-wrap items-center gap-2">

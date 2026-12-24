@@ -214,7 +214,9 @@ async function main() {
   await shot(page, "54_comparatif_remarques", { full: true });
   await page.click("button[role=tab]:has-text('Contrôle CCTP')");
   await shot(page, "23_comparatif_cctp");
-  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("button:has-text('Excel')")]);
+  // U08 : les exports du comparatif sont regroupés dans le menu « Exporter »
+  await page.click("[data-testid=exporter-comparatif]");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("[role=menu] [role=menuitem]:has-text('Excel')")]);
   const xlsx = path.join(os.tmpdir(), "cmp.xlsx");
   await dl.saveAs(xlsx);
   check("Comparateur : export Excel téléchargé", fs.statSync(xlsx).size > 4000 && fs.readFileSync(xlsx).subarray(0, 2).toString() === "PK");

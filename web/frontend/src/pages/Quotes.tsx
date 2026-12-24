@@ -12,6 +12,7 @@ import { AsyncButton, Card, Empty, ErrorBox, Field, Markdown, Modal, Notice, Num
 import { PageImage, PdfPages } from "./Documents";
 import { RowLink, TableScroll } from "../components/ui";
 import { AnnotLayer, type Annotation, type Outil } from "../components/DocViewers";
+import { MenuPlus } from "../components/MenuPlus";
 
 export function NeedProject({ what }: { what: string }) {
   const { projects, setProjectId } = useApp();
@@ -1148,10 +1149,13 @@ export function ComparisonView() {
           <FeedbackButton entity="comparisons" id={c.id} />
           {perms.validate && c.status !== "valide" && <button className="btn-primary" disabled={(c.stale || []).length > 0} title={(c.stale || []).length ? "Des devis ont changé : relancez la comparaison" : ""}
             onClick={() => setValidating(true)}><CheckCircle2 size={15} /> Valider l'analyse</button>}
-          <button className="btn-secondary" onClick={() => exp("xlsx")}><Download size={15} /> Excel</button>
-          <button className="btn-secondary" onClick={() => exp("csv")}>CSV</button>
-          <button className="btn-secondary" onClick={() => exp("docx")}>Word</button>
-          {perms.write && <button className="btn-primary" onClick={report}><FileText size={15} /> Rapport PDF</button>}
+          {/* U08 : exports regroupés ; « Valider l'analyse » reste la seule action principale */}
+          <MenuPlus label="Exporter" testId="exporter-comparatif" items={[
+            { label: "Excel", icon: <Download size={15} />, onSelect: () => exp("xlsx") },
+            { label: "CSV", onSelect: () => exp("csv") },
+            { label: "Word", onSelect: () => exp("docx") },
+            perms.write && { label: "Rapport PDF", icon: <FileText size={15} />, onSelect: report },
+          ]} />
         </>} />
       <Modal open={validating} onClose={() => setValidating(false)} title="Valider l'analyse comparative" footer={<>
         <button className="btn-secondary" onClick={() => setValidating(false)}>Annuler</button>
