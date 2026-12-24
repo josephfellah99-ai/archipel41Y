@@ -211,8 +211,10 @@ function HelpPanel() {
     try {
       const u = await blobUrl("/api/guides/guide-pratique");
       const desktop = (window as any).archipelDesktop;
-      if (desktop?.openFile) { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()); await desktop.openFile("ARCHIPEL41_GUIDE_PRATIQUE.pdf", b); }
-      else window.open(u, "_blank", "noopener");
+      // l'URL d'objet est libérée une fois le guide ouvert (sinon chaque ouverture garde le PDF en mémoire)
+      if (desktop?.openFile) {
+        try { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()); await desktop.openFile("ARCHIPEL41_GUIDE_PRATIQUE.pdf", b); } finally { URL.revokeObjectURL(u); }
+      } else { window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000); }
     } catch (e) { toastError(e); }
   };
   return (
