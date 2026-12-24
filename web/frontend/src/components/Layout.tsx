@@ -150,7 +150,9 @@ function Notifications() {
   const count = data.unread + reminders.length;
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-ghost h-8 w-8 p-0 relative" aria-label={`Notifications (${count})`} title="Notifications" onClick={() => setOpen(!open)}>
+      {/* le nombre dit au lecteur d'écran est celui de la pastille, hors parenthèses : axe retire les parenthèses du nom
+          accessible avant de vérifier qu'il contient le texte visible (règle label-content-name-mismatch) */}
+      <button className="btn-ghost h-8 w-8 p-0 relative" aria-label={count > 0 ? `Notifications, ${count > 99 ? "plus de 99" : count} non lue${count > 1 ? "s" : ""}` : "Notifications"} title="Notifications" onClick={() => setOpen(!open)}>
         <Bell size={16} />
         {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-danger text-white text-micro leading-4 text-center tabular-nums">{count > 99 ? "99+" : count}</span>}
       </button>

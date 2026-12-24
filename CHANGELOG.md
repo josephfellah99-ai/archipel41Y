@@ -34,6 +34,11 @@ calculent à partir d'eux, sans les modifier.
 - Vue 2 en tableau : pour chaque poste, un critère technique par ligne (épaisseurs, performances thermiques,
   acoustique, pose et fixation, compatibilités) et une entreprise par colonne ; un constat commun à toutes les offres
   s'écrit sous le critère. Chaque case ouvre son élément et ses sources. Les éléments hors tableau restent listés.
+- Accessibilité : le bouton des notifications s'appelle « Notifications, 1 non lue » au lieu de « Notifications (1) ».
+  Cause confirmée dans axe-core installé : la règle label-content-name-mismatch retire les parenthèses du nom
+  accessible avant d'y chercher le texte visible de la pastille ; le « 1 » n'y figurait donc plus. Les trois échecs
+  de la suite lot3, présents depuis la base 1.12.0, sont levés (28/28). Au-delà de 99, le nom dit « plus de 99 »,
+  comme la pastille.
 - Non-régression : SQLite 427 réussis ; PostgreSQL 426 réussis, 1 ignoré ; navigateur 464/467 (seuls les 3 contrôles
   de `lot3`, déjà en échec sur la base 1.12.0) ; `niveaux` 22/22 avec les deux contrôles ajoutés.
 

@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-24T04:43:11.926Z",
+  "date": "2026-12-24T14:27:25.417Z",
   "total": 28,
-  "ok": 25,
+  "ok": 28,
   "results": [
     {
       "name": "Liste Documents : le nom du document ouvre la fiche (bouton clavier)",
@@ -100,8 +100,8 @@
     },
     {
       "name": "bureau 1440px : aucune violation axe critique ou sérieuse",
-      "ok": false,
-      "detail": "liste Documents : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | fiche document : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | menu Plus ouvert : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | tâche ouverte : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | Économie : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"])"
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "bureau 1440px : aucune erreur JavaScript",
@@ -115,8 +115,8 @@
     },
     {
       "name": "tablette 820px : aucune violation axe critique ou sérieuse",
-      "ok": false,
-      "detail": "liste Documents : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | fiche document : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | menu Plus ouvert : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | tâche ouverte : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | Économie : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"])"
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "tablette 820px : aucune erreur JavaScript",
@@ -130,8 +130,8 @@
     },
     {
       "name": "smartphone 390px : aucune violation axe critique ou sérieuse",
-      "ok": false,
-      "detail": "liste Documents : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | fiche document : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | menu Plus ouvert : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | tâche ouverte : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"]) | Économie : label-content-name-mismatch (1 : button[aria-label=\"Notifications (1)\"])"
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "smartphone 390px : aucune erreur JavaScript",
