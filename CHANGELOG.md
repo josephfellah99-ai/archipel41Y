@@ -22,6 +22,12 @@ calculent à partir d'eux, sans les modifier.
   changement de projet. Un fait qui constate une absence porte la pastille « Absent de la pièce ». Le coût potentiel
   s'écrit « ≥ » quand des prestations restent non chiffrées, et la carte de chaque scénario dit combien de prestations
   sont non chiffrées et de risques à lever ; l'écart au budget n'est plus coloré en vert.
+- Finition des écrans : chaque carte de scénario met en avant le coût estimé, puis prix annoncé, coût potentiel et
+  écart au budget en liste alignée, et finit par les points ouverts ; la valeur arrondie est précédée de « ≈ ». Dans
+  l'onglet Scénarios, le sélecteur de lot laisse place à « Portée : tout le projet ». Les identifiants internes
+  (N3-054…) ne sont plus affichés : un lien dit « Ouvrir dans l'analyse technique ». Une opération s'écrit « simuler
+  avec » et non « retenir ». « Comparer à » propose par défaut un autre scénario que le point de départ. La ligne de
+  contexte ne répète plus le titre du comparatif.
 - Non-régression : SQLite 427 réussis ; PostgreSQL 426 réussis, 1 ignoré ; navigateur 464/467 (seuls les 3 contrôles
   de `lot3`, déjà en échec sur la base 1.12.0) ; `niveaux` 22/22 avec les deux contrôles ajoutés.
 

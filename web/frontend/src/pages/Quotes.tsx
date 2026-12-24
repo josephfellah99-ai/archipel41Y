@@ -791,7 +791,9 @@ export function QuotesPage() {
     <div>
       <PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />}
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
-        actions={<Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
+        actions={tab === "scenarios"
+          ? <span className="chip bg-sunken text-muted" title="Un scénario porte sur tous les lots du projet">Portée : tout le projet</span>
+          : <Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "observations", label: `Observations (${nObs})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }, { id: "niveaux", label: "Trois niveaux" }, { id: "scenarios", label: "Scénarios" }]} />
       {busy && <div className="mb-4"><Notice><span className="flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> {busy}</span></Notice></div>}
       {tab === "devis" && (
@@ -1620,11 +1622,13 @@ function ElementSources({ sources }: { sources: any[] }) {
   );
 }
 
+const NIVEAU_NOM: Record<number, string> = { 1: "analyse documentaire", 2: "analyse technique", 3: "analyse stratégique", 4: "synthèse croisée" };
+
 function ElementDetail({ e, byId, onPick }: { e: any; byId: Record<string, any>; onPick: (id: string) => void }) {
   const fonde = (e.fondements || []).map((i: string) => byId[i]).filter(Boolean);
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex items-center gap-2 flex-wrap"><TypeChip e={e} /><span className="text-xs text-muted">Niveau {e.niveau} · {RUBRIQUES[e.rubrique] || e.rubrique} · {e.id}</span></div>
+      <div className="flex items-center gap-2 flex-wrap"><TypeChip e={e} /><span className="text-xs text-muted" title={e.id}>{NIVEAU_NOM[e.niveau] ? NIVEAU_NOM[e.niveau][0].toUpperCase() + NIVEAU_NOM[e.niveau].slice(1) : `Niveau ${e.niveau}`} · {RUBRIQUES[e.rubrique] || e.rubrique}</span></div>
       <p>{e.texte}</p>
       {e.calcul && <div><div className={SECTION}>Calcul</div>
         <div className="text-xs bg-sunken rounded-md p-3 tabular-nums">{e.calcul.formule}{e.calcul.resultat !== undefined && e.calcul.resultat !== null ? ` = ${typeof e.calcul.resultat === "number" ? num(e.calcul.resultat) : e.calcul.resultat}` : ""}</div></div>}
@@ -1632,7 +1636,7 @@ function ElementDetail({ e, byId, onPick }: { e: any; byId: Record<string, any>;
       {e.manque && <div><div className={SECTION}>Information manquante</div><div className="text-xs">{e.manque}</div></div>}
       {fonde.length > 0 && <div><div className={SECTION}>Fondé sur</div>
         <ul className="space-y-1">{fonde.map((f: any) => (
-          <li key={f.id}><button className="text-left text-xs text-sage hover:underline" onClick={() => onPick(f.id)}>{f.id} · niveau {f.niveau} — {f.texte}</button></li>))}</ul></div>}
+          <li key={f.id}><button className="text-left text-xs text-sage hover:underline" title={f.id} onClick={() => onPick(f.id)}>{NIVEAU_NOM[f.niveau] || `niveau ${f.niveau}`} — {f.texte}</button></li>))}</ul></div>}
       <div className="text-xs text-muted">Confiance : {e.confiance || "non précisée"}.</div>
     </div>
   );
@@ -1741,7 +1745,7 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <Tabs value={vue} onChange={(v) => majParams(v === "4" && phrase === null ? { vue: v, phrase: "0" } : { vue: v })} tabs={VUES} />
-        <div className="text-xs text-muted">{d.lot.libelle} · comparatif « {d.comparison_title} » du {dateFr(d.comparison_date)}{n.loading ? " · actualisation…" : ""}</div>
+        <div className="text-xs text-muted" title={d.comparison_title}>{d.lot.libelle} · comparatif du {dateFr(d.comparison_date)}{n.loading ? " · actualisation…" : ""}</div>
       </div>
       {vue === "4" ? (
         <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
@@ -1765,7 +1769,7 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
               {(ph.fondements || []).length === 0 && <div className="text-xs text-muted">Phrase de cadrage : elle ne s'appuie sur aucun élément chiffré.</div>}
               <ul className="space-y-3">{(ph.fondements || []).map((id: string) => byId[id] && (
                 <li key={id} className="border border-line rounded-md p-3 space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap"><TypeChip e={byId[id]} /><button className="text-xs text-sage hover:underline" onClick={() => pick(id)}>{id} · ouvrir au niveau {byId[id].niveau}</button></div>
+                  <div className="flex items-center gap-2 flex-wrap"><TypeChip e={byId[id]} /><button className="text-xs text-sage hover:underline" title={id} onClick={() => pick(id)}>Ouvrir dans l'{NIVEAU_NOM[byId[id].niveau]}</button></div>
                   <div className="text-sm">{byId[id].texte}</div>
                   <ElementSources sources={byId[id].sources} />
                 </li>))}</ul>
@@ -1806,7 +1810,7 @@ function opTexte(o: any, cat: any[]) {
   const poste = lot?.postes.find((p: any) => p.key === o.poste_key);
   const ent = lot?.offres.find((x: any) => x.quote_id === o.quote_id)?.entreprise;
   switch (o.op) {
-    case "choisir": return `Lot ${lot?.code} : retenir ${ent}`;
+    case "choisir": return `Lot ${lot?.code} : simuler avec ${ent}`;
     case "regrouper": return `Regrouper ${o.lot_ids.map((id: string) => `lot ${cat.find((l) => l.lot_id === id)?.code}`).join(", ")} auprès de ${o.entreprise}`;
     case "retirer": return `Lot ${lot?.code} : retirer « ${poste?.designation} »`;
     case "ajouter": return `Lot ${lot?.code} : ajouter « ${poste?.designation || o.designation} »${o.montant !== undefined && o.montant !== null ? ` pour ${eur(o.montant)} HT (saisi)` : " (prix tiré d'une autre offre)"}`;
@@ -1822,7 +1826,8 @@ function ScenarioEditor({ projectId, data, initial, onClose, onSaved }: { projec
   const cat = (data.catalogue || []).filter((l: any) => l.compare);
   const [name, setName] = useState(initial?.name || "");
   const [base, setBase] = useState(initial?.base || "equilibre");
-  const [reference, setReference] = useState(initial?.reference || "equilibre");
+  // par défaut, comparer à un autre scénario que le point de départ (comparer un scénario à sa propre base n'apprend rien)
+  const [reference, setReference] = useState(initial?.reference || ((initial?.base || "equilibre") === "economique" ? "equilibre" : "economique"));
   const [ops, setOps] = useState<any[]>(initial?.operations || []);
   const [kind, setKind] = useState("choisir");
   const [draft, setDraft] = useState<any>({});
@@ -1872,7 +1877,7 @@ function ScenarioEditor({ projectId, data, initial, onClose, onSaved }: { projec
       <div className="space-y-4">
         <div className="grid sm:grid-cols-3 gap-3">
           <Field label="Nom du scénario"><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Lot 05 avec Alpha et calfeutrement" /></Field>
-          <Field label="Point de départ"><Select value={base} onChange={(v) => { setBase(v); setApercu(null); }} options={Object.entries(data.bases).map(([k, v]: any) => ({ value: k, label: v.nom }))} /></Field>
+          <Field label="Point de départ"><Select value={base} onChange={(v) => { setBase(v); if (reference === v) setReference(v === "economique" ? "equilibre" : "economique"); setApercu(null); }} options={Object.entries(data.bases).map(([k, v]: any) => ({ value: k, label: v.nom }))} /></Field>
           <Field label="Comparer à"><Select value={reference} onChange={(v) => { setReference(v); setApercu(null); }} options={refs} /></Field>
         </div>
         <div className="text-xs text-muted">{data.bases[base]?.principe}</div>
@@ -1966,13 +1971,18 @@ function Scenarios({ projectId }: { projectId: string }) {
         {tous.map((s: any) => {
           const t = s.resultat?.totaux;
           return (
-            <button key={s.id} className={`card p-4 text-left hover:bg-sunken/50 ${sel?.id === s.id ? "ring-2 ring-forest" : ""}`} aria-pressed={sel?.id === s.id} onClick={() => setSelId(s.id)}>
-              <div className="flex items-center justify-between gap-2"><div className="font-medium text-sm">{s.name}</div><span className={`chip ${s.predefini ? "bg-sunken text-muted" : "bg-forest/15 text-forest"}`}>{s.predefini ? "Livré" : "Personnalisé"}</span></div>
+            <button key={s.id} className={`card p-4 text-left flex flex-col h-full hover:bg-sunken/50 ${sel?.id === s.id ? "ring-2 ring-forest" : ""}`} aria-pressed={sel?.id === s.id} onClick={() => setSelId(s.id)}>
+              <div className="flex items-start justify-between gap-2"><div className="font-medium text-sm">{s.name}</div><span className={`chip ${s.predefini ? "bg-sunken text-muted" : "bg-forest/15 text-forest"}`}>{s.predefini ? "Livré" : "Personnalisé"}</span></div>
               {t ? <>
-                <div className="text-lg font-semibold mt-2 tabular-nums">{eur(t.cout_estime_ht, 0)} <span className="text-xs font-normal text-muted">HT estimé</span></div>
-                <div className="text-xs text-muted tabular-nums">Annoncé {eur(t.prix_annonce_ht, 0)} · potentiel {t.non_chiffrables ? "≥ " : ""}{eur(t.cout_potentiel_ht, 0)}</div>
-                {t.ecart_budget_ht !== null && <div className="text-xs text-muted tabular-nums">{t.ecart_budget_ht > 0 ? "Au-dessus" : "En dessous"} du budget de {eur(Math.abs(t.ecart_budget_ht), 0)}</div>}
-                {(t.non_chiffrables > 0 || t.risques > 0) && <div className="text-xs text-warn mt-1">{[t.non_chiffrables ? `${t.non_chiffrables} prestation(s) non chiffrée(s)` : "", t.risques ? `${t.risques} risque(s) à lever` : ""].filter(Boolean).join(" · ")}</div>}
+                <div className="text-xs text-muted mt-3">Coût estimé HT</div>
+                <div className="text-2xl font-semibold tracking-tight tabular-nums">{Number.isInteger(t.cout_estime_ht) ? "" : "≈ "}{eur(t.cout_estime_ht, 0)}</div>
+                <dl className="mt-3 text-xs grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 tabular-nums">
+                  <dt className="text-muted">Prix annoncé</dt><dd className="text-right">{eur(t.prix_annonce_ht, 0)}</dd>
+                  <dt className="text-muted">Coût potentiel</dt><dd className="text-right">{t.non_chiffrables ? "≥ " : ""}{eur(t.cout_potentiel_ht, 0)}</dd>
+                  {t.ecart_budget_ht !== null && <><dt className="text-muted">Écart au budget</dt><dd className="text-right">{t.ecart_budget_ht > 0 ? "+" : "−"}{eur(Math.abs(t.ecart_budget_ht), 0)}</dd></>}
+                </dl>
+                <div className={`mt-auto pt-3 text-xs ${t.non_chiffrables || t.risques ? "text-warn" : "text-muted"}`}>
+                  <div className="border-t border-line pt-2">{[t.non_chiffrables ? `${t.non_chiffrables} prestation(s) non chiffrée(s)` : "", t.risques ? `${t.risques} risque(s) à lever` : ""].filter(Boolean).join(" · ") || "Aucun point ouvert relevé"}</div></div>
               </> : <div className="text-xs text-warn mt-2">{s.resultat?.erreur}</div>}
             </button>);
         })}

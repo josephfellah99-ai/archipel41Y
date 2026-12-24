@@ -102,7 +102,7 @@ with httpx.Client(base_url=base, timeout=900) as c:
   const nfond = await fond.locator("li").count();
   check("Une phrase de la synthèse montre ses fondements", nfond >= 2, `${nfond} fondements`);
   await shot(page, "p7_02_fondements");
-  await fond.getByRole("button", { name: /ouvrir au niveau 2/ }).first().click();
+  await fond.getByRole("button", { name: /Ouvrir dans l.analyse technique/ }).first().click();
   await page.waitForTimeout(300);
   check("Le fondement ouvre la vue 2, sans perdre le lot", (await page.getByRole("tab", { name: "2 · Analyse technique" }).getAttribute("aria-selected")) === "true"
     && /lot=/.test(page.url()) && /vue=2/.test(page.url()));
@@ -143,7 +143,7 @@ with httpx.Client(base_url=base, timeout=900) as c:
   const tuiles = await page.locator("button[aria-pressed]").allInnerTexts();
   check("Trois scénarios livrés d'office : économique, équilibré, qualitatif", ["Scénario économique", "Scénario équilibré", "Scénario qualitatif et technique"].every((t) => tuiles.some((x) => x.includes(t))));
   const eco = tuiles.find((x) => x.includes("Scénario économique")) || "";
-  check("Carte économique : potentiel minimum (≥) et prestations non chiffrées signalées", /potentiel ≥/.test(eco) && /non chiffrée/.test(eco));
+  check("Carte économique : potentiel minimum (≥) et prestations non chiffrées signalées", /potentiel\s*≥/i.test(eco) && /non chiffrée/.test(eco));
   await page.locator("button[aria-pressed]", { hasText: "Scénario économique" }).click();
   const inc = await page.locator("section", { hasText: "Incidence par lot" }).innerText();
   check("Scénario économique : Alpha au lot 05, incidence et écart au budget par lot", inc.includes("Isolation Alpha SARL") && /écart au budget/i.test(inc));
@@ -167,7 +167,7 @@ with httpx.Client(base_url=base, timeout=900) as c:
   await page.waitForSelector("text=Alpha et hausse de 5 %");
   await page.locator("button[aria-pressed]", { hasText: "Alpha et hausse de 5 %" }).click();
   const perso = await page.locator("section", { hasText: "Hypothèses du scénario" }).innerText();
-  check("Scénario enregistré : ses hypothèses sont rappelées", perso.includes("Lot 05 : retenir") && perso.includes("Hausse des prix de 5 %"));
+  check("Scénario enregistré : ses hypothèses sont rappelées", perso.includes("Lot 05 : simuler avec") && perso.includes("Hausse des prix de 5 %"));
   const cmp = page.locator("section", { hasText: "Comparer deux scénarios" });
   await cmp.locator("label", { hasText: "Scénario B" }).locator("select").selectOption({ label: "Alpha et hausse de 5 %" });
   await page.waitForTimeout(800);
