@@ -240,7 +240,7 @@ export function TasksPage() {
         <Select className="w-48" value={resp} onChange={setResp} placeholder="Tous les responsables" options={(users.data || []).map((u) => ({ value: u.id, label: u.full_name }))} aria-label="Responsable" />
         <Select className="w-40" value={prio} onChange={setPrio} placeholder="Toutes priorités" options={Object.entries(L?.priorities || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Priorité" />
         <Select className="w-48" value={group} onChange={setGroup} placeholder="Sans regroupement" options={[{ value: "operation", label: "Par opération" }, { value: "collaborateur", label: "Par collaborateur" }, { value: "entreprise", label: "Par entreprise" }]} aria-label="Regroupement" />
-        <div className="ml-auto flex gap-1" role="tablist" aria-label="Mode d'affichage">
+        <div className="ml-auto flex flex-wrap gap-1" role="tablist" aria-label="Mode d'affichage">
           {[["liste", "Liste", List], ["kanban", "Tableau", Columns3], ["calendrier", "Calendrier", CalendarDays], ["chronologie", "Chronologie", GanttChart]].map(([m, l, I]: any) =>
             <button key={m} role="tab" aria-selected={mode === m} title={l} className={mode === m ? "btn-primary py-1" : "btn-secondary py-1"} onClick={() => setMode(m)}><I size={14} /> {l}</button>)}
         </div>
@@ -479,19 +479,19 @@ function TransmittalDetail({ id, onClose, onChanged }: { id: string; onClose: ()
         <p className="text-mini text-muted mt-2">L'accusé de réception atteste la réception, pas la validation du contenu.</p></Card>}
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "documents", label: `Documents (${t.items.length})` }, { id: "destinataires", label: `Destinataires (${t.recipients.length})` },
         { id: "echanges", label: "Échanges" }, { id: "historique", label: "Historique" }]} />
-      {tab === "documents" && <table className="table text-sm"><thead><tr><th>Document</th><th>Indice</th><th>Version transmise</th><th>Motif</th><th>Validité</th></tr></thead>
+      {tab === "documents" && <TableScroll><table className="table text-sm"><thead><tr><th>Document</th><th>Indice</th><th>Version transmise</th><th>Motif</th><th>Validité</th></tr></thead>
         <tbody>{t.items.map((i: any) => <tr key={i.id}><td><Link className="hover:text-sage" to={`/documents?doc=${i.document_id}`}>{i.reference || i.document_name}</Link>{i.observation && <div className="text-xs text-muted">{i.observation}</div>}</td>
           <td>{i.revision || "—"}</td><td>v{i.version_number}{i.current_version > i.version_number && <span className="text-xs text-warn"> (actuelle : v{i.current_version})</span>}</td>
-          <td>{L?.purposes?.[i.purpose] || i.purpose}</td><td><Chip cls={VALIDITY[i.validity]?.cls}>{VALIDITY[i.validity]?.label || i.validity}</Chip></td></tr>)}</tbody></table>}
+          <td>{L?.purposes?.[i.purpose] || i.purpose}</td><td><Chip cls={VALIDITY[i.validity]?.cls}>{VALIDITY[i.validity]?.label || i.validity}</Chip></td></tr>)}</tbody></table></TableScroll>}
       {tab === "destinataires" && <div>
         {newLink && <Notice tone="warn"><div className="text-xs mb-1">Nouveau lien (à transmettre ; il ne sera plus affiché) :</div><div className="flex gap-2"><input className="input text-xs font-mono" readOnly value={newLink} /><button aria-label="Copier" className="btn-secondary" onClick={() => navigator.clipboard?.writeText(newLink)}><Copy size={14} /></button></div></Notice>}
-        <table className="table text-sm mt-2"><thead><tr><th>Destinataire</th><th>État</th><th>Accusé de réception</th><th>Réponse</th><th>Lien externe</th></tr></thead>
+        <TableScroll><table className="table text-sm mt-2"><thead><tr><th>Destinataire</th><th>État</th><th>Accusé de réception</th><th>Réponse</th><th>Lien externe</th></tr></thead>
           <tbody>{t.recipients.map((r: any) => <tr key={r.id}><td>{r.name}<div className="text-xs text-muted">{r.organisation || (r.user_id ? "Agence" : "")}{r.role === "copie" ? " · copie" : ""}</div></td>
             <td><Chip cls={["termine", "corrige"].includes(r.state) ? "bg-ok/15 text-ok" : ["refuse", "precision"].includes(r.state) ? "bg-warn/15 text-warn" : ""}>{L?.recipient_states?.[r.state] || r.state}</Chip></td>
             <td>{r.ack_at ? dateTimeFr(r.ack_at) : "—"}</td><td className="text-xs max-w-[240px]">{r.response || "—"}</td>
             <td className="text-xs">{r.share ? <div><Chip cls={r.share.state === "actif" ? "bg-ok/15 text-ok" : "bg-sunken text-muted"}>{r.share.state}</Chip> <span className="text-muted">jusqu'au {dateFr(r.share.expires_at)} · {r.share.access_count} accès</span>
               {perms.write && <div className="flex gap-1 mt-1">{r.share.state === "actif" && <button className="btn-delete py-0.5" onClick={() => link(r.id, "revoke")}><Ban size={12} /> Révoquer</button>}
-                <button className="btn-ghost py-0.5" onClick={() => link(r.id, "renew")}><RefreshCw size={12} /> Nouveau lien</button></div>}</div> : "—"}</td></tr>)}</tbody></table></div>}
+                <button className="btn-ghost py-0.5" onClick={() => link(r.id, "renew")}><RefreshCw size={12} /> Nouveau lien</button></div>}</div> : "—"}</td></tr>)}</tbody></table></TableScroll></div>}
       {tab === "echanges" && <Comments entity="transmittals" entityId={t.id} allowExternal={t.kind === "externe"} />}
       {tab === "historique" && <ul className="space-y-1 text-xs">{t.history.map((h: any, i: number) => <li key={i}><b>{h.user}</b> · {dateTimeFr(h.at)} — {h.summary}</li>)}</ul>}
     </Modal>
@@ -787,7 +787,7 @@ export function MeetingsPage() {
           {props && <Notice tone="info"><div className="font-medium mb-1">Propositions à relire (rien n'est créé sans vous) :</div>
             {!props.length ? "Aucune action repérée dans le texte du compte rendu." : <ul className="space-y-1">{props.map((p, i) => <li key={i} className="flex gap-2 items-start text-xs"><span className="flex-1">{p.text} <span className="text-muted">({p.reason})</span></span>
               <button className="btn-secondary py-0.5" onClick={() => { addPoint({ text: p.text, kind: "action", due_date: p.due_date, company_id: p.company_id }); setProps(props.filter((_, j) => j !== i)); }}>Ajouter</button></li>)}</ul>}</Notice>}
-          <table className="table text-sm mt-2"><thead><tr><th>N°</th><th>Point</th><th>Nature</th><th>Responsable / échéance</th><th>Suite donnée</th><th>État</th></tr></thead>
+          <TableScroll><table className="table text-sm mt-2"><thead><tr><th>N°</th><th>Point</th><th>Nature</th><th>Responsable / échéance</th><th>Suite donnée</th><th>État</th></tr></thead>
             <tbody>{pts.data.points.map((p: any) => <tr key={p.id}>
               <td className="font-mono text-xs">{String(p.number).padStart(2, "0")}{p.carried && <div className="text-micro text-muted">reporté</div>}</td>
               <td>{p.text}</td><td className="text-xs">{L?.point_kinds?.[p.kind] || p.kind}</td>
@@ -795,7 +795,7 @@ export function MeetingsPage() {
               <td className="text-xs">{p.action ? <Link className="text-sage" to={`/taches?tache=${p.action.id}`}>Tâche : {L?.task_statuses?.[p.action.status]}</Link>
                 : p.observation ? <Link className="text-sage" to={`/reserves?obs=${p.observation.id}`}>{p.observation.ref} : {L?.obs_statuses?.[p.observation.status]}</Link>
                 : perms.write && p.status === "ouvert" ? <button className="btn-secondary py-0.5" onClick={() => setConv(p)}>Transformer…</button> : "—"}</td>
-              <td><Chip cls={p.status === "resolu" ? "bg-ok/15 text-ok" : p.status === "reporte" ? "bg-sunken text-muted" : "bg-info/15 text-info"}>{p.status === "resolu" ? "Résolu" : p.status === "reporte" ? "Reporté" : "Ouvert"}</Chip></td></tr>)}</tbody></table>
+              <td><Chip cls={p.status === "resolu" ? "bg-ok/15 text-ok" : p.status === "reporte" ? "bg-sunken text-muted" : "bg-info/15 text-info"}>{p.status === "resolu" ? "Résolu" : p.status === "reporte" ? "Reporté" : "Ouvert"}</Chip></td></tr>)}</tbody></table></TableScroll>
           {perms.write && <div className="grid sm:grid-cols-[1fr_160px_auto] gap-2 mt-3">
             <input className="input" placeholder="Nouveau point…" value={np.text} onChange={(e) => setNp({ ...np, text: e.target.value })} aria-label="Nouveau point" />
             <Select value={np.kind} onChange={(v) => setNp({ ...np, kind: v })} options={Object.entries(L?.point_kinds || {}).map(([value, label]: any) => ({ value, label }))} aria-label="Nature du point" />

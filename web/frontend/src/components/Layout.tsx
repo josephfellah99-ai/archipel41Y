@@ -332,7 +332,7 @@ export function NotFound() {
     <div className="max-w-xl py-16">
       <h1 className="text-title font-semibold">Page introuvable</h1>
       <p className="text-muted mt-2">L'adresse <code className="text-ink">{loc.pathname}</code> ne correspond à aucune page de l'application. Le lien est peut-être ancien ou incomplet.</p>
-      <div className="flex gap-2 mt-6"><Link className="btn-primary" to="/">Revenir à l'accueil</Link><button className="btn-secondary" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}>Chercher une fonction (Ctrl K)</button></div>
+      <div className="flex flex-wrap gap-2 mt-6"><Link className="btn-primary" to="/">Revenir à l'accueil</Link><button className="btn-secondary" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}>Chercher une fonction (Ctrl K)</button></div>
     </div>
   );
 }

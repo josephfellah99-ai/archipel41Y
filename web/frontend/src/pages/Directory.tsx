@@ -6,6 +6,7 @@ import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, QUOTE_STATUS, STATUS_PROJECT } from "../lib/format";
 import { StaleNotice } from "./Projects";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, PageHeader, Select, Spinner, Tabs } from "../components/ui";
+import { TableScroll } from "../components/ui";
 
 const KINDS: Record<string, string> = { particulier: "Particulier", entreprise: "Entreprise", collectivite: "Collectivité", promoteur: "Promoteur / SCI" };
 
@@ -124,11 +125,11 @@ function Detail({ kind }: { kind: "client" | "company" }) {
         { id: "documents", label: `Documents (${r.documents?.length || 0})` }, { id: "historique", label: "Historique" }]} />
       {tab === "fiche" && <Card actions={perms.write && <AsyncButton onClick={() => save()} disabled={!f.name?.trim()}><Save size={15} /> Enregistrer</AsyncButton>}><StaleNotice stale={fe.stale} onDiscard={fe.discard} /><EntityForm kind={kind} value={f} onChange={setF} disabled={!perms.write} /></Card>}
       {tab === "projets" && <Card pad={false}>{!r.projects?.length ? <Empty title="Aucun projet associé" /> : <table className="table"><tbody>{r.projects.map((p: any) => <tr key={p.id}><td><Link className="hover:text-sage font-medium" to={`/projets/${p.id}`}>{p.code} – {p.name}</Link></td><td>{STATUS_PROJECT[p.status]}</td><td className="text-right">{eur(p.budget_initial, 0)}</td></tr>)}</tbody></table>}</Card>}
-      {tab === "devis" && <Card pad={false}>{!r.quotes?.length ? <Empty title="Aucun devis" /> : <table className="table"><thead><tr><th>Référence</th><th>Projet</th><th>Date</th><th className="text-right">Total HT</th><th>Statut</th></tr></thead>
-        <tbody>{r.quotes.map((q: any) => <tr key={q.id}><td><Link className="hover:text-sage" to={`/devis/${q.id}`}>{q.reference || "—"}</Link></td><td>{q.project}</td><td>{dateFr(q.quote_date)}</td><td className="text-right tabular-nums">{eur(q.computed?.total_ht)}</td><td>{QUOTE_STATUS[q.status]}</td></tr>)}</tbody></table>}</Card>}
-      {tab === "marches" && <Card pad={false}>{!r.lots?.length && !r.markets?.length ? <Empty title="Aucun marché" /> : <table className="table"><thead><tr><th>Objet</th><th>Projet</th><th className="text-right">Montant HT</th></tr></thead>
+      {tab === "devis" && <Card pad={false}>{!r.quotes?.length ? <Empty title="Aucun devis" /> : <TableScroll><table className="table"><thead><tr><th>Référence</th><th>Projet</th><th>Date</th><th className="text-right">Total HT</th><th>Statut</th></tr></thead>
+        <tbody>{r.quotes.map((q: any) => <tr key={q.id}><td><Link className="hover:text-sage" to={`/devis/${q.id}`}>{q.reference || "—"}</Link></td><td>{q.project}</td><td>{dateFr(q.quote_date)}</td><td className="text-right tabular-nums">{eur(q.computed?.total_ht)}</td><td>{QUOTE_STATUS[q.status]}</td></tr>)}</tbody></table></TableScroll>}</Card>}
+      {tab === "marches" && <Card pad={false}>{!r.lots?.length && !r.markets?.length ? <Empty title="Aucun marché" /> : <TableScroll><table className="table"><thead><tr><th>Objet</th><th>Projet</th><th className="text-right">Montant HT</th></tr></thead>
         <tbody>{r.lots.map((l: any) => <tr key={l.id}><td>Lot {l.code} – {l.name} (attributaire)</td><td>{l.project}</td><td className="text-right tabular-nums">{eur(l.contract_amount)}</td></tr>)}
-          {r.markets.map((m: any) => <tr key={m.id}><td>{m.label}</td><td /><td className="text-right tabular-nums">{eur(m.amount_ht)}</td></tr>)}</tbody></table>}</Card>}
+          {r.markets.map((m: any) => <tr key={m.id}><td>{m.label}</td><td /><td className="text-right tabular-nums">{eur(m.amount_ht)}</td></tr>)}</tbody></table></TableScroll>}</Card>}
       {tab === "documents" && <Card pad={false}>{!r.documents?.length ? <Empty title="Aucun document lié" /> : <ul className="divide-y divide-line">{r.documents.map((d: any) => <li key={d.id} className="px-5 py-2 text-sm"><Link className="hover:text-sage" to={`/documents?doc=${d.id}`}>{d.name}</Link></li>)}</ul>}</Card>}
       {tab === "historique" && (
         <Card title="Historique des échanges">

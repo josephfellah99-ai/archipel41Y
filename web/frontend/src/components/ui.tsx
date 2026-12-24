@@ -151,9 +151,9 @@ export function Card({ title, actions, children, className = "", pad = true, id 
   return (
     <section id={id} className={`card ${className}`}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
+        <header className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 pb-2">
           <h2 className="text-sm font-semibold text-ink">{title}</h2>
-          <div className="flex gap-2">{actions}</div>
+          <div className="flex flex-wrap gap-2">{actions}</div>
         </header>
       )}
       <div className={pad ? "px-5 pb-5 pt-1" : ""}>{children}</div>

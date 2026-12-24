@@ -214,7 +214,7 @@ export function MissionCatalogTab() {
           <td><input type="checkbox" checked={c.default !== false} onChange={(e) => upd(i, "default", e.target.checked)} aria-label={`Active par défaut ${c.code}`} /></td>
           <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => mv(i, -1)} aria-label="Monter"><ArrowUp size={13} /></button><button className="btn-ghost p-1" onClick={() => mv(i, 1)} aria-label="Descendre"><ArrowDown size={13} /></button>
             <button className="btn-delete p-1" onClick={() => setItems(list.filter((_: any, j: number) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button></td></tr>)}</tbody></table></div>
-      <div className="flex gap-2 mt-3">
+      <div className="flex flex-wrap gap-2 mt-3">
         <button className="btn-secondary" onClick={() => setItems([...list, { code: "", label: "", folder: "", default: true }])}><Plus size={14} /> Phase</button>
         <button className="btn-ghost" onClick={() => setItems(meta.default_catalog)}>Revenir au catalogue ARCHIPEL 41</button>
         <AsyncButton className="btn-primary ml-auto" onClick={async () => { try { await api.call("PUT", "/api/mission/catalog", { items: list }); toast("Catalogue enregistré."); await m.reload(); setItems(null); } catch (e) { toastError(e); } }}>Enregistrer</AsyncButton>

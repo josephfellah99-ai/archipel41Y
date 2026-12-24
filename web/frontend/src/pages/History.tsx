@@ -5,6 +5,7 @@ import { useApi, useApp } from "../lib/app";
 import { dateTimeFr } from "../lib/format";
 import { AsyncButton, Card, Empty, ErrorBox, Field, Modal, Notice, NumberInput, PageHeader, Select, Spinner, Stat, Tabs } from "../components/ui";
 import { confirmer } from "../lib/confirm";
+import { TableScroll } from "../components/ui";
 import { RowLink } from "../components/ui";
 
 const SEV: Record<string, { label: string; cls: string }> = {
@@ -38,9 +39,9 @@ function Changes({ changes }: { changes: any }) {
   if (!changes) return <div className="text-xs text-muted">Aucun détail de valeur pour cette opération.</div>;
   const show = (v: any) => (v === null || v === undefined || v === "" ? <span className="text-muted">—</span> : typeof v === "object" ? <code className="text-mini break-all">{JSON.stringify(v).slice(0, 300)}</code> : String(v));
   return (
-    <table className="table text-xs"><thead><tr><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th></tr></thead>
+    <TableScroll><table className="table text-xs"><thead><tr><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th></tr></thead>
       <tbody>{Object.entries(changes).map(([k, v]: any) => (
-        <tr key={k}><td className="font-medium">{k}</td><td className="text-danger/90">{show(v?.avant)}</td><td className="text-ok">{show(v?.apres ?? v)}</td></tr>))}</tbody></table>
+        <tr key={k}><td className="font-medium">{k}</td><td className="text-danger/90">{show(v?.avant)}</td><td className="text-ok">{show(v?.apres ?? v)}</td></tr>))}</tbody></table></TableScroll>
   );
 }
 

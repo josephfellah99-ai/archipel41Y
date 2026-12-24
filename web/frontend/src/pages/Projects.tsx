@@ -197,10 +197,10 @@ function Team({ project, users, onSave, canEdit }: { project: any; users: any[];
     <Card title="Équipe affectée" actions={canEdit && <AsyncButton onClick={async () => { if (await onSave({ team })) ed.markSaved(); }}><Save size={15} /> Enregistrer</AsyncButton>}>
       <StaleNotice stale={ed.stale} onDiscard={ed.discard} />
       <ul className="divide-y divide-line">{team.map((m, i) => (
-        <li key={m.user_id} className="py-2 flex items-center gap-3">
+        <li key={m.user_id} className="py-2 flex flex-wrap sm:flex-nowrap items-center gap-3">
           <div className="h-8 w-8 rounded-full text-white text-xs flex items-center justify-center" style={{ background: name[m.user_id]?.color || "#58675D" }}>{name[m.user_id]?.full_name?.split(" ").map((s: string) => s[0]).join("")}</div>
-          <div className="flex-1"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
-          <input className="input w-56" placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
+          <div className="flex-1 min-w-0"><div className="text-sm">{name[m.user_id]?.full_name || "Utilisateur"}</div><div className="text-xs text-muted">{name[m.user_id]?.role_label}</div></div>
+          <input className="input w-full sm:w-56 order-last sm:order-none" aria-label={`Rôle de ${name[m.user_id]?.full_name || "l'utilisateur"} sur le projet`} placeholder="Rôle sur le projet" disabled={!canEdit} value={m.role || ""} onChange={(e) => setTeam(team.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
           {canEdit && <button className="btn-delete p-1.5" onClick={() => setTeam(team.filter((_, j) => j !== i))} aria-label="Retirer"><Trash2 size={15} /></button>}
         </li>))}</ul>
       {canEdit && free.length > 0 && <div className="mt-3 max-w-xs"><Select value="" onChange={(v) => v && setTeam([...team, { user_id: v, role: "" }])} placeholder="+ Ajouter un collaborateur" options={free.map((u) => ({ value: u.id, label: u.full_name }))} /></div>}

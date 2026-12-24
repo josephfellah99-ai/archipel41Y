@@ -73,7 +73,7 @@ function Totals({ q }: { q: any }) {
   const c = q.computed || {};
   const rows = [["Total HT", c.total_ht, q.declared_ht], ["TVA", c.total_tva, q.declared_tva], ["Total TTC", c.total_ttc, q.declared_ttc]];
   return (
-    <table className="table">
+    <TableScroll><table className="table">
       <thead><tr><th></th><th className="text-right">Recalculé (moteur)</th><th className="text-right">Déclaré (devis)</th><th className="text-right">Écart</th></tr></thead>
       <tbody>
         {rows.map(([l, a, b]: any) => {
@@ -86,7 +86,7 @@ function Totals({ q }: { q: any }) {
         {c.variants_ht > 0 && <tr><td className="text-muted">Variantes (non comprises)</td><td className="text-right tabular-nums">{eur(c.variants_ht)}</td><td /><td /></tr>}
         {c.to_check_ht > 0 && <tr><td className="text-muted">Lignes à vérifier (non comprises)</td><td className="text-right tabular-nums">{eur(c.to_check_ht)}</td><td /><td /></tr>}
       </tbody>
-    </table>
+    </table></TableScroll>
   );
 }
 
@@ -614,7 +614,7 @@ function LotReferential({ projectId, onChanged }: { projectId: string; onChanged
   const postesOf = (id: string): any[] => childrenOf(id).flatMap((n) => (n.level === "poste" ? [n] : postesOf(n.id)));
   return (
     <div className="space-y-6">
-      <Card title="Classement des lignes par lot" actions={perms.write && <div className="flex gap-2">
+      <Card title="Classement des lignes par lot" actions={perms.write && <div className="flex flex-wrap gap-2">
         <AsyncButton className="btn-secondary" onClick={generate}>Compléter depuis les lots et la DPGF</AsyncButton>
         <AsyncButton onClick={reclass}>Reclasser les lignes</AsyncButton></div>}>
         <div className="grid sm:grid-cols-3 gap-3 items-end">
@@ -1193,18 +1193,18 @@ export function ComparisonView() {
       {tab === "reco" && <Recommendations recs={r.recommendations} />}
       {tab === "sources" && <Card title="Documents et versions ayant servi à l'analyse" pad={false}>
         {!r.sources ? <div className="p-4"><Notice tone="warn">Comparatif antérieur au suivi des versions : relancez la comparaison pour l'obtenir.</Notice></div> : (
-          <table className="table"><thead><tr><th>Entreprise</th><th>Référence</th><th>Document</th><th>Version du document</th><th>Version du devis</th><th>Nature</th><th>Statut</th><th className="text-right">HT annoncé</th><th className="text-right">HT recalculé</th></tr></thead>
+          <TableScroll><table className="table"><thead><tr><th>Entreprise</th><th>Référence</th><th>Document</th><th>Version du document</th><th>Version du devis</th><th>Nature</th><th>Statut</th><th className="text-right">HT annoncé</th><th className="text-right">HT recalculé</th></tr></thead>
             <tbody>{r.sources.map((x: any) => <tr key={x.quote_id}>
               <td><Link className="hover:text-sage" to={`/devis/${x.quote_id}`}>{x.company}</Link></td><td className="text-muted">{x.reference || "—"}</td>
               <td>{x.document_id ? <Link className="hover:text-sage" to={`/documents?doc=${x.document_id}`}>{x.document_name}</Link> : "—"}</td>
               <td>v{x.document_version ?? "—"}</td><td>{x.quote_version}</td><td>{DOC_KINDS[x.doc_kind] || x.doc_kind}</td><td>{QUOTE_STATUS[x.status] || x.status}</td>
-              <td className="text-right tabular-nums">{eur(x.declared_ht)}</td><td className="text-right tabular-nums">{eur(x.computed_ht)}</td></tr>)}</tbody></table>)}
+              <td className="text-right tabular-nums">{eur(x.declared_ht)}</td><td className="text-right tabular-nums">{eur(x.computed_ht)}</td></tr>)}</tbody></table></TableScroll>)}
       </Card>}
       {tab === "optim" && r.optimization && <Optimization opt={r.optimization} />}
       {tab === "remarques" && r.optimization && <Remarks remarks={r.optimization.remarks} />}
       {tab === "tableau" && (
         <Card pad={false} title={<span className="flex items-center gap-2"><Filter size={14} /> {rows.length} prestation(s)</span>}
-          actions={<div className="flex items-center gap-3">
+          actions={<div className="flex flex-wrap items-center gap-3">
             <label className="text-xs flex items-center gap-1.5"><input type="checkbox" checked={showPU} onChange={(e) => setShowPU(e.target.checked)} /> Prix unitaires</label>
             <Select className="py-1 w-56" value={filter} onChange={setFilter} options={[{ value: "tous", label: "Toutes les prestations" }, { value: "ecarts", label: "Écarts et divergences" }, { value: "manquants", label: "Non renseignés / exclus" }, { value: "verifier", label: "À vérifier / non comparables" }]} />
           </div>}>
