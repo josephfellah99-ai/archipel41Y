@@ -246,3 +246,18 @@ def test_b31_export_kml_ignore_une_geometrie_deja_enregistree_mal_formee(client)
         s.commit()
     e = client.get(f"/api/projects/{p['id']}/geo/export?fmt=kml", headers=h)
     assert e.status_code == 200 and "Valide" in e.text and "Ancien" not in e.text, e.text[:300]
+
+
+# ---------------------------------------------------------------- B32 : disposition de l'accueil, élément non textuel
+def test_b32_disposition_de_l_accueil_element_non_textuel(client):
+    a = new_agency(("member",))
+    h = a["member"]
+    for bad in ([{"x": 1}], [["agenda"]], [1], "agenda", None):
+        r = client.put("/api/me/accueil", json={"principal": bad}, headers=h)
+        assert r.status_code == 422, (bad, r.status_code, r.text[:200])
+    cur = client.get("/api/me/accueil", headers=h)
+    assert cur.status_code == 200, cur.text
+    blocs = cur.json()["principal"][:2]
+    r = client.put("/api/me/accueil", json={"principal": blocs}, headers=h)
+    assert r.status_code == 200 and r.json()["principal"] == blocs, r.text[:200]
+
