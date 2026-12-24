@@ -17,7 +17,8 @@ const PY = process.env.ARCHIPEL_PYTHON || path.join(ROOT, ".venv/bin/python");
 const PORT = 28000 + Math.floor(Math.random() * 900);
 const BASE = `http://127.0.0.1:${PORT}/`;
 const PW = "Demo#Archipel41";
-const OUT = path.join(ROOT, "docs/screenshots");
+// --out dossier : écrire les captures ailleurs que dans docs/screenshots (contrôle sans toucher aux images du guide)
+const OUT = process.argv.includes("--out") ? path.resolve(process.argv[process.argv.indexOf("--out") + 1]) : path.join(ROOT, "docs/screenshots");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let server, browser;
 
@@ -34,12 +35,16 @@ async function shot(page, name, mustSee) {
 }
 
 async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "a41capt110_"));
   server = spawn(PY, ["-m", "app"], { cwd: path.join(ROOT, "web/backend"), env: { ...process.env, ARCHIPEL_MODE: "server", ARCHIPEL_DATA_DIR: tmp, ARCHIPEL_PORT: String(PORT), ARCHIPEL_DATABASE_URL: "" }, stdio: "ignore" });
   for (let i = 0; i < 150; i++) { try { if ((await fetch(BASE + "api/health")).ok) break; } catch { /* démarrage */ } await sleep(200); }
   const post = async (u, b, h) => (await fetch(BASE + u.replace(/^\//, ""), { method: "POST", headers: { "Content-Type": "application/json", ...(h || {}) }, body: JSON.stringify(b) })).json();
   const get = async (u, h) => (await fetch(BASE + u.replace(/^\//, ""), { headers: h })).json();
-  await post("/api/demo", { password: PW });
+  // base neuve (aucune agence réelle) : l'espace fictif se crée sans compte, comme à la mise en service ; dès qu'une agence
+  // réelle existe, le serveur exige son administrateur (S03, voir e2e.cjs) : échec explicite plutôt qu'une erreur plus loin
+  const demo = await fetch(BASE + "api/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: PW }) });
+  if (!demo.ok) throw new Error(`Espace de démonstration refusé : HTTP ${demo.status} ${await demo.text()}`);
   const tok = (await post("/api/auth/login", { email: "demo@archipel41.demo", password: PW })).token;
   const H = { Authorization: "Bearer " + tok };
   const p = (await get("/api/projects", H)).find((x) => x.code === "DEMO-24-07");
