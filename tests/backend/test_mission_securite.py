@@ -310,3 +310,26 @@ def test_s09_pas_de_rejeu_pour_une_session_fermee(client):
     assert client.post("/api/auth/logout", headers=h).status_code == 200
     r3 = client.post("/api/clients", json={"name": "Autre contenu"}, headers=h)
     assert r3.status_code == 401 and r3.headers.get("x-idempotent-replay") is None
+
+
+# ---------------------------------------------------------------- S10 : temps de réponse de la connexion
+def test_s10_mot_de_passe_verifie_meme_pour_une_adresse_inconnue(client, monkeypatch):
+    from app.routers import auth
+
+    calls = []
+    real = auth.verify_password
+    monkeypatch.setattr(auth, "verify_password", lambda pw, stored: calls.append(stored) or real(pw, stored))
+    auth._FAILS.clear()
+    r = client.post("/api/auth/login", json={"email": "inconnu.s10@nulle-part.fr", "password": "Faux#Mot2Passe"})
+    assert r.status_code == 401
+    assert len(calls) == 1 and calls[0].startswith("pbkdf2_sha256$")  # même calcul PBKDF2 qu'avec un compte existant
+    auth._FAILS.clear()
+
+
+# ---------------------------------------------------------------- S11 : page de retour OAuth
+def test_s11_page_de_retour_oauth_sans_script(client):
+    r = client.get("/api/calendar/oauth/callback?error=access_denied")
+    assert r.status_code == 400 and "annulée" in r.text
+    assert "<script" not in r.text and 'http-equiv="refresh"' in r.text and "#/parametres?onglet=agendas" in r.text
+    csp = r.headers["content-security-policy"]
+    assert "sandbox" not in csp and "default-src 'none'" in csp and "script-src" not in csp

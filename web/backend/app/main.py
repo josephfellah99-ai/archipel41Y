@@ -268,6 +268,9 @@ class BodyLimit:
             await answer_413()
 
 
+OAUTH_RETURN_PAGE = "/api/calendar/oauth/callback"
+
+
 class SecurityHeaders(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         start = time.time()
@@ -282,7 +285,11 @@ class SecurityHeaders(BaseHTTPMiddleware):
             # audit 1.9 : un fichier servi par l'API qui peut contenir du script (SVG, HTML, XML) est isolé, quel que soit
             # le point d'accès (lien de partage, invité, photo de réserve…) : il ne peut rien exécuter sur l'application
             ctype = (h.get("content-type") or "").split(";")[0].strip().lower()
-            if ctype in ACTIVE_TYPES or ctype.endswith("+xml"):
+            if request.url.path == OAUTH_RETURN_PAGE and ctype == "text/html":
+                # page de fin de connexion d'un agenda (HTML entièrement produit et échappé par le serveur) : aucun script,
+                # aucun contenu externe ; pas de « sandbox », qui empêcherait le retour automatique (audit de mission S11)
+                h["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+            elif ctype in ACTIVE_TYPES or ctype.endswith("+xml"):
                 h["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
         elif not request.url.path.startswith("/assets/"):
             h.setdefault("Content-Security-Policy",

@@ -33,6 +33,19 @@ def _purge(store: dict, window: float, now: float) -> None:
         store.pop(k, None)
 
 
+_DUMMY: list[str] = []
+
+
+def _dummy_hash() -> str:
+    if not _DUMMY:
+        import secrets
+
+        from ..security import hash_password
+
+        _DUMMY.append(hash_password(secrets.token_urlsafe(24)))
+    return _DUMMY[0]
+
+
 def _throttle(*keys: str, limits: tuple[int, ...] | None = None) -> None:
     now = time.time()
     if len(_FAILS) >= PURGE_EVERY:
@@ -118,7 +131,10 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)):
         db.commit()
         raise
     user = db.query(User).filter(User.email == email, User.deleted.is_(False)).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    # audit de mission S10 : sans compte, le mot de passe est quand même vérifié (empreinte factice) — le temps de
+    # réponse ne révèle plus si l'adresse existe
+    password_ok = verify_password(payload.password, user.password_hash if user else _dummy_hash())
+    if not user or not password_ok:
         _fail(key, ipkey)
         audit(db, user, "login_failed", "users", user.id if user else None, email[:120], request)
         log_connection(db, kind=kind, success=False, request=request, identity=email, agency_id=user.agency_id if user else None,
