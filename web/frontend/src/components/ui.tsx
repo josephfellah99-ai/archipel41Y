@@ -351,7 +351,23 @@ export function Modal({ open, onClose, title, children, footer, wide = false, di
   );
 }
 
-export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: ReactNode }[]; value: string; onChange: (id: string) => void }) {
+export function Tabs({ tabs, value, onChange, variant = "segment", label }: {
+  tabs: { id: string; label: ReactNode }[]; value: string; onChange: (id: string) => void;
+  /** « discret » (U19) : 3e niveau sous des onglets internes — pastilles légères, sans fond de groupe */
+  variant?: "segment" | "discret"; label?: string;
+}) {
+  if (variant === "discret") return (
+    <div className="overflow-x-auto scrollbar-thin">
+      <div className="inline-flex gap-1" role="tablist" aria-label={label}>
+        {tabs.map((t) => (
+          <button key={t.id} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+            className={`px-2.5 py-1 text-xs rounded-full border whitespace-nowrap transition ${value === t.id ? "border-sage bg-sage/10 text-ink font-medium" : "border-line text-muted hover:text-ink hover:border-sage/60"}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   // onglets INTERNES à une page : contrôle segmenté, plus discret que les sous-pages de la rubrique (soulignées)
   return (
     <div className="mb-5 overflow-x-auto scrollbar-thin">
@@ -491,6 +507,7 @@ export function Select({ value, onChange, options, placeholder, className = "", 
 }) {
   return (
     <select className={`input ${className}`} value={value ?? ""} onChange={(e) => onChange(e.target.value)}
+      title={options.find((o) => o.value === value)?.label /* libellé complet quand la liste est plus étroite (U19) */}
       aria-label={rest["aria-label"] ?? (rest.id || rest["aria-labelledby"] ? undefined : placeholder)} {...rest}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}

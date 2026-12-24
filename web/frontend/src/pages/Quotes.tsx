@@ -795,7 +795,7 @@ export function QuotesPage() {
         subtitle="Importez les offres, corrigez les données extraites, comparez-les à la DPGF et au CCTP."
         actions={tab === "scenarios"
           ? <span className="chip bg-sunken text-muted" title="Un scénario porte sur tous les lots du projet">Portée : tout le projet</span>
-          : <Select className="w-64" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
+          : <Select className="w-64 lg:w-80" value={lotId} onChange={setLotId} placeholder="Tous les lots" options={(lots.data || []).map((l) => ({ value: l.id, label: `Lot ${l.code} – ${l.name}` }))} />} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "devis", label: `Devis (${quotes.data?.length || 0})` }, { id: "valider", label: `À valider (${(lotId ? cnt.data?.par_lot?.[lotId] : cnt.data?.total) || 0})` }, { id: "observations", label: `Observations (${nObs})` }, { id: "lots", label: "Référentiel des lots" }, { id: "ref", label: "DPGF et CCTP" }, { id: "cmp", label: `Comparatifs (${cmps.data?.length || 0})` }, { id: "niveaux", label: "Trois niveaux" }, { id: "scenarios", label: "Scénarios" }]} />
       {busy && <div className="mb-4"><Notice><span className="flex items-center gap-2"><RefreshCw size={14} className="animate-spin" /> {busy}</span></Notice></div>}
       {tab === "devis" && (
@@ -1805,7 +1805,7 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <Tabs value={vue} onChange={(v) => majParams(v === "4" && phrase === null ? { vue: v, phrase: "0" } : { vue: v })} tabs={VUES} />
+        <Tabs variant="discret" label="Niveau d'analyse" value={vue} onChange={(v) => majParams(v === "4" && phrase === null ? { vue: v, phrase: "0" } : { vue: v })} tabs={VUES} />
         <div className="text-xs text-muted" title={d.comparison_title}>{d.lot.libelle} · comparatif du {dateFr(d.comparison_date)}{n.loading ? " · actualisation…" : ""}</div>
       </div>
       {vue === "4" ? (
