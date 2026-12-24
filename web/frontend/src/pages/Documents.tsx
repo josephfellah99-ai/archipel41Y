@@ -652,7 +652,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
 }
 
 function SemanticSearch() {
-  const { projectId } = useApp();
+  const { projectId, toastError } = useApp();
   const [q, setQ] = useState("");
   const [res, setRes] = useState<any[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -660,7 +660,7 @@ function SemanticSearch() {
     e.preventDefault();
     if (!q.trim()) return;
     setBusy(true);
-    try { setRes(await api.get(`/api/documents/search?q=${encodeURIComponent(q)}${projectId ? `&project_id=${projectId}` : ""}`)); } finally { setBusy(false); }
+    try { setRes(await api.get(`/api/documents/search?q=${encodeURIComponent(q)}${projectId ? `&project_id=${projectId}` : ""}`)); } catch (e) { toastError(e); } finally { setBusy(false); }
   };
   return (
     <Card title="Recherche dans le contenu des documents">

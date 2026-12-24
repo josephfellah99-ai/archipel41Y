@@ -28,34 +28,43 @@ function Chat({ compact = false }: { compact?: boolean }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { setPid(projectId || ""); }, [projectId]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
+  // conversation affichée : une réponse (ou une ouverture) arrivée après qu'une autre conversation a été ouverte est ignorée
+  const shown = useRef(0);
   const open = async (id: string) => {
-    const c = await api.get(`/api/conversations/${id}`);
-    setCid(id); setMsgs(c.messages || []); setPid(c.project_id || "");
+    const my = ++shown.current;
+    try {
+      const c = await api.get(`/api/conversations/${id}`);
+      if (my !== shown.current) return;
+      setCid(id); setMsgs(c.messages || []); setPid(c.project_id || "");
+    } catch (e) { toastError(e); }
   };
+  const fresh = () => { shown.current++; setCid(null); setMsgs([]); };
   const ask = async (question: string) => {
     if (!question.trim()) return;
     setMsgs((m) => [...m, { role: "user", content: question }]);
     setQ("");
     setBusy(true);
+    const my = shown.current;
     try {
       const r = await api.call("POST", "/api/assistant/ask", { question, project_id: pid || null, conversation_id: cid });
+      convs.reload();
+      if (my !== shown.current) return; // une autre conversation a été ouverte entre-temps : la réponse reste dans la sienne
       setCid(r.conversation_id);
       setMsgs((m) => [...m, { role: "assistant", content: r.answer, sources: r.sources, mode: r.mode }]);
-      convs.reload();
     } catch (e: any) {
       toastError(e);
-      setMsgs((m) => [...m, { role: "assistant", content: `_${e.message}_`, sources: [] }]);
+      if (my === shown.current) setMsgs((m) => [...m, { role: "assistant", content: `_${e.message}_`, sources: [] }]);
     } finally { setBusy(false); }
   };
   const s = status.data;
   return (
     <div className={`grid gap-6 ${compact ? "" : "lg:grid-cols-[240px_1fr]"} h-full`}>
       {!compact && (
-        <Card title="Conversations" actions={<button className="btn-ghost p-1" onClick={() => { setCid(null); setMsgs([]); }} title="Nouvelle conversation"><Plus size={15} /></button>} pad={false}>
+        <Card title="Conversations" actions={<button className="btn-ghost p-1" onClick={fresh} title="Nouvelle conversation"><Plus size={15} /></button>} pad={false}>
           <ul className="max-h-[60vh] overflow-y-auto scrollbar-thin">{(convs.data || []).map((c) => (
             <li key={c.id} className={`flex items-center group ${cid === c.id ? "bg-sunken" : ""}`}>
               <button className="flex-1 text-left px-4 py-2 text-sm min-w-0" onClick={() => open(c.id)}><div className="truncate">{c.title}</div><div className="text-mini text-muted">{dateFr(c.updated_at)} · {c.count} message(s)</div></button>
-              <button className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 btn-delete p-2" onClick={async () => { if (!(await confirmer("La conversation et ses messages seront supprimés.", { title: "Supprimer cette conversation ?", action: "Supprimer" }))) return; await api.del(`/api/conversations/${c.id}`); if (cid === c.id) { setCid(null); setMsgs([]); } convs.reload(); }} aria-label="Supprimer"><Trash2 size={13} /></button>
+              <button className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 btn-delete p-2" onClick={async () => { if (!(await confirmer("La conversation et ses messages seront supprimés.", { title: "Supprimer cette conversation ?", action: "Supprimer" }))) return; try { await api.del(`/api/conversations/${c.id}`); if (cid === c.id) fresh(); convs.reload(); } catch (e) { toastError(e); } }} aria-label="Supprimer"><Trash2 size={13} /></button>
             </li>))}</ul>
         </Card>
       )}
