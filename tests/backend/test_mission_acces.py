@@ -314,3 +314,75 @@ def test_b15_equipe_limitee_aux_comptes_de_l_agence(client):
     db.close()
     team = client.get(f"/api/projects/{p['id']}/overview", headers=a["admin"]).json()["team"]
     assert [m["id"] for m in team] == [a["admin_id"]]
+
+
+# ---------------------------------------------------------------- passe 2 : planning — référence (baseline)
+def test_p2_baseline_exige_l_ecriture_sur_le_projet(client):
+    a = new_agency(("admin", "manager"))
+    p = _project(client, a["admin"], "BASE-1", team=[{"user_id": a["manager_id"]}])
+    t = client.post("/api/tasks", json={"project_id": p["id"], "name": "Gros œuvre", "start_date": "2026-03-02",
+                                        "duration_days": 10}, headers=a["admin"])
+    assert t.status_code == 201, t.text[:300]
+    r = client.put(f"/api/users/{a['manager_id']}", json={"permissions": {"projects": {p["id"]: "read"}}}, headers=a["admin"])
+    assert r.status_code == 200, r.text[:300]
+    # déjà refusé avant la passe 2 (update_obj contrôle chaque tâche) ; désormais refusé dès l'entrée de la route
+    assert client.post(f"/api/projects/{p['id']}/baseline", headers=a["manager"]).status_code == 403
+    task = client.get(f"/api/tasks/{t.json()['id']}", headers=a["admin"]).json()
+    assert task.get("baseline_start") is None  # rien n'a été figé
+    assert client.post("/api/projects/inexistant/baseline", headers=a["admin"]).status_code == 404  # « ok » avant
+    autre = new_agency(("admin",))
+    assert client.post(f"/api/projects/{p['id']}/baseline", headers=autre["admin"]).status_code == 404
+    assert client.post(f"/api/projects/{p['id']}/baseline", headers=a["admin"]).status_code == 200
+    assert client.get(f"/api/tasks/{t.json()['id']}", headers=a["admin"]).json()["baseline_start"] == "2026-03-02"
+
+
+# ---------------------------------------------------------------- passe 2 : planning — décalage et dépendances circulaires
+def test_p2_decalage_avec_dependances_circulaires(client):
+    import time
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "CYC-1")
+    ta = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche A", "start_date": "2026-03-02", "duration_days": 2},
+                     headers=h).json()
+    tb = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche B", "start_date": "2026-03-02", "duration_days": 2,
+                                         "depends_on": [ta["id"]]}, headers=h).json()
+    props = client.post(f"/api/projects/{p['id']}/schedule/propagate", headers=h).json()
+    assert props, "une proposition de recalage était attendue"
+    cur = client.get(f"/api/tasks/{ta['id']}", headers=h).json()
+    r = client.put(f"/api/tasks/{ta['id']}", json={"depends_on": [tb["id"]], "version": cur["version"]}, headers=h)
+    assert r.status_code == 200, r.text[:300]  # le cycle A → B → A est enregistré (saisie libre du planning)
+    t0 = time.time()
+    r = client.post(f"/api/proposals/{props[0]['id']}/accept", headers=h)
+    assert time.time() - t0 < 20, "le décalage tournait en boucle sur le cycle"
+    assert r.status_code == 409 and "circulaire" in r.json()["detail"], r.text[:300]
+
+
+def test_p2_refus_de_proposition_exige_l_ecriture_sur_le_projet(client):
+    a = new_agency(("admin", "manager"))
+    p = _project(client, a["admin"], "PROP-1", team=[{"user_id": a["manager_id"]}])
+    ta = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche A", "start_date": "2026-03-10", "duration_days": 3},
+                     headers=a["admin"]).json()
+    client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche B", "start_date": "2026-03-10", "duration_days": 2,
+                                    "depends_on": [ta["id"]]}, headers=a["admin"])
+    props = client.post(f"/api/projects/{p['id']}/schedule/propagate", headers=a["admin"]).json()
+    client.put(f"/api/users/{a['manager_id']}", json={"permissions": {"projects": {p["id"]: "read"}}}, headers=a["admin"])
+    assert client.post(f"/api/proposals/{props[0]['id']}/reject", headers=a["manager"]).status_code == 403
+    left = client.get("/api/proposals", params={"project_id": p["id"]}, headers=a["admin"]).json()
+    assert [x["status"] for x in left] == ["en_attente"]
+
+
+def test_p2_planning_et_tableau_de_bord_avec_un_cycle(client):
+    """Une dépendance circulaire ne bloque plus le calcul du planning (GET /schedule, tableau de bord)."""
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "CYC-2")
+    ta = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche A", "start_date": "2026-03-02", "duration_days": 2},
+                     headers=h).json()
+    tb = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche B", "start_date": "2026-03-05", "duration_days": 2,
+                                         "depends_on": [ta["id"]]}, headers=h).json()
+    cur = client.get(f"/api/tasks/{ta['id']}", headers=h).json()
+    assert client.put(f"/api/tasks/{ta['id']}", json={"depends_on": [tb["id"]], "version": cur["version"]}, headers=h).status_code == 200
+    s = client.get(f"/api/projects/{p['id']}/schedule", headers=h)
+    assert s.status_code == 200 and s.json()["cycles"]
+    assert client.get("/api/dashboard", headers=h).status_code == 200
