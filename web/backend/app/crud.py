@@ -261,6 +261,8 @@ def check_refs(db: Session, user, model, data: dict) -> None:
             target, values = REFS[k] or model, [v]
         elif k in LIST_REFS and isinstance(v, list):
             target, values = (getattr(M, LIST_REFS[k]) if LIST_REFS[k] else model), [x for x in v if isinstance(x, str) and x]
+        elif k == "team" and isinstance(v, list):  # équipe d'un projet : comptes de l'agence seulement (audit de mission B15)
+            target, values = M.User, [m["user_id"] for m in v if isinstance(m, dict) and isinstance(m.get("user_id"), str) and m["user_id"]]
         if target is None:
             continue
         for oid in values:

@@ -296,3 +296,21 @@ def test_b07_l_invite_ne_lit_que_les_echanges_qui_lui_sont_destines(client):
     # l'équipe voit tout
     team = client.get("/api/comments", params={"entity": "projects", "entity_id": p["id"]}, headers=a["admin"]).text
     assert "Interne : marge négative" in team and "Question de l'invité" in team
+
+
+# ---------------------------------------------------------------- B15 : équipe d'un projet et autre agence
+def test_b15_equipe_limitee_aux_comptes_de_l_agence(client):
+    from app.db import SessionLocal
+    from app.models import Project
+
+    a, b = new_agency(("admin",)), new_agency(("admin",), name="Agence voisine")
+    r = client.post("/api/projects", json={"code": "EQ", "name": "Projet", "team": [{"user_id": b["admin_id"]}]}, headers=a["admin"])
+    assert r.status_code == 422, r.text[:300]
+    p = _project(client, a["admin"], "EQ2", team=[{"user_id": a["admin_id"]}])
+    # une équipe enregistrée avant le contrôle : le nom du compte de l'autre agence n'apparaît pas dans la fiche
+    db = SessionLocal()
+    db.get(Project, p["id"]).team = [{"user_id": a["admin_id"]}, {"user_id": b["admin_id"]}]
+    db.commit()
+    db.close()
+    team = client.get(f"/api/projects/{p['id']}/overview", headers=a["admin"]).json()["team"]
+    assert [m["id"] for m in team] == [a["admin_id"]]
