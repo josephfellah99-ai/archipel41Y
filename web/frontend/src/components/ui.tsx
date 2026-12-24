@@ -10,6 +10,26 @@ import { _brancherHote, _marquerOuverte, confirmer, type ConfirmRequest } from "
  *  quel que soit l'ordre d'inscription des écouteurs (fenêtres imbriquées, confirmation par-dessus). */
 const pileFenetres: object[] = [];
 
+/** Éléments atteignables à la tabulation dans un conteneur (visibles, non désactivés). */
+const FOCALISABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+export function focalisables(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return [];
+  return [...root.querySelectorAll<HTMLElement>(FOCALISABLES)].filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"));
+}
+/** Tab / Maj+Tab bouclent dans le conteneur (fenêtre modale, tiroir). */
+function boucler(e: KeyboardEvent, root: HTMLElement | null) {
+  const els = focalisables(root);
+  if (!root || !els.length) { e.preventDefault(); root?.focus(); return; }
+  const first = els[0], last = els[els.length - 1], a = document.activeElement as HTMLElement | null;
+  if (e.shiftKey && (a === first || a === root || !root.contains(a))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (a === last || !root.contains(a))) { e.preventDefault(); first.focus(); }
+}
+/** Rend le focus à l'élément mémorisé s'il existe encore et que le focus est perdu (corps de la page). */
+function rendreFocus(el: HTMLElement | null) {
+  const a = document.activeElement;
+  if (el && el.isConnected && (!a || a === document.body)) el.focus();
+}
+
 /**
  * Intitulé principal d'une ligne de tableau ou de liste cliquable (U01) : la ligne devient atteignable au clavier
  * (Tab, puis Entrée ou Espace) sans changer le clic sur la ligne.
@@ -248,8 +268,18 @@ export function Modal({ open, onClose, title, children, footer, wide = false, di
     if (!open) return;
     sale.current = false;
     pileFenetres.push(jeton);
+    // U02 : le focus entre dans la fenêtre (premier champ du contenu, sinon la fenêtre elle-même), sauf si un autoFocus
+    // l'y a déjà placé (confirmations) ; il est rendu à l'élément d'origine à la fermeture.
+    const retour = document.activeElement as HTMLElement | null;
+    const c = cadre.current;
+    if (c && !c.contains(document.activeElement)) {
+      const champ = focalisables(c.querySelector<HTMLElement>("[data-modal-corps]")).find((el) => /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
+      (champ || c).focus();
+    }
     const h = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || pileFenetres[pileFenetres.length - 1] !== jeton) return; // une fenêtre est ouverte par-dessus
+      if (pileFenetres[pileFenetres.length - 1] !== jeton) return; // une fenêtre est ouverte par-dessus
+      if (e.key === "Tab") { boucler(e, cadre.current); return; } // la tabulation reste dans la fenêtre
+      if (e.key !== "Escape") return;
       const { onClose: fermer, outsideCloses: libre } = actuel.current;
       if (libre || !sale.current) { fermer(); return; }
       confirmer("Les informations non enregistrées seront perdues.", { title: "Fermer cette fenêtre ?", action: "Fermer sans enregistrer" })
@@ -260,19 +290,20 @@ export function Modal({ open, onClose, title, children, footer, wide = false, di
       window.removeEventListener("keydown", h);
       const i = pileFenetres.lastIndexOf(jeton);
       if (i >= 0) pileFenetres.splice(i, 1);
+      rendreFocus(retour);
     };
   }, [open, jeton]);
   if (!open) return null;
   return (
     <div className={`fixed inset-0 ${top ? "z-[90]" : "z-[70]"} flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4`} onMouseDown={() => outsideCloses && onClose()}>
-      <div ref={cadre} role="dialog" aria-modal="true" aria-label={title}
-        className={`card w-full ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"} max-h-[92vh] flex flex-col rounded-b-none sm:rounded-xl`}
+      <div ref={cadre} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+        className={`card w-full ${wide ? "sm:max-w-4xl" : "sm:max-w-xl"} max-h-[92vh] flex flex-col rounded-b-none sm:rounded-xl focus:outline-none`}
         onMouseDown={(e) => e.stopPropagation()} onInput={marquer} onChange={marquer}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="font-semibold">{title}</h2>
           <button className="btn-ghost p-1.5" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
         </div>
-        <div className="px-5 py-4 overflow-y-auto scrollbar-thin">{children}</div>
+        <div className="px-5 py-4 overflow-y-auto scrollbar-thin" data-modal-corps>{children}</div>
         {footer && <div className="px-5 py-3 border-t border-line flex justify-end gap-2 flex-wrap">{footer}</div>}
       </div>
     </div>
