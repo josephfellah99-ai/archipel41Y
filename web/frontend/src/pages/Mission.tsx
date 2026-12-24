@@ -211,7 +211,7 @@ export function MissionCatalogTab() {
           <td className="w-24"><input className="input py-1" value={c.code} onChange={(e) => upd(i, "code", e.target.value.toUpperCase())} aria-label="Code" /></td>
           <td><input className="input py-1" value={c.label} onChange={(e) => upd(i, "label", e.target.value)} aria-label="Libellé" /></td>
           <td><input className="input py-1 text-xs" value={c.folder || ""} onChange={(e) => upd(i, "folder", e.target.value)} aria-label="Dossier" /></td>
-          <td><input type="checkbox" checked={c.default !== false} onChange={(e) => upd(i, "default", e.target.checked)} aria-label={`Active par défaut ${c.code}`} /></td>
+          <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={c.default !== false} onChange={(e) => upd(i, "default", e.target.checked)} aria-label={`Active par défaut ${c.code}`} /></label></td>
           <td className="whitespace-nowrap"><button className="btn-ghost p-1" onClick={() => mv(i, -1)} aria-label="Monter"><ArrowUp size={13} /></button><button className="btn-ghost p-1" onClick={() => mv(i, 1)} aria-label="Descendre"><ArrowDown size={13} /></button>
             <button className="btn-delete p-1" onClick={() => setItems(list.filter((_: any, j: number) => j !== i))} aria-label="Retirer"><Trash2 size={13} /></button></td></tr>)}</tbody></table></div>
       <div className="flex flex-wrap gap-2 mt-3">

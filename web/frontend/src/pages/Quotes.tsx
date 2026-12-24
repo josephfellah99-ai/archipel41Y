@@ -847,8 +847,8 @@ export function QuotesPage() {
                   const replacedBy = quotes.data!.find((x) => x.supersedes_id === q.id);
                   return (
                     <tr key={q.id} className={`hover:bg-sunken/50 ${replacedBy ? "opacity-60" : ""}`}>
-                      <td><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
-                        title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></td>
+                      <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
+                        title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></label></td>
                       <td><Link className="font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link>
                         {replacedBy && <div className="text-mini text-muted">Remplacé par le devis {replacedBy.reference || "rectificatif"}</div>}</td>
                       <td><KindChip q={q} /></td>

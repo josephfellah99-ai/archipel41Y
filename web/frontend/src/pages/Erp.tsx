@@ -373,7 +373,7 @@ function ToValidate() {
   return (
     <Card title={`Temps à valider (${data.length})`} pad={false}>
       {!data.length ? <Empty title="Rien à valider" /> : <><TableScroll><table className="table text-sm"><thead><tr><th /><th>Date</th><th>Collaborateur</th><th>Opération</th><th>Phase</th><th className="text-right">Durée</th><th>Commentaire</th></tr></thead>
-        <tbody>{data.map((e) => <tr key={e.id}><td><input type="checkbox" checked={sel.has(e.id)} onChange={(x) => { const s = new Set(sel); x.target.checked ? s.add(e.id) : s.delete(e.id); setSel(s); }} aria-label="Sélectionner" /></td>
+        <tbody>{data.map((e) => <tr key={e.id}><td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={sel.has(e.id)} onChange={(x) => { const s = new Set(sel); x.target.checked ? s.add(e.id) : s.delete(e.id); setSel(s); }} aria-label="Sélectionner" /></label></td>
           <td>{dateFr(e.work_date)}</td><td>{e.user}</td><td className="text-xs">{e.project || "—"}</td><td>{e.phase_code || "—"}</td><td className="text-right tabular-nums">{h(e.hours)}</td><td className="text-xs">{e.comment || ""}</td></tr>)}</tbody></table></TableScroll>
         <div className="flex flex-wrap gap-2 p-3 border-t border-line"><input className="input flex-1 min-w-[200px]" placeholder="Motif (obligatoire pour refuser)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Motif" />
           <button className="btn-primary" disabled={!sel.size} onClick={() => decide("valide")}><CheckCircle2 size={14} /> Valider</button>

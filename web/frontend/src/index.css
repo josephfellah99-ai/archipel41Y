@@ -37,6 +37,16 @@
 }
 
 html, body, #root { height: 100%; }
+/* U09 / U16 : cases et boutons radio aux couleurs du thème (plus de bleu du navigateur), 16 px ; l'étiquette qui les
+   contient est la zone cliquable et fait au moins 24 px de haut (une case sans texte est mise dans une étiquette de
+   24 × 24 px dans la page). Curseurs (range) aux couleurs du thème. Spécificité nulle (:where) : les classes de la page
+   (flex, block, gap, marges, tailles) restent prioritaires. */
+@layer base {
+  :where(input[type="checkbox"], input[type="radio"]) { @apply h-4 w-4 shrink-0 accent-forest cursor-pointer; }
+  :where(input[type="checkbox"], input[type="radio"]):disabled { @apply cursor-not-allowed; }
+  :where(input[type="range"]) { @apply accent-forest; }
+  :where(label:has(> input[type="checkbox"], > input[type="radio"])) { @apply inline-flex items-center gap-1.5 min-h-6 cursor-pointer; }
+}
 body { @apply bg-bg text-ink antialiased; font-feature-settings: "cv11", "ss01"; }
 ::selection { background: rgb(var(--sage) / 0.3); }
 
@@ -56,6 +66,9 @@ body { @apply bg-bg text-ink antialiased; font-feature-settings: "cv11", "ss01";
   /* corbeille seule (icône sans texte) : la cible prend la taille des boutons-icônes de l'application (h-8 w-8, la
      cloche des notifications), quels que soient le p-1 de la page et la taille de l'icône */
   .btn-delete:has(> svg:only-child) { @apply min-h-8 min-w-8; }
+  /* U09 : boutons-icônes des listes (flèches Monter/Descendre, Télécharger…) — cible d'au moins 24 px quel que soit le
+     p-1 de la page */
+  .btn-ghost:has(> svg:only-child), .btn-secondary:has(> svg:only-child) { @apply min-h-6 min-w-6; }
   .table { @apply w-full text-sm tabular-nums; }
   .table th { @apply text-left text-xs font-medium text-muted uppercase tracking-wide px-3 py-2 border-b border-ink/70 whitespace-nowrap; } /* 1.12 : sans aplat, un filet */
   .table td { @apply px-3 py-2 border-b border-line/70 align-top; }
