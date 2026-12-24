@@ -305,3 +305,53 @@ def test_b38_erreur_de_base_dans_le_classement_n_empeche_pas_l_enregistrement(cl
     got = client.get(f"/api/quotes/{q['id']}", headers=h).json()
     assert [ln["designation"] for ln in got["lines"]] == ["Béton de propreté"]  # les lignes sont enregistrées
     assert all((ln.get("lot_classification") or {}).get("statut") != "partiel" for ln in got["lines"])  # rien de partiel
+
+
+# ---------------------------------------------------------------- B39 : pièce financière, ligne confirmée « sans lot »
+def _piece_with_lines(agency_id, project_id, lignes):
+    from app.db import SessionLocal
+    from app.models import FinancePiece, FinancePieceLine
+
+    with SessionLocal() as s:
+        p = FinancePiece(agency_id=agency_id, project_id=project_id, kind="facture", reference="F-FICTIVE-B39",
+                         company_name_raw="Entreprise fictive B39", mentions={}, lecture={}, entries=[])
+        s.add(p)
+        s.flush()
+        ids = []
+        for i, (des, ht, lot) in enumerate(lignes):
+            ln = FinancePieceLine(agency_id=agency_id, piece_id=p.id, position=i, designation=des, quantity=1, unit="u",
+                                  unit_price=ht, total_ht=ht, vat_rate=20, lot_id=lot)
+            s.add(ln)
+            s.flush()
+            ids.append(ln.id)
+        s.commit()
+        return p.id, ids
+
+
+def test_b39_ligne_rejetee_sans_lot_n_empeche_pas_l_enregistrement(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B39")
+    l07 = client.post("/api/lots", json={"project_id": p["id"], "code": "07", "name": "Plomberie"}, headers=h).json()["id"]
+    l08 = client.post("/api/lots", json={"project_id": p["id"], "code": "08", "name": "Chauffage"}, headers=h).json()["id"]
+    pid, (ln_a, ln_b, ln_c, ln_d) = _piece_with_lines(a["agency_id"], p["id"], [
+        ("Réseau cuivre", 100, l07), ("Radiateurs", 200, l08), ("Frais de déplacement", 50, None), ("Ligne à examiner", 30, None)])
+    r = client.post(f"/api/analysis/pieces/lignes/{ln_c}/lot", json={"action": "rejeter", "note": "Hors lots du marché"}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    # une ligne SANS décision bloque toujours l'enregistrement, et elle seule est citée
+    r = client.post(f"/api/analysis/pieces/{pid}/enregistrer", json={}, headers=h)
+    assert r.status_code == 422 and r.json()["detail"]["lignes"] == [4], r.text[:300]
+    r = client.post(f"/api/analysis/pieces/lignes/{ln_d}/lot", json={"action": "corriger", "lot_id": l08}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    piece = client.get(f"/api/analysis/pieces/{pid}", headers=h).json()
+    v = piece["ventilation"]
+    assert v["complete"] and v["non_ventile"] is None, v
+    assert v["sans_lot"]["lignes"] == [2] and v["sans_lot"]["ht"] == "50.00", v
+    assert piece["compteurs"]["lignes_a_valider"] == 0
+    r = client.post(f"/api/analysis/pieces/{pid}/enregistrer", json={"version": piece["version"]}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    entries = r.json()["entries"]
+    assert sorted((e["lot_id"] or "", e["amount_ht"]) for e in entries) == sorted([(l07, 100.0), (l08, 230.0), ("", 50.0)])
+    assert sum(e["amount_ht"] for e in entries) == 380.0  # le montant de la pièce est repris en entier, rien n'est perdu
+    sans = next(e for e in entries if e["lot_id"] is None)
+    assert "sans lot" in sans["label"] and "lignes 3" in sans["notes"], sans

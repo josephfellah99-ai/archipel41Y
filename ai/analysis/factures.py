@@ -237,15 +237,24 @@ def controler_calculs(lignes: list[dict], declared: dict) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- ventilation par lot
+def sans_lot_confirme(ln: dict) -> bool:
+    """Ligne qu'une personne a déclarée hors de tout lot (action « rejeter » de la file « À valider »)."""
+    return not ln.get("lot_id") and (ln.get("classification") or {}).get("statut") == "rejetee"
+
+
 def ventiler(lignes: list[dict], lots: dict | None = None) -> dict:
     """Répartit les lignes par lot (lot_id de chaque ligne). Une ligne sans lot reste « non ventilée » : la pièce ne
-    peut pas être enregistrée tant qu'une personne ne l'a pas rattachée. Rend aussi la répartition par taux de TVA."""
+    peut pas être enregistrée tant qu'une personne ne l'a pas rattachée. Rend aussi la répartition par taux de TVA.
+
+    Audit de mission B39 : une ligne qu'une personne a déclarée « sans lot » (rejetée) a été examinée ; elle n'est plus
+    « non ventilée » (ce qui bloquait l'enregistrement sans issue) mais forme la part « sans_lot », enregistrée à part,
+    sans lot : son montant n'est ni perdu ni affecté à un lot."""
     lots = lots or {}
     par: dict[str | None, dict] = {}
     for ln in lignes:
-        lid = ln.get("lot_id")
-        b = par.setdefault(lid, {"lot_id": lid, "lot": _lotname(lots, lid), "ht": Decimal("0"), "tva": Decimal("0"),
-                                 "lignes": [], "taux": {}, "sans_montant": []})
+        lid = ln.get("lot_id") or ("__sans_lot__" if sans_lot_confirme(ln) else None)
+        b = par.setdefault(lid, {"lot_id": None if lid == "__sans_lot__" else lid, "lot": _lotname(lots, lid),
+                                 "ht": Decimal("0"), "tva": Decimal("0"), "lignes": [], "taux": {}, "sans_montant": []})
         b["lignes"].append(ln["position"])
         tot = D(ln.get("total_ht"))
         if tot is None:
@@ -256,14 +265,14 @@ def ventiler(lignes: list[dict], lots: dict | None = None) -> dict:
         if taux is not None:
             b["taux"][str(taux)] = str(money(money(b["taux"].get(str(taux))) + money(tot)))
             b["tva"] += money(money(tot) * taux / 100)
-    parts = []
+    parts = {}
     for lid, b in par.items():
         b["ht"], b["tva"] = money(b["ht"]), money(b["tva"])
         b["ttc"] = money(b["ht"] + b["tva"])
-        parts.append({k: (str(v) if isinstance(v, Decimal) else v) for k, v in b.items()})
-    lotted = sorted([p for p in parts if p["lot_id"]], key=lambda p: (p["lot"] or "~"))
-    non = next((p for p in parts if not p["lot_id"]), None)
-    return {"par_lot": lotted, "non_ventile": non, "complete": non is None and bool(lotted),
+        parts[lid] = {k: (str(v) if isinstance(v, Decimal) else v) for k, v in b.items()}
+    lotted = sorted([p for k, p in parts.items() if k and k != "__sans_lot__"], key=lambda p: (p["lot"] or "~"))
+    non, sans = parts.get(None), parts.get("__sans_lot__")
+    return {"par_lot": lotted, "non_ventile": non, "sans_lot": sans, "complete": non is None and bool(lotted or sans),
             "multi_lots": len(lotted) > 1, "nombre_lots": len(lotted)}
 
 

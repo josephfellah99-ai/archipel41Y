@@ -125,6 +125,11 @@ def classer(db: Session, user: User, piece: FinancePiece, request=None) -> dict:
     return summary
 
 
+def _sans_lot(ln) -> bool:
+    """Ligne déclarée « sans lot » par une personne (B39) — même règle que factures.sans_lot_confirme."""
+    return not ln.lot_id and (ln.lot_classification or {}).get("statut") == "rejetee"
+
+
 def _code(db: Session, lot_id: str) -> str | None:
     lot = db.get(Lot, lot_id)
     return lot.code if lot else None
@@ -297,7 +302,8 @@ def piece_out(db: Session, piece: FinancePiece, *, detail: bool = True) -> dict:
                marche_id=ctrl["marche_id"], actualise_ht=ctrl["actualise_ht"], doublon_de=ctrl["doublon_de"])
     out["compteurs"] = {"alertes": len(ctrl["alertes"]), "hautes": sum(a["niveau"] == "haute" for a in ctrl["alertes"]),
                         "lignes_a_valider": sum(1 for ln in lignes_of(db, piece.id)
-                                                if (ln.lot_classification or {}).get("statut") == "a_valider" or not ln.lot_id)}
+                                                if (ln.lot_classification or {}).get("statut") == "a_valider"
+                                                or (not ln.lot_id and not _sans_lot(ln)))}
     return out
 
 
@@ -315,7 +321,9 @@ def enregistrer(db: Session, user: User, piece: FinancePiece, *, motif_doublon: 
     if not lines:
         raise HTTPException(422, "Aucune ligne n'a été lue sur cette pièce : elle ne peut pas être ventilée par lot. "
                                  "Saisissez l'écriture directement dans le suivi financier.")
-    pending = [ln.position + 1 for ln in lines if not ln.lot_id]
+    # audit de mission B39 : une ligne déclarée « sans lot » par une personne (rejetée) a été examinée — elle ne bloque
+    # plus l'enregistrement ; son montant forme une écriture à part, sans lot (jamais versée dans un lot)
+    pending = [ln.position + 1 for ln in lines if not ln.lot_id and not _sans_lot(ln)]
     if pending:
         raise HTTPException(422, {"message": f"Rattachez d'abord chaque ligne à son lot (ligne(s) {', '.join(map(str, pending))}) : "
                                              "une pièce n'est jamais affectée en entier à un seul lot sans examen de ses lignes.",
@@ -332,6 +340,7 @@ def enregistrer(db: Session, user: User, piece: FinancePiece, *, motif_doublon: 
         g["ht"] += F.money(ln.total_ht)
         g["lignes"].append(ln.position + 1)
     multi = len({k[0] for k in groups}) > 1
+    sans_lot_seul = set(groups) and all(k[0] is None for k in groups)
     kind = FIN_KIND[piece.kind]
     created = []
     when = piece.piece_date or utcnow().date()
@@ -343,14 +352,15 @@ def enregistrer(db: Session, user: User, piece: FinancePiece, *, motif_doublon: 
         if kind == "avoir":
             ht = -abs(ht)
         parent = None
-        if kind not in F.CONTRATS:
+        if kind not in F.CONTRATS and lot_id is not None:
             cands = (db.query(FinanceEntry).filter(FinanceEntry.agency_id == piece.agency_id, FinanceEntry.project_id == piece.project_id,
                                                    FinanceEntry.deleted.is_(False), FinanceEntry.status != "annule",
                                                    FinanceEntry.kind.in_(F.CONTRATS), FinanceEntry.lot_id == lot_id,
                                                    FinanceEntry.company_id == piece.company_id).all()) if piece.company_id else []
             parent = cands[0] if len(cands) == 1 else None
         lot = lots.get(lot_id) or {}
-        part = f" – part du lot {lot.get('code')}" if multi else ""
+        part = ((" – part sans lot" if multi or sans_lot_seul else "") if lot_id is None
+                else f" – part du lot {lot.get('code')}" if multi else "")
         e = create_obj(db, FinanceEntry, {
             "project_id": piece.project_id, "lot_id": lot_id, "company_id": piece.company_id, "kind": kind,
             "label": (label(piece) + part)[:200], "reference": piece.reference, "entry_date": when,
@@ -359,6 +369,7 @@ def enregistrer(db: Session, user: User, piece: FinancePiece, *, motif_doublon: 
             "progress_percent": float(F.mention(piece.mentions, "avancement_pct")) if kind == "situation" and F.mention(piece.mentions, "avancement_pct") is not None else None,
             "parent_id": parent.id if parent else None, "document_id": piece.document_id,
             "notes": (f"Ventilation de la pièce lue : lignes {', '.join(map(str, g['lignes']))} ({F.fr(ht)} HT, TVA {F._num(vat)} %)."
+                      + (" Lignes déclarées sans lot lors de la validation du classement." if lot_id is None else "")
                       + (f" Enregistrée malgré un doublon probable : {motif_doublon.strip()}" if motif_doublon else "")),
         }, user, request)
         created.append(e)
