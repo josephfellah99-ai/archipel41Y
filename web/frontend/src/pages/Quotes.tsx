@@ -747,9 +747,7 @@ export function QuotesPage() {
   const cnt = useApi<any>(projectId ? `/api/analysis/a-valider/compteurs?project_id=${projectId}` : null);
   const obs = useApi<any[]>(projectId ? `/api/analysis/observations?project_id=${projectId}` : null);
   const initialObs = params.get("obs");
-  // lien d'un rapport (« #/devis?obs=…&projet=… ») : le projet de l'observation devient le projet actif
-  const projetLien = params.get("projet");
-  useEffect(() => { if (projetLien && projetLien !== projectId && projects.some((p) => p.id === projetLien)) setProjectId(projetLien); }, [projetLien, projects]);
+  // lien d'un rapport (« #/devis?obs=…&projet=… ») : le projet de l'observation devient le projet actif (Layout, useProjetDuLien)
   useEffect(() => { if (initialObs) setTab("observations"); }, [initialObs]);
   const nObs = (obs.data || []).filter((o) => (!lotId || o.lot_id === lotId) && (o.status === "proposee" || o.status === "a_revoir")).length;
   const ai = useApi<any>("/api/assistant/status");

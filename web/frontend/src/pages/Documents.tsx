@@ -173,7 +173,7 @@ function ViewerTab({ doc, version }: { doc: any; version?: number }) {
         <div className="grid lg:grid-cols-[1fr_280px] gap-4">
           <DocPreview doc={doc} version={version} annot={{ items, drawing, highlight, onCreate: create }} />
           <div><h4 className="text-xs uppercase tracking-wider text-muted mb-2">Annotations ({items.length})</h4>
-            <AnnotList items={items} onChanged={reload} onFocus={setHighlight} /></div>
+            <AnnotList items={items} onChanged={reload} onFocus={setHighlight} projectId={doc.project_id} /></div>
         </div>
       ) : <DocPreview doc={doc} version={version} />}
     </div>
@@ -572,7 +572,17 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
   const qs = new URLSearchParams({ ...(projectId ? { project_id: projectId } : {}), ...(cat ? { category: cat } : {}), ...(dq ? { q: dq } : {}),
     ...(folder && projectId ? { folder } : {}), ...(status ? { status } : {}), ...(kind === "__pending__" ? { kind_pending: "true" } : kind ? { doc_kind: kind } : {}) });
   const { data, loading, error, reload } = useApi<any[]>(`/api/documents?${qs}`);
-  useEffect(() => { const d = params.get("doc"); if (d && data) { const x = data.find((y) => y.id === d); if (x) setOpen(x); } }, [params, data]);
+  // « ?doc=… » (notification, recherche, lien d'un autre écran) : le document s'ouvre une fois, même s'il n'est pas dans
+  // la liste affichée (autre projet, autre filtre) — il est alors lu directement.
+  const docOuvert = useRef<string | null>(null);
+  useEffect(() => {
+    const d = params.get("doc");
+    if (!d || !data || docOuvert.current === d) return;
+    docOuvert.current = d;
+    const x = data.find((y) => y.id === d);
+    if (x) { setOpen(x); return; }
+    api.get<any>(`/api/documents/${d}`).then((doc) => { if (docOuvert.current === d) setOpen(doc); }).catch((e) => toastError(e));
+  }, [params, data]);
   const upload = async (files: File[]) => {
     if (!files.length) return;
     const fd = new FormData();

@@ -201,7 +201,7 @@ export function AnnotLayer({ page, items, drawing, onCreate, highlight, tool, on
   );
 }
 
-export function AnnotList({ items, onChanged, onFocus }: { items: Annotation[]; onChanged: () => void; onFocus: (id: string) => void }) {
+export function AnnotList({ items, onChanged, onFocus, projectId }: { items: Annotation[]; onChanged: () => void; onFocus: (id: string) => void; projectId?: string | null }) {
   const { user, perms, toastError } = useApp();
   if (!items.length) return <div className="text-sm text-muted">Aucune annotation sur cette version. {perms.write && "Activez « Annoter », puis cliquez (repère) ou faites glisser (zone) sur la page."}</div>;
   const canEdit = (a: Annotation) => perms.write && (a.author_id === user?.id || perms.delete);
@@ -213,7 +213,7 @@ export function AnnotList({ items, onChanged, onFocus }: { items: Annotation[]; 
             <span className="h-5 min-w-5 px-1 rounded-full text-micro font-bold text-white flex items-center justify-center mt-0.5" style={{ background: a.color }}>{i + 1}</span>
             <div className="flex-1 min-w-0"><div className={a.resolved ? "line-through" : ""}>{a.type_label && <span className="font-medium">{a.type_label} : </span>}{a.text}</div>
               <div className="text-mini text-muted">Page {a.page} · {a.author} · {dateTimeFr(a.created_at || "")}{a.resolved ? " · traitée" : ""}{a.status === "proposee" ? " · proposée par l'analyse, à valider" : ""}</div>
-              {(a.observation_ids || []).length > 0 && <Link className="text-xs text-sage" to={`/devis?obs=${a.observation_ids![0]}`}>
+              {(a.observation_ids || []).length > 0 && <Link className="text-xs text-sage" to={`/devis?obs=${a.observation_ids![0]}${projectId ? `&projet=${projectId}` : ""}`}>
                 {a.observation_ids!.length > 1 ? `Voir les ${a.observation_ids!.length} observations liées →` : "Voir l'observation liée →"}</Link>}</div>
             {canEdit(a) && <>
               <button className="btn-ghost p-1" title={a.resolved ? "Rouvrir" : "Marquer comme traitée"} aria-label={a.resolved ? "Rouvrir" : "Marquer comme traitée"}
