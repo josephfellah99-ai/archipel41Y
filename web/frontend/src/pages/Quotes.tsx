@@ -757,10 +757,15 @@ export function QuotesPage() {
   const [method, setMethod] = useState("regles");
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<any[] | null>(null);
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [sel0, setSel] = useState<Set<string>>(new Set());
   const [useAi, setUseAi] = useState(false);
   const nav = useNavigate();
   useEffect(() => { setImportLot(lotId); }, [lotId]);
+  // la sélection appartient au projet et au lot affichés : vidée quand l'un d'eux change, et réduite aux devis
+  // réellement listés (jamais d'offre d'un autre projet envoyée dans un comparatif)
+  useEffect(() => { setSel(new Set()); }, [projectId, lotId]);
+  const sel = new Set([...sel0].filter((qid) => (quotes.data || []).some((q) => q.id === qid)));
+  const comparing = useRef(false);
   if (!projectId) return <><PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />} /><NeedProject what="L'analyse des devis" /></>;
   const lotMap = Object.fromEntries((lots.data || []).map((l) => [l.id, l]));
   const doImport = async (files: File[]) => {
@@ -780,11 +785,13 @@ export function QuotesPage() {
     } catch (e) { toastError(e); } finally { setBusy(null); }
   };
   const compareNow = async () => {
+    if (comparing.current || sel.size < 2) return; // double clic : un seul comparatif
+    comparing.current = true;
     setBusy("Comparaison des offres…");
     try {
       const r = await api.call("POST", "/api/comparisons", { project_id: projectId, lot_id: lotId || null, quote_ids: [...sel], use_ai: useAi });
       nav(`/comparatifs/${r.id}`);
-    } catch (e) { toastError(e); } finally { setBusy(null); }
+    } catch (e) { toastError(e); } finally { comparing.current = false; setBusy(null); }
   };
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
@@ -834,7 +841,7 @@ export function QuotesPage() {
             <div className="flex items-center gap-3">
               <label className="text-xs flex items-center gap-1.5" title={ai.data?.available ? "" : "Aucun fournisseur d'IA configuré : conclusion par le moteur de règles"}>
                 <input type="checkbox" checked={useAi} disabled={!ai.data?.available} onChange={(e) => setUseAi(e.target.checked)} /> Conclusion rédigée par l'IA</label>
-              <button className="btn-primary" onClick={compareNow}><Scale size={15} /> Comparer {sel.size} offres</button>
+              <button className="btn-primary" onClick={compareNow} disabled={!!busy}><Scale size={15} /> Comparer {sel.size} offres</button>
             </div>)} pad={false}>
             {quotes.loading && !quotes.data ? <Spinner /> : !quotes.data?.length ? <Empty title="Aucun devis importé">Déposez vos devis ci-dessus pour lancer l'extraction automatique.</Empty> : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
