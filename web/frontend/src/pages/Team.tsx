@@ -103,13 +103,21 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
   const { toast, toastError, user } = useApp();
   const [f, setF] = useState<any>(edit);
   const [tab, setTab] = useState("profil");
+  // sa propre fiche : le mot de passe ne passe pas par PUT /api/users/{id} (refusé par le serveur) mais par
+  // « Changer mon mot de passe », qui exige le mot de passe actuel ; l'administrateur qui réinitialise le mot de passe
+  // d'un AUTRE compte garde PUT /api/users/{id}
+  const self = !!f.id && f.id === user?.id;
   const save = async () => {
     try {
       const perms = f.role === "admin" ? {} : (f.permissions || {});
+      if (self && f.password) {
+        await api.call("POST", "/api/auth/change-password", { current_password: f.current_password || "", new_password: f.password });
+        setF((x: any) => ({ ...x, password: "", current_password: "" }));
+      }
       if (f.id) {
         await api.call("PUT", `/api/users/${f.id}`, { full_name: f.full_name, role: f.role, active: f.active, job_title: f.job_title || null,
           phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
-          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")), ...(f.password ? { password: f.password } : {}) });
+          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")), ...(f.password && !self ? { password: f.password } : {}) });
       } else {
         await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password, must_change_password: true,
           job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
@@ -123,7 +131,7 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
   return (
     <Modal open onClose={onClose} title={f.id ? f.full_name : "Nouveau collaborateur"} wide
       footer={<><button className="btn-secondary" onClick={onClose}>Annuler</button>
-        <AsyncButton onClick={save} disabled={!f.full_name?.trim() || !f.email?.trim() || (!f.id && !f.password)}>Enregistrer</AsyncButton></>}>
+        <AsyncButton onClick={save} disabled={!f.full_name?.trim() || !f.email?.trim() || (!f.id && !f.password) || (self && !!f.password && !f.current_password)}>Enregistrer</AsyncButton></>}>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "profil", label: "Profil et rôle" }, { id: "droits", label: "Autorisations" }]} />
       {tab === "profil" ? (
         <div className="grid sm:grid-cols-2 gap-3">
@@ -137,7 +145,9 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
           <Field label="Compétences (séparées par des virgules)" className="sm:col-span-2"><input className="input" value={(f.skills || []).join(", ")} onChange={(e) => setF({ ...f, skills: e.target.value.split(",").map((x: string) => x.trim()).filter(Boolean) })} placeholder="BIM, réhabilitation, économie de la construction…" /></Field>
           <Field label="Téléphone"><input className="input" value={f.phone || ""} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
           <Field label="Couleur (agenda, planning)"><input className="input h-10 p-1" type="color" value={f.color || "#58675D"} onChange={(e) => setF({ ...f, color: e.target.value })} /></Field>
-          <Field label={f.id ? "Nouveau mot de passe (facultatif)" : "Mot de passe initial"} required={!f.id} hint="10 caractères minimum, 3 types de caractères. À changer par la personne à sa première connexion.">
+          {self && <Field label="Mot de passe actuel" required={!!f.password} hint="Demandé pour changer votre propre mot de passe ; vos autres sessions seront fermées.">
+            <input className="input" type="password" autoComplete="current-password" value={f.current_password || ""} onChange={(e) => setF({ ...f, current_password: e.target.value })} /></Field>}
+          <Field label={f.id ? "Nouveau mot de passe (facultatif)" : "Mot de passe initial"} required={!f.id} hint={self ? "10 caractères minimum, 3 types de caractères." : "10 caractères minimum, 3 types de caractères. À changer par la personne à sa première connexion."}>
             <input className="input" type="password" autoComplete="new-password" value={f.password || ""} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
           {f.id && f.id !== user?.id && <label className="text-sm flex items-center gap-2 self-end pb-2"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Compte actif (décochez pour désactiver sans supprimer)</label>}
           {f.id && <div className="sm:col-span-2 border-t border-line pt-3 flex flex-wrap items-center gap-2 text-sm">

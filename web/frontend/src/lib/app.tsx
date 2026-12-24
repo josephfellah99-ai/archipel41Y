@@ -20,6 +20,9 @@ type Ctx = {
   guest: GuestScope | null;
   mode: string;
   loading: boolean;
+  /** Démarrage impossible pour une autre raison qu'une session refusée (serveur indisponible, réseau sans cache) :
+   * le jeton est conservé et l'écran propose de réessayer, au lieu de l'écran de connexion. */
+  bootError: string | null;
   login: (token: string) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
@@ -63,6 +66,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [guest, setGuest] = useState<GuestScope | null>(null);
   const [mode, setMode] = useState("server");
   const [loading, setLoading] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
   const [projectId, setProjectIdState] = useState<string | null>(ls("a41.project"));
   const [projects, setProjects] = useState<any[]>([]);
   const [theme, setTheme] = useState<"light" | "dark">(
@@ -108,8 +112,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setGuest(me.guest || null);
       setMode(me.mode);
       if (!me.guest) await reloadProjects();
+      setBootError(null);
     } catch (e: any) {
-      if (e?.status === 401) setUser(null);
+      if (e?.status === 401) { setUser(null); setBootError(null); }
+      else setBootError(e?.message || "Le serveur ne répond pas.");
     } finally {
       setLoading(false);
     }
@@ -153,10 +159,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(
     () => ({
-      user, agency, perms, guest, mode, loading, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects,
+      user, agency, perms, guest, mode, loading, bootError, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects,
       theme, toggleTheme: () => setTheme((t) => (t === "dark" ? "light" : "dark")), toast, toastError, assistantOpen, setAssistantOpen,
     }),
-    [user, agency, perms, guest, mode, loading, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects, theme, toast, toastError, assistantOpen],
+    [user, agency, perms, guest, mode, loading, bootError, login, logout, refreshMe, projectId, setProjectId, projects, reloadProjects, theme, toast, toastError, assistantOpen],
   );
 
   return (
@@ -174,35 +180,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Chargement de données avec rechargement et état hors connexion. */
-export function useApi<T = any>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!path);
-  const [cachedAt, setCachedAt] = useState<string | null>(null);
+/**
+ * Chargement de données avec rechargement et état hors connexion.
+ *
+ * Garde contre les réponses périmées : seule la DERNIÈRE requête lancée peut mettre à jour l'état
+ * (une réponse lente d'un ancien chemin — autre projet, autre lot, autre filtre — est ignorée), et les données
+ * sont rattachées au chemin qui les a produites : dès que `path` change, `data` vaut `null` (et `loading` vrai)
+ * jusqu'à la réponse du nouveau chemin. Un simple `reload()` du même chemin conserve l'affichage.
+ * `keep: "<groupe>"` (filtres d'une même liste, ex. recherche par texte) garde les données précédentes affichées
+ * pendant le chargement du nouveau chemin tant que le groupe ne change pas, sans jamais accepter une réponse périmée.
+ */
+type ApiState<T> = { key: string | null; group: string | null; data: T | null; error: string | null; loading: boolean; cachedAt: string | null };
+export function useApi<T = any>(path: string | null, deps: any[] = [], opts: { keep?: string } = {}) {
+  const keep = opts.keep ?? null;
+  const [st, setSt] = useState<ApiState<T>>({ key: path, group: keep, data: null, error: null, loading: !!path, cachedAt: null });
+  const seq = useRef(0);
+  const pathRef = useRef(path);
+  pathRef.current = path;
   const load = useCallback(async () => {
+    const my = ++seq.current;
     if (!path) {
-      setData(null);
-      setLoading(false);
+      setSt({ key: path, group: keep, data: null, error: null, loading: false, cachedAt: null });
       return;
     }
-    setLoading(true);
+    setSt((s) => (s.key === path ? { ...s, loading: true } : { key: path, group: keep, data: keep !== null && s.group === keep ? s.data : null, error: null, loading: true, cachedAt: null }));
     try {
       const d: any = await api.get<T>(path);
-      setCachedAt(d?.__cached || null);
-      setData(d);
-      setError(null);
+      if (my !== seq.current) return; // réponse périmée : une requête plus récente a été lancée
+      setSt({ key: path, group: keep, data: d, error: null, loading: false, cachedAt: d?.__cached || null });
     } catch (e: any) {
-      setError(e?.message || "Erreur de chargement");
-    } finally {
-      setLoading(false);
+      if (my !== seq.current) return;
+      setSt((s) => ({ ...(s.key === path ? s : { data: null, cachedAt: null }), key: path, group: keep, error: e?.message || "Erreur de chargement", loading: false }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, ...deps]);
+  }, [path, keep, ...deps]);
   useEffect(() => {
     load();
   }, [load]);
-  return { data, error, loading, reload: load, setData, cachedAt };
+  // Ignore aussi une requête en vol au démontage (aucune mise à jour d'état après coup).
+  useEffect(() => () => { seq.current++; }, []);
+  const setData = useCallback((v: T | null | ((prev: T | null) => T | null)) => {
+    setSt((s) => {
+      const cur = s.key === pathRef.current ? s.data : null;
+      const next = typeof v === "function" ? (v as (p: T | null) => T | null)(cur) : v;
+      return { ...s, key: pathRef.current, data: next };
+    });
+  }, []);
+  const same = st.key === path;
+  const data = same || (keep !== null && st.group === keep) ? st.data : null;
+  return { data, error: same ? st.error : null, loading: same ? st.loading : !!path, reload: load, setData, cachedAt: same ? st.cachedAt : null };
 }
 
 /**
@@ -210,11 +236,14 @@ export function useApi<T = any>(path: string | null, deps: any[] = []) {
  * tant que l'utilisateur a des modifications non enregistrées, une nouvelle version reçue du serveur
  * (rechargement en arrière-plan, synchronisation…) ne remplace jamais sa saisie ; `stale` signale
  * qu'une version plus récente existe. Après un enregistrement réussi, appeler `markSaved()`.
+ * `origin()` rend l'instantané sur lequel la saisie a commencé : enregistrer la différence avec lui (et non la
+ * valeur complète) évite de renvoyer, sur une version plus récente, des champs que la personne n'a pas touchés.
  */
 export function useEditable<S, T = S>(source: S | null | undefined, map?: (s: S) => T) {
   const conv = (s: S) => (map ? map(s) : (s as unknown as T));
   const [value, setRaw] = useState<T | null>(source ? conv(source) : null);
   const base = useRef<string>(source ? JSON.stringify(conv(source)) : "");
+  const originRef = useRef<T | null>(value);
   const dirty = useRef(false);
   const [isDirty, setIsDirty] = useState(false);
   const [stale, setStale] = useState(false);
@@ -225,6 +254,7 @@ export function useEditable<S, T = S>(source: S | null | undefined, map?: (s: S)
     if (key === base.current) return; // rechargement sans changement réel : rien à faire
     base.current = key;
     if (dirty.current) { setStale(true); return; }
+    originRef.current = next;
     setRaw(next);
     setStale(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,8 +267,9 @@ export function useEditable<S, T = S>(source: S | null | undefined, map?: (s: S)
   const markSaved = useCallback(() => { dirty.current = false; setIsDirty(false); setStale(false); }, []);
   const discard = useCallback(() => {
     dirty.current = false; setIsDirty(false); setStale(false);
-    if (source) { const next = conv(source); base.current = JSON.stringify(next); setRaw(next); }
+    if (source) { const next = conv(source); base.current = JSON.stringify(next); originRef.current = next; setRaw(next); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
-  return { value, setValue, dirty: isDirty, stale, markSaved, discard };
+  const origin = useCallback(() => originRef.current, []);
+  return { value, setValue, dirty: isDirty, stale, markSaved, discard, origin };
 }

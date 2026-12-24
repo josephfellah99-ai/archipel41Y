@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, AlertTriangle, Sparkles, Trash2, FileText } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
@@ -24,6 +24,10 @@ function EventModal({ ev, onClose, onSaved }: { ev: any; onClose: () => void; on
   const [f, setF] = useState<any>({ ...ev, start: localInput(ev.start), end: localInput(ev.end) });
   const [conflicts, setConflicts] = useState<any[]>([]);
   const [summary, setSummary] = useState<string | null>(null);
+  // version de l'événement sur le serveur : mise à jour par « Résumer » (qui enregistre le compte rendu), sinon le
+  // « Enregistrer » suivant renverrait l'ancienne version et produirait un faux conflit
+  const version = useRef<number | undefined>(ev.version);
+  const savedMinutes = useRef<string | undefined>(ev.minutes);
   const [extName, setExtName] = useState("");
   const canEdit = perms.write;
   const valid = (v: string) => !!v && !Number.isNaN(new Date(v).getTime());
@@ -46,7 +50,7 @@ function EventModal({ ev, onClose, onSaved }: { ev: any; onClose: () => void; on
     try {
       if (dateError) throw new Error(dateError);
       const p = payload();
-      const r = f.id ? await api.put(`/api/events/${f.id}`, { ...p, version: ev.version }, `RDV ${f.title}`) : await api.post("/api/events", p, `RDV ${f.title}`);
+      const r = f.id ? await api.put(`/api/events/${f.id}`, { ...p, version: version.current }, `RDV ${f.title}`) : await api.post("/api/events", p, `RDV ${f.title}`);
       if (r.__queued) toast("Rendez-vous enregistré hors ligne.", "info");
       else if (r.conflicts?.length) toast(`Enregistré – attention : ${r.conflicts.length} conflit(s) d'agenda.`, "info");
       else toast("Rendez-vous enregistré.");
@@ -59,7 +63,11 @@ function EventModal({ ev, onClose, onSaved }: { ev: any; onClose: () => void; on
   };
   const summarize = async () => {
     try {
-      if (f.id && f.minutes !== ev.minutes) await api.put(`/api/events/${f.id}`, { minutes: f.minutes, version: ev.version });
+      if (f.id && f.minutes !== savedMinutes.current) {
+        const r0 = await api.put(`/api/events/${f.id}`, { minutes: f.minutes, version: version.current });
+        if (r0?.event?.version != null) version.current = r0.event.version;
+        savedMinutes.current = f.minutes;
+      }
       const r = await api.call("POST", `/api/events/${f.id}/summarize`);
       setSummary(r.summary);
     } catch (e) { toastError(e); }

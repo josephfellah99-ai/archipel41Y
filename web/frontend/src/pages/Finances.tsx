@@ -276,6 +276,10 @@ function ProjectFinances({ projectId }: { projectId: string }) {
   const [tab, setTab] = useState("synthese");
   const [piece, setPiece] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // montants budgétaires en cours de saisie, par ligne : un enregistrement (et le rechargement qui suit) ne remplace
+  // que la ligne enregistrée, jamais les saisies non enregistrées des autres lignes
+  const [bdraft, setBdraft] = useState<Record<string, any>>({});
+  const editLine = (id: string, k: string, v: any) => setBdraft((d) => ({ ...d, [id]: { ...(d[id] || {}), [k]: v } }));
   const pieces = useApi<any[]>(`/api/analysis/pieces?project_id=${projectId}`);
   const control = useApi<any>(`/api/finances/control?project_id=${projectId}`);
   const reload = () => { s.reload(); entries.reload(); blines.reload(); control.reload(); pieces.reload(); setTick((t) => t + 1); };
@@ -302,6 +306,7 @@ function ProjectFinances({ projectId }: { projectId: string }) {
   const saveBudget = async (b: any) => {
     try {
       await api.put(`/api/budget-lines/${b.id}`, { ...b, initial_amount: toNum(b.initial_amount, "Montant initial") ?? 0, current_amount: toNum(b.current_amount, "Montant actualisé") ?? 0 }, b.label);
+      setBdraft((d) => { const n = { ...d }; delete n[b.id]; return n; });
       toast("Budget mis à jour."); reload();
     } catch (e) { toastError(e); }
   };
@@ -347,12 +352,12 @@ function ProjectFinances({ projectId }: { projectId: string }) {
         <Card title="Lignes budgétaires (HT)" pad={false} actions={perms.write && <AsyncButton className="btn-secondary" onClick={async () => { try { await api.post("/api/budget-lines", { project_id: projectId, label: "Nouvelle ligne", initial_amount: 0, current_amount: 0 }); blines.reload(); } catch (e) { toastError(e); } }}><Plus size={15} /> Ligne</AsyncButton>}>
           {!blines.data?.length ? <Empty title="Aucune ligne budgétaire">Sans ligne détaillée, le budget actualisé = budget initial du projet + travaux supplémentaires.</Empty> : (
             <table className="table"><thead><tr><th>Libellé</th><th className="text-right">Initial</th><th className="text-right">Actualisé</th><th className="text-right">Écart</th><th /></tr></thead>
-              <tbody>{blines.data.map((b, i) => (
-                <tr key={b.id}><td><input className="input py-1" disabled={!perms.write} value={b.label} onChange={(e) => blines.setData(blines.data!.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} /></td>
-                  <td className="w-36"><NumberInput className="py-1 text-right" disabled={!perms.write} value={b.initial_amount} onChange={(v) => blines.setData(blines.data!.map((x, j) => (j === i ? { ...x, initial_amount: v } : x)))} aria-label="Montant initial" /></td>
-                  <td className="w-36"><NumberInput className="py-1 text-right" disabled={!perms.write} value={b.current_amount} onChange={(v) => blines.setData(blines.data!.map((x, j) => (j === i ? { ...x, current_amount: v } : x)))} aria-label="Montant actualisé" /></td>
+              <tbody>{blines.data.map((b0) => { const b = { ...b0, ...(bdraft[b0.id] || {}) }; return (
+                <tr key={b.id}><td><input className="input py-1" disabled={!perms.write} value={b.label} onChange={(e) => editLine(b.id, "label", e.target.value)} aria-label="Libellé" /></td>
+                  <td className="w-36"><NumberInput className="py-1 text-right" disabled={!perms.write} value={b.initial_amount} onChange={(v) => editLine(b.id, "initial_amount", v)} aria-label="Montant initial" /></td>
+                  <td className="w-36"><NumberInput className="py-1 text-right" disabled={!perms.write} value={b.current_amount} onChange={(v) => editLine(b.id, "current_amount", v)} aria-label="Montant actualisé" /></td>
                   <td className="text-right tabular-nums">{eur((parseNum(b.current_amount) ?? 0) - (parseNum(b.initial_amount) ?? 0), 0)}</td>
-                  <td>{perms.write && <AsyncButton className="btn-secondary py-1" onClick={() => saveBudget(b)}>Enregistrer</AsyncButton>}</td></tr>))}</tbody></table>)}
+                  <td>{perms.write && <AsyncButton className="btn-secondary py-1" onClick={() => saveBudget(b)}>Enregistrer</AsyncButton>}</td></tr>); })}</tbody></table>)}
         </Card>)}
       {piece && <PieceModal id={piece} lots={lots.data || []} onClose={() => setPiece(null)} onChanged={reload} />}
       {edit && <EntryModal entry={edit} projectId={projectId} lots={lots.data || []} companies={companies.data || []}
@@ -377,7 +382,8 @@ export default function Finances() {
               <td className="text-right tabular-nums">{eur(p.facture, 0)}</td><td className="text-right tabular-nums">{eur(p.paye, 0)}</td>
               <td className={`text-right tabular-nums ${p.ecart_pct > 0 ? "text-danger" : "text-muted"}`} title={!p.engage ? "Aucun marché signé : pas encore d'écart à mesurer" : "Engagé comparé au budget actualisé"}>{ecartTxt(p)}</td><td>{p.alerts || ""}</td></tr>)}</tbody></table></div>}
         </Card>)}
-      {projectId && <ProjectFinances projectId={projectId} />}
+      {/* clé = projet : onglet, lots choisis (« Pièces lues », « Chaîne du lot ») et brouillons repartent à neuf au changement de projet */}
+      {projectId && <ProjectFinances key={projectId} projectId={projectId} />}
     </div>
   );
 }

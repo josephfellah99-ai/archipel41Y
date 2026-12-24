@@ -23,6 +23,7 @@ const SUITES = [
   ["tracabilite.cjs", "analyse des marchés, phase 5 : observation ⇄ document sur 20 observations, file au clavier, annotations"],
   ["rapports.cjs", "analyse des marchés, phase 6 : rapports général, lot, technique, synthèse, courriers ; numéros cliquables"],
   ["niveaux.cjs", "analyse des marchés, phase 7 : trois niveaux (vues 1 à 4, fondements, ligne citée), scénarios livrés et personnalisés"],
+  ["integrite.cjs", "intégrité entre projets : saisie et route à identifiant, réponses périmées, fiche partielle, sélection de devis, liens des notifications"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

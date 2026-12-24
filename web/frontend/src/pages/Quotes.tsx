@@ -747,9 +747,7 @@ export function QuotesPage() {
   const cnt = useApi<any>(projectId ? `/api/analysis/a-valider/compteurs?project_id=${projectId}` : null);
   const obs = useApi<any[]>(projectId ? `/api/analysis/observations?project_id=${projectId}` : null);
   const initialObs = params.get("obs");
-  // lien d'un rapport (« #/devis?obs=…&projet=… ») : le projet de l'observation devient le projet actif
-  const projetLien = params.get("projet");
-  useEffect(() => { if (projetLien && projetLien !== projectId && projects.some((p) => p.id === projetLien)) setProjectId(projetLien); }, [projetLien, projects]);
+  // lien d'un rapport (« #/devis?obs=…&projet=… ») : le projet de l'observation devient le projet actif (Layout, useProjetDuLien)
   useEffect(() => { if (initialObs) setTab("observations"); }, [initialObs]);
   const nObs = (obs.data || []).filter((o) => (!lotId || o.lot_id === lotId) && (o.status === "proposee" || o.status === "a_revoir")).length;
   const ai = useApi<any>("/api/assistant/status");
@@ -757,10 +755,15 @@ export function QuotesPage() {
   const [method, setMethod] = useState("regles");
   const [busy, setBusy] = useState<string | null>(null);
   const [report, setReport] = useState<any[] | null>(null);
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [sel0, setSel] = useState<Set<string>>(new Set());
   const [useAi, setUseAi] = useState(false);
   const nav = useNavigate();
   useEffect(() => { setImportLot(lotId); }, [lotId]);
+  // la sélection appartient au projet et au lot affichés : vidée quand l'un d'eux change, et réduite aux devis
+  // réellement listés (jamais d'offre d'un autre projet envoyée dans un comparatif)
+  useEffect(() => { setSel(new Set()); }, [projectId, lotId]);
+  const sel = new Set([...sel0].filter((qid) => (quotes.data || []).some((q) => q.id === qid)));
+  const comparing = useRef(false);
   if (!projectId) return <><PageHeader title="Devis et marchés" icon={<FileSpreadsheet size={22} />} /><NeedProject what="L'analyse des devis" /></>;
   const lotMap = Object.fromEntries((lots.data || []).map((l) => [l.id, l]));
   const doImport = async (files: File[]) => {
@@ -780,11 +783,13 @@ export function QuotesPage() {
     } catch (e) { toastError(e); } finally { setBusy(null); }
   };
   const compareNow = async () => {
+    if (comparing.current || sel.size < 2) return; // double clic : un seul comparatif
+    comparing.current = true;
     setBusy("Comparaison des offres…");
     try {
       const r = await api.call("POST", "/api/comparisons", { project_id: projectId, lot_id: lotId || null, quote_ids: [...sel], use_ai: useAi });
       nav(`/comparatifs/${r.id}`);
-    } catch (e) { toastError(e); } finally { setBusy(null); }
+    } catch (e) { toastError(e); } finally { comparing.current = false; setBusy(null); }
   };
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
@@ -834,7 +839,7 @@ export function QuotesPage() {
             <div className="flex items-center gap-3">
               <label className="text-xs flex items-center gap-1.5" title={ai.data?.available ? "" : "Aucun fournisseur d'IA configuré : conclusion par le moteur de règles"}>
                 <input type="checkbox" checked={useAi} disabled={!ai.data?.available} onChange={(e) => setUseAi(e.target.checked)} /> Conclusion rédigée par l'IA</label>
-              <button className="btn-primary" onClick={compareNow}><Scale size={15} /> Comparer {sel.size} offres</button>
+              <button className="btn-primary" onClick={compareNow} disabled={!!busy}><Scale size={15} /> Comparer {sel.size} offres</button>
             </div>)} pad={false}>
             {quotes.loading && !quotes.data ? <Spinner /> : !quotes.data?.length ? <Empty title="Aucun devis importé">Déposez vos devis ci-dessus pour lancer l'extraction automatique.</Empty> : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table">
@@ -929,8 +934,8 @@ export function QuoteReview() {
   const loadedVersion = useRef<number | null>(null);
   useEffect(() => {
     if (!q) return;
-    // une saisie non enregistrée n'est jamais écrasée par un rechargement
-    if (dirtyRef.current && loadedVersion.current !== null && q.version !== loadedVersion.current) { setNewer(true); return; }
+    // une saisie non enregistrée n'est jamais écrasée par un rechargement (même version : rien à signaler, saisie gardée)
+    if (dirtyRef.current && loadedVersion.current !== null) { if (q.version !== loadedVersion.current) setNewer(true); return; }
     loadedVersion.current = q.version;
     setNewer(false);
     setLines(q.lines.map((l: any) => ({ ...l })));
@@ -971,8 +976,12 @@ export function QuoteReview() {
       for (const k of Object.keys(lab)) h[k] = toNum(h[k], lab[k]);
       const clean = lines.map((l, i) => ({ ...l, quantity: toNum(l.quantity, `Ligne ${i + 1} – quantité`), unit_price: toNum(l.unit_price, `Ligne ${i + 1} – prix unitaire`),
         total_ht: toNum(l.total_ht, `Ligne ${i + 1} – montant`), vat_rate: toNum(l.vat_rate, `Ligne ${i + 1} – TVA`) }));
-      let r = await api.call("PUT", `/api/quotes/${id}`, { ...h, version: q.version });
-      r = await api.call("PUT", `/api/quotes/${id}/lines`, { lines: clean });
+      // deux requêtes : l'en-tête (avec version), puis les lignes. Si la seconde échoue, l'en-tête est déjà enregistré :
+      // sa nouvelle version est retenue, pour qu'un nouvel essai ne tombe pas en faux conflit et ne recharge pas la fiche
+      // (ce qui perdrait les lignes saisies).
+      let r = await api.call("PUT", `/api/quotes/${id}`, { ...h, version: newer ? q.version : (loadedVersion.current ?? q.version) });
+      if (r?.version != null) { loadedVersion.current = r.version; setNewer(false); }
+      r = await api.call("PUT", `/api/quotes/${id}/lines`, { lines: clean, version: loadedVersion.current });
       dirtyRef.current = false;
       setDirty(false);
       setData(r);

@@ -1,6 +1,7 @@
-import { Route, Routes } from "react-router-dom";
+import { Fragment, type ReactNode } from "react";
+import { Route, Routes, useParams } from "react-router-dom";
 import { Layout, NotFound } from "./components/Layout";
-import { Spinner } from "./components/ui";
+import { ErrorBox, Spinner } from "./components/ui";
 import { useApp } from "./lib/app";
 import AuthGate, { ForcePasswordChange } from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
@@ -25,14 +26,30 @@ import { MeetingsPage, PilotagePage, ReservesPage, TasksPage, TransmittalsPage }
 import SharePortal from "./pages/SharePortal";
 import { CommercialPage, EconomicsPage, HonorairesPage, TimePage, WorkloadPage } from "./pages/Erp";
 
+/**
+ * Route à paramètre : l'écran est remonté (état neuf) quand l'identifiant change. Sans cette clé, React réutilise
+ * l'instance de /projets/A pour /projets/B (lien, notification, précédent / suivant) et la saisie en cours sur A
+ * resterait affichée — puis serait enregistrée — sur B.
+ */
+function ParId({ children }: { children: ReactNode }) {
+  const { id } = useParams();
+  return <Fragment key={id}>{children}</Fragment>;
+}
+
 /** Lien d'accès externe (#/partage/<jeton>) : affiché sans compte, avant toute connexion. */
 const shareToken = () => { const m = /^#\/partage\/([A-Za-z0-9_-]{20,})/.exec(window.location.hash); return m ? m[1] : null; };
 
 export default function App() {
-  const { user, loading, guest } = useApp();
+  const { user, loading, guest, bootError, refreshMe } = useApp();
   const token = shareToken();
   if (token) return <SharePortal token={token} />;
   if (loading) return <div className="h-full flex items-center justify-center"><Spinner label="Démarrage d'Archipel41…" /></div>;
+  if (!user && bootError) return (
+    <div className="h-full flex items-center justify-center p-6"><div className="max-w-md w-full space-y-3">
+      <ErrorBox error={`Archipel41 ne peut pas joindre le serveur (${bootError}). Votre session est conservée.`} />
+      <button className="btn-primary" onClick={() => { refreshMe(); }}>Réessayer</button>
+    </div></div>
+  );
   if (!user) return <AuthGate />;
   if (guest) return <GuestApp />;
   if (user.must_change_password) return <ForcePasswordChange />;
@@ -41,10 +58,10 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/projets" element={<ProjectsList />} />
-        <Route path="/projets/:id" element={<ProjectDetail />} />
+        <Route path="/projets/:id" element={<ParId><ProjectDetail /></ParId>} />
         <Route path="/devis" element={<QuotesPage />} />
-        <Route path="/devis/:id" element={<QuoteReview />} />
-        <Route path="/comparatifs/:id" element={<ComparisonView />} />
+        <Route path="/devis/:id" element={<ParId><QuoteReview /></ParId>} />
+        <Route path="/comparatifs/:id" element={<ParId><ComparisonView /></ParId>} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/planning" element={<Planning />} />
         <Route path="/urbanisme" element={<Urbanisme />} />
@@ -65,8 +82,8 @@ export default function App() {
         <Route path="/assistant" element={<AssistantPage />} />
         <Route path="/documents" element={<Documents />} />
         <Route path="/annuaire" element={<Directory />} />
-        <Route path="/annuaire/clients/:id" element={<ClientDetail />} />
-        <Route path="/annuaire/entreprises/:id" element={<CompanyDetail />} />
+        <Route path="/annuaire/clients/:id" element={<ParId><ClientDetail /></ParId>} />
+        <Route path="/annuaire/entreprises/:id" element={<ParId><CompanyDetail /></ParId>} />
         <Route path="/finances" element={<Finances />} />
         <Route path="/rapports" element={<Reports />} />
         <Route path="/parametres" element={<SettingsPage />} />

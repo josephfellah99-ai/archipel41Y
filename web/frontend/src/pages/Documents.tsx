@@ -1,6 +1,6 @@
 import { Files, Upload, Download, Eye, Search, Lock, Trash2, RefreshCw, Archive, Folder, FolderOpen, ChevronRight, ChevronDown, PenLine, ExternalLink, Link2, Info, Send, ListChecks, History, Copy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ActionForm, TransmitModal } from "./Coordination";
 import { api, blobUrl, download, openNative } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
@@ -173,7 +173,7 @@ function ViewerTab({ doc, version }: { doc: any; version?: number }) {
         <div className="grid lg:grid-cols-[1fr_280px] gap-4">
           <DocPreview doc={doc} version={version} annot={{ items, drawing, highlight, onCreate: create }} />
           <div><h4 className="text-xs uppercase tracking-wider text-muted mb-2">Annotations ({items.length})</h4>
-            <AnnotList items={items} onChanged={reload} onFocus={setHighlight} /></div>
+            <AnnotList items={items} onChanged={reload} onFocus={setHighlight} projectId={doc.project_id} /></div>
         </div>
       ) : <DocPreview doc={doc} version={version} />}
     </div>
@@ -572,7 +572,20 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
   const qs = new URLSearchParams({ ...(projectId ? { project_id: projectId } : {}), ...(cat ? { category: cat } : {}), ...(dq ? { q: dq } : {}),
     ...(folder && projectId ? { folder } : {}), ...(status ? { status } : {}), ...(kind === "__pending__" ? { kind_pending: "true" } : kind ? { doc_kind: kind } : {}) });
   const { data, loading, error, reload } = useApi<any[]>(`/api/documents?${qs}`);
-  useEffect(() => { const d = params.get("doc"); if (d && data) { const x = data.find((y) => y.id === d); if (x) setOpen(x); } }, [params, data]);
+  // « ?doc=… » (notification, recherche, lien d'un autre écran) : le document s'ouvre une fois, même s'il n'est pas dans
+  // la liste affichée (autre projet, autre filtre) — il est alors lu directement.
+  // (une fois par navigation : le même lien suivi de nouveau rouvre le document)
+  const loc = useLocation();
+  const docOuvert = useRef<string | null>(null);
+  useEffect(() => {
+    const d = params.get("doc");
+    const cle = `${loc.key}|${d}`;
+    if (!d || !data || docOuvert.current === cle) return;
+    docOuvert.current = cle;
+    const x = data.find((y) => y.id === d);
+    if (x) { setOpen(x); return; }
+    api.get<any>(`/api/documents/${d}`).then((doc) => { if (docOuvert.current === cle) setOpen(doc); }).catch((e) => toastError(e));
+  }, [params, data, loc.key]);
   const upload = async (files: File[]) => {
     if (!files.length) return;
     const fd = new FormData();
@@ -642,7 +655,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
 }
 
 function SemanticSearch() {
-  const { projectId } = useApp();
+  const { projectId, toastError } = useApp();
   const [q, setQ] = useState("");
   const [res, setRes] = useState<any[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -650,7 +663,7 @@ function SemanticSearch() {
     e.preventDefault();
     if (!q.trim()) return;
     setBusy(true);
-    try { setRes(await api.get(`/api/documents/search?q=${encodeURIComponent(q)}${projectId ? `&project_id=${projectId}` : ""}`)); } finally { setBusy(false); }
+    try { setRes(await api.get(`/api/documents/search?q=${encodeURIComponent(q)}${projectId ? `&project_id=${projectId}` : ""}`)); } catch (e) { toastError(e); } finally { setBusy(false); }
   };
   return (
     <Card title="Recherche dans le contenu des documents">

@@ -101,7 +101,7 @@ const LEVEL_BADGE: Record<string, { label: string; cls: string }> = {
 };
 /** Centre de notifications : informations, actions requises, urgences, messages système ; rappels de rendez-vous. */
 function Notifications() {
-  const { user } = useApp();
+  const { user, projects, setProjectId } = useApp();
   const [data, setData] = useState<{ unread: number; items: any[] }>({ unread: 0, items: [] });
   const [reminders, setReminders] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
@@ -145,7 +145,11 @@ function Notifications() {
   const go = async (n: any) => {
     setOpen(false);
     if (!n.read_at) { try { await api.call("POST", "/api/notifications/read", { ids: [n.id] }); load(); } catch { /* */ } }
-    if (n.link && /^\/(?![\/\\])/.test(n.link)) nav(n.link); // chemin interne uniquement (jamais « // » ni « /\\ » : redirection ouverte)
+    if (n.link && /^\/(?![\/\\])/.test(n.link)) {
+      // le lien s'ouvre sur le projet de la notification (planning, agenda, documents… suivent le projet actif)
+      if (n.project_id && projects.some((p) => p.id === n.project_id)) setProjectId(n.project_id);
+      nav(n.link); // chemin interne uniquement (jamais « // » ni « /\\ » : redirection ouverte)
+    }
   };
   const count = data.unread + reminders.length;
   return (
@@ -207,8 +211,10 @@ function HelpPanel() {
     try {
       const u = await blobUrl("/api/guides/guide-pratique");
       const desktop = (window as any).archipelDesktop;
-      if (desktop?.openFile) { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()); await desktop.openFile("ARCHIPEL41_GUIDE_PRATIQUE.pdf", b); }
-      else window.open(u, "_blank", "noopener");
+      // l'URL d'objet est libérée une fois le guide ouvert (sinon chaque ouverture garde le PDF en mémoire)
+      if (desktop?.openFile) {
+        try { const b = new Uint8Array(await (await fetch(u)).arrayBuffer()); await desktop.openFile("ARCHIPEL41_GUIDE_PRATIQUE.pdf", b); } finally { URL.revokeObjectURL(u); }
+      } else { window.open(u, "_blank", "noopener"); setTimeout(() => URL.revokeObjectURL(u), 60000); }
     } catch (e) { toastError(e); }
   };
   return (
@@ -334,8 +340,28 @@ export function NotFound() {
   );
 }
 
+/**
+ * Lien interne portant un projet (« ?projet=… » ou « ?project=… », ex. rapports, recherche) : ce projet devient le
+ * projet actif, une fois par navigation (changer ensuite de projet au sélecteur n'est pas annulé), et seulement s'il
+ * fait partie des projets accessibles.
+ */
+function useProjetDuLien() {
+  const { projects, projectId, setProjectId } = useApp();
+  const loc = useLocation();
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    const sp = new URLSearchParams(loc.search);
+    const pid = sp.get("projet") || sp.get("project");
+    if (!pid || applied.current === loc.key || !projects.length) return;
+    applied.current = loc.key;
+    if (pid !== projectId && projects.some((p) => p.id === pid)) setProjectId(pid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.key, loc.search, projects]);
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { agency, setAssistantOpen, perms } = useApp();
+  useProjetDuLien();
   const [mobile, setMobile] = useState(false);
   const [mini, setMini] = useState(() => { try { return localStorage.getItem("a41.nav.mini") === "1"; } catch { return false; } });
   const [palette, setPalette] = useState(false);

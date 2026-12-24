@@ -228,8 +228,10 @@ export default function Planning() {
       <PageHeader title="Planning" icon={<GanttChartSquare size={22} />}
         subtitle={data && <>{dateFr(data.start)} → {dateFr(data.end)} · {data.tasks.length} tâche(s){data.late_count ? <span className="text-warn"> · {data.late_count} en retard</span> : ""}{data.violations ? <span className="text-danger"> · {data.violations} dépendance(s) non respectée(s)</span> : ""}</>}
         actions={<>
-          {perms.validate && <button className="btn-secondary" onClick={async () => { await api.call("POST", `/api/projects/${projectId}/baseline`); toast("Planning de référence enregistré."); reload(); }}>Figer la référence</button>}
-          {perms.write && data?.violations > 0 && <button className="btn-secondary" onClick={async () => { const r = await api.call("POST", `/api/projects/${projectId}/schedule/propagate`); toast(`${r.length} proposition(s) de recalage à valider (onglet Météo et propositions).`); }}><AlertTriangle size={15} /> Proposer un recalage</button>}
+          {perms.validate && <AsyncButton className="btn-secondary" disabled={!data?.tasks?.length} title={data?.tasks?.length ? undefined : "Aucune tâche à figer"} onClick={async () => {
+            try { await api.call("POST", `/api/projects/${projectId}/baseline`); toast(`Planning de référence enregistré (${data.tasks.length} tâche(s)).`); reload(); } catch (e) { toastError(e); }
+          }}>Figer la référence</AsyncButton>}
+          {perms.write && data?.violations > 0 && <AsyncButton className="btn-secondary" onClick={async () => { try { const r = await api.call("POST", `/api/projects/${projectId}/schedule/propagate`); toast(`${r.length} proposition(s) de recalage à valider (onglet Météo et propositions).`); } catch (e) { toastError(e); } }}><AlertTriangle size={15} /> Proposer un recalage</AsyncButton>}
           {perms.write && <button className="btn-primary" onClick={newTask}><Plus size={16} /> Tâche</button>}</>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "gantt", label: "Diagramme de Gantt" }, { id: "meteo", label: "Météo et propositions" }, { id: "liste", label: "Liste des tâches" }]} />
       <ErrorBox error={error} />

@@ -17,6 +17,16 @@ import { confirmer } from "../lib/confirm";
 const emptyProject = { code: "", name: "", client_id: "", status: "etude", address: "", postal_code: "", city: "", program: "", description: "",
   budget_initial: "", surface_m2: "", start_date: "", end_date: "", confidential: false, fee_rate: "" };
 
+/** Champs édités par la fiche projet (formulaire + avancement) : la fiche n'envoie jamais l'équipe, le terrain ni les phases. */
+const FICHE_FIELDS = [...Object.keys(emptyProject), "progress"];
+const ficheOf = (p: any) => Object.fromEntries(FICHE_FIELDS.map((k) => [k, k in p ? p[k] : (emptyProject as any)[k] ?? 0]));
+/** Différence entre la saisie et l'instantané de départ : seuls les champs réellement modifiés sont envoyés. */
+function changedFields(now: any, start: any) {
+  const out: any = {};
+  for (const k of FICHE_FIELDS) if (JSON.stringify(now[k] ?? null) !== JSON.stringify(start?.[k] ?? null)) out[k] = now[k];
+  return out;
+}
+
 function clean(o: any) {
   const out: any = {};
   for (const [k, v] of Object.entries(o)) out[k] = v === "" ? null : v;
@@ -55,7 +65,7 @@ export function ProjectsList() {
   const { perms, toastError, toast, reloadProjects } = useApp();
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const { data, loading, error, reload } = useApi<any[]>(`/api/projects?${new URLSearchParams({ ...(status ? { status } : {}), ...(q ? { q } : {}) })}`);
+  const { data, loading, error, reload } = useApi<any[]>(`/api/projects?${new URLSearchParams({ ...(status ? { status } : {}), ...(q ? { q } : {}) })}`, [], { keep: "projets" });
   const clients = useApi<any[]>("/api/clients");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>(emptyProject);
@@ -275,15 +285,21 @@ export function ProjectDetail() {
   const clients = useApi<any[]>("/api/clients");
   const companies = useApi<any[]>("/api/companies");
   const users = useApi<any[]>("/api/users");
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get("onglet") || "ensemble");
-  const fe = useEditable(data?.project, (p: any) => ({ ...emptyProject, ...p }));
+  // onglet lu dans l'adresse à chaque rendu : une notification « /projets/X?onglet=mission » change d'onglet même si la
+  // fiche de X est déjà ouverte ; changer d'onglet met l'adresse à jour (sans nouvelle entrée d'historique)
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("onglet") || "ensemble";
+  const setTab = (t: string) => setParams((cur) => { const n = new URLSearchParams(cur); t === "ensemble" ? n.delete("onglet") : n.set("onglet", t); return n; }, { replace: true });
+  // la fiche ne suit que ses propres champs : un rechargement (équipe, terrain, phase) ne la rend pas « périmée »
+  const fe = useEditable(data?.project, ficheOf);
   const form = fe.value;
   const setForm = fe.setValue;
   const [del, setDel] = useState(false);
   const nav = useNavigate();
   useEffect(() => { if (id) setProjectId(id); }, [id, setProjectId]);
   const save = async (patch: any) => {
+    // garde : jamais d'enregistrement sur un autre projet que celui de l'URL (données d'une réponse périmée)
+    if (!data?.project || data.project.id !== id) { toast("Fiche en cours de chargement : réessayez dans un instant.", "error"); return false; }
     try {
       const r = await api.put(`/api/projects/${id}`, { ...clean(patch), version: data.project.version }, `Projet ${data.project.code}`);
       toast(r.__queued ? "Modification enregistrée hors ligne." : "Projet enregistré.");
@@ -336,7 +352,7 @@ export function ProjectDetail() {
       </div>
       )}
       {tab === "synthese" && form && (
-        <Card title="Fiche projet" actions={perms.write && <AsyncButton onClick={async () => { if (await save(form)) fe.markSaved(); }} disabled={!form.code?.trim() || !form.name?.trim()}><Save size={15} /> Enregistrer</AsyncButton>}>
+        <Card title="Fiche projet" actions={perms.write && <AsyncButton onClick={async () => { if (await save(changedFields(form, fe.origin()))) fe.markSaved(); }} disabled={!form.code?.trim() || !form.name?.trim()}><Save size={15} /> Enregistrer</AsyncButton>}>
           <StaleNotice stale={fe.stale} onDiscard={fe.discard} />
           <ProjectForm value={form} onChange={setForm} clients={clients.data || []} />
           <div className="grid sm:grid-cols-2 gap-3 mt-3"><Field label="Avancement global (%)"><NumberInput integer min={0} max={100} suffix="%" value={form.progress} onChange={(v) => setForm({ ...form, progress: v })} /></Field></div>
@@ -346,7 +362,7 @@ export function ProjectDetail() {
       {tab === "ensemble" && <OperationSummary projectId={p.id} />}
       {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link><Link className="text-sage" to="/transmissions">Transmissions</Link>
         <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
-      {tab === "mission" && <MissionPhases projectId={p.id} />}
+      {tab === "mission" && <MissionPhases projectId={p.id} onChanged={reload} />}
       {tab === "intervenants" && <PartiesPanel projectId={p.id} />}
       {tab === "honoraires" && <FeesPanel projectId={p.id} />}
       {tab === "temps" && <ProductionPanel projectId={p.id} />}
