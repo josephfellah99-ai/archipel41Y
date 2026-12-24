@@ -116,9 +116,9 @@ export function MissionPhases({ projectId }: { projectId: string }) {
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm">
         <thead><tr><th /><th>Phase</th><th>Responsable</th><th>Dates</th><th>Temps prévu</th><th>Budget HT</th><th>Avancement</th><th>Statut</th><th /></tr></thead>
         <tbody>{phases.map((p, i) => [
-          <tr key={p.id} className={`${p.enabled ? "" : "opacity-50"} hover:bg-sunken/40`}>
+          <tr key={p.id} className={`${p.enabled ? "" : "text-muted"} hover:bg-sunken/40`}>
             <td className="w-10"><button className="btn-ghost p-1" onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={`Détail ${p.code}`} aria-expanded={open === p.id}>{open === p.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</button></td>
-            <td className="cursor-pointer" onClick={() => setOpen(open === p.id ? null : p.id)}><b>{p.code}</b> <span className="text-muted">{p.label}</span>
+            <td className="cursor-pointer" onClick={() => setOpen(open === p.id ? null : p.id)}><b>{p.code}</b> <span className="text-muted">{p.label}</span>{!p.enabled && <span className="chip bg-sunken text-muted ml-1.5">inactive</span>}
               {p.folder && <div className="text-mini text-muted flex items-center gap-1" title={p.folder}><FolderOpen size={11} className="shrink-0" /> {p.folder.split("/").pop()}</div>}</td>
             <td>{p.responsible_name || "—"}{p.members.length > 0 && <div className="text-mini text-muted">{p.members.map((m: any) => m.name).join(", ")}</div>}</td>
             <td className={`text-xs whitespace-nowrap ${p.late ? "text-danger font-medium" : ""}`}>{p.start_date ? dateFr(p.start_date) : "—"} → {p.end_date ? dateFr(p.end_date) : "—"}</td>
