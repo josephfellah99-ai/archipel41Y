@@ -187,3 +187,26 @@ def test_b14_parametres_de_liste_bornes(client, agency, project):
         assert r.status_code == 422, (url, r.status_code, r.text[:200])
     assert client.get("/api/documents?date_from=2026-01-01&date_to=2026-12-31", headers=h).status_code == 200
     assert client.get("/api/lots?limit=10&offset=0", headers=h).status_code == 200
+
+
+# ---------------------------------------------------------------- météo simulée (démonstration) : résultat stable
+def test_meteo_simulee_stable_d_une_creation_a_l_autre(client):
+    """La météo simulée est tirée d'une graine : avec l'identifiant (UUID aléatoire), la même démonstration montrait
+    tantôt des propositions, tantôt aucune. Deux projets de même code, créés séparément, ont la même prévision."""
+    from conftest import new_agency
+    from app.db import SessionLocal
+    from app.services import settings_store
+
+    prevs = []
+    for nom in ("Agence météo une", "Agence météo deux"):
+        a = new_agency(("admin",), name=nom)
+        db = SessionLocal()
+        settings_store.put(db, a["agency_id"], "weather", {"demo": True})
+        db.commit()
+        db.close()
+        p = client.post("/api/projects", json={"code": "METEO-01", "name": "Projet météo"}, headers=a["admin"]).json()
+        r = client.get(f"/api/projects/{p['id']}/weather", headers=a["admin"])
+        assert r.status_code == 200, r.text[:300]
+        assert r.json()["forecast"]["simulated"] is True
+        prevs.append([(d["rain"], d["gust"], d["tmin"]) for d in r.json()["forecast"]["days"]])
+    assert prevs[0] == prevs[1]

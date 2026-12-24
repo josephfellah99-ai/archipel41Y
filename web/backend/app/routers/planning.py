@@ -136,7 +136,9 @@ def set_baseline(project_id: str, user: User = Depends(require("validate")), db:
 def _weather_for(db: Session, user: User, project: Project) -> dict:
     cfg = settings_store.get(db, user.agency_id, "weather")
     if cfg.get("demo"):
-        fc = wx.demo_forecast(project.id)
+        # graine stable : le code du projet (l'identifiant est un UUID tiré au hasard à chaque création ; la même
+        # démonstration montrait tantôt des propositions météo, tantôt aucune — audit de mission, cycle 2)
+        fc = wx.demo_forecast(project.code or project.id)
         return {"forecast": fc, "location": {"label": f"{project.address or ''} {project.city or ''} (simulation)",
                                              "latitude": project.latitude, "longitude": project.longitude}}
     lat, lon = project.latitude, project.longitude
