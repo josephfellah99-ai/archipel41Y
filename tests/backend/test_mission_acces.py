@@ -264,3 +264,35 @@ def test_b13_liens_de_reserves_respectent_le_projet(client):
     conf = _project(client, a["admin"], "CR", confidential=True)
     assert client.get(f"/api/observations-links?project_id={conf['id']}", headers=a["viewer"]).status_code == 403
     assert client.get(f"/api/observations-links?project_id={conf['id']}", headers=a["admin"]).status_code == 200
+
+
+# ---------------------------------------------------------------- B07 : commentaires internes et invité
+def _guest(client, h, pid, **kw):
+    r = client.post("/api/invitations", json={"kind": "projet", "label": "MOA", "project_ids": [pid], **kw}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+    r = client.post("/api/guest/redeem", json={"code": r.json()["code"]})
+    assert r.status_code == 200, r.text[:300]
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def test_b07_l_invite_ne_lit_que_les_echanges_qui_lui_sont_destines(client):
+    a = new_agency(("admin",))
+    p = _project(client, a["admin"], "GC")
+    r = client.post("/api/comments", json={"entity": "projects", "entity_id": p["id"], "body": "Interne : marge négative"},
+                    headers=a["admin"])
+    assert r.status_code == 201 and r.json()["visibility"] == "interne"
+    g = _guest(client, a["admin"], p["id"], modules=["documents"], can_comment=True)
+    r = client.post("/api/guest/comments", json={"entity": "projects", "entity_id": p["id"], "body": "Question de l'invité"}, headers=g)
+    assert r.status_code == 201, r.text[:300]
+    # l'agence répond de façon visible par l'invité
+    r = client.post("/api/comments", json={"entity": "projects", "entity_id": p["id"], "body": "Réponse de l'agence",
+                                           "visibility": "externe"}, headers=a["admin"])
+    assert r.status_code == 201, r.text[:300]
+    r = client.get("/api/guest/comments", params={"entity": "projects", "entity_id": p["id"]}, headers=g)
+    assert r.status_code == 200
+    bodies = [c["body"] for c in r.json()]
+    assert "Interne : marge négative" not in bodies
+    assert bodies == ["Question de l'invité", "Réponse de l'agence"]
+    # l'équipe voit tout
+    team = client.get("/api/comments", params={"entity": "projects", "entity_id": p["id"]}, headers=a["admin"]).text
+    assert "Interne : marge négative" in team and "Question de l'invité" in team

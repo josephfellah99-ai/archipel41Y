@@ -145,8 +145,10 @@ def add_comment(payload: dict, request: Request, user: User = Depends(require("w
     _, pid = _target(db, user, entity, entity_id)
     mentions = mentions_in(db, user.agency_id, body)
     visibility = "externe" if payload.get("visibility") == "externe" else "interne"
-    if visibility == "externe" and entity not in ("transmittals", "observations"):
-        raise HTTPException(422, "Un commentaire visible des intervenants externes se rattache à une transmission ou à une réserve.")
+    # « externe » : lu par les intervenants (transmission, réserve) ou par les invités du portail (projet, document) ;
+    # un commentaire interne ne leur est jamais montré (audit de mission B07)
+    if visibility == "externe" and entity not in ("transmittals", "observations", "projects", "documents"):
+        raise HTTPException(422, "Un commentaire visible de l'extérieur se rattache à un projet, un document, une transmission ou une réserve.")
     cid = request.headers.get("x-client-id")
     if cid and len(cid) == 36:
         existing = db.get(Comment, cid)

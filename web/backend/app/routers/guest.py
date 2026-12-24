@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -355,8 +356,11 @@ def guest_planning(project_id: str, request: Request, db: Session = Depends(get_
 def guest_comments(entity: str, entity_id: str, request: Request, db: Session = Depends(get_db)):
     g = _guest(request, db)
     pid = _comment_target_project(db, g, entity, entity_id)
+    # audit de mission B07 : l'invité ne lit que les échanges qui le concernent (ses messages et ceux que l'agence a rendus
+    # visibles de l'extérieur), jamais les commentaires internes de l'équipe
     rows = db.query(Comment).filter(Comment.agency_id == g.agency_id, Comment.entity == entity, Comment.entity_id == entity_id,
-                                    Comment.deleted.is_(False), Comment.project_id == pid).order_by(Comment.created_at).all()
+                                    Comment.deleted.is_(False), Comment.project_id == pid,
+                                    or_(Comment.guest.is_(True), Comment.visibility == "externe")).order_by(Comment.created_at).all()
     return [{"id": c.id, "author_name": c.author_name, "guest": c.guest, "body": c.body, "created_at": c.created_at.isoformat()} for c in rows]
 
 
