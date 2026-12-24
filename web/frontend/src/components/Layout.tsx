@@ -83,11 +83,11 @@ function ConnectionBadge() {
   );
 }
 
-function ProjectPicker() {
+function ProjectPicker({ className = "relative hidden sm:block", wide = false }: { className?: string; wide?: boolean }) {
   const { projects, projectId, setProjectId } = useApp();
   return (
-    <div className="relative hidden sm:block">
-      <select aria-label="Projet actif" className="input h-8 py-0 pr-8 pl-3 w-56 lg:w-72 appearance-none" value={projectId || ""}
+    <div className={className}>
+      <select aria-label="Projet actif" className={`input h-8 py-0 pr-8 pl-3 appearance-none truncate ${wide ? "w-full" : "w-48 lg:w-72"}`} value={projectId || ""}
         onChange={(e) => setProjectId(e.target.value || null)}>
         <option value="">Tous les projets</option>
         {projects.map((p) => <option key={p.id} value={p.id}>{p.code} – {p.name}</option>)}
@@ -407,9 +407,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <button className="btn-ghost p-1.5 lg:hidden" onClick={() => setMobile(true)} aria-label="Menu"><Menu size={19} /></button>
           <ProjectPicker />
           <button className="min-w-0 flex-1 max-w-md h-8 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-sm text-muted hover:border-sage/60" onClick={() => setPalette(true)} aria-label="Rechercher ou aller à… Ctrl K" aria-keyshortcuts="Control+K">
-            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden sm:inline text-mini border border-line rounded-lg px-1.5">Ctrl K</kbd>
+            <Search size={15} className="shrink-0" /><span className="truncate hidden sm:inline">Rechercher ou aller à…</span><kbd className="ml-auto hidden lg:inline text-mini border border-line rounded-lg px-1.5 whitespace-nowrap">Ctrl K</kbd>
           </button>
-          <div className="hidden sm:block flex-1" />
+          <div className="hidden lg:block flex-1" />
           <ConnectionBadge />
           <HelpPanel />
           <Notifications />
@@ -419,6 +419,8 @@ export function Layout({ children }: { children: ReactNode }) {
             </button>
           )}
         </header>
+        {/* U04 : sur smartphone, le projet actif reste nommé et modifiable, sur une rangée sous l'en-tête */}
+        <div className="sm:hidden shrink-0 border-b border-line bg-surface px-3 py-1.5 no-print"><ProjectPicker className="relative" wide /></div>
         <main className="flex-1 overflow-y-auto scrollbar-thin" tabIndex={0} id="contenu">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">{children}</div>
         </main>
