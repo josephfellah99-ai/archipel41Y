@@ -170,11 +170,16 @@ def apply_parsed(db: Session, user: User, q: Quote, parsed: ParsedQuote, replace
 
 def classer(db: Session, user: User, q: Quote, request: Request | None = None) -> None:
     """Analyse des marchés, phase 2 : lot de chaque ligne (services/classement_lots.py). Une erreur du classement
-    n'empêche jamais l'import : elle est signalée dans les avertissements de l'extraction."""
+    n'empêche jamais l'import : elle est signalée dans les avertissements de l'extraction.
+
+    Audit de mission B38 : point de sauvegarde autour du classement. Sans lui, une erreur de base laissait la
+    transaction annulée sous PostgreSQL (le commit de l'import échouait : erreur 500), et sous SQLite un classement
+    interrompu restait enregistré à moitié."""
     from ..services import classement_lots
 
     try:
-        classement_lots.classer_devis(db, user, q, request=request)
+        with db.begin_nested():
+            classement_lots.classer_devis(db, user, q, request=request)
     except Exception as exc:  # noqa: BLE001 — l'import reste utilisable, la cause est montrée
         q.extraction = {**(q.extraction or {}), "warnings": list((q.extraction or {}).get("warnings") or [])
                         + [f"Classement des lignes par lot impossible ({type(exc).__name__}) : relancez-le depuis « À valider »."]}

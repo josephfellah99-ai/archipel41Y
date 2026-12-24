@@ -275,3 +275,33 @@ def test_b33_export_cartographique_nom_de_fichier_encode(client):
         cd = r.headers["content-disposition"]
         assert cd.startswith("attachment; ") and cd.count('"') == 2, cd  # le guillemet du code ne coupe plus l'en-tête
         assert f'Œuvre _7_' in unquote(cd.split("filename*=UTF-8''")[1]) and cd.endswith(f".{fmt}"), cd
+
+
+# ---------------------------------------------------------------- B38 : classement des lignes sans point de sauvegarde
+def test_b38_erreur_de_base_dans_le_classement_n_empeche_pas_l_enregistrement(client, monkeypatch):
+    from sqlalchemy import text
+
+    from app.models import QuoteLine
+    from app.services import classement_lots
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B38")
+    q = client.post("/api/quotes", json={"project_id": p["id"], "company_name_raw": "Entreprise fictive B38"}, headers=h).json()
+
+    def classement_en_echec(db, user, quote, **kw):
+        for ln in db.query(QuoteLine).filter(QuoteLine.quote_id == quote.id):
+            ln.lot_classification = {"statut": "partiel"}  # écriture partielle avant l'échec
+        db.flush()
+        db.execute(text("SELECT * FROM table_inexistante_b38"))  # erreur de base : PostgreSQL annule la transaction
+
+    monkeypatch.setattr(classement_lots, "classer_devis", classement_en_echec)
+    r = client.put(f"/api/quotes/{q['id']}/lines", json={"version": q["version"], "lines": [
+        {"designation": "Béton de propreté", "status": "inclus", "quantity": 2, "unit_price": 100, "total_ht": 200}]}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    out = r.json()
+    assert any("Classement des lignes par lot impossible" in w for w in (out.get("extraction") or {}).get("warnings", [])), out.get("extraction")
+    monkeypatch.undo()
+    got = client.get(f"/api/quotes/{q['id']}", headers=h).json()
+    assert [ln["designation"] for ln in got["lines"]] == ["Béton de propreté"]  # les lignes sont enregistrées
+    assert all((ln.get("lot_classification") or {}).get("statut") != "partiel" for ln in got["lines"])  # rien de partiel
