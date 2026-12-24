@@ -289,9 +289,14 @@ def export_layers(pid: str, fmt: str = "geojson", user: User = Depends(require("
             feats.append({**f, "properties": {**(f.get("properties") or {}), "couche": l.name}})
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
     fname = f"{p.code}_terrain_{stamp}"
+    # audit de mission B33 : le code brut du projet coupait l'en-tête (guillemet) ou en faisait échouer l'encodage
+    # (caractère hors Latin-1, « Œ » par exemple : erreur 500). Nom assaini et encodé selon la RFC 5987.
+    from .documents import _disposition
+
+    safe = storage.safe_filename(fname)
     if fmt == "geojson":
         body = json.dumps({"type": "FeatureCollection", "name": fname, "features": feats}, ensure_ascii=False)
-        return Response(body, media_type="application/geo+json", headers={"Content-Disposition": f'attachment; filename="{fname}.geojson"'})
+        return Response(body, media_type="application/geo+json", headers={"Content-Disposition": _disposition("attachment", f"{safe}.geojson")})
     if fmt == "kml":
         pms = []
         for f in feats:
@@ -306,7 +311,7 @@ def export_layers(pid: str, fmt: str = "geojson", user: User = Depends(require("
             desc = "<br/>".join(f"{escape(str(k))} : {escape(str(v))}" for k, v in props.items() if v not in (None, ""))
             pms.append(f"<Placemark><name>{escape(str(label))}</name><description><![CDATA[{desc}]]></description>{geom}</Placemark>")
         body = f'<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>{escape(fname)}</name>{"".join(pms)}</Document></kml>'
-        return Response(body, media_type="application/vnd.google-earth.kml+xml", headers={"Content-Disposition": f'attachment; filename="{fname}.kml"'})
+        return Response(body, media_type="application/vnd.google-earth.kml+xml", headers={"Content-Disposition": _disposition("attachment", f"{safe}.kml")})
     raise HTTPException(422, "Format d'export : geojson ou kml.")
 
 

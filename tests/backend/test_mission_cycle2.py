@@ -261,3 +261,17 @@ def test_b32_disposition_de_l_accueil_element_non_textuel(client):
     r = client.put("/api/me/accueil", json={"principal": blocs}, headers=h)
     assert r.status_code == 200 and r.json()["principal"] == blocs, r.text[:200]
 
+
+# ---------------------------------------------------------------- B33 : nom du fichier d'export cartographique
+def test_b33_export_cartographique_nom_de_fichier_encode(client):
+    from urllib.parse import unquote
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, 'Œuvre "7"')
+    for fmt in ("geojson", "kml"):
+        r = client.get(f"/api/projects/{p['id']}/geo/export?fmt={fmt}", headers=h)
+        assert r.status_code == 200, (fmt, r.status_code, r.text[:200])
+        cd = r.headers["content-disposition"]
+        assert cd.startswith("attachment; ") and cd.count('"') == 2, cd  # le guillemet du code ne coupe plus l'en-tête
+        assert f'Œuvre _7_' in unquote(cd.split("filename*=UTF-8''")[1]) and cd.endswith(f".{fmt}"), cd
