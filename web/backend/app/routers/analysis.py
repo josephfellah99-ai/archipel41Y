@@ -25,6 +25,8 @@ from ..models import (AnalysisObservation, CctpRequirement, Company, Comparison,
                       LotNode, Quote, QuoteLine, User)
 from ..security import PERMISSIONS, check_project_access, require
 from ..services import tracabilite as tr
+from ..validation import integer
+from ..validation import text as text_field
 
 router = APIRouter(prefix="/api/analysis", tags=["analyse des marchés"])
 
@@ -268,7 +270,7 @@ def create_node(payload: dict, request: Request, user: User = Depends(require("w
                                  "unit": (str(payload.get("unit") or "").strip()[:20] or None),
                                  "keywords": _clean_list(payload.get("keywords"), "Mots-clés"),
                                  "exclusions": _clean_list(payload.get("exclusions"), "Exclusions"), "source": "saisie",
-                                 "position": int(payload.get("position") or 0)}, user, request)
+                                 "position": integer(payload.get("position"), "Position", 0)}, user, request)
     db.commit()
     return to_dict(n)
 
@@ -899,21 +901,18 @@ def annoter(payload: dict, request: Request, user: User = Depends(require("write
     if not d.project_id:
         raise HTTPException(422, "Seul un document rattaché à un projet peut porter une annotation d'analyse.")
     check_project_access(db, user, d.project_id, write=True)
-    ver = int(payload.get("version_number") or d.current_version)
+    ver = integer(payload.get("version_number"), "Version", d.current_version)  # audit de mission B08 : 422, jamais 500
     if not db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.number == ver,
                                             DocumentVersion.deleted.is_(False)).first():
         raise HTTPException(404, "Version introuvable.")
-    try:
-        page = int(payload.get("page") or 1)
-    except (TypeError, ValueError):
-        raise HTTPException(422, "Page inexistante.")
+    page = integer(payload.get("page"), "Page", 1)
     if page < 1 or (d.page_count and page > d.page_count):
         raise HTTPException(422, "Page inexistante.")
     atype = payload.get("annotation_type")
     if atype not in T.TYPES:
         raise HTTPException(422, "Type d'annotation inconnu (" + ", ".join(T.TYPES) + ").")
     kind, geometry, arrow = _forme(payload)
-    text = (payload.get("text") or "").strip()[:2000]
+    text = (text_field(payload.get("text"), "Texte de l'annotation", max_len=100000) or "")[:2000]
     if payload.get("observation_ids"):
         obs = _obs_du_projet(db, user, payload["observation_ids"], d.project_id)
     elif isinstance(payload.get("observation"), dict):

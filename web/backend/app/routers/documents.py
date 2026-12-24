@@ -852,17 +852,19 @@ def list_annotations(doc_id: str, version: int | None = None, user: User = Depen
 @router.post("/{doc_id}/annotations", status_code=201)
 def add_annotation(doc_id: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     d = get_owned(db, Document, doc_id, user)
-    ver = int(payload.get("version_number") or d.current_version)
+    from ..validation import integer, text as _text
+
+    ver = integer(payload.get("version_number"), "Version", d.current_version)  # audit de mission B08 : 422, jamais 500
     if not db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id, DocumentVersion.number == ver,
                                             DocumentVersion.deleted.is_(False)).first():
         raise HTTPException(404, "Version introuvable.")
-    page = int(payload.get("page") or 1)
+    page = integer(payload.get("page"), "Page", 1)
     if page < 1 or (d.page_count and page > d.page_count):
         raise HTTPException(422, "Page inexistante.")
     kind = payload.get("kind") or "zone"
     if kind not in ("zone", "repere", "note"):
         raise HTTPException(422, "Type d'annotation inconnu.")
-    text = (payload.get("text") or "").strip()[:2000]
+    text = (_text(payload.get("text"), "Texte de l'annotation", max_len=100000) or "")[:2000]
     if not text:
         raise HTTPException(422, "Saisissez le texte de l'annotation.")
     a = create_obj(db, DocumentAnnotation, {"document_id": d.id, "project_id": d.project_id, "version_number": ver, "page": page,

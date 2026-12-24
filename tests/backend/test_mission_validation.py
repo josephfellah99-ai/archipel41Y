@@ -122,3 +122,54 @@ def test_b01_ttc_calcule_borne(client, agency, project):
                                                   "entry_date": "2026-01-01", "amount_ht": 999_999_999_000, "vat_rate": 20},
                     headers=agency["admin"])
     assert r.status_code == 422 and "amount_ttc" in r.json()["detail"], r.text
+
+
+# ---------------------------------------------------------------- B08 / B09 : corps libres, honoraires et temps
+def test_b08_b09_facture_et_contrat_d_honoraires(client, agency, project):
+    h, pid = agency["admin"], project["id"]
+    line = [{"label": "Esquisse", "amount_ht": "1000"}]
+    for body in ({"lines": [{"label": "Esquisse", "amount_ht": "NaN"}]}, {"lines": line, "vat_rate": 950},
+                 {"lines": line, "vat_rate": "abc"}, {"lines": line, "vat_rate": "Infinity"}):
+        r = client.post("/api/fee-invoices", json={"project_id": pid, **body}, headers=h)
+        assert r.status_code == 422, (body, r.text[:300])
+    # TVA saisie à la française : acceptée et appliquée (le calcul échouait)
+    r = client.post("/api/fee-invoices", json={"project_id": pid, "lines": line, "vat_rate": "20,5"}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+    assert r.json()["vat_rate"] == 20.5 and r.json()["amount_ttc"] == 1205.0
+    for body in ({"rate_percent": 5000}, {"vat_rate": 300}, {"payment_days": "abc"}, {"payment_days": "1e400"}):
+        r = client.post("/api/fee-contracts", json={"project_id": pid, "title": "Contrat", **body}, headers=h)
+        assert r.status_code == 422, (body, r.text[:300])
+    r = client.post("/api/fee-contracts", json={"project_id": pid, "title": "Contrat", "rate_percent": "11,5", "vat_rate": 20,
+                                                "payment_days": 45}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+
+
+def test_b08_saisie_des_temps_illisible(client, agency, project):
+    from datetime import date
+
+    h = agency["member"]
+    for hours in ("abc", "nan", "inf", "a:b", "1e400"):
+        r = client.post("/api/time-entries", json={"project_id": project["id"], "phase_code": "PRO", "hours": hours,
+                                                   "work_date": str(date.today())}, headers=h)
+        assert r.status_code == 422, (hours, r.text[:300])
+    r = client.post("/api/time-entries", json={"project_id": project["id"], "phase_code": "PRO", "minutes": "nan",
+                                               "work_date": str(date.today())}, headers=h)
+    assert r.status_code == 422, r.text[:300]
+    r = client.put("/api/time-entries/week", json={"start": str(date.today()), "rows": [
+        {"project_id": project["id"], "phase_code": "PRO", "unit": "hours", "days": ["abc", 0, 0, 0, 0, 0, 0]}]}, headers=h)
+    assert r.status_code == 422, r.text[:300]
+
+
+def test_b08_annotation_et_transmission_valeurs_mal_typees(client, agency, project):
+    h = agency["admin"]
+    r = client.post("/api/documents/upload", files={"files": ("note.txt", b"Contenu")}, data={"project_id": project["id"]}, headers=h)
+    did = r.json()["documents"][0]["id"]
+    for body in ({"version_number": "abc", "text": "x"}, {"page": "deux", "text": "x"}, {"page": 1.5, "text": "x"}, {"text": ["x"]}):
+        r = client.post(f"/api/documents/{did}/annotations", json=body, headers=h)
+        assert r.status_code == 422, (body, r.text[:300])
+    base = {"project_id": project["id"], "subject": "Envoi", "items": [{"document_id": did}], "recipients": [{"name": "Ext"}]}
+    for patch in ({"share_days": "trente"}, {"items": ["x"]}, {"recipients": "Ext"}, {"subject": {"a": 1}}):
+        r = client.post("/api/transmittals", json={**base, **patch}, headers=h)
+        assert r.status_code == 422, (patch, r.text[:300])
+    r = client.put(f"/api/quotes/{_quote(client, agency, project)['id']}/lines", json={"lines": ["x"]}, headers=h)
+    assert r.status_code == 422, r.text[:300]

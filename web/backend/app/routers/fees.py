@@ -53,11 +53,29 @@ def _amount(v, label: str, allow_negative: bool = False) -> Decimal:
         x = parse_number(v)
     except Exception:  # noqa: BLE001
         raise HTTPException(422, f"{label} : montant attendu.")
+    if not x.is_finite():  # « NaN » : la comparaison ci-dessous levait une erreur serveur (audit de mission B08)
+        raise HTTPException(422, f"{label} : montant attendu.")
     if not allow_negative and x < 0:
         raise HTTPException(422, f"{label} : montant négatif refusé.")
     if abs(x) > Decimal("1e11"):
         raise HTTPException(422, f"{label} : montant hors limites.")
     return fs.money(x)
+
+
+def _rate(v, label: str) -> Decimal:
+    """Taux en pourcentage (TVA, taux d'honoraires) : 0 à 100 % (audit de mission B09 : 950 % de TVA était accepté)."""
+    x = _amount(v, label)
+    if x > 100:
+        raise HTTPException(422, f"{label} : un taux compris entre 0 et 100 % est attendu.")
+    return x
+
+
+def _days(v) -> int:
+    """Délai de paiement en jours (0 à 120) ; une saisie illisible est refusée (422), jamais une erreur serveur."""
+    try:
+        return max(0, min(int(v or 30), 120))
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(422, "Délai de paiement : nombre de jours attendu.") from None
 
 
 def _phase_codes(db: Session, pid: str) -> dict:
@@ -91,10 +109,7 @@ def get_billing_settings(user: User = Depends(require("read")), db: Session = De
 def put_billing_settings(payload: dict, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
     keep = {k: str(payload[k])[:600] for k in ("prefix", "iban", "vat_number", "legal_form", "penalty_text", "footer") if k in payload}
     if "payment_days" in payload:
-        try:
-            keep["payment_days"] = max(0, min(int(payload["payment_days"] or 30), 120))
-        except (TypeError, ValueError):
-            raise HTTPException(422, "Délai de paiement : nombre de jours attendu.")
+        keep["payment_days"] = _days(payload["payment_days"])
     if "prefix" in keep and not keep["prefix"].strip().replace("-", "").isalnum():
         raise HTTPException(422, "Préfixe de numérotation : lettres et chiffres uniquement.")
     before = settings_store.get_public(db, user.agency_id, "facturation")
@@ -179,11 +194,11 @@ def _clean_contract(db: Session, user: User, p: Project, data: dict) -> dict:
         if k in out:
             out[k] = None if out[k] in (None, "") else _amount(out[k], k)
     if "rate_percent" in out:
-        out["rate_percent"] = None if out["rate_percent"] in (None, "") else float(_amount(out["rate_percent"], "Taux"))
+        out["rate_percent"] = None if out["rate_percent"] in (None, "") else float(_rate(out["rate_percent"], "Taux"))
     if "vat_rate" in out:
-        out["vat_rate"] = float(_amount(out["vat_rate"] if out["vat_rate"] not in (None, "") else 20, "TVA"))
+        out["vat_rate"] = float(_rate(out["vat_rate"] if out["vat_rate"] not in (None, "") else 20, "TVA"))
     if "payment_days" in out:
-        out["payment_days"] = max(0, min(int(out["payment_days"] or 30), 120))
+        out["payment_days"] = _days(out["payment_days"])
     if out.get("client_id"):
         c = db.get(Client, out["client_id"])
         if not c or c.agency_id != user.agency_id:
@@ -468,9 +483,10 @@ def create_invoice(payload: dict, request: Request, user: User = Depends(require
     if c and c.status not in ("signe", "solde"):
         raise HTTPException(409, "On facture un contrat signé.")
     lines, total = _clean_lines(db, p, payload.get("lines"), "facture")
-    vat = payload.get("vat_rate") if payload.get("vat_rate") not in (None, "") else (c.vat_rate if c else 20)
+    # taux lu et contrôlé UNE fois, puis utilisé pour la facture et ses totaux (« 20,5 » faisait échouer le calcul : B08)
+    vat = _rate(payload.get("vat_rate") if payload.get("vat_rate") not in (None, "") else (c.vat_rate if c else 20), "TVA")
     inv = create_obj(db, FeeInvoice, {"project_id": p.id, "contract_id": c.id if c else None, "kind": "facture", "status": "brouillon",
-                                      "lines": lines, "vat_rate": float(_amount(vat, "TVA")), "notes": payload.get("notes")} | _totals(total, vat),
+                                      "lines": lines, "vat_rate": float(vat), "notes": payload.get("notes")} | _totals(total, vat),
                      user, request)
     db.commit()
     return _invoice_out(db, inv, {})
@@ -485,8 +501,8 @@ def update_invoice(iid: str, payload: dict, request: Request, user: User = Depen
     data = {}
     if "lines" in payload:
         lines, total = _clean_lines(db, p, payload["lines"], inv.kind)
-        vat = payload.get("vat_rate", inv.vat_rate)
-        data = {"lines": lines, "vat_rate": float(_amount(vat, "TVA"))} | _totals(total, vat)
+        vat = _rate(payload.get("vat_rate", inv.vat_rate), "TVA")
+        data = {"lines": lines, "vat_rate": float(vat)} | _totals(total, vat)
     if "notes" in payload:
         data["notes"] = payload["notes"]
     update_obj(db, inv, data, user, payload.get("version"), request)
