@@ -120,7 +120,7 @@ def dossier(db: Session, user: User, project: Project, *, annexes: bool = True) 
     from . import marches_niveaux as mn
 
     cache: dict = {}
-    ctx, _, _ = mn._ctx_cache(db, user, project.id, cache)
+    ctx, _, _, _ = mn._ctx_cache(db, user, project.id, cache)
     par_id = {x["id"]: x for x in ctx}
     from ai.analysis import niveaux as N
 

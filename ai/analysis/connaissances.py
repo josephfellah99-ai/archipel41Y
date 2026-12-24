@@ -65,7 +65,8 @@ def _dossiers() -> list[Path]:
 
 def charger() -> dict:
     """Fusion des bases : un fichier de l'agence remplace le fichier livré de même ``id``."""
-    fichiers = sorted(p for d in _dossiers() for p in d.glob("*.json"))
+    # dossier livré d'abord, dossier de l'agence ensuite : l'agence l'emporte quel que soit l'ordre des chemins
+    fichiers = [p for d in _dossiers() for p in sorted(d.glob("*.json"))]
     cle = tuple((str(p), p.stat().st_mtime) for p in fichiers)
     if _cache.get("cle") == cle:
         return _cache["base"]
@@ -75,8 +76,19 @@ def charger() -> dict:
             b = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if not isinstance(b, dict):
+            continue
         b["_fichier"] = p.name
-        bases[b.get("id") or p.stem] = b
+        b["id"] = b.get("id") or p.stem
+        # une entrée sans identifiant est écartée, et la base le dit
+        ecartes = 0
+        for k in ("ouvrages", "interfaces", "risques", "planning"):
+            v = [x for x in (b.get(k) or []) if isinstance(x, dict) and x.get("id")]
+            ecartes += len(b.get(k) or []) - len(v)
+            b[k] = v
+        if ecartes:
+            b["avertissement"] = ((b.get("avertissement") or "") + f" {ecartes} entrée(s) sans identifiant écartée(s) au chargement.").strip()
+        bases[b["id"]] = b
     base = {"bases": [{k: b.get(k) for k in ("id", "titre", "version", "statut", "source", "avertissement", "_fichier")}
                       for b in bases.values()],
             "ouvrages": [o | {"base": b["id"]} for b in bases.values() for o in b.get("ouvrages", [])],
@@ -115,15 +127,18 @@ def _extrait(texte: str, mot: str, n: int = 90) -> str:
 
 
 def _nie(texte: str, mot: str) -> bool:
-    """Le mot figure dans une phrase qui l'exclut (« non compris », « hors lot », « à la charge du lot… »)."""
-    for phrase in re.split(r"[.;\n]", texte or ""):
-        if mots_trouves(phrase, [mot]) and _NEGATION.search(fold(phrase)):
+    """Le mot figure dans une proposition qui l'exclut (« non compris », « hors lot », « à la charge du lot… »).
+
+    La négation ne vaut que pour la proposition qui porte le mot : « joints compris, hors lot électricité » n'exclut pas
+    les joints."""
+    for prop in re.split(r"[.;:,()\n]|\s[-–]\s", texte or ""):
+        if mots_trouves(prop, [mot]) and _NEGATION.search(fold(prop)):
             return True
     return False
 
 
 def classer_implicites(ouvrage: dict, lignes: list[dict], *, exclusions: list[str] | None = None,
-                       cctp: list[dict] | None = None, contexte: str = "") -> list[dict]:
+                       cctp: list[dict] | None = None, contexte: str = "", reserves: list[str] | None = None) -> list[dict]:
     """Prestations implicites d'un ouvrage pour UNE offre.
 
     ``lignes`` : [{line_id, page, designation}] de l'offre pour cet ouvrage ; ``exclusions`` : exclusions et réserves
@@ -131,6 +146,7 @@ def classer_implicites(ouvrage: dict, lignes: list[dict], *, exclusions: list[st
     projet pour les règles « seulement si ».
     """
     exclusions = exclusions or []
+    reserves = reserves or []  # une réserve qui nomme la prestation ne l'exclut pas : elle est « à confirmer »
     cctp = cctp or []
     tout = " ".join(x.get("designation") or "" for x in lignes) + " " + " ".join(a.get("texte") or "" for a in cctp) + " " + contexte
     out = []
@@ -159,6 +175,9 @@ def classer_implicites(ouvrage: dict, lignes: list[dict], *, exclusions: list[st
             item.update(statut="inclus", motif=f"Mention « {m} » dans la ligne : « {_extrait(ln['designation'], m)} ».",
                         preuve={"type": "ligne", "line_id": ln.get("line_id"), "page": ln.get("page"),
                                 "texte": _extrait(ln["designation"], m), "mot": m})
+        elif (rs := next(((r, m) for r in reserves for m in mots_trouves(r, mots)), None)):
+            item.update(statut="a_confirmer", motif=f"Réserve écrite dans l'offre : « {rs[0][:160]} ».",
+                        preuve={"type": "reserve", "texte": rs[0][:200], "mot": rs[1]})
         else:
             art = next(((a, m) for a in cctp for m in mots_trouves(a.get("texte"), imp.get("si_cctp") or mots)), None)
             if art:

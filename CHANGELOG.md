@@ -5,6 +5,26 @@ Aucune nouvelle bibliothèque. Une migration (0021, table `market_scenarios`, r�
 PostgreSQL). Les comparatifs, offres et décisions existants ne changent pas : les trois niveaux et les scénarios se
 calculent à partir d'eux, sans les modifier.
 
+### Corrections après revue et critique de l'interface (phase 7)
+- Scénarios : une prestation ajoutée à un montant saisi remplace la valorisation du recalage au lieu de s'y ajouter ;
+  une offre sans recalage reprend son prix annoncé, avec une alerte, au lieu d'un coût estimé de 0 € ; un taux, une
+  quantité, un montant ou un délai non numériques, et une référence invalide (type, longueur, scénario inconnu, d'une
+  autre agence ou supprimé), donnent une erreur 422 lisible. Le nom d'un scénario de comparaison n'est lu que pour un
+  scénario de la même agence et du même projet.
+- Base de connaissances : le dossier de l'agence est lu après le dossier livré, quel que soit l'ordre des chemins ; une
+  entrée sans identifiant est écartée et la base le signale ; un risque retiré par l'agence est omis, sans erreur.
+- Prestations implicites : une négation ne vaut que pour la proposition qui porte le mot (« joints compris, hors lot
+  électricité » n'exclut pas les joints) ; une réserve écrite qui nomme la prestation la classe « à confirmer », plus
+  « exclue ».
+- Appariement par nature d'ouvrage : l'unité et le libellé sont vérifiés pour la ligne de chaque offre ; seules les
+  offres qui passent sont rattachées.
+- Interface : l'onglet et le lot sont lus dans l'adresse à chaque affichage, et le lot d'un autre projet est retiré au
+  changement de projet. Un fait qui constate une absence porte la pastille « Absent de la pièce ». Le coût potentiel
+  s'écrit « ≥ » quand des prestations restent non chiffrées, et la carte de chaque scénario dit combien de prestations
+  sont non chiffrées et de risques à lever ; l'écart au budget n'est plus coloré en vert.
+- Non-régression : SQLite 427 réussis ; PostgreSQL 426 réussis, 1 ignoré ; navigateur 464/467 (seuls les 3 contrôles
+  de `lot3`, déjà en échec sur la base 1.12.0) ; `niveaux` 22/22 avec les deux contrôles ajoutés.
+
 ### Base de connaissances second œuvre (`ai/connaissances/second_oeuvre.json`, `ai/analysis/connaissances.py`)
 - Prestations implicites par ouvrage, avec la question à poser et ce qui vaut preuve ; chaque offre est classée
   « incluse », « exclue », « non identifiée », « à confirmer » ou « sans objet », d'après ses seules lignes.

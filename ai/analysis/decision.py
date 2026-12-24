@@ -80,35 +80,45 @@ def apparier_par_nature(result: dict) -> tuple[dict, list[dict]]:
             continue
         # Phase 7 : une ligne hors référence chiffrée par plusieurs offres (libellés proches entre elles, mais différents
         # du poste de référence) est rattachée de la même façon, si aucune de ces offres n'a chiffré ce poste.
-        qid = owners[0]
-        cell = ex["cells"][qid]
-        best, best_s = None, 0.0
-        fam_ex = T.famille_ouvrage(cell["designation"])
-        for r in refs:
-            if any(r["cells"][q].get("status") != "non_renseigne" for q in owners):
-                continue
+        def _score(r, cell):
+            """Score de rattachement d'UNE ligne d'offre au poste ``r`` (None : unité incompatible)."""
             ru, cu = normalize_unit(r.get("unit")), normalize_unit(cell.get("unit"))
             if ru and cu and ru != cu:
-                continue
+                return None
             s = similarity(r["designation"], cell["designation"])
+            fam_ex = T.famille_ouvrage(cell["designation"])
             same_fam = fam_ex != "generique" and T.famille_ouvrage(r["designation"]) == fam_ex
             commun = {w for w in tokens(r["designation"]) & tokens(cell["designation"]) if w.isalpha() and len(w) > 3}
             if same_fam and commun:
                 s = max(s, 0.45)
-            if s > best_s:
+            return s
+
+        best, best_s = None, 0.0
+        for r in refs:
+            if any(r["cells"][q].get("status") != "non_renseigne" for q in owners):
+                continue
+            s = _score(r, ex["cells"][owners[0]])
+            if s is not None and s > best_s:
                 best, best_s = r, s
         if best is None or best_s < SEUIL_APPARIEMENT_PRESUME:
             continue
-        retirer.add(ex["key"])
-        for q in owners:
+        # chaque offre est vérifiée pour sa propre ligne (unité, libellé) : seules celles qui passent sont rattachées
+        passes = {q: _score(best, ex["cells"][q]) for q in owners}
+        passes = {q: s for q, s in passes.items() if s is not None and s >= SEUIL_APPARIEMENT_PRESUME}
+        if len(passes) == len(owners):
+            retirer.add(ex["key"])
+        for q, sq in passes.items():
             cq = ex["cells"][q]
             nc = dict(cq)
             nc["appariement_presume"] = True
             nc["note"] = "Rattachement présumé par nature d'ouvrage (libellés différents) : à confirmer."
             best["cells"][q] = nc
+            if ex["key"] not in retirer:  # la ligne hors référence reste pour les autres offres, sans celle-ci
+                ex["cells"][q] = {"status": "non_renseigne", "score": 0.0, "line_id": None, "amount": None, "unit_price": None,
+                                  "quantity": None, "unit": None, "designation": None, "note": "Ligne rattachée à un poste de référence."}
             presumes.append({"row_key": best["key"], "designation_reference": best["designation"], "quote_id": q,
-                             "line_id": cq.get("line_id"), "designation_offre": cq["designation"], "score": round(best_s, 2),
-                             "motif": "même nature d'ouvrage, mot significatif commun" if best_s >= 0.45 else "libellés proches"})
+                             "line_id": cq.get("line_id"), "designation_offre": cq["designation"], "score": round(sq, 2),
+                             "motif": "même nature d'ouvrage, mot significatif commun" if sq >= 0.45 else "libellés proches"})
     res["rows"] = [r for r in rows if r["key"] not in retirer]
     return res, presumes
 

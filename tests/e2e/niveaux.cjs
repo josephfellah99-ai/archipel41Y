@@ -111,6 +111,7 @@ with httpx.Client(base_url=base, timeout=900) as c:
   check("L'élément cite sa source : la ligne de l'offre", await lienLigne.isVisible(), await lienLigne.innerText());
   check("Vue 2 : prestations implicites et matrice des interfaces", await page.getByText("Prestations implicites").first().isVisible()
     && await page.getByText("Matrice des interfaces et des responsabilités").isVisible() && await page.getByText("Chiffré des deux côtés").first().isVisible());
+  check("Une absence porte la pastille « Absent de la pièce », pas celle d'un fait trouvé", await page.getByText("Absent de la pièce").first().isVisible());
   await shot(page, "p7_03_vue2");
   const urlAvant = page.url();
 
@@ -141,6 +142,8 @@ with httpx.Client(base_url=base, timeout=900) as c:
   await page.waitForSelector("text=Scénario qualitatif et technique");
   const tuiles = await page.locator("button[aria-pressed]").allInnerTexts();
   check("Trois scénarios livrés d'office : économique, équilibré, qualitatif", ["Scénario économique", "Scénario équilibré", "Scénario qualitatif et technique"].every((t) => tuiles.some((x) => x.includes(t))));
+  const eco = tuiles.find((x) => x.includes("Scénario économique")) || "";
+  check("Carte économique : potentiel minimum (≥) et prestations non chiffrées signalées", /potentiel ≥/.test(eco) && /non chiffrée/.test(eco));
   await page.locator("button[aria-pressed]", { hasText: "Scénario économique" }).click();
   const inc = await page.locator("section", { hasText: "Incidence par lot" }).innerText();
   check("Scénario économique : Alpha au lot 05, incidence et écart au budget par lot", inc.includes("Isolation Alpha SARL") && /écart au budget/i.test(inc));

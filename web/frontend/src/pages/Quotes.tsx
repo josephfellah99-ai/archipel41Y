@@ -725,11 +725,23 @@ export function QuotesPage() {
   // onglet et lot dans l'adresse (« ?onglet=niveaux&lot=… ») : revenir d'une ligne de devis retrouve le même contexte
   const [params, setParams] = useSearchParams();
   const setParam = (k: string, v: string | null) => setParams((p) => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); return n; }, { replace: true });
-  const [lotId, setLotIdState] = useState(params.get("lot") || "");
-  const setLotId = (v: string) => { setLotIdState(v); setParam("lot", v || null); };
-  const [tab, setTabState] = useState(params.get("onglet") || "devis");
-  const setTab = (t: string) => { setTabState(t); setParam("onglet", t === "devis" ? null : t); };
+  // lus dans l'adresse à chaque rendu : un lien interne vers « #/devis?onglet=…&lot=… » change bien l'onglet et le lot
+  const lotId = params.get("lot") || "";
+  const setLotId = (v: string) => setParam("lot", v || null);
+  const tab = params.get("onglet") || "devis";
+  const setTab = (t: string) => setParam("onglet", t === "devis" ? null : t);
   const lots = useApi<any[]>(projectId ? `/api/lots?project_id=${projectId}` : null);
+  // changement de projet : le lot de l'ancien projet est retiré de l'adresse (sinon « Lot introuvable dans ce projet »)
+  const projetPrec = useRef(projectId);
+  useEffect(() => {
+    if (projetPrec.current && projetPrec.current !== projectId && lotId) setLotId("");
+    projetPrec.current = projectId;
+  }, [projectId]);
+  useEffect(() => {
+    const d = lots.data;
+    if (!lotId || lots.loading || !d || d.some((l) => l.project_id && l.project_id !== projectId)) return;
+    if (!d.some((l) => l.id === lotId)) setLotId("");
+  }, [lots.data, lots.loading, lotId, projectId]);
   const quotes = useApi<any[]>(projectId ? `/api/quotes?project_id=${projectId}${lotId ? `&lot_id=${lotId}` : ""}` : null);
   const cmps = useApi<any[]>(projectId ? `/api/comparisons?project_id=${projectId}` : null);
   const cnt = useApi<any>(projectId ? `/api/analysis/a-valider/compteurs?project_id=${projectId}` : null);
@@ -1581,6 +1593,8 @@ const IMPL_CLS: Record<string, string> = { inclus: "bg-ok/15 text-ok", exclu: "b
 const IMPL_LABEL: Record<string, string> = { inclus: "Inclus", exclu: "Exclu", a_confirmer: "À confirmer", non_identifie: "Non identifié", sans_objet: "Sans objet" };
 
 function TypeChip({ e }: { e: any }) {
+  // un fait qui constate une absence ne prend pas la pastille verte des valeurs trouvées
+  if (e.type === "fait" && e.manque) return <span className="chip bg-warn/15 text-warn" title={`Absent de la pièce : ${e.manque}`}>Absent de la pièce</span>;
   return <span className={`chip ${TYPE_CLS[e.type] || "bg-sunken text-muted"}`}>{e.libelle_type || e.type}</span>;
 }
 
@@ -1670,7 +1684,7 @@ function MontantsTable({ v3 }: { v3: any }) {
         <thead><tr><th>Entreprise</th><th className="text-right">Prix annoncé HT</th><th className="text-right">Coût estimé HT</th><th className="text-right">Compléments chiffrés</th><th className="text-right">Coût potentiel HT</th><th className="min-w-[220px]">Non chiffrable en l'état</th></tr></thead>
         <tbody>{(v3.montants || []).map((x: any) => (
           <tr key={x.quote_id}><td>{x.entreprise}</td><td className="text-right tabular-nums">{eur(x.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(x.cout_estime_ht)}</td>
-            <td className="text-right tabular-nums">{eur(x.complements_chiffres_ht)}</td><td className="text-right tabular-nums">{eur(x.cout_potentiel_ht)}</td>
+            <td className="text-right tabular-nums">{eur(x.complements_chiffres_ht)}</td><td className="text-right tabular-nums">{(x.non_chiffrables || []).length ? "≥ " : ""}{eur(x.cout_potentiel_ht)}</td>
             <td className="text-muted">{(x.non_chiffrables || []).join(" ; ") || "—"}</td></tr>))}</tbody>
       </table></div>
       <div className="px-5 py-3 border-t border-line text-xs text-muted">Coût estimé : offres ramenées au même périmètre (quantités de référence, omissions valorisées). Coût potentiel : coût estimé + compléments chiffrés à partir d'une autre offre. Aucun prix de marché n'est supposé.</div>
@@ -1908,11 +1922,11 @@ function ScenarioDetail({ s, cat }: { s: any; cat: any[] }) {
               {l.ajustements.map((a: any, i: number) => <div key={i} className="text-muted">{a.op === "retirer" ? "−" : "+"} {a.designation.slice(0, 60)} : {eur(a.annonce)} ({a.origine === "saisi" ? "montant saisi" : a.base})</div>)}
               {l.taux !== 0 && <div className="text-muted">Variation des prix : {num(l.taux * 100)} % ({eur(l.variation_prix_ht)})</div>}
               {l.alertes.map((a: string, i: number) => <div key={i} className="text-warn">{a}</div>)}</td>
-              <td className="text-right tabular-nums">{eur(l.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(l.cout_estime_ht)}</td><td className="text-right tabular-nums">{eur(l.cout_potentiel_ht)}</td>
+              <td className="text-right tabular-nums">{eur(l.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(l.cout_estime_ht)}</td><td className="text-right tabular-nums">{(l.non_chiffrables || []).length ? "≥ " : ""}{eur(l.cout_potentiel_ht)}{(l.non_chiffrables || []).length ? <div className="text-warn font-normal">hors {l.non_chiffrables.length} prestation(s) non chiffrée(s)</div> : null}</td>
               <td className="text-right tabular-nums">{l.budget_ht !== null ? eur(l.budget_ht) : "—"}</td>
               <td className={`text-right tabular-nums ${l.ecart_budget_ht > 0 ? "text-danger" : ""}`}>{l.ecart_budget_ht !== null ? eur(l.ecart_budget_ht) : "—"}</td>
               <td className="text-right tabular-nums">{l.incidence_ht !== null ? eur(l.incidence_ht) : "—"}</td></tr>))}
-            <tr className="font-medium"><td colSpan={2}>Total</td><td className="text-right tabular-nums">{eur(r.totaux.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(r.totaux.cout_estime_ht)}</td><td className="text-right tabular-nums">{eur(r.totaux.cout_potentiel_ht)}</td>
+            <tr className="font-medium"><td colSpan={2}>Total</td><td className="text-right tabular-nums">{eur(r.totaux.prix_annonce_ht)}</td><td className="text-right tabular-nums">{eur(r.totaux.cout_estime_ht)}</td><td className="text-right tabular-nums">{r.totaux.non_chiffrables ? "≥ " : ""}{eur(r.totaux.cout_potentiel_ht)}</td>
               <td className="text-right tabular-nums">{r.totaux.budget_ht !== null ? eur(r.totaux.budget_ht) : "—"}</td><td className="text-right tabular-nums">{r.totaux.ecart_budget_ht !== null ? eur(r.totaux.ecart_budget_ht) : "—"}</td>
               <td className="text-right tabular-nums">{r.totaux.economie_ht !== null ? eur(-r.totaux.economie_ht) : "—"}</td></tr></tbody>
         </table></div>
@@ -1956,8 +1970,9 @@ function Scenarios({ projectId }: { projectId: string }) {
               <div className="flex items-center justify-between gap-2"><div className="font-medium text-sm">{s.name}</div><span className={`chip ${s.predefini ? "bg-sunken text-muted" : "bg-forest/15 text-forest"}`}>{s.predefini ? "Livré" : "Personnalisé"}</span></div>
               {t ? <>
                 <div className="text-lg font-semibold mt-2 tabular-nums">{eur(t.cout_estime_ht, 0)} <span className="text-xs font-normal text-muted">HT estimé</span></div>
-                <div className="text-xs text-muted tabular-nums">Annoncé {eur(t.prix_annonce_ht, 0)} · potentiel {eur(t.cout_potentiel_ht, 0)}</div>
-                {t.ecart_budget_ht !== null && <div className={`text-xs tabular-nums ${t.ecart_budget_ht > 0 ? "text-danger" : "text-ok"}`}>{t.ecart_budget_ht > 0 ? "Au-dessus" : "En dessous"} du budget de {eur(Math.abs(t.ecart_budget_ht), 0)}</div>}
+                <div className="text-xs text-muted tabular-nums">Annoncé {eur(t.prix_annonce_ht, 0)} · potentiel {t.non_chiffrables ? "≥ " : ""}{eur(t.cout_potentiel_ht, 0)}</div>
+                {t.ecart_budget_ht !== null && <div className="text-xs text-muted tabular-nums">{t.ecart_budget_ht > 0 ? "Au-dessus" : "En dessous"} du budget de {eur(Math.abs(t.ecart_budget_ht), 0)}</div>}
+                {(t.non_chiffrables > 0 || t.risques > 0) && <div className="text-xs text-warn mt-1">{[t.non_chiffrables ? `${t.non_chiffrables} prestation(s) non chiffrée(s)` : "", t.risques ? `${t.risques} risque(s) à lever` : ""].filter(Boolean).join(" · ")}</div>}
               </> : <div className="text-xs text-warn mt-2">{s.resultat?.erreur}</div>}
             </button>);
         })}

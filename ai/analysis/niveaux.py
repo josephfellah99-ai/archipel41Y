@@ -277,7 +277,7 @@ def analyser(lot: dict, analyse: dict, summaries: list[dict], lots_projet: list[
         ouv = next(o for o in base["ouvrages"] if o["id"] == oid)
         for qid, nom in noms.items():
             lignes = [ln for ln in lignes_par_offre.get(qid, [])]
-            cl = K.classer_implicites(ouv, lignes, exclusions=(sumq[qid].get("exclusions") or []) + (sumq[qid].get("reserves") or []),
+            cl = K.classer_implicites(ouv, lignes, exclusions=sumq[qid].get("exclusions") or [], reserves=sumq[qid].get("reserves") or [],
                                       cctp=cctp_art, contexte=contexte)
             for x in cl:
                 pr = x.get("preuve") or {}
@@ -362,7 +362,8 @@ def analyser(lot: dict, analyse: dict, summaries: list[dict], lots_projet: list[
     for qid, nom in noms.items():
         it, rc = ind.get(qid, {}), recal.get(qid, {})
         annonce = D(it.get("montant_calcule_ht"))
-        estime = D(rc.get("montant_recale_ht") if rc.get("montant_recale_ht") is not None else it.get("montant_recale_ht"))
+        recale = rc.get("montant_recale_ht") if rc.get("montant_recale_ht") is not None else it.get("montant_recale_ht")
+        estime = D(recale) if recale is not None else annonce  # sans recalage : prix annoncé repris, et dit
         compl = Decimal(0)
         comp_src = []
         for bloc in v2["implicites"]:
@@ -392,7 +393,7 @@ def analyser(lot: dict, analyse: dict, summaries: list[dict], lots_projet: list[
                                "complements_chiffres_ht": float(compl), "cout_potentiel_ht": float(potentiel),
                                "non_chiffrables": non_chiffrables.get(qid, []),
                                "element": R.add(3, "calcul", f"{nom} : prix annoncé {eur(annonce)} HT ; coût estimé à périmètre égal {eur(estime)} HT"
-                                                f" (recalage) ; coût potentiel {eur(potentiel)} HT"
+                                                f" ({'recalage' if recale is not None else 'non disponible sans recalage : prix annoncé repris'}) ; coût potentiel {eur(potentiel)} HT"
                                                 + (f", hors {len(non_chiffrables[qid])} prestation(s) non chiffrable(s)" if non_chiffrables.get(qid) else "") + ".",
                                                 rubrique="montants", quote_id=qid, sources=[_src_analyse("recalage", "recalage au même périmètre (phase 3)")] + comp_src[:2],
                                                 calcul={"formule": "coût potentiel = coût estimé + compléments chiffrés à partir des pièces", "resultat": float(potentiel)})})
@@ -552,7 +553,10 @@ def _risque(v3, R, rid, qid, nom, probabilite, element, objet):
     k = (rid, qid, objet)
     if any((x["id"], x.get("quote_id"), x.get("objet")) == k for x in v3["risques"]):
         return
-    r = K.risque(rid, quote_id=qid, entreprise=nom, objet=objet, probabilite=probabilite)
+    try:
+        r = K.risque(rid, quote_id=qid, entreprise=nom, objet=objet, probabilite=probabilite)
+    except KeyError:  # risque retiré ou renommé dans la base de l'agence : il n'est pas inventé, il est omis
+        return
     r["element"] = R.add(3, "interpretation", f"Risque {r['libelle_categorie'].lower()} — {r['libelle']}" + (f" ({nom})" if nom else "")
                          + f" : {objet}. Probabilité : {probabilite} ; gravité : {r['gravite']} (règle de l'agence). Prévention : {r['prevention']}",
                          rubrique="risques", quote_id=qid, sources=(element or {}).get("sources", [])[:4] + [{"type": "base", "ref": r.get("base"), "texte": "registre des risques"}],

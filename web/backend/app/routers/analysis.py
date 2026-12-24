@@ -1001,14 +1001,23 @@ def connaissances(user: User = Depends(require("read"))):
     return mn.base_connaissances()
 
 
-def _scenario_payload(payload: dict) -> dict:
+def _scenario_payload(payload: dict, db: Session | None = None, user: User | None = None, project_id: str | None = None) -> dict:
     base = payload.get("base") or "equilibre"
     if base not in sc_engine.PREDEFINIS:
         raise HTTPException(422, "Base de scénario inconnue (économique, équilibré ou qualitatif).")
     ops = payload.get("operations") or []
     if not isinstance(ops, list) or len(ops) > 100 or any(not isinstance(o, dict) or o.get("op") not in sc_engine.OPERATIONS for o in ops):
         raise HTTPException(422, "Opérations de scénario invalides.")
-    return {"base": base, "operations": ops, "reference": payload.get("reference") or None}
+    ref = payload.get("reference") or None
+    if ref is not None:
+        # une base livrée, ou un scénario enregistré de la même agence et du même projet (identifiant de 36 caractères)
+        if not isinstance(ref, str) or len(ref) > 36:
+            raise HTTPException(422, "Scénario de comparaison inconnu.")
+        if ref not in sc_engine.PREDEFINIS and db is not None:
+            sc = db.get(MarketScenario, ref)
+            if sc is None or sc.agency_id != user.agency_id or sc.deleted or sc.project_id != project_id:
+                raise HTTPException(422, "Scénario de comparaison inconnu dans ce projet.")
+    return {"base": base, "operations": ops, "reference": ref}
 
 
 def _scenario_out(db, user, s: MarketScenario, cache: dict) -> dict:
@@ -1036,7 +1045,7 @@ def preview_scenario(payload: dict, user: User = Depends(require("read")), db: S
     """Calcul sans enregistrement : rien n'est écrit."""
     project_id = payload.get("project_id")
     check_project_access(db, user, project_id)
-    p = _scenario_payload(payload)
+    p = _scenario_payload(payload, db, user, project_id)
     try:
         return mn.calculer(db, user, project_id, p["base"], p["operations"], p["reference"])
     except sc_engine.ErreurScenario as exc:
@@ -1050,7 +1059,7 @@ def create_scenario(payload: dict, request: Request, user: User = Depends(requir
     name = (payload.get("name") or "").strip()
     if not name:
         raise HTTPException(422, "Donnez un nom au scénario.")
-    p = _scenario_payload(payload)
+    p = _scenario_payload(payload, db, user, project_id)
     try:
         mn.calculer(db, user, project_id, p["base"], p["operations"], p["reference"])
     except sc_engine.ErreurScenario as exc:
@@ -1065,7 +1074,7 @@ def create_scenario(payload: dict, request: Request, user: User = Depends(requir
 def update_scenario(sid: str, payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
     s = get_owned(db, MarketScenario, sid, user)
     check_project_access(db, user, s.project_id, write=True)
-    p = _scenario_payload({"base": s.base, "operations": s.operations, "reference": s.reference, **payload})
+    p = _scenario_payload({"base": s.base, "operations": s.operations, "reference": s.reference, **payload}, db, user, s.project_id)
     if p["reference"] == s.id:
         raise HTTPException(422, "Un scénario ne peut pas se comparer à lui-même.")
     try:

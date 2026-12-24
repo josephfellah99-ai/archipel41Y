@@ -285,3 +285,119 @@ def test_rapports_remplis_par_la_phase_7(client, projet):
     texte = " ".join(str(c) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for c in row if c)
     assert "Lot 06 – Menuiseries extérieures" in texte and "Les menuiseries sont posées et calfeutrées avant les doublages" in texte
     assert "présente le prix initial le plus faible" in texte
+
+
+# --------------------------------------------------------------------------- corrections de la revue (phase 7)
+def _lot_pur(ind_a: dict, detail_a: list | None = None):
+    a = {"indicateurs": [ind_a, {"quote_id": "B", "montant_calcule_ht": 150, "montant_recale_ht": 150}],
+         "recalage": {"offres": [{"quote_id": "A", "detail": detail_a or []}]}, "comparabilite": {"postes": []},
+         "lectures": [{"code": "moins_disant", "quote_id": "A", "titre": "Moins-disant"},
+                      {"code": "meilleur_equilibre", "quote_id": "A", "titre": "Meilleur équilibre"}]}
+    return [{"id": "L1", "code": "01", "libelle": "Lot 01", "analyse": a,
+             "summaries": [{"quote_id": "A", "company": "A"}, {"quote_id": "B", "company": "B"}]}]
+
+
+def test_ajout_au_montant_saisi_remplace_la_valorisation_du_recalage():
+    """Revue 1 : le recalage a déjà ajouté 1 200 € ; saisi à 1 000 €, le coût estimé baisse de 200 €, sans double compte."""
+    lots = _lot_pur({"quote_id": "A", "montant_calcule_ht": 100, "montant_recale_ht": 1300},
+                    [{"key": "calf", "ajoute": True, "montant": 1200, "designation": "Calfeutrement"}])
+    r = S.calculer(lots, [{"op": "ajouter", "lot_id": "L1", "poste_key": "calf", "montant": 1000}])
+    assert r["totaux"]["cout_estime_ht"] == 1100
+    assert r["totaux"]["prix_annonce_ht"] == 1100
+
+
+def test_saisies_non_numeriques_refusees_proprement(client, projet):
+    """Revue 3 et 10 : un taux, un délai ou une référence invalides donnent une erreur lisible (422), jamais une 500."""
+    for op in ({"op": "hausse", "taux": "5%"}, {"op": "delai", "lot_id": "L1", "jours": "2 semaines"}, {"op": "hausse", "taux": "nan"}):
+        with pytest.raises(S.ErreurScenario):
+            S.calculer(_lot_pur({"quote_id": "A", "montant_calcule_ht": 100, "montant_recale_ht": 100}), [op])
+    h, pid = projet["h"], projet["pid"]
+    for body in ({"operations": [{"op": "hausse", "taux": "5%"}]}, {"reference": ["x"]}, {"reference": "x" * 60},
+                 {"reference": "inconnu"}):
+        r = client.post("/api/analysis/scenarios/calculer", json={"project_id": pid, **body}, headers=h)
+        assert r.status_code == 422, (body, r.status_code, r.text)
+        r = client.post("/api/analysis/scenarios", json={"project_id": pid, "name": "X", **body}, headers=h)
+        assert r.status_code == 422, (body, r.status_code, r.text)
+
+
+def test_offre_sans_recalage_reprend_le_prix_annonce():
+    """Revue 5 : sans montant recalé, le coût estimé n'est pas 0 € : le prix annoncé est repris, et le scénario le dit."""
+    r = S.calculer(_lot_pur({"quote_id": "A", "montant_calcule_ht": 100}), [])
+    assert r["totaux"]["cout_estime_ht"] == 100
+    assert any("pas de recalage" in a for a in r["lots"][0]["alertes"])
+
+
+def test_reference_d_une_autre_agence_ni_calculee_ni_nommee(client, projet):
+    """Revue 2 : le nom d'un scénario d'une autre agence, ou supprimé, n'est jamais renvoyé."""
+    from conftest import new_agency
+
+    h, pid = projet["h"], projet["pid"]
+    b = new_agency(("admin",))["admin"]
+    pid_b = client.post("/api/projects", json={"code": "AUT", "name": "Autre agence (fictif)"}, headers=b).json()["id"]
+    sid_b = client.post("/api/analysis/scenarios", json={"project_id": pid_b, "name": "Nom secret de B"}, headers=b).json()["id"]
+    r = client.post("/api/analysis/scenarios/calculer", json={"project_id": pid, "reference": sid_b}, headers=h)
+    assert r.status_code == 422 and "Nom secret" not in r.text
+    sid = client.post("/api/analysis/scenarios", json={"project_id": pid, "name": "Supprimé"}, headers=h).json()["id"]
+    assert client.delete(f"/api/analysis/scenarios/{sid}", headers=h).status_code == 200
+    r = client.post("/api/analysis/scenarios/calculer", json={"project_id": pid, "reference": sid}, headers=h)
+    assert r.status_code == 422 and "Supprimé" not in r.text
+    r = client.post("/api/analysis/scenarios/calculer", json={"project_id": pid, "reference": "economique"}, headers=h).json()
+    assert r["reference_nom"] == "Scénario économique"
+    assert "non_chiffrables" in r["totaux"] and "risques" in r["totaux"]
+
+
+def test_base_de_l_agence_l_emporte_et_tolere_un_risque_retire(client, projet, tmp_path, monkeypatch):
+    """Revue 6 et 7 : le dossier de l'agence est lu après le dossier livré, quel que soit l'ordre des chemins ; une base
+    qui retire un risque, ou qui contient une entrée sans identifiant, ne fait pas échouer les trois niveaux."""
+    livre, agence = tmp_path / "z_livre", tmp_path / "a_agence"
+    (agence / "connaissances").mkdir(parents=True)
+    livre.mkdir()
+    src = json.loads((K.DOSSIER / "second_oeuvre.json").read_text(encoding="utf-8"))
+    (livre / "second_oeuvre.json").write_text(json.dumps(src), encoding="utf-8")
+    perso = copy.deepcopy(src)
+    perso["version"] = "agence-1"
+    perso["risques"] = [r for r in perso["risques"] if r["id"] != "prix_anormalement_bas"] + [{"libelle": "sans identifiant"}]
+    (agence / "connaissances" / "second_oeuvre.json").write_text(json.dumps(perso), encoding="utf-8")
+    monkeypatch.setattr(K, "DOSSIER", livre)
+    monkeypatch.setenv("ARCHIPEL_DATA_DIR", str(agence))
+    K._cache.clear()
+    try:
+        b = K.charger()
+        assert b["bases"][0]["version"] == "agence-1" and "écartée" in b["bases"][0]["avertissement"]
+        assert "prix_anormalement_bas" not in b["risques"]
+        h, pid = projet["h"], projet["pid"]
+        r = client.get(f"/api/analysis/niveaux?project_id={pid}&lot_id={projet['lots']['05']['id']}", headers=h)
+        assert r.status_code == 200, r.text
+        assert client.post("/api/analysis/scenarios/calculer", json={"project_id": pid}, headers=h).status_code == 200
+    finally:
+        K._cache.clear()
+
+
+def test_negation_limitee_a_la_proposition_et_reserves_a_confirmer():
+    """Revue 8 : « joints compris, hors lot électricité » n'exclut pas les joints ; une réserve n'est pas une exclusion."""
+    assert not K._nie("Doublage BA13 sur ossature, joints et bandes compris, hors lot électricité", "joints")
+    assert K._nie("Doublage BA13, joints non compris", "joints")
+    ouv = next(o for o in K.charger()["ouvrages"] if any(i["id"] == "joints" for i in o.get("implicites", [])))
+    ln = [{"line_id": "l1", "page": 1, "designation": "Doublage BA13 sur ossature, joints et bandes compris, hors lot électricité"}]
+    assert next(x for x in K.classer_implicites(ouv, ln) if x["id"] == "joints")["statut"] == "inclus"
+    x = next(x for x in K.classer_implicites(ouv, [], reserves=["Traitement des joints sous réserve de l'état des supports"])
+             if x["id"] == "joints")
+    assert x["statut"] == "a_confirmer" and x["preuve"]["type"] == "reserve"
+
+
+def test_appariement_verifie_chaque_offre():
+    """Revue 9 : une ligne hors référence chiffrée par A en ml et par B en ens : seule A est rattachée au poste en ml."""
+    from ai.analysis import decision as Dc
+
+    vide = {"status": "non_renseigne", "designation": None, "unit": None}
+    res = {"rows": [
+        {"key": "ref", "designation": "Calfeutrement périphérique des menuiseries", "unit": "ml", "cells": {"A": dict(vide), "B": dict(vide)}},
+        {"key": "ex", "extra": True, "designation": "Calfeutrement périphérique menuiseries", "unit": None, "cells": {
+            "A": {"status": "inclus", "designation": "Calfeutrement périphérique menuiseries", "unit": "ml", "line_id": "a1", "amount": 1200},
+            "B": {"status": "inclus", "designation": "Calfeutrement périphérique menuiseries", "unit": "ens", "line_id": "b1", "amount": 450}}}]}
+    out, pres = Dc.apparier_par_nature(res)
+    assert [p["quote_id"] for p in pres] == ["A"]
+    ref = next(r for r in out["rows"] if r["key"] == "ref")
+    assert ref["cells"]["A"].get("appariement_presume") and ref["cells"]["B"]["status"] == "non_renseigne"
+    ex = next(r for r in out["rows"] if r["key"] == "ex")
+    assert ex["cells"]["B"]["status"] == "inclus" and ex["cells"]["A"]["status"] == "non_renseigne"

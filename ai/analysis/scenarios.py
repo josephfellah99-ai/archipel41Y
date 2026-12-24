@@ -25,7 +25,7 @@ potentiel (coût estimé + compléments chiffrés à partir des pièces). Calcul
 from __future__ import annotations
 
 import copy
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from ai.document_analysis.numbers import fold
 
@@ -52,6 +52,19 @@ def D(v) -> Decimal:
 
 def m(v: Decimal) -> float:
     return float(D(v).quantize(CENT))
+
+
+def nombre_saisi(v, libelle: str) -> Decimal:
+    """Valeur saisie dans une opération : un nombre fini, sinon une erreur lisible (jamais une erreur serveur)."""
+    if isinstance(v, bool):
+        raise ErreurScenario(f"{libelle} : un nombre est attendu.")
+    try:
+        d = Decimal(str(v).strip().replace(",", ".")) if v not in (None, "") else None
+    except (InvalidOperation, ValueError, TypeError):
+        d = None
+    if d is None or not d.is_finite():
+        raise ErreurScenario(f"{libelle} : un nombre est attendu (valeur reçue : « {str(v)[:30]} »).")
+    return d
 
 
 def _norm(s: str | None) -> str:
@@ -95,7 +108,7 @@ def appliquer(etats: dict[str, dict], op: dict) -> None:
     if kind not in OPERATIONS:
         raise ErreurScenario(f"Opération inconnue : {kind}.")
     if kind == "hausse":
-        taux = D(op.get("taux"))
+        taux = nombre_saisi(op.get("taux"), "Taux de variation")
         if not Decimal("-0.5") <= taux <= Decimal("1"):
             raise ErreurScenario("Le taux de variation doit être compris entre −50 % et +100 %.")
         for lid in op.get("lot_ids") or list(etats):
@@ -124,7 +137,7 @@ def appliquer(etats: dict[str, dict], op: dict) -> None:
             raise ErreurScenario("Cette offre n'appartient pas au comparatif du lot.")
         e["quote_id"], e["motif"] = op["quote_id"], "choix de l'utilisateur"
     elif kind == "delai":
-        e["delai"] = int(op.get("jours") or 0)
+        e["delai"] = int(nombre_saisi(op.get("jours") or 0, "Délai en jours"))
     else:
         e["ajustements"].append(dict(op))
 
@@ -134,7 +147,12 @@ def _montants(e: dict) -> dict:
     q = e["quote_id"]
     ind, rc = e["ind"].get(q, {}), e["recal"].get(q, {})
     annonce = D(ind.get("montant_calcule_ht"))
-    estime = D(rc.get("montant_recale_ht") if rc.get("montant_recale_ht") is not None else ind.get("montant_recale_ht"))
+    recale = rc.get("montant_recale_ht") if rc.get("montant_recale_ht") is not None else ind.get("montant_recale_ht")
+    if recale is None:  # pas de recalage pour cette offre : le prix annoncé est repris, et le scénario le dit
+        estime = annonce
+        e["alertes"].append("Coût estimé non disponible (pas de recalage) : le prix annoncé est repris.")
+    else:
+        estime = D(recale)
     lignes = []
     for op in e["ajustements"]:
         key = op.get("poste_key")
@@ -150,11 +168,13 @@ def _montants(e: dict) -> dict:
                            "base": "montant de la ligne de l'offre retirée"})
         elif op["op"] == "ajouter":
             if op.get("montant") not in (None, ""):
-                v = D(op["montant"])
+                v = nombre_saisi(op["montant"], "Montant")
                 if v < 0:
                     raise ErreurScenario("Le montant d'une prestation ajoutée ne peut pas être négatif.")
-                lignes.append({"op": "ajouter", "designation": op.get("designation") or des, "annonce": m(v), "estime": m(v), "origine": "saisi",
-                               "base": "montant saisi par l'utilisateur"})
+                deja = D(lr["montant"]) if lr and lr.get("ajoute") and lr.get("montant") is not None else None
+                lignes.append({"op": "ajouter", "designation": op.get("designation") or des, "annonce": m(v),
+                               "estime": m(v - deja) if deja is not None else m(v), "origine": "saisi",
+                               "base": "montant saisi par l'utilisateur" + (f" (remplace la valorisation du recalage, {m(deja)})" if deja is not None else "")})
             elif lr and lr.get("ajoute") and lr.get("montant") is not None:
                 lignes.append({"op": "ajouter", "designation": des, "annonce": m(D(lr["montant"])), "estime": 0.0, "origine": "estime",
                                "base": lr.get("base") + " (déjà compté dans le coût estimé)"})
@@ -165,7 +185,7 @@ def _montants(e: dict) -> dict:
             if not o or o.get("unit_price") in (None, ""):
                 e["alertes"].append(f"« {des} » : pas de prix unitaire dans l'offre retenue, la quantité ne peut pas être modifiée.")
                 continue
-            qte = D(op.get("quantite"))
+            qte = nombre_saisi(op.get("quantite"), "Quantité")
             if qte < 0:
                 raise ErreurScenario("Une quantité ne peut pas être négative.")
             nouveau = (qte * D(o["unit_price"])).quantize(CENT)
@@ -180,11 +200,12 @@ def _montants(e: dict) -> dict:
 
 
 def calculer(lots: list[dict], operations: list[dict], *, base: str = "equilibre", complements: dict | None = None,
-             risques: dict | None = None, reference: dict | None = None, kb: dict | None = None) -> dict:
+             risques: dict | None = None, reference: dict | None = None, kb: dict | None = None,
+             non_chiffrables: dict | None = None) -> dict:
     """``lots`` : [{id, code, libelle, categories, budget, analyse, summaries, offres (pour les interfaces)}] ;
     ``complements`` : {lot_id: {quote_id: montant chiffré}} et ``risques`` : {lot_id: {quote_id: [risque]}} (trois
     niveaux) ; ``reference`` : résultat d'un autre scénario, pour l'économie ou le surcoût."""
-    complements, risques = complements or {}, risques or {}
+    complements, risques, non_chiffrables = complements or {}, risques or {}, non_chiffrables or {}
     etats = {lt["id"]: _etat_lot(copy.deepcopy(lt)) for lt in lots if lt.get("analyse")}
     sans = [lt for lt in lots if not lt.get("analyse")]
     codes = PREDEFINIS.get(base, PREDEFINIS["equilibre"])["lectures"]
@@ -225,6 +246,7 @@ def calculer(lots: list[dict], operations: list[dict], *, base: str = "equilibre
             "incidence_ht": m(mt["estime"] - D(ref_lot["cout_estime_ht"])) if ref_lot else None,
             "change_entreprise": bool(ref_lot and ref_lot["quote_id"] != q),
             "risques": (risques.get(lid) or {}).get(q, []) + (risques.get(lid) or {}).get(None, []),
+            "non_chiffrables": (non_chiffrables.get(lid) or {}).get(q, []),
             "alertes": e["alertes"]})
     out_lots.sort(key=lambda x: x["code"] or "")
 
@@ -253,7 +275,10 @@ def calculer(lots: list[dict], operations: list[dict], *, base: str = "equilibre
               "budget_complet": budgets_connus == len(out_lots) and budgets_connus > 0,
               "ecart_budget_ht": m(tot["estime"] - tot["budget"]) if budgets_connus else None,
               "economie_ht": m(D(ref_tot["cout_estime_ht"]) - tot["estime"]) if ref_tot else None,
-              "lots_chiffres": len(out_lots), "lots_sans_comparatif": [x.get("code") for x in sans]}
+              "lots_chiffres": len(out_lots),
+              # le coût potentiel est un minimum quand des prestations restent sans prix dans les pièces
+              "non_chiffrables": sum(len(x["non_chiffrables"]) for x in out_lots),
+              "risques": sum(len(x["risques"]) for x in out_lots), "lots_sans_comparatif": [x.get("code") for x in sans]}
     risques_sup = []
     if reference:
         avant = {(r.get("id"), r.get("quote_id"), r.get("objet")) for x in reference.get("lots", []) for r in x.get("risques", [])}

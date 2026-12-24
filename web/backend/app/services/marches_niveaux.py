@@ -47,7 +47,7 @@ def contexte(db: Session, user: User, project_id: str) -> list[dict]:
                     lignes.setdefault(o["quote_id"], []).append({"line_id": o.get("line_id"), "page": o.get("page"),
                                                                  "designation": o.get("designation")})
             offres = [{"quote_id": q, "entreprise": s["company"], "lignes": lignes.get(q, []),
-                       "exclusions": (s.get("exclusions") or []) + (s.get("reserves") or [])} for q, s in summ.items()]
+                       "exclusions": s.get("exclusions") or []} for q, s in summ.items()]
         else:
             qs = (db.query(Quote).filter(Quote.agency_id == user.agency_id, Quote.project_id == project_id, Quote.lot_id == lt.id,
                                          Quote.deleted.is_(False), Quote.status != "rejete").all())
@@ -55,7 +55,7 @@ def contexte(db: Session, user: User, project_id: str) -> list[dict]:
                 lns = db.query(QuoteLine).filter(QuoteLine.quote_id == q.id, QuoteLine.deleted.is_(False)).order_by(QuoteLine.position).all()
                 offres.append({"quote_id": q.id, "entreprise": q.company_name_raw or q.reference or LIBELLE_QUOTE,
                                "lignes": [{"line_id": ln.id, "page": getattr(ln, "page", None), "designation": ln.designation} for ln in lns],
-                               "exclusions": (q.exclusions or []) + (q.reserves or [])})
+                               "exclusions": q.exclusions or []})
         out.append({"id": lt.id, "code": lt.code, "libelle": _lot_label(lt), "categories": lexique.lot_categories(lt.name),
                     "budget": float(lt.budget) if lt.budget is not None else None, "analyse": a,
                     "summaries": res.get("summaries", []), "comparison_id": c.id if c else None,
@@ -78,49 +78,50 @@ def niveaux(db: Session, user: User, project_id: str, lot_id: str, ctx: list[dic
     return r
 
 
-def _apports(db, user, project_id, ctx) -> tuple[dict, dict]:
-    """Compléments chiffrés et risques de chaque offre, lus dans les trois niveaux de chaque lot."""
-    compl, risques = {}, {}
+def _apports(db, user, project_id, ctx) -> tuple[dict, dict, dict]:
+    """Compléments chiffrés, prestations non chiffrables et risques de chaque offre, lus dans les trois niveaux de chaque lot."""
+    compl, risques, nonch = {}, {}, {}
     for lot in ctx:
         if not lot["analyse"]:
             continue
         r = N.analyser(lot, lot["analyse"], lot["summaries"], ctx)
         v3 = r["vues"]["3"]
         compl[lot["id"]] = {x["quote_id"]: x["complements_chiffres_ht"] for x in v3["montants"]}
+        nonch[lot["id"]] = {x["quote_id"]: x.get("non_chiffrables") or [] for x in v3["montants"]}
         rs: dict = {}
         for x in v3["risques"]:
             rs.setdefault(x.get("quote_id"), []).append({k: x.get(k) for k in ("id", "libelle", "libelle_categorie", "gravite",
                                                                                  "probabilite", "objet", "quote_id", "entreprise", "prevention")})
         risques[lot["id"]] = rs
-    return compl, risques
+    return compl, risques, nonch
 
 
 def _ctx_cache(db, user, project_id, cache: dict | None):
     if cache is not None and "ctx" in cache:
-        return cache["ctx"], cache["compl"], cache["risques"]
+        return cache["ctx"], cache["compl"], cache["risques"], cache["nonch"]
     ctx = contexte(db, user, project_id)
-    compl, risques = _apports(db, user, project_id, ctx)
+    compl, risques, nonch = _apports(db, user, project_id, ctx)
     if cache is not None:
-        cache.update(ctx=ctx, compl=compl, risques=risques)
-    return ctx, compl, risques
+        cache.update(ctx=ctx, compl=compl, risques=risques, nonch=nonch)
+    return ctx, compl, risques, nonch
 
 
 def calculer(db: Session, user: User, project_id: str, base: str, operations: list[dict], reference: str | None = None,
              cache: dict | None = None, _profondeur: int = 0) -> dict:
     cache = cache if cache is not None else {}
-    ctx, compl, risques = _ctx_cache(db, user, project_id, cache)
-    ref = None
+    ctx, compl, risques, nonch = _ctx_cache(db, user, project_id, cache)
+    ref, ref_nom = None, None
     if reference and _profondeur < 2:
         if reference in S.PREDEFINIS:
-            ref = calculer(db, user, project_id, reference, [], None, cache, _profondeur + 1)
+            ref, ref_nom = calculer(db, user, project_id, reference, [], None, cache, _profondeur + 1), S.PREDEFINIS[reference]["nom"]
         else:
             sc = db.get(MarketScenario, reference)
             if sc and sc.agency_id == user.agency_id and sc.project_id == project_id and not sc.deleted:
                 ref = calculer(db, user, project_id, sc.base, sc.operations or [], None, cache, _profondeur + 1)
-    r = S.calculer(ctx, operations, base=base, complements=compl, risques=risques, reference=ref)
+                ref_nom = sc.name  # le nom n'est lu que pour un scénario de la même agence et du même projet
+    r = S.calculer(ctx, operations, base=base, complements=compl, risques=risques, reference=ref, non_chiffrables=nonch)
     r["reference"] = reference
-    r["reference_nom"] = (S.PREDEFINIS[reference]["nom"] if reference in S.PREDEFINIS else
-                          (db.get(MarketScenario, reference).name if reference and db.get(MarketScenario, reference) else None))
+    r["reference_nom"] = ref_nom
     return r
 
 
@@ -135,7 +136,7 @@ def predefinis(db: Session, user: User, project_id: str, cache: dict | None = No
 
 def catalogue(db: Session, user: User, project_id: str, cache: dict | None = None) -> list[dict]:
     """Ce que l'éditeur de scénario propose : lots comparés, offres avec leurs montants, postes avec PU et quantité."""
-    ctx, _, _ = _ctx_cache(db, user, project_id, cache if cache is not None else {})
+    ctx, _, _, _ = _ctx_cache(db, user, project_id, cache if cache is not None else {})
     out = []
     for lot in ctx:
         a = lot["analyse"]

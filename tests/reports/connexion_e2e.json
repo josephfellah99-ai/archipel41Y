@@ -1,5 +1,5 @@
 {
- "at": "2026-12-23T20:36:41.436Z",
+ "at": "2026-12-24T04:43:18.117Z",
  "results": [
   {
    "name": "Agence créée, administrateur connecté",
@@ -42,8 +42,20 @@
    "ok": true
   },
   {
-   "name": "exécution : page.waitForSelector: Timeout 30000ms exceeded.",
-   "ok": false
+   "name": "« Rester connecté » : session de 30 jours",
+   "ok": true
+  },
+  {
+   "name": "Fenêtre fermée puis rouverte (même adresse) : toujours connectée, sans ressaisie",
+   "ok": true
+  },
+  {
+   "name": "Administrateur : même formulaire, accès à l'Administration",
+   "ok": true
+  },
+  {
+   "name": "Aucune erreur JavaScript",
+   "ok": true
   }
  ]
 }
