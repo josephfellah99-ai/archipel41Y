@@ -2,6 +2,7 @@
 journal des modifications (historique + synchronisation) et audit."""
 
 import functools
+import math
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Callable
@@ -24,8 +25,13 @@ ENTITY_BY_MODEL = {m: name for name, m in SYNC_MODELS.items()}
 
 
 def jsonable(value: Any) -> Any:
+    # Une valeur non finie (NaN, Infinity) enregistrée avant le contrôle des saisies (audit de mission B01) est
+    # présentée comme absente : sans cela, chaque lecture de la ligne échouait (JSON ne connaît pas ces valeurs).
+    # La base n'est pas modifiée ; le contrôle d'intégrité signale la ligne.
     if isinstance(value, Decimal):
-        return float(value)
+        return float(value) if value.is_finite() else None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, datetime):
         return value.isoformat()
     if isinstance(value, date):

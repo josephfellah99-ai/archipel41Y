@@ -20,7 +20,7 @@ from ai.document_analysis.quote_parser import VALUE_FIELDS, ParsedLine, ParsedQu
 from ai.document_analysis.specs import parse_cctp, parse_dpgf
 from ai.prompts import load as load_prompt
 
-from decimal import InvalidOperation
+from decimal import Decimal, InvalidOperation
 from ..validation import parse_number
 from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
@@ -457,6 +457,9 @@ def delete_quote(quote_id: str, request: Request, user: User = Depends(require("
     return {"ok": True}
 
 
+LINE_LIMITS = {"quantity": Decimal("1e11"), "unit_price": Decimal("1e10"), "total_ht": Decimal("1e12"), "vat_rate": Decimal("1e3")}
+
+
 @router.put("/quotes/{quote_id}/lines")
 def replace_lines(quote_id: str, payload: dict, request: Request, user: User = Depends(require("write")),
                   db: Session = Depends(get_db)):
@@ -480,7 +483,8 @@ def replace_lines(quote_id: str, payload: dict, request: Request, user: User = D
             else:
                 try:
                     d = parse_number(data[k])
-                    if not d.is_finite() or abs(d) >= 10**11:
+                    # capacité des colonnes : quantité Numeric(14,3), prix unitaire Numeric(14,4), total Numeric(14,2)
+                    if not d.is_finite() or abs(d) >= LINE_LIMITS[k]:
                         raise InvalidOperation(data[k])
                     data[k] = float(d)
                 except (InvalidOperation, ValueError):

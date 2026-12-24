@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from sqlalchemy import Float, Numeric, String, cast, select
 from sqlalchemy.orm import Session
 
 from .. import models as M
@@ -42,6 +43,9 @@ def check(db: Session, agency_id: str | None = None, limit: int = 200) -> dict:
     for name, model in M.SYNC_MODELS.items():
         cols = model.__table__.columns
         refs = [(c.name, REFS[c.name] or model) for c in cols if c.name in REFS and (name, c.name) not in SKIP]
+        numeric = [c.name for c in cols if isinstance(c.type, (Numeric, Float))]
+        if numeric:
+            _non_finite(db, model, name, numeric, agency_id, findings)
         if not refs:
             continue
         q = db.query(model)
@@ -63,5 +67,22 @@ def check(db: Session, agency_id: str | None = None, limit: int = 200) -> dict:
                     findings["vers_supprime"].append(where)
     return {"tables_controlees": len(counts), "lignes_controlees": sum(counts.values()),
             "orphelines": len(findings["orphelines"]), "autre_agence": len(findings["autre_agence"]), "vers_supprime": len(findings["vers_supprime"]),
+            "non_finies": len(findings["non_finies"]),
             "details": {k: v[:limit] for k, v in findings.items()},
-            "regle": "Aucune référence vers une autre agence n'est acceptable ; une référence orpheline ou vers un élément supprimé est à examiner."}
+            "regle": "Aucune référence vers une autre agence n'est acceptable ; une référence orpheline ou vers un élément supprimé est à examiner. "
+                     "Une valeur numérique non finie (NaN, Infinity), enregistrée avant le contrôle des saisies, est affichée comme absente : "
+                     "à ressaisir."}
+
+
+def _non_finite(db: Session, model, name: str, numeric: list[str], agency_id: str | None, findings) -> None:
+    """Valeurs numériques non finies (NaN, ±Infinity) : signalées, jamais modifiées (audit de mission B01).
+    Lecture des seules colonnes numériques, en SQL brut, sans conversion par le pilote."""
+    t = model.__table__
+    q = select(t.c.id, *[cast(t.c[c], String).label(c) for c in numeric])
+    if agency_id and "agency_id" in t.c:
+        q = q.where(t.c.agency_id == agency_id)
+    for row in db.execute(q):
+        for c in numeric:
+            v = getattr(row, c)
+            if v is not None and str(v).strip().lower().lstrip("+-") in ("inf", "infinity", "nan"):
+                findings["non_finies"].append({"table": name, "id": row.id, "colonne": c, "valeur": str(v)})

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -29,9 +29,32 @@ def _numeric_field(annotation) -> bool:
     return any(a in (int, float) for a in args)
 
 
+# Capacité des colonnes Numeric(14, 2) des montants : 12 chiffres avant la virgule (audit de mission B01). Au-delà,
+# PostgreSQL refuse l'écriture (débordement) et SQLite enregistre une valeur que les calculs ne savent plus traiter.
+NUMBER_LIMIT = 1e12
+
+
+def finite_number(name: str, v, limit: float = NUMBER_LIMIT):
+    """Refuse NaN, ±Infinity (que le module json lit) et les nombres au-delà de la capacité de la colonne."""
+    import math
+
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return v
+    if isinstance(v, float) and not math.isfinite(v):
+        raise ValueError(f"{name} : un nombre fini est attendu.")
+    if abs(v) >= limit:
+        raise ValueError(f"{name} : valeur hors limites (inférieure à {limit:,.0f} en valeur absolue).".replace(",", "\u202f"))
+    return v
+
+
 class FrenchNumbers(BaseModel):
     """Accepte les nombres saisis « à la française » (« 1 250,50 », « 12,5 % ») dans les champs numériques.
-    Une valeur illisible reste refusée avec un message explicite (jamais convertie en silence)."""
+    Une valeur illisible reste refusée avec un message explicite (jamais convertie en silence).
+    Les nombres non finis (NaN, Infinity) et ceux qui dépassent la capacité de la colonne sont refusés (422) : limite
+    générale NUMBER_LIMIT, ou plus basse pour un champ cité dans NUMBER_LIMITS."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+    NUMBER_LIMITS: ClassVar[dict[str, float]] = {}
 
     @model_validator(mode="before")
     @classmethod
@@ -40,10 +63,13 @@ class FrenchNumbers(BaseModel):
             return data
         out = dict(data)
         for name, f in cls.model_fields.items():
-            v = out.get(name)
-            if isinstance(v, str) and _numeric_field(f.annotation):
+            if name not in out or not _numeric_field(f.annotation):
+                continue
+            v = out[name]
+            if isinstance(v, str):
                 n = fr_number(name, v)
                 out[name] = n if n is None else (int(n) if (int in typing_args(f.annotation) and float not in typing_args(f.annotation) and n == int(n)) else float(n))
+            out[name] = finite_number(name, out.get(name), cls.NUMBER_LIMITS.get(name, NUMBER_LIMIT))
         return out
 
 
@@ -56,7 +82,7 @@ def fr_number(name: str, v: str) -> float | None:
     raw = v.replace("%", "").strip()
     # « 47.218 » (point décimal seul) : lecture standard, jamais comme séparateur de milliers
     n = float(raw) if __import__("re").fullmatch(r"-?\d+\.\d+", raw) else parse_number(raw)
-    if n is None:
+    if n is None or not __import__("math").isfinite(float(n)):
         raise ValueError(f"{name} : « {v} » n'est pas un nombre valide.")
     return float(n)
 
@@ -209,6 +235,8 @@ class ProjectIn(Strict):
                 if n is not None and n < 0:
                     raise ValueError(f"terrain.{k} : une valeur positive est attendue.")
                 out[k] = n
+            # nombre non fini : la colonne JSON l'enregistrerait (« Infinity ») et la fiche ne serait plus lisible
+            out[k] = finite_number(f"terrain.{k}", out[k])
         return out
 
 
@@ -333,6 +361,7 @@ LINE_STATUSES = ["inclus", "compris_ailleurs", "exclu", "optionnel", "variante",
 
 
 class QuoteLineIn(Strict):
+    NUMBER_LIMITS: ClassVar[dict[str, float]] = {"quantity": 1e11, "unit_price": 1e10}  # Numeric(14,3) et (14,4)
     quote_id: str
     position: int = 0
     section: str | None = None
@@ -377,6 +406,7 @@ class QuoteIn(Strict):
 
 
 class DpgfItemIn(Strict):
+    NUMBER_LIMITS: ClassVar[dict[str, float]] = {"quantity": 1e11, "estimated_unit_price": 1e10}  # Numeric(14,3) et (14,4)
     project_id: str
     lot_id: str | None = None
     position: int = 0
@@ -433,6 +463,7 @@ class FinanceEntryIn(Strict):
 
         if self.amount_ttc is None:
             self.amount_ttc = ttc_from_ht(self.amount_ht, self.vat_rate)
+            finite_number("amount_ttc", float(self.amount_ttc))  # TTC calculé : même capacité de colonne que le HT
         return self
 
 
