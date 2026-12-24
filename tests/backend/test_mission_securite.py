@@ -176,3 +176,68 @@ def test_s05_invite_sans_telechargement_ne_recoit_pas_l_original(client, agency,
     g2 = guest(True)
     r = client.get(f"/api/guest/documents/{dwg}/file?download=true", headers=g2)
     assert r.status_code == 200 and r.content.startswith(b"AC1027")
+
+
+# ---------------------------------------------------------------- S07 : limite de taille sans Content-Length
+def _run_bodylimit(headers, chunks, path="/api/documents/upload"):
+    import asyncio
+
+    from app.main import BodyLimit
+
+    reached = {}
+
+    async def inner(scope, receive, send):
+        n = 0
+        while True:
+            m = await receive()
+            n += len(m.get("body", b""))
+            if not m.get("more_body"):
+                break
+        reached["bytes"] = n
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    mw = BodyLimit(inner, limit_mb=1)
+    it = iter(chunks + [b""])
+    sent = []
+
+    async def receive():
+        c = next(it)
+        return {"type": "http.request", "body": c, "more_body": bool(c)}
+
+    async def send(m):
+        sent.append(m)
+
+    asyncio.run(mw({"type": "http", "path": path, "headers": headers, "method": "POST"}, receive, send))
+    return sent[0]["status"], reached.get("bytes")
+
+
+def test_s07_envoi_chunked_compte_et_refuse():
+    big = [b"x" * (1024 * 1024)] * 3
+    assert _run_bodylimit([(b"content-length", str(3 * 1024 * 1024).encode())], big) == (413, None)
+    assert _run_bodylimit([(b"transfer-encoding", b"chunked")], big) == (413, None)  # lecture arrêtée, jamais transmis
+    small = [b"y" * 1000] * 3
+    assert _run_bodylimit([(b"transfer-encoding", b"chunked")], small) == (200, 3000)
+
+
+def test_s07_envoi_chunked_par_l_application(client, agency, monkeypatch):
+    from app.main import BodyLimit
+
+    # limite de l'application ramenée à 1 Mo pour l'essai : on retrouve l'instance installée dans la pile
+    app = client.app
+    if app.middleware_stack is None:
+        app.middleware_stack = app.build_middleware_stack()
+    node = app.middleware_stack
+    while node is not None and not isinstance(node, BodyLimit):
+        node = getattr(node, "app", None)
+    assert node is not None
+    monkeypatch.setattr(node, "limit", 1024 * 1024)
+
+    def gen():
+        for _ in range(3):
+            yield b"z" * (1024 * 1024)
+
+    r = client.post("/api/clients", content=gen(), headers={**agency["admin"], "Content-Type": "application/json"})
+    assert r.status_code == 413, r.text[:200]
+    ok = client.post("/api/clients", json={"name": "Client chunked S07", "kind": "entreprise"}, headers=agency["admin"])
+    assert ok.status_code == 201

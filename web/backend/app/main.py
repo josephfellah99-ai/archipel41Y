@@ -191,11 +191,55 @@ class BodyLimit:
             except ValueError:
                 size = -1
             if size < 0 or size > self.limit:
-                msg = (f"Envoi trop volumineux (maximum {self.limit // (1024 * 1024)} Mo par envoi) : rien n'a été enregistré. "
-                       "Envoyez les fichiers en plusieurs fois." if size > 0 else "Taille de la requête invalide.")
+                msg = (self._too_large() if size > 0 else "Taille de la requête invalide.")
                 await JSONResponse({"detail": msg}, status_code=413 if size > 0 else 400)(scope, receive, send)
                 return
+            if raw is None:
+                # audit de mission S07 : sans Content-Length (envoi « chunked »), la taille n'est connue qu'en lisant :
+                # les octets reçus sont comptés et la lecture s'arrête (413) dès que la limite est dépassée
+                await self._counted(scope, receive, send)
+                return
         await self.app(scope, receive, send)
+
+    def _too_large(self) -> str:
+        return (f"Envoi trop volumineux (maximum {self.limit // (1024 * 1024)} Mo par envoi) : rien n'a été enregistré. "
+                "Envoyez les fichiers en plusieurs fois.")
+
+    async def _counted(self, scope, receive, send):
+        from starlette.exceptions import HTTPException as StarletteHTTPException
+
+        limit, state = self.limit, {"bytes": 0, "over": False, "started": False, "replaced": False}
+        too_large = self._too_large()
+
+        async def limited_receive():
+            message = await receive()
+            if message.get("type") == "http.request":
+                state["bytes"] += len(message.get("body") or b"")
+                if state["bytes"] > limit:
+                    state["over"] = True
+                    raise StarletteHTTPException(413, too_large)  # arrête la lecture ; la réponse est remplacée ci-dessous
+            return message
+
+        async def answer_413():
+            state["started"] = state["replaced"] = True
+            await JSONResponse({"detail": too_large}, status_code=413)(scope, receive, send)
+
+        async def tracked_send(message):
+            if state["replaced"]:
+                return  # réponse de l'application (souvent 400 « corps illisible ») remplacée par le 413
+            if message.get("type") == "http.response.start":
+                if state["over"]:
+                    await answer_413()
+                    return
+                state["started"] = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except Exception:
+            if not state["over"] or state["started"]:
+                raise
+            await answer_413()
 
 
 class SecurityHeaders(BaseHTTPMiddleware):
