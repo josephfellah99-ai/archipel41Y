@@ -14,6 +14,8 @@ Module de droits : « Devis et marchés » (security.PATH_RULES).
 """
 from __future__ import annotations
 
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -847,6 +849,10 @@ def observation_source(oid: str, user: User = Depends(require("read")), db: Sess
 def annotations_document(doc_id: str, version: int | None = None, rejetees: bool = False, user: User = Depends(require("read")),
                          db: Session = Depends(get_db)):
     """Du document vers l'analyse : annotations liées à des observations, avec leurs observations."""
+    from ..security import module_level
+
+    if module_level(user, "documents") == "none":  # audit de mission (revue) : texte des annotations d'un document
+        raise HTTPException(403, "Le module « Documents » ne fait pas partie de vos accès.")
     d = get_owned(db, Document, doc_id, user)
     return [tr.annotation_out(db, a) for a in tr.annotations_de(db, user.agency_id, document_id=d.id, version=version or d.current_version,
                                                                  inclure_rejetees=rejetees)]
@@ -888,6 +894,8 @@ def _forme(payload: dict) -> tuple[str, dict, dict | None]:
             raise HTTPException(422, "Position de l'annotation invalide.")
         if kind in ("zone", "surlignage") and (geometry["w"] <= 0 or geometry["h"] <= 0):
             raise HTTPException(422, "Faites glisser pour tracer la zone.")
+    if not all(math.isfinite(v) for v in geometry.values()):  # audit de mission (revue) : NaN passait les bornes
+        raise HTTPException(422, "Position de l'annotation invalide.")
     if min(geometry.values()) < 0 or geometry["x"] + geometry["w"] > 1.0001 or geometry["y"] + geometry["h"] > 1.0001:
         raise HTTPException(422, "L'annotation doit rester dans les limites de la page.")
     return kind, {k: round(v, 5) for k, v in geometry.items()}, arrow
@@ -1039,10 +1047,19 @@ def list_scenarios(project_id: str, user: User = Depends(require("read")), db: S
             "bases": {k: {"nom": v["nom"], "principe": v["principe"]} for k, v in sc_engine.PREDEFINIS.items()}}
 
 
+def _scenario_project(payload: dict) -> str:
+    """Un scénario appartient toujours à un projet (audit de mission, revue) : sans projet, check_project_access ne
+    contrôlait rien et le scénario, enregistré sans projet, devenait visible de toute l'agence."""
+    project_id = payload.get("project_id")
+    if not isinstance(project_id, str) or not project_id:
+        raise HTTPException(422, "Indiquez le projet du scénario.")
+    return project_id
+
+
 @router.post("/scenarios/calculer")
 def preview_scenario(payload: dict, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     """Calcul sans enregistrement : rien n'est écrit."""
-    project_id = payload.get("project_id")
+    project_id = _scenario_project(payload)
     check_project_access(db, user, project_id)
     p = _scenario_payload(payload, db, user, project_id)
     try:
@@ -1053,7 +1070,7 @@ def preview_scenario(payload: dict, user: User = Depends(require("read")), db: S
 
 @router.post("/scenarios", status_code=201)
 def create_scenario(payload: dict, request: Request, user: User = Depends(require("write")), db: Session = Depends(get_db)):
-    project_id = payload.get("project_id")
+    project_id = _scenario_project(payload)
     check_project_access(db, user, project_id, write=True)
     name = (payload.get("name") or "").strip()
     if not name:

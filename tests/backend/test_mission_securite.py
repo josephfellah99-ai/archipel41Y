@@ -333,3 +333,61 @@ def test_s11_page_de_retour_oauth_sans_script(client):
     assert "<script" not in r.text and 'http-equiv="refresh"' in r.text and "#/parametres?onglet=agendas" in r.text
     csp = r.headers["content-security-policy"]
     assert "sandbox" not in csp and "default-src 'none'" in csp and "script-src" not in csp
+
+
+# ---------------------------------------------------------------- revue indépendante : rapports, scénarios, annotations
+def test_revue_rapports_suivent_les_modules(client):
+    import csv
+    import io
+
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "REP-1", team=[{"user_id": a["member_id"]}])
+    q = client.post("/api/quotes", json={"project_id": p["id"], "company_name_raw": "ZQREVDEVQZ SARL"}, headers=h)
+    assert q.status_code == 201
+    client.put(f"/api/users/{a['member_id']}", json={"permissions": {"modules": {"finances": "none", "devis": "none",
+                                                                                  "agenda": "none", "terrain": "none"}}}, headers=h)
+    m = a["member"]
+    for body in ({"kind": "financier", "project_id": p["id"]}, {"kind": "devis", "comparison_id": "x"},
+                 {"kind": "analyse_generale", "project_id": p["id"]}, {"kind": "urbanisme", "analysis_id": "x"},
+                 {"kind": "compte_rendu", "event_id": "x"}):
+        r = client.post("/api/reports", json={**body, "fmt": "csv"}, headers=m)
+        assert r.status_code == 403, (body, r.status_code, r.text[:200])
+    # la synthèse reste disponible, sans les parties des modules fermés
+    r = client.post("/api/reports", json={"kind": "synthese", "project_id": p["id"], "fmt": "csv"}, headers=m)
+    assert r.status_code == 201, r.text[:300]
+    body = client.get(r.json()["download_url"], headers=h).content.decode("utf-8-sig", "replace")
+    assert "ZQREVDEVQZ" not in body
+    r = client.post("/api/reports", json={"kind": "synthese", "project_id": p["id"], "fmt": "csv"}, headers=h)
+    assert "ZQREVDEVQZ" in client.get(r.json()["download_url"], headers=h).content.decode("utf-8-sig", "replace")
+    assert list(csv.reader(io.StringIO(body)))  # CSV lisible
+
+
+def test_revue_scenario_toujours_rattache_a_un_projet(client):
+    a = new_agency(("admin",))
+    for url in ("/api/analysis/scenarios", "/api/analysis/scenarios/calculer"):
+        r = client.post(url, json={"name": "Sans projet", "base": "moins_disant", "operations": []}, headers=a["admin"])
+        assert r.status_code == 422 and "projet" in r.json()["detail"], (url, r.text[:200])
+
+
+def test_revue_annotation_nan_refusee_et_module_documents():
+    import pytest
+    from fastapi import HTTPException
+
+    from app.routers.analysis import _forme
+
+    for g in ({"x": "nan", "y": 0.1, "w": 0.2, "h": 0.2}, {"x": 0.1, "y": float("nan"), "w": 0.2, "h": 0.2},
+              {"x": 0.1, "y": 0.1, "w": "nan", "h": 0.2}):
+        with pytest.raises(HTTPException) as e:
+            _forme({"kind": "zone", "geometry": g})
+        assert e.value.status_code == 422
+    assert _forme({"kind": "zone", "geometry": {"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}})[1]["w"] == 0.2
+
+
+def test_revue_annotations_d_un_document_module_documents_ferme(client):
+    a = new_agency(("admin", "member"))
+    up = client.post("/api/documents/upload", files={"files": ("note_rev.txt", b"texte")}, headers=a["admin"])
+    did = up.json()["documents"][0]["id"]
+    client.put(f"/api/users/{a['member_id']}", json={"permissions": {"modules": {"documents": "none"}}}, headers=a["admin"])
+    assert client.get(f"/api/analysis/documents/{did}/annotations", headers=a["member"]).status_code == 403
+    assert client.get(f"/api/analysis/documents/{did}/annotations", headers=a["admin"]).status_code == 200
