@@ -39,6 +39,7 @@ calculent à partir d'eux, sans les modifier.
   accessible avant d'y chercher le texte visible de la pastille ; le « 1 » n'y figurait donc plus. Les trois échecs
   de la suite lot3, présents depuis la base 1.12.0, sont levés (28/28). Au-delà de 99, le nom dit « plus de 99 »,
   comme la pastille.
+- Suites navigateur après le correctif des notifications : 474/474.
 - Non-régression : SQLite 427 réussis ; PostgreSQL 426 réussis, 1 ignoré ; navigateur 464/467 (seuls les 3 contrôles
   de `lot3`, déjà en échec sur la base 1.12.0) ; `niveaux` 22/22 avec les deux contrôles ajoutés.
 
