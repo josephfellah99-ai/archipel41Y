@@ -470,7 +470,7 @@ export function HonorairesPage() {
       <ErrorBox error={error} />
       {!data ? <Spinner /> : <>
         {/* sans aucun contrat, les cinq totaux valent zéro : on ne les affiche pas (le message vide suffit) */}
-        {data.rows.length > 0 && <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+        {data.rows.length > 0 && <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-4">
           <Stat label="Honoraires actuels" value={money(data.totals.actuel_ht)} /><Stat label="Facturé HT" value={money(data.totals.facture_ht)} tone="info" />
           <Stat label="Encaissé TTC" value={money(data.totals.encaisse_ttc)} tone="ok" /><Stat label="Reste à facturer" value={money(data.totals.reste_a_facturer_ht)} tone="warn" />
           <Stat label="Créances TTC" value={money(data.totals.creances_ttc)} tone="danger" /></div>}

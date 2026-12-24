@@ -174,7 +174,7 @@ export function Stat({ label, value, hint, icon, tone = "forest", to, onClick }:
   const actif = typeof value === "number" && value > 0 && !!STAT_ALERT[tone];
   const inner = <>
     <div className="flex items-start gap-1.5 text-xs leading-4 text-muted">{icon && <span className="shrink-0 mt-px [&>svg]:w-3.5 [&>svg]:h-3.5" aria-hidden>{icon}</span>}<span className="min-w-0">{label}</span></div>
-    <div className={`text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5 ${actif ? STAT_ALERT[tone] : ""}`}>{value}</div>
+    <div className={`text-xl sm:text-2xl font-semibold tracking-tight tabular-nums mt-1.5 [overflow-wrap:anywhere] ${actif ? STAT_ALERT[tone] : ""}`}>{value}</div>
     {hint && <div className="text-xs text-muted mt-0.5">{hint}</div>}
   </>;
   const cls = `card p-4 min-w-0 block text-left ${actif ? (tone === "danger" ? "border-l-2 border-l-danger" : "border-l-2 border-l-warn") : ""}`;
