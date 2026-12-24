@@ -288,9 +288,12 @@ def logout(request: Request, principal=Depends(get_principal), db: Session = Dep
 
 @router.post("/auth/change-password")
 def change_password(payload: dict, request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not verify_password(payload.get("current_password", ""), user.password_hash):
+    current, new = payload.get("current_password", ""), payload.get("new_password", "")
+    if not isinstance(current, str) or not verify_password(current, user.password_hash):
         raise HTTPException(403, "Mot de passe actuel incorrect.")
-    validate_password_strength(payload.get("new_password", ""))
+    if not isinstance(new, str):  # audit de mission B08 : une valeur non textuelle provoquait une erreur serveur
+        raise HTTPException(422, "Nouveau mot de passe : texte attendu.")
+    validate_password_strength(new)
     user.password_hash = hash_password(payload["new_password"])
     user.must_change_password = False
     user.version += 1
@@ -394,6 +397,11 @@ def update_user(user_id: str, payload: UserUpdate, request: Request, current: Us
         if admins <= 1:
             raise HTTPException(409, "Impossible de retirer les droits du dernier administrateur.")
     pw = data.pop("password", None)
+    if pw and target.id == current.id:
+        # audit de mission B02 : changer SON mot de passe exige le mot de passe actuel et ferme les autres sessions ;
+        # seule la route prévue le fait. Ici, une session volée suffisait à prendre le compte.
+        raise HTTPException(422, "Pour changer votre propre mot de passe, utilisez « Mon compte › Mot de passe » : "
+                                 "le mot de passe actuel y est demandé et vos autres sessions sont fermées.")
     was_active, old_role = target.active, target.role
     update_obj(db, target, data, current, version, request)
     if pw:
