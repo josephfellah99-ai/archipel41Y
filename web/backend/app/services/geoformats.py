@@ -67,6 +67,66 @@ def _all_xy(geom) -> list:
     return out
 
 
+# ------------------------------------------------------------------ contrôle des géométries saisies
+# Audit de mission B31 : la couche d'annotations recevait des entités sans contrôle ; une géométrie absente ou mal formée
+# faisait échouer le calcul de l'emprise, puis chaque export KML de la couche (erreur 500).
+_DEPTH = {"Point": 0, "MultiPoint": 1, "LineString": 1, "MultiLineString": 2, "Polygon": 2, "MultiPolygon": 3}
+
+
+def _position_ok(c) -> bool:
+    return (isinstance(c, list) and len(c) >= 2
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in c))
+
+
+def _coords_ok(coords, depth: int, kind: str) -> bool:
+    if depth == 0:
+        return _position_ok(coords)
+    if not isinstance(coords, list) or not coords:
+        return False
+    if not all(_coords_ok(c, depth - 1, kind) for c in coords):
+        return False
+    if depth == 1 and kind == "line":
+        return len(coords) >= 2
+    if depth == 1 and kind == "ring":
+        return len(coords) >= 4
+    return True
+
+
+def geometry_error(g) -> str | None:
+    """Motif du refus d'une géométrie GeoJSON, ou None si elle est exploitable (emprise, export KML)."""
+    if not isinstance(g, dict) or not isinstance(g.get("type"), str):
+        return "géométrie absente"
+    t = g["type"]
+    if t == "GeometryCollection":
+        geoms = g.get("geometries")
+        if not isinstance(geoms, list) or not geoms:
+            return "collection de géométries vide"
+        return next((e for e in (geometry_error(x) for x in geoms) if e), None)
+    if t not in _DEPTH:
+        return f"type de géométrie inconnu « {t[:40]} »"
+    kind = "ring" if t in ("Polygon", "MultiPolygon") else "line" if t in ("LineString", "MultiLineString") else "point"
+    if not _coords_ok(g.get("coordinates"), _DEPTH[t], kind):
+        return f"coordonnées invalides pour « {t} » (nombres finis attendus ; ligne : 2 points au moins ; polygone fermé : 4 au moins)"
+    return None
+
+
+def feature_collection_error(fc) -> str | None:
+    if not isinstance(fc, dict) or fc.get("type") != "FeatureCollection":
+        return "FeatureCollection attendue."
+    feats = fc.get("features", [])
+    if not isinstance(feats, list):
+        return "« features » doit être une liste d'entités."
+    for i, f in enumerate(feats, 1):
+        if not isinstance(f, dict) or f.get("type", "Feature") != "Feature":
+            return f"Entité n° {i} : objet « Feature » attendu."
+        if f.get("properties") is not None and not isinstance(f["properties"], dict):
+            return f"Entité n° {i} : propriétés mal formées."
+        err = geometry_error(f.get("geometry"))
+        if err:
+            return f"Entité n° {i} : {err}."
+    return None
+
+
 def reproject_features(features: list, epsg: int) -> None:
     if epsg in (4326, 4171):
         return

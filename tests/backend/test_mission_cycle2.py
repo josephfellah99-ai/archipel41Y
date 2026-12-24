@@ -195,3 +195,54 @@ def test_b29_restauration_refuse_un_identifiant_d_une_autre_agence_avant_toute_s
     assert "autre agence" in r.json()["detail"] and "Aucune donnée n'a été modifiée" in r.json()["detail"]
     assert [p["code"] for p in client.get("/api/projects", headers=b["admin"]).json()] == ["B29-B"]
     assert client.get(f"/api/projects/{pa['id']}", headers=a["admin"]).status_code == 200
+
+
+# ---------------------------------------------------------------- B31 : couche d'annotations — géométries non validées
+def test_b31_couche_d_annotations_geometries_validees(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B31")
+    layer = client.post(f"/api/projects/{p['id']}/geo/annotations", headers=h).json()
+    bad_geoms = [None, "Point", {"type": "Point"}, {"type": "Point", "coordinates": ["a", "b"]},
+                 {"type": "Point", "coordinates": [1]}, {"type": "Cercle", "coordinates": [1, 2]},
+                 {"type": "LineString", "coordinates": [[1, 2]]}, {"type": "Polygon", "coordinates": []},
+                 {"type": "Polygon", "coordinates": [[[1, 2], [3, 4]]]}, {"type": "MultiPoint", "coordinates": [[1, True]]},
+                 {"type": "GeometryCollection", "geometries": [{"type": "Point", "coordinates": "x"}]}]
+    for g in bad_geoms:
+        fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": g, "properties": {"label": "x"}}]}
+        r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": fc}, headers=h)
+        assert r.status_code == 422, (g, r.status_code, r.text[:200])
+    for fc in ({"type": "FeatureCollection", "features": "x"}, {"type": "FeatureCollection", "features": ["x"]},
+               {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [1, 2]},
+                                                           "properties": "texte"}]}):
+        assert client.put(f"/api/geo/layers/{layer['id']}", json={"data": fc}, headers=h).status_code == 422, fc
+    # géométries que dessine l'interface (Terrain.tsx) : point, ligne, polygone fermé
+    ok = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-1.55, 47.21]}, "properties": {"label": "Repère"}},
+        {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-1.55, 47.21], [-1.54, 47.22]]}, "properties": {}},
+        {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[-1.55, 47.21], [-1.54, 47.21], [-1.54, 47.22], [-1.55, 47.21]]]},
+         "properties": {"label": "Emprise"}}]}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": ok}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert r.json()["bounds"] == [-1.55, 47.21, -1.54, 47.22]
+    for fmt in ("kml", "geojson"):
+        e = client.get(f"/api/projects/{p['id']}/geo/export?fmt={fmt}", headers=h)
+        assert e.status_code == 200 and "Emprise" in e.text, fmt
+
+
+def test_b31_export_kml_ignore_une_geometrie_deja_enregistree_mal_formee(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B31-K")
+    layer = client.post(f"/api/projects/{p['id']}/geo/annotations", headers=h).json()
+    from app.db import SessionLocal
+    from app.models import GeoLayer
+
+    with SessionLocal() as s:  # donnée enregistrée avant la correction
+        l = s.get(GeoLayer, layer["id"])
+        l.data = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": []}, "properties": {"label": "Ancien"}},
+            {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-1.5, 47.2]}, "properties": {"label": "Valide"}}]}
+        s.commit()
+    e = client.get(f"/api/projects/{p['id']}/geo/export?fmt=kml", headers=h)
+    assert e.status_code == 200 and "Valide" in e.text and "Ancien" not in e.text, e.text[:300]
