@@ -1,4 +1,4 @@
 -r requirements-server.txt
 pytest==9.0.3
 # lecture des PDF produits, pour les tests et scripts/build/mesure_exports.py uniquement (l'application n'en dépend pas)
-pypdf==6.21.4
+pypdf==7.2.0
