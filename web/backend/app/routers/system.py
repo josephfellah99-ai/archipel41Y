@@ -75,6 +75,11 @@ def info(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return out
 
 
+# adresses de services interrogées par le serveur (l'adresse du fournisseur d'IA en est exclue : serveur local admis)
+SERVICE_URL_FIELDS = {"weather": ("base_url", "geocoder"),
+                      "urbanisme": ("apicarto", "georisques", "geocoder", "legifrance_oauth", "legifrance_api")}
+
+
 @router.get("/settings/{key}")
 def get_setting(key: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
     if key not in EDITABLE | {"sync"}:
@@ -88,6 +93,14 @@ def put_setting(key: str, payload: dict, request: Request, user: User = Depends(
         raise HTTPException(404, "Paramètre inconnu.")
     if key == "ai" and payload.get("provider") not in (None, "aucun", "anthropic", "openai_compat"):
         raise HTTPException(422, "Fournisseur d'IA inconnu.")
+    if key in SERVICE_URL_FIELDS:
+        from ..services.net import check_outbound_url
+
+        for field in SERVICE_URL_FIELDS[key]:
+            if payload.get(field):  # audit de mission S08 : refus immédiat (422) d'une adresse locale ou réservée
+                if not isinstance(payload[field], str):
+                    raise HTTPException(422, f"{field} : adresse http(s) attendue.")
+                check_outbound_url(payload[field].strip(), allow_private=True)
     before = settings_store.get_public(db, user.agency_id, key)
     out = settings_store.put(db, user.agency_id, key, payload)
     audit(db, user, "settings", "settings", None, f"Paramètres « {key} » modifiés", request, changes=settings_store.diff(before, out))
@@ -123,14 +136,18 @@ def test_service(key: str, user: User = Depends(require("admin")), db: Session =
         raise HTTPException(422, "Adresse du service non configurée : complétez les paramètres puis relancez le test.")
     if not targets:
         raise HTTPException(404, "Aucun test pour ce service.")
+    from ..services.net import BlockedAddress, guarded_client
+
     res = []
-    for url in targets:
-        try:
-            r = httpx.get(url, params={"latitude": 47.2, "longitude": -1.55, "daily": "temperature_2m_max"} if "open-meteo" in url else None,
-                          timeout=10, headers={"User-Agent": "Archipel41/1.0"})
-            res.append({"url": url.split("?")[0], "ok": r.status_code < 500, "status": r.status_code})
-        except httpx.HTTPError as exc:
-            res.append({"url": url.split("?")[0], "ok": False, "status": type(exc).__name__})
+    with guarded_client(timeout=10, headers={"User-Agent": "Archipel41/1.0"}) as http:  # audit de mission S08
+        for url in targets:
+            try:
+                r = http.get(url, params={"latitude": 47.2, "longitude": -1.55, "daily": "temperature_2m_max"} if "open-meteo" in url else None)
+                res.append({"url": url.split("?")[0], "ok": r.status_code < 500, "status": r.status_code})
+            except BlockedAddress as exc:
+                res.append({"url": url.split("?")[0], "ok": False, "status": "adresse refusée", "message": str(exc)})
+            except httpx.HTTPError as exc:
+                res.append({"url": url.split("?")[0], "ok": False, "status": type(exc).__name__})
     return {"ok": all(x["ok"] for x in res), "results": res}
 
 

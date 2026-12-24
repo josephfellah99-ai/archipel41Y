@@ -39,7 +39,9 @@ def now_iso() -> str:
 
 
 def http_client() -> httpx.Client:
-    return httpx.Client(timeout=TIMEOUT, headers={"User-Agent": "Archipel41/1.0"})
+    from .net import guarded_client
+
+    return guarded_client(timeout=TIMEOUT, headers={"User-Agent": "Archipel41/1.0"})  # audit de mission S08
 
 
 def polygon_area_m2(geom: dict | None) -> float | None:

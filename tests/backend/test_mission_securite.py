@@ -241,3 +241,55 @@ def test_s07_envoi_chunked_par_l_application(client, agency, monkeypatch):
     assert r.status_code == 413, r.text[:200]
     ok = client.post("/api/clients", json={"name": "Client chunked S07", "kind": "entreprise"}, headers=agency["admin"])
     assert ok.status_code == 201
+
+
+# ---------------------------------------------------------------- S08 : adresses de services de l'administrateur
+def test_s08_services_de_l_administrateur_sans_requete_locale(client):
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    hits = []
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        a = new_agency(("admin",))
+        h = a["admin"]
+        for body in ({"base_url": f"http://127.0.0.1:{port}/interne"}, {"geocoder": "http://169.254.169.254/latest/"},
+                     {"base_url": "http://localhost:8041/"}):
+            r = client.put("/api/settings/weather", json=body, headers=h)
+            assert r.status_code == 422, (body, r.text[:200])
+        r = client.put("/api/settings/urbanisme", json={"apicarto": f"http://127.0.0.1:{port}/api"}, headers=h)
+        assert r.status_code == 422
+        # un serveur de l'intranet (réseau privé) reste admis pour un administrateur
+        assert client.put("/api/settings/weather", json={"geocoder": "http://10.20.30.40/search/"}, headers=h).status_code == 200
+        # une adresse locale déjà enregistrée (avant ce contrôle) n'est pas effacée, mais n'est jamais interrogée
+        from app.db import SessionLocal
+        from app.services import settings_store
+
+        db = SessionLocal()
+        settings_store.put(db, a["agency_id"], "weather", {"base_url": f"http://127.0.0.1:{port}/interne",
+                                                           "geocoder": f"http://127.0.0.1:{port}/geo"})
+        db.commit()
+        db.close()
+        t = client.post("/api/settings/weather/test", headers=h).json()
+        assert [x["status"] for x in t["results"]] == ["adresse refusée", "adresse refusée"], t
+        from app.services import weather
+
+        try:
+            weather.forecast(47.2, -1.55, f"http://127.0.0.1:{port}/interne")
+            raise AssertionError("requête locale non refusée")
+        except Exception as exc:  # noqa: BLE001
+            assert type(exc).__name__ == "BlockedAddress"
+        assert hits == []  # le serveur local n'a reçu aucune requête
+    finally:
+        srv.shutdown()
