@@ -91,11 +91,11 @@ function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boo
           </>
         ) : (
           <>
-            <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Adresse e-mail"><input className="input" type="email" autoComplete="username" required aria-invalid={!!err || undefined} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             {/* champ écrit hors de <Field> (qui est un <label>) : le bouton « afficher » ne doit pas entrer dans le nom du champ */}
             <div><label htmlFor="connexion-mdp" className="label">Mot de passe</label>
               <span className="relative block">
-                <input id="connexion-mdp" className="input pr-11" type={voir ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input id="connexion-mdp" className="input pr-11" type={voir ? "text" : "password"} autoComplete="current-password" required aria-invalid={!!err || undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
                 <button type="button" className="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-muted hover:text-ink rounded-r-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/40"
                   aria-label={voir ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={voir} title={voir ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                   onClick={() => setVoir(!voir)}>{voir ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}</button>

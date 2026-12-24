@@ -95,7 +95,7 @@ export function ProjectsList() {
         </table></div>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title="Nouvelle opération" wide
-        footer={<><button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button><AsyncButton onClick={create} disabled={!form.code?.trim() || !form.name?.trim()}>Créer le projet</AsyncButton></>}>
+        footer={<><button className="btn-secondary" onClick={() => setOpen(false)}>Annuler</button><AsyncButton onClick={create} disabled={!form.code?.trim() || !form.name?.trim()} disabledReason="Renseignez le code et le nom du projet.">Créer le projet</AsyncButton></>}>
         <ProjectForm value={form} onChange={setForm} clients={clients.data || []} />
         <p className="text-xs text-muted mt-3">Les phases ESQ, APS, APD, PC, PRO, DCE, ACT, EXE/VISA, DET et AOR sont créées automatiquement ; vous pourrez les adapter à la mission.</p>
       </Modal>
@@ -137,7 +137,7 @@ function Lots({ projectId, companies }: { projectId: string; companies: any[] })
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Lot ${edit.code}` : "Nouveau lot"}
         footer={<>{edit?.id && perms.delete && <button className="btn-ghost text-danger mr-auto" onClick={async () => { if (!(await confirmer("Le lot sera retiré de l'opération.", { title: `Supprimer le lot ${edit.code || ""} ?`.replace("  ", " "), action: "Supprimer" }))) return; try { await api.del(`/api/lots/${edit.id}`); setEdit(null); reload(); } catch (e) { toastError(e); } }}><Trash2 size={15} /> Supprimer</button>}
-          <button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.code?.trim() || !edit?.name?.trim()}>Enregistrer</AsyncButton></>}>
+          <button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.code?.trim() || !edit?.name?.trim()} disabledReason="Renseignez le n° de lot et la désignation.">Enregistrer</AsyncButton></>}>
         {edit && <div className="grid sm:grid-cols-2 gap-3">
           <Field label="N° de lot *"><input className="input" value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value })} /></Field>
           <Field label="Statut"><Select value={edit.status} onChange={(v) => setEdit({ ...edit, status: v })} options={Object.entries(LOT_STATUS).map(([v, l]) => ({ value: v, label: l }))} /></Field>
@@ -173,7 +173,7 @@ function Incidents({ projectId, incidents, reload }: { projectId: string; incide
               {i.description && <div className="text-sm text-ink/80 mt-1">{i.description}</div>}{i.resolution && <div className="text-xs text-ok mt-1">Résolution : {i.resolution}</div>}</div>
           </li>))}</ul>
       )}
-      <Modal open={!!edit} onClose={() => setEdit(null)} title="Incident" footer={<><button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.title?.trim() || !edit?.date}>Enregistrer</AsyncButton></>}>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Incident" footer={<><button className="btn-secondary" onClick={() => setEdit(null)}>Annuler</button><AsyncButton onClick={save} disabled={!edit?.title?.trim() || !edit?.date} disabledReason="Renseignez le titre et la date.">Enregistrer</AsyncButton></>}>
         {edit && <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Date"><input className="input" type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} /></Field>
           <Field label="Gravité"><Select value={edit.severity} onChange={(v) => setEdit({ ...edit, severity: v })} options={["faible", "moyenne", "haute", "critique"].map((v) => ({ value: v, label: v }))} /></Field>

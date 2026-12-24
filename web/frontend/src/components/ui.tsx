@@ -234,14 +234,19 @@ export function NumberInput({ value, onChange, className = "", min, max, integer
  * Bouton d'action asynchrone : désactivé pendant l'exécution (pas de double envoi),
  * indicateur de chargement, erreurs non interceptées affichées par l'appelant.
  */
-export function AsyncButton({ onClick, children, className = "btn-primary", disabled, busyLabel, ...rest }: {
-  onClick: () => Promise<any> | any; children: ReactNode; className?: string; disabled?: boolean; busyLabel?: string; [k: string]: any;
+export function AsyncButton({ onClick, children, className = "btn-primary", disabled, busyLabel, disabledReason, ...rest }: {
+  onClick: () => Promise<any> | any; children: ReactNode; className?: string; disabled?: boolean; busyLabel?: string;
+  /** U10 : ce qui manque pour pouvoir envoyer, affiché à côté du bouton tant qu'il est désactivé (et lié par aria-describedby) */
+  disabledReason?: string; [k: string]: any;
 }) {
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  const idRaison = useRef(`raison-${Math.random().toString(36).slice(2, 9)}`).current;
+  const raison = disabled && !busy && disabledReason ? disabledReason : null;
   useEffect(() => () => { alive.current = false; }, []);
-  return (
-    <button {...rest} type="button" className={className} disabled={disabled || busy} aria-busy={busy}
+  return (<>
+    {raison && <span id={idRaison} className="text-xs text-muted self-center">{raison}</span>}
+    <button {...rest} type="button" className={className} disabled={disabled || busy} aria-busy={busy} aria-describedby={raison ? idRaison : rest["aria-describedby"]}
       onClick={async () => {
         if (busy) return;
         setBusy(true);
@@ -249,7 +254,7 @@ export function AsyncButton({ onClick, children, className = "btn-primary", disa
       }}>
       {busy && <Loader2 size={15} className="animate-spin" />}{busy && busyLabel ? busyLabel : children}
     </button>
-  );
+  </>);
 }
 
 export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?: "ok" | "danger" | "warn" | "info" | "muted" | "forest" | "sage" }) {
@@ -277,7 +282,7 @@ export function Empty({ title, children, icon }: { title: string; children?: Rea
 
 export function ErrorBox({ error }: { error: string | null }) {
   if (!error) return null;
-  return <div className="rounded-lg border border-danger/30 bg-danger/10 text-danger text-sm px-4 py-3 my-3">{error}</div>;
+  return <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 text-danger text-sm px-4 py-3 my-3">{error}</div>;
 }
 
 export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warn" | "danger" | "ok" }) {
