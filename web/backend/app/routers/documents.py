@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import io
 import zipfile
+from contextlib import ExitStack
 from datetime import date as DateType
 from pathlib import Path
+from typing import Callable
 from urllib.parse import quote as urlquote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -12,7 +14,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from ai.document_analysis.extract import expand_zip
+from ai.document_analysis.extract import open_zip
 
 from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
@@ -232,27 +234,34 @@ def purge(doc_id: str, payload: dict, request: Request, user: User = Depends(req
 async def upload(request: Request, files: list[UploadFile] = File(...), project_id: str | None = Form(None),
                  category: str | None = Form(None), confidential: bool = Form(False), tags: str | None = Form(None),
                  expand_archives: bool = Form(True), user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    with ExitStack() as stack:
+        return await _upload(stack, files, project_id, category, confidential, tags, expand_archives, user, db)
+
+
+async def _upload(stack: ExitStack, files, project_id, category, confidential, tags, expand_archives, user, db):
     created, report = [], []
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
-    items: list[tuple[str, bytes]] = []
+    # audit de mission B16 : le contenu des fichiers d'une archive est lu à la demande (open_zip), fichier par fichier,
+    # au contrôle puis à l'enregistrement, au lieu d'être gardé tout entier en mémoire pendant la requête
+    items: list[tuple[str, Callable[[], bytes]]] = []
     for f in files:
         data = await f.read()
         if expand_archives and (f.filename or "").lower().endswith(".zip"):
             tmp = docsvc.temp_copy(data, ".zip")
+            stack.callback(tmp.unlink, missing_ok=True)
+            del data
             try:
-                items += expand_zip(tmp)
+                items += [(m.name, m.read) for m in stack.enter_context(open_zip(tmp))]
             except (zipfile.BadZipFile, ValueError) as exc:
                 raise HTTPException(422, f"Archive ZIP « {f.filename} » invalide : {exc}. Aucun fichier n'a été enregistré.")
-            finally:
-                tmp.unlink(missing_ok=True)
         else:
-            items.append((f.filename or "fichier", data))
+            items.append((f.filename or "fichier", (lambda d: lambda: d)(data)))
     # 1.8 : TOUS les fichiers sont contrôlés avant d'en enregistrer un seul — un lot n'est jamais importé à moitié et
     # chaque refus est nommé (auparavant : arrêt au premier fichier refusé, sans son nom, après stockage des précédents)
     refused = []
-    for name, content in items:
+    for name, read in items:
         try:
-            docsvc.check_upload(storage.safe_filename(name), content)
+            docsvc.check_upload(storage.safe_filename(name), read())
         except HTTPException as exc:
             refused.append((name, exc.status_code, str(exc.detail)))
     if refused:
@@ -261,7 +270,8 @@ async def upload(request: Request, files: list[UploadFile] = File(...), project_
         detail = "; ".join(f"« {n} » : {m}" for n, _, m in refused)
         raise HTTPException(refused[0][1] if len({c for _, c, _ in refused}) == 1 else 422,
                             f"{len(refused)} fichier(s) refusé(s) sur {len(items)} – aucun fichier du lot n'a été enregistré. {detail}")
-    for name, content in items:
+    for name, read in items:
+        content = read()
         dups = _duplicates(db, user, content)
         doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
                                       confidential=confidential, tags=tag_list)

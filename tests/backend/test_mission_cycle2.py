@@ -405,3 +405,69 @@ def test_b40_comparaison_anterieure_sans_empreinte_reste_lisible(client):
         c.result = {**c.result, "sources": [{k: v for k, v in src.items() if k != "lines_lots"} for src in c.result["sources"]]}
         s.commit()
     assert client.get(f"/api/comparisons/{cmp['id']}", headers=h).json()["stale"] == []
+
+
+# ---------------------------------------------------------------- B16 : archives ZIP dépliées sans tout charger en mémoire
+def _zip_compressible(n=6, mb=8):
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for i in range(n):  # fichiers de plan fictifs, très compressibles (quelques Ko dans l'archive)
+            zf.writestr(f"plans/Plan_fictif_{i + 1}.dwg", b"AC1027" + bytes([i]) * (mb * 1024 * 1024))
+    return buf.getvalue()
+
+
+def _peak_mb(fn):
+    import gc
+    import tracemalloc
+
+    gc.collect()
+    tracemalloc.start()
+    try:
+        out = fn()
+        return out, tracemalloc.get_traced_memory()[1] / 1024 / 1024
+    finally:
+        tracemalloc.stop()
+
+
+def _peaks(client, url, files_of):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    out = []
+    for n in (1, 6):  # 1 puis 6 fichiers de 8 Mo dans une archive de quelques Ko
+        p = _project(client, h, f"B16-{n}-{url[5:9]}")
+        r, peak = _peak_mb(lambda: client.post(url, files=files_of(_zip_compressible(n=n)), data={"project_id": p["id"]}, headers=h))
+        assert r.status_code == 201, r.text[:300]
+        out.append((r, peak))
+    return out
+
+
+def test_b16_depliage_zip_documents_memoire_bornee(client):
+    (_, one), (r, six) = _peaks(client, "/api/documents/upload", lambda raw: {"files": ("Plans.zip", raw)})
+    assert sorted(d["name"] for d in r.json()["documents"]) == [f"Plan_fictif_{i}.dwg" for i in range(1, 7)]
+    # le pic mémoire ne croît plus avec le nombre de fichiers de l'archive (tout en mémoire : + 40 Mo pour 5 fichiers)
+    assert six < one + 12, f"pic mémoire : {one:.0f} Mo pour 1 fichier, {six:.0f} Mo pour 6"
+
+
+def test_b16_depliage_zip_devis_memoire_bornee(client):
+    (_, one), (r, six) = _peaks(client, "/api/quotes/import", lambda raw: [("files", ("Plans.zip", raw))])
+    assert len(r.json()) == 6
+    assert six < one + 12, f"pic mémoire : {one:.0f} Mo pour 1 fichier, {six:.0f} Mo pour 6"
+
+
+def test_b16_archive_refusee_en_entier_sans_rien_enregistrer(client):
+    import io
+    import zipfile
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B16-R")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("CR_fictif.txt", "Compte rendu fictif.")
+        zf.writestr("Faux.pdf", "pas un PDF")
+    r = client.post("/api/documents/upload", files={"files": ("Lot.zip", buf.getvalue())}, data={"project_id": p["id"]}, headers=h)
+    assert r.status_code == 422 and "Faux.pdf" in r.json()["detail"], r.text[:300]
+    assert client.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []  # le lot n'est jamais importé à moitié
