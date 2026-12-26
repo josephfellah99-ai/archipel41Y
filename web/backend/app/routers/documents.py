@@ -2,17 +2,20 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
+from contextlib import ExitStack
 from datetime import date as DateType
 from pathlib import Path
+from typing import Callable
 from urllib.parse import quote as urlquote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import or_
+from sqlalchemy import Text, cast, or_, select
 from sqlalchemy.orm import Session
 
-from ai.document_analysis.extract import expand_zip
+from ai.document_analysis.extract import open_zip
 
 from ..crud import audit, create_obj, delete_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
@@ -72,14 +75,31 @@ def list_documents(project_id: str | None = None, category: str | None = None, q
         ids = [r[0] for r in db.query(DocumentVersion.document_id).filter(
             DocumentVersion.agency_id == user.agency_id, DocumentVersion.text.ilike(like)).limit(500)]
         query = query.filter(or_(Document.name.ilike(like), Document.description.ilike(like), Document.id.in_(ids)))
-    rows = query.order_by(Document.updated_at.desc()).limit(min(limit, 2000)).all()
-    if tag:
-        rows = [r for r in rows if tag in (r.tags or [])]
+    # audit de mission B17 : étiquette, entreprise et lot étaient filtrés en Python APRÈS la limite — seuls les 500 documents
+    # les plus récents étaient examinés (mesuré : 10 documents rendus sur 400 étiquetés, pour 20 000 documents). Entreprise
+    # et lot sont filtrés en SQL (champ JSON « linked », portable SQLite / PostgreSQL) ; l'étiquette est présélectionnée
+    # en SQL sur le texte JSON, puis contrôlée exactement, avant la limite.
     if company_id:
-        rows = [r for r in rows if (r.linked or {}).get("company_id") == company_id or _quote_company(db, r) == company_id]
+        from ..models import Quote
+
+        quote_ids = select(Quote.id).where(Quote.agency_id == user.agency_id, Quote.company_id == company_id)
+        query = query.filter(or_(Document.linked["company_id"].as_string() == company_id,
+                                 Document.linked["quote_id"].as_string().in_(quote_ids)))
     if lot_id:
-        rows = [r for r in rows if (r.linked or {}).get("lot_id") == lot_id]
+        query = query.filter(Document.linked["lot_id"].as_string() == lot_id)
+    cap = min(limit, 2000)
+    query = query.order_by(Document.updated_at.desc())
+    if tag:
+        forms = {json.dumps(tag), json.dumps(tag, ensure_ascii=False)}  # élément tel qu'il est écrit dans le JSON
+        query = query.filter(or_(*(cast(Document.tags, Text).like("%" + _like_escape(f) + "%", escape="!") for f in forms)))
+        rows = [r for r in query.all() if tag in (r.tags or [])][:cap]
+    else:
+        rows = query.limit(cap).all()
     return [doc_out(db, d) for d in rows]
+
+
+def _like_escape(s: str) -> str:
+    return s.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
 
 def _next_revision(rev: str | None) -> str | None:
@@ -128,16 +148,6 @@ def _after_new_version(db: Session, user: User, d: Document, previous: DocumentV
                project_id=d.project_id, actor_id=user.id, module="documents", level="action")
 
 
-def _quote_company(db: Session, d: Document) -> str | None:
-    qid = (d.linked or {}).get("quote_id")
-    if not qid:
-        return None
-    from ..models import Quote
-
-    q = db.get(Quote, qid)
-    return q.company_id if q else None
-
-
 # ------------------------------------------------------------------ corbeille, restauration, suppression définitive
 @router.get("/trash")
 def trash(project_id: str | None = None, user: User = Depends(require("read")), db: Session = Depends(get_db)):
@@ -147,6 +157,9 @@ def trash(project_id: str | None = None, user: User = Depends(require("read")), 
     q = db.query(Document).filter(Document.agency_id == user.agency_id, Document.deleted.is_(True), Document.purged_at.is_(None))
     if project_id:
         q = q.filter(Document.project_id == project_id)
+    from ..crud import closed_modules, without_hidden_reports
+
+    q = without_hidden_reports(db, q, Document, user.agency_id, closed_modules(user))  # B41 : rapport d'un module fermé
     allowed = accessible_project_ids(db, user)
     names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
     return [doc_out(db, d) | {"deleted_by": names.get(d.updated_by, "—"), "deleted_at": d.updated_at.isoformat()}
@@ -232,27 +245,34 @@ def purge(doc_id: str, payload: dict, request: Request, user: User = Depends(req
 async def upload(request: Request, files: list[UploadFile] = File(...), project_id: str | None = Form(None),
                  category: str | None = Form(None), confidential: bool = Form(False), tags: str | None = Form(None),
                  expand_archives: bool = Form(True), user: User = Depends(require("write")), db: Session = Depends(get_db)):
+    with ExitStack() as stack:
+        return await _upload(stack, files, project_id, category, confidential, tags, expand_archives, user, db)
+
+
+async def _upload(stack: ExitStack, files, project_id, category, confidential, tags, expand_archives, user, db):
     created, report = [], []
     tag_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
-    items: list[tuple[str, bytes]] = []
+    # audit de mission B16 : le contenu des fichiers d'une archive est lu à la demande (open_zip), fichier par fichier,
+    # au contrôle puis à l'enregistrement, au lieu d'être gardé tout entier en mémoire pendant la requête
+    items: list[tuple[str, Callable[[], bytes]]] = []
     for f in files:
         data = await f.read()
         if expand_archives and (f.filename or "").lower().endswith(".zip"):
             tmp = docsvc.temp_copy(data, ".zip")
+            stack.callback(tmp.unlink, missing_ok=True)
+            del data
             try:
-                items += expand_zip(tmp)
+                items += [(m.name, m.read) for m in stack.enter_context(open_zip(tmp))]
             except (zipfile.BadZipFile, ValueError) as exc:
                 raise HTTPException(422, f"Archive ZIP « {f.filename} » invalide : {exc}. Aucun fichier n'a été enregistré.")
-            finally:
-                tmp.unlink(missing_ok=True)
         else:
-            items.append((f.filename or "fichier", data))
+            items.append((f.filename or "fichier", (lambda d: lambda: d)(data)))
     # 1.8 : TOUS les fichiers sont contrôlés avant d'en enregistrer un seul — un lot n'est jamais importé à moitié et
     # chaque refus est nommé (auparavant : arrêt au premier fichier refusé, sans son nom, après stockage des précédents)
     refused = []
-    for name, content in items:
+    for name, read in items:
         try:
-            docsvc.check_upload(storage.safe_filename(name), content)
+            docsvc.check_upload(storage.safe_filename(name), read())
         except HTTPException as exc:
             refused.append((name, exc.status_code, str(exc.detail)))
     if refused:
@@ -261,7 +281,8 @@ async def upload(request: Request, files: list[UploadFile] = File(...), project_
         detail = "; ".join(f"« {n} » : {m}" for n, _, m in refused)
         raise HTTPException(refused[0][1] if len({c for _, c, _ in refused}) == 1 else 422,
                             f"{len(refused)} fichier(s) refusé(s) sur {len(items)} – aucun fichier du lot n'a été enregistré. {detail}")
-    for name, content in items:
+    for name, read in items:
+        content = read()
         dups = _duplicates(db, user, content)
         doc, ex = docsvc.add_document(db, user, name, content, project_id=project_id or None, category=category,
                                       confidential=confidential, tags=tag_list)

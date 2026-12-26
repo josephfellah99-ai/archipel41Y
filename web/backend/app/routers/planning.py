@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..crud import create_obj, get_owned, record_change, scoped_query, to_dict, update_obj
 from ..db import get_db, utcnow
 from ..models import Project, Proposal, Task, User
-from ..security import check_project_access, require
+from ..security import _rank, check_project_access, module_level, require
 from ..services import settings_store
 from ..services import weather as wx
 
@@ -133,6 +133,22 @@ def set_baseline(project_id: str, user: User = Depends(require("validate")), db:
 
 
 # ------------------------------------------------------------------ météo
+def _save_coordinates(db: Session, user: User, project: Project, lat: float, lon: float) -> None:
+    """Enregistre les coordonnées géocodées du chantier (reprises par la météo du tableau de bord).
+
+    Audit de mission B26 : l'écriture se faisait directement (db.commit()), même pour un lecteur, sans version, sans
+    marque de synchronisation ni journal. Elle passe désormais par update_obj, et seulement pour une personne qui peut
+    modifier la fiche projet ; sinon la météo est servie avec les coordonnées calculées, sans rien écrire."""
+    if _rank(module_level(user, "projets")) < _rank("write"):
+        return
+    try:
+        check_project_access(db, user, project.id, write=True)
+    except HTTPException:
+        return
+    update_obj(db, project, {"latitude": lat, "longitude": lon}, user, None)
+    db.commit()
+
+
 def _weather_for(db: Session, user: User, project: Project) -> dict:
     cfg = settings_store.get(db, user.agency_id, "weather")
     if cfg.get("demo"):
@@ -152,8 +168,7 @@ def _weather_for(db: Session, user: User, project: Project) -> dict:
                 if not g:
                     raise HTTPException(404, "Adresse du chantier introuvable par le service de géocodage.")
                 lat, lon = g["latitude"], g["longitude"]
-                project.latitude, project.longitude = lat, lon
-                db.commit()
+                _save_coordinates(db, user, project, lat, lon)
             fc = wx.forecast(lat, lon, cfg["base_url"], c)
     except httpx.HTTPError as exc:
         raise HTTPException(503, f"Service météo injoignable ({type(exc).__name__}). Vérifiez la connexion Internet "

@@ -16,13 +16,16 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import threading
 import time
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 
 import httpx
 from sqlalchemy import inspect
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..crud import jsonable, to_dict
@@ -61,6 +64,19 @@ def _coerce(model, data: dict) -> dict:
                 v = date.fromisoformat(v[:10])
         out[k] = v
     return out
+
+
+def _non_finite(value) -> bool:
+    """Vrai si la valeur contient un nombre non fini (NaN, Infinity), y compris dans une colonne JSON."""
+    if isinstance(value, float):
+        return not math.isfinite(value)
+    if isinstance(value, Decimal):
+        return not value.is_finite()
+    if isinstance(value, dict):
+        return any(_non_finite(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_non_finite(v) for v in value)
+    return False
 
 
 # =========================================================================== côté SERVEUR
@@ -118,7 +134,19 @@ def server_push(db: Session, user: User, device_id: str, changes: list[dict]) ->
         if user.role == "viewer":
             results.append({"entity": entity, "id": oid, "status": "rejected", "reason": "Compte en lecture seule."})
             continue
-        data = _coerce(model, ch.get("data") or {})
+        # audit de mission B28 : une valeur mal formée (date illisible, texte dans une colonne numérique…) faisait
+        # échouer tout le lot (erreur 500, jusqu'à 1 000 changements annulés) et les nombres non finis étaient stockés.
+        # Le changement fautif est désormais rejeté avec son motif ; les autres sont appliqués.
+        try:
+            data = _coerce(model, ch.get("data") or {})
+        except (ValueError, TypeError) as exc:
+            results.append({"entity": entity, "id": oid, "status": "rejected", "reason": f"Valeur illisible ({exc})."})
+            continue
+        bad = sorted(k for k, v in data.items() if _non_finite(v))
+        if bad:
+            results.append({"entity": entity, "id": oid, "status": "rejected",
+                            "reason": f"Nombre non fini (NaN ou infini) refusé : {', '.join(bad)}."})
+            continue
         data.pop("agency_id", None)
         data.pop("version", None)
         obj = db.get(model, oid)
@@ -136,24 +164,34 @@ def server_push(db: Session, user: User, device_id: str, changes: list[dict]) ->
         if frozen:
             results.append({"entity": entity, "id": oid, "status": "rejected", "reason": frozen})
             continue
-        if obj is None:
-            obj = model(**{**data, "id": oid})
-            obj.agency_id = user.agency_id
-            obj.version = 1
-            db.add(obj)
-            db.flush()
-            op = "create"
-        elif obj.version == base:
-            for k, v in data.items():
-                if k not in ("id", "created_at"):
-                    setattr(obj, k, v)
-            obj.version = base + 1
-            op = "delete" if obj.deleted else "update"
-        else:
+        if obj is not None and obj.version != base:
             results.append({"entity": entity, "id": oid, "status": "conflict", "version": obj.version, "server": row_payload(obj)})
             continue
-        db.add(ChangeLog(agency_id=user.agency_id, entity=entity, entity_id=oid, version=obj.version, op=op,
-                         user_id=user.id, device_id=device_id))
+        try:
+            # point de sauvegarde : une écriture refusée par la base n'annule que ce changement
+            with db.begin_nested():
+                if obj is None:
+                    obj = model(**{**data, "id": oid})
+                    obj.agency_id = user.agency_id
+                    obj.version = 1
+                    db.add(obj)
+                    op = "create"
+                else:
+                    for k, v in data.items():
+                        if k not in ("id", "created_at"):
+                            setattr(obj, k, v)
+                    obj.version = base + 1
+                    op = "delete" if obj.deleted else "update"
+                db.flush()
+                db.add(ChangeLog(agency_id=user.agency_id, entity=entity, entity_id=oid, version=obj.version, op=op,
+                                 user_id=user.id, device_id=device_id))
+                db.flush()
+        except (SQLAlchemyError, ValueError, TypeError) as exc:
+            if obj is not None and obj in db:
+                db.expire(obj)
+            results.append({"entity": entity, "id": oid, "status": "rejected",
+                            "reason": f"Écriture refusée par la base ({type(exc).__name__})."})
+            continue
         results.append({"entity": entity, "id": oid, "status": "accepted", "version": obj.version})
     db.commit()
     return results

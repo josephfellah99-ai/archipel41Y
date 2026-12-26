@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -694,33 +695,61 @@ def _zip_name(info: zipfile.ZipInfo) -> str:
     return info.filename
 
 
-def expand_zip(path: str | Path, max_files: int = 200, max_total_mb: int = 500) -> list[tuple[str, bytes]]:
-    """Déplie une archive ZIP (récursivement) en protégeant contre les « zip bombs »
-    et les chemins malveillants. Retourne [(nom, contenu)]."""
-    out: list[tuple[str, bytes]] = []
+@dataclass
+class ZipMember:
+    """Fichier d'une archive dépliée par `open_zip`, lu seulement à la demande (`read`)."""
+
+    name: str
+    size: int
+    _zf: zipfile.ZipFile = field(repr=False)
+    _info: zipfile.ZipInfo = field(repr=False)
+
+    def read(self) -> bytes:
+        return self._zf.read(self._info)
+
+
+@contextmanager
+def open_zip(path: str | Path, max_files: int = 200, max_total_mb: int = 500):
+    """Déplie une archive ZIP (récursivement, deux niveaux) en protégeant contre les « zip bombs » et les chemins
+    malveillants. Rend la liste des fichiers retenus, SANS lire leur contenu : chacun est lu à la demande, tant que le
+    bloc `with` est ouvert (une archive incluse est recopiée sur disque temporaire, jamais gardée en mémoire).
+
+    Audit de mission B16 : `expand_zip` gardait tous les contenus en mémoire ; une archive de quelques Mo très
+    compressible occupait jusqu'à `max_total_mb` par envoi. Mêmes fichiers, même ordre et mêmes limites qu'avant."""
+    members: list[ZipMember] = []
     total = 0
+    limit = max_total_mb * 1024 * 1024
+    with ExitStack() as stack:
+        tmpdir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="a41zip_")))
 
-    def walk(zf: zipfile.ZipFile, prefix: str, depth: int):
-        nonlocal total
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            name = _zip_name(info).replace("\\", "/")
-            if name.startswith("__MACOSX/") or Path(name).name.startswith("."):
-                continue
-            base = Path(name).name  # on ignore toute arborescence (pas de « ../ »)
-            if info.file_size > max_total_mb * 1024 * 1024:
-                continue
-            total += info.file_size
-            if total > max_total_mb * 1024 * 1024 or len(out) >= max_files:
-                raise ValueError("Archive trop volumineuse ou contenant trop de fichiers.")
-            data = zf.read(info)
-            ext = Path(base).suffix.lower()
-            if ext == ".zip" and depth < 2:
-                walk(zipfile.ZipFile(io.BytesIO(data)), prefix + Path(base).stem + "/", depth + 1)
-            elif ext in SUPPORTED_EXT | BINARY_ONLY_EXT:
-                out.append((prefix + base, data))
+        def walk(zf: zipfile.ZipFile, prefix: str, depth: int):
+            nonlocal total
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                name = _zip_name(info).replace("\\", "/")
+                if name.startswith("__MACOSX/") or Path(name).name.startswith("."):
+                    continue
+                base = Path(name).name  # on ignore toute arborescence (pas de « ../ »)
+                if info.file_size > limit:
+                    continue
+                total += info.file_size
+                if total > limit or len(members) >= max_files:
+                    raise ValueError("Archive trop volumineuse ou contenant trop de fichiers.")
+                ext = Path(base).suffix.lower()
+                if ext == ".zip" and depth < 2:
+                    inner = tmpdir / f"{len(list(tmpdir.iterdir()))}.zip"
+                    with zf.open(info) as src, open(inner, "wb") as dst:
+                        shutil.copyfileobj(src, dst, 1024 * 1024)
+                    walk(stack.enter_context(zipfile.ZipFile(inner)), prefix + Path(base).stem + "/", depth + 1)
+                elif ext in SUPPORTED_EXT | BINARY_ONLY_EXT:
+                    members.append(ZipMember(prefix + base, info.file_size, zf, info))
 
-    with zipfile.ZipFile(str(path)) as zf:
-        walk(zf, "", 0)
-    return out
+        walk(stack.enter_context(zipfile.ZipFile(str(path))), "", 0)
+        yield members
+
+
+def expand_zip(path: str | Path, max_files: int = 200, max_total_mb: int = 500) -> list[tuple[str, bytes]]:
+    """Déplie une archive ZIP et rend [(nom, contenu)], tout en mémoire. Préférer `open_zip` (lecture à la demande)."""
+    with open_zip(path, max_files, max_total_mb) as members:
+        return [(m.name, m.read()) for m in members]

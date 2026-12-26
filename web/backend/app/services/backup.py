@@ -126,6 +126,21 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     if src_agency != agency_id and db.get(Agency, src_agency) is not None:
         raise ValueError(f"Cette sauvegarde est celle d'une autre agence présente sur ce serveur (« {m.get('agency_name')} ») : "
                          "elle ne peut pas être restaurée dans votre agence. Aucune donnée n'a été modifiée.")
+    names = set(zf.namelist())
+    # une archive d'une version antérieure ne contient pas les tables apparues depuis : restaurées vides
+    tables = {name: (json.loads(zf.read(f"data/{name}.json")) if f"data/{name}.json" in names else []) for name in models}
+    # audit de mission B29 : un identifiant de ligne déjà porté par une autre agence faisait échouer l'insertion après la
+    # suppression (annulée en bloc, message générique). Contrôle AVANT toute suppression, avec la table en cause.
+    for name, model in models.items():
+        if "id" not in model.__table__.c:
+            continue
+        ids = [r.get("id") for r in tables[name] if r.get("id")]
+        for i in range(0, len(ids), 500):
+            clash = (db.query(model.id).filter(model.id.in_(ids[i:i + 500]), model.agency_id != agency_id).limit(1).first())
+            if clash:
+                raise ValueError(f"Cette sauvegarde contient des éléments (« {name} ») qui appartiennent à une autre agence "
+                                 "présente sur ce serveur : elle ne peut pas être restaurée dans votre agence. "
+                                 "Aucune donnée n'a été modifiée.")
     # suppression (ordre inverse des dépendances) ; PostgreSQL : autorise la purge du journal protégé, pour cette opération seulement
     if db.bind.dialect.name == "postgresql":
         from sqlalchemy import text
@@ -138,10 +153,8 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     restored = {}
     chain: dict = {}
     prev_hash = None
-    names = set(zf.namelist())
     for name, model in models.items():
-        # une archive d'une version antérieure ne contient pas les tables apparues depuis : restaurées vides
-        rows = json.loads(zf.read(f"data/{name}.json")) if f"data/{name}.json" in names else []
+        rows = tables[name]
         if name == "audit_logs":
             chain = _verify_backup_chain(model, rows, src_agency)
             rows = sorted(rows, key=lambda r: (r.get("at") or "", r.get("id") or ""))
@@ -168,17 +181,25 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     agency = db.get(Agency, agency_id)
     for k in ("name", "siret", "address", "email", "phone"):
         setattr(agency, k, a.get(k))
-    nfiles = 0
+    nfiles, rejected = 0, []
     for info in zf.infolist():
         if info.filename.startswith("files/") and not info.is_dir():
             key = info.filename[len("files/"):]
             parts = key.split("/")
             if len(parts) != 3 or ".." in parts:
                 continue
+            content = zf.read(info)
+            # audit de mission B29 : le nom du fichier est son empreinte SHA-256 (stockage par contenu). Une archive
+            # modifiée pouvait remplacer un fichier par un autre contenu sous le même nom : empreinte recalculée,
+            # fichier écarté (et signalé) si elle diffère. Le fichier déjà présent sur le serveur n'est pas touché.
+            sha = hashlib.sha256(content).hexdigest()
+            if sha != parts[2] or parts[1] != sha[:2]:
+                rejected.append(parts[2])
+                continue
             new_key = f"{agency_id}/{parts[1]}/{parts[2]}"
             p = storage.path_for(new_key)
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(zf.read(info))
+            p.write_bytes(content)
             nfiles += 1
     if src_agency != agency_id:
         for v in db.query(DocumentVersion).filter(DocumentVersion.agency_id == agency_id):
@@ -200,7 +221,15 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     db.flush()
     out = {"restored": restored, "files": nfiles, "source": {k: m[k] for k in ("created_at", "agency_name", "app_version")},
            "journal": {**chain, "rescelle": resealed}}
+    notices = []
+    if rejected:
+        out["files_rejected"] = len(rejected)
+        notices.append(f"{len(rejected)} fichier(s) de l'archive écarté(s) : leur contenu ne correspond pas à leur empreinte "
+                       "SHA-256 (archive modifiée ou endommagée). Les documents concernés gardent le fichier déjà présent "
+                       "sur ce serveur, s'il existe.")
     if totp_off:
-        out["notice"] = (f"Double authentification désactivée pour {len(totp_off)} compte(s) (sauvegarde issue d'un autre serveur) : "
-                         "à reconfigurer dans menu personnel › Mon compte et sécurité.")
+        notices.append(f"Double authentification désactivée pour {len(totp_off)} compte(s) (sauvegarde issue d'un autre serveur) : "
+                       "à reconfigurer dans menu personnel › Mon compte et sécurité.")
+    if notices:
+        out["notice"] = " ".join(notices)
     return out

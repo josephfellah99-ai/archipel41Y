@@ -235,9 +235,13 @@ def get_action(aid: str, user: User = Depends(require("read")), db: Session = De
     d = action_out(db, a, names)
     d["children"] = [action_out(db, x, names) for x in db.query(Action).filter(Action.parent_id == a.id, Action.deleted.is_(False))
                      .order_by(Action.created_at)]
-    d["documents"] = [{"id": x.id, "name": x.name, "current_version": x.current_version}
-                      for x in db.query(Document).filter(Document.id.in_(a.document_ids or [""]), Document.deleted.is_(False),
-                                                         Document.agency_id == a.agency_id)]
+    # audit de mission (même famille que S02) : les noms des documents liés suivent les droits sur les documents —
+    # module Documents fermé : aucun ; sinon ceux que la personne voit (projets, rapports d'un module fermé, B41)
+    from ..security import module_level
+
+    d["documents"] = [] if module_level(user, "documents") == "none" else [
+        {"id": x.id, "name": x.name, "current_version": x.current_version}
+        for x in scoped_query(db, Document, user).filter(Document.id.in_(a.document_ids or [""]))]
     d["history"] = [{"at": r.at.isoformat(), "user": names.get(r.user_id, "—"), "op": r.op, "changes": r.changes}
                     for r in db.query(ChangeLog).filter(ChangeLog.entity_id == a.id).order_by(ChangeLog.seq.desc()).limit(100)]
     return d

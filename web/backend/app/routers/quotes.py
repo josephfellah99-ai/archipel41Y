@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import zipfile
+from contextlib import ExitStack
 from datetime import date
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
@@ -15,7 +16,7 @@ from ai.document_analysis.calc import compute_quote
 from ai.document_analysis.comparator import STATUS_LABELS, compare, rule_based_conclusion, similarity
 from ai.analysis.clauses import analyze_contract
 from ai.analysis.decision import analyser as analyser_marche
-from ai.document_analysis.extract import expand_zip
+from ai.document_analysis.extract import open_zip
 from ai.document_analysis.quote_parser import VALUE_FIELDS, ParsedLine, ParsedQuote, parse_quote, set_provenance
 from ai.document_analysis.specs import parse_cctp, parse_dpgf
 from ai.prompts import load as load_prompt
@@ -170,11 +171,16 @@ def apply_parsed(db: Session, user: User, q: Quote, parsed: ParsedQuote, replace
 
 def classer(db: Session, user: User, q: Quote, request: Request | None = None) -> None:
     """Analyse des marchés, phase 2 : lot de chaque ligne (services/classement_lots.py). Une erreur du classement
-    n'empêche jamais l'import : elle est signalée dans les avertissements de l'extraction."""
+    n'empêche jamais l'import : elle est signalée dans les avertissements de l'extraction.
+
+    Audit de mission B38 : point de sauvegarde autour du classement. Sans lui, une erreur de base laissait la
+    transaction annulée sous PostgreSQL (le commit de l'import échouait : erreur 500), et sous SQLite un classement
+    interrompu restait enregistré à moitié."""
     from ..services import classement_lots
 
     try:
-        classement_lots.classer_devis(db, user, q, request=request)
+        with db.begin_nested():
+            classement_lots.classer_devis(db, user, q, request=request)
     except Exception as exc:  # noqa: BLE001 — l'import reste utilisable, la cause est montrée
         q.extraction = {**(q.extraction or {}), "warnings": list((q.extraction or {}).get("warnings") or [])
                         + [f"Classement des lignes par lot impossible ({type(exc).__name__}) : relancez-le depuis « À valider »."]}
@@ -260,83 +266,91 @@ async def import_quotes(request: Request, files: list[UploadFile] = File(...), p
     check_project_access(db, user, project_id, write=True)
     project = db.get(Project, project_id)
     results = []
-    for f in files:
-        data = await f.read()
-        items = [(f.filename or "devis", data)]
-        if (f.filename or "").lower().endswith(".zip"):
-            tmp = docsvc.temp_copy(data, ".zip")
-            try:
-                items = expand_zip(tmp)
-            except (zipfile.BadZipFile, ValueError) as exc:
-                raise HTTPException(422, f"Archive ZIP invalide : {exc}")
-            finally:
-                tmp.unlink(missing_ok=True)
-        if (f.filename or "").lower().endswith(".eml"):
-            # Courriel (module 1.10) : le message est conservé tel quel dans les documents du projet ; chaque pièce jointe
-            # devient un document lié, puis suit le chemin d'une pièce déposée ici (doublons et refus signalés)
-            from .documents import _importer_courriel
-
-            mail, _ = docsvc.add_document(db, user, f.filename, data, project_id=project_id, category=None,
-                                          confidential=project.confidential, linked={"lot_id": lot_id})
-            pairs, warns = _importer_courriel(db, user, mail, data, None)
-            for d, _ in pairs:
-                d.linked = {**(d.linked or {}), "lot_id": lot_id}
-            results.append({"email": {"id": mail.id, "name": mail.name, "attachments": [d.name for d, _ in pairs]},
-                            "message": f"Courriel « {mail.name} » conservé dans les documents du projet ; "
-                                       f"{len(pairs)} pièce(s) jointe(s) analysée(s) ici.",
-                            "warnings": warns})
-        else:
-            pairs = (docsvc.add_document(db, user, name, content, project_id=project_id, category=None,
-                                         confidential=project.confidential, linked={"lot_id": lot_id}) for name, content in items)
-        for doc, ex in pairs:
-            cls = doc.classification or {}
-            kind = doc.doc_kind or "a_classer"
-            pending = bool(doc.doc_kind_status == "a_valider" or kind == "a_classer")
-            offer_possible = kind in kinds.OFFER_KINDS or any(a.get("kind") in kinds.OFFER_KINDS for a in cls.get("alternatives", []))
-            if not pending and kind not in kinds.OFFER_KINDS:
-                # Pièce financière ou contractuelle : jamais dans le tableau de comparaison des offres
-                parsed = parse_quote(ex)
-                company = match_company(db, user.agency_id, parsed.company_name, parsed.siret)
-                doc.linked = {**(doc.linked or {}), **({"company_id": company.id} if company else {})}
-                audit(db, user, "classify", "documents", doc.id, f"{doc.name} : {kinds.KINDS.get(kind, kind)} – orienté vers le suivi financier",
-                      request, project_id=project_id)
-                piece = _lire_piece(db, user, doc, ex, parsed, kind, lot_id, company, project_id, request)
-                results.append({"redirected": "finances", "document": {"id": doc.id, "name": doc.name, "doc_kind": kind,
-                                                                          "doc_kind_label": kinds.KINDS.get(kind, kind)},
-                                "classification": cls, "finance_proposal": {**finance_proposal(parsed, kind, lot_id, company), "document_id": doc.id},
-                                "message": f"« {doc.name} » est identifié comme {kinds.KINDS.get(kind, kind).lower()} : il n'entre pas "
-                                           "dans la comparaison des offres. Vérifiez puis enregistrez-le dans le suivi financier.",
-                                "piece": piece, "extraction": ex.to_dict()})
-                continue
-            q = create_obj(db, Quote, {"project_id": project_id, "lot_id": lot_id or None, "document_id": doc.id,
-                                       "doc_kind": kind if kind in kinds.OFFER_KINDS and offer_possible else "a_classer",
-                                       "classification": {**cls, "pending": pending}}, user, request)
-            parsed = None
-            if method == "ia":
-                parsed = llm_extract(db, user, ex.text, project.confidential or doc.confidential)
-                if parsed is not None:
-                    complete_from_extraction(parsed, ex)
-            if parsed is None:
-                parsed = parse_quote(ex)
-            apply_parsed(db, user, q, parsed)
-            doc.linked = {**(doc.linked or {}), "quote_id": q.id}
-            notice = None
-            previous = _previous_offers(db, user, q)
-            if previous:
-                if q.doc_kind == "devis_rectificatif" and len(previous) == 1 and not pending:
-                    q.supersedes_id = previous[0].id
-                    notice = (f"Devis rectificatif : il remplace l'offre {previous[0].reference or previous[0].id[:6]} de la même entreprise, "
-                              "qui reste consultable mais n'est plus comparée par défaut. Vous pouvez défaire ce lien.")
-                    record_change(db, q, "update", user, {"supersedes_id": previous[0].id})
-                else:
-                    q.classification = {**(q.classification or {}), "previous_candidates": [
-                        {"id": x.id, "reference": x.reference, "date": x.quote_date.isoformat() if x.quote_date else None} for x in previous]}
-                    notice = ("Une offre antérieure de la même entreprise existe pour ce lot : indiquez si ce devis la remplace "
-                              "(devis rectificatif) ou s'il s'agit d'une offre distincte (variante).")
-            results.append({"quote": quote_out(db, q), "classification": q.classification, "notice": notice,
-                            "pending_classification": pending, "extraction": ex.to_dict()})
+    with ExitStack() as stack:
+        for f in files:
+            await _import_one(stack, f, results, project, project_id, lot_id, method, request, user, db)
     db.commit()
     return results
+
+
+async def _import_one(stack: ExitStack, f: UploadFile, results: list, project: Project, project_id: str, lot_id: str | None,
+                      method: str, request: Request, user: User, db: Session) -> None:
+    data = await f.read()
+    items = [(f.filename or "devis", (lambda d: lambda: d)(data))]
+    if (f.filename or "").lower().endswith(".zip"):
+        # audit de mission B16 : fichiers de l'archive lus à la demande, un par un (open_zip), au lieu d'être tous
+        # gardés en mémoire pendant l'import
+        tmp = docsvc.temp_copy(data, ".zip")
+        stack.callback(tmp.unlink, missing_ok=True)
+        del data
+        try:
+            items = [(m.name, m.read) for m in stack.enter_context(open_zip(tmp))]
+        except (zipfile.BadZipFile, ValueError) as exc:
+            raise HTTPException(422, f"Archive ZIP invalide : {exc}")
+    if (f.filename or "").lower().endswith(".eml"):
+        # Courriel (module 1.10) : le message est conservé tel quel dans les documents du projet ; chaque pièce jointe
+        # devient un document lié, puis suit le chemin d'une pièce déposée ici (doublons et refus signalés)
+        from .documents import _importer_courriel
+
+        mail, _ = docsvc.add_document(db, user, f.filename, data, project_id=project_id, category=None,
+                                      confidential=project.confidential, linked={"lot_id": lot_id})
+        pairs, warns = _importer_courriel(db, user, mail, data, None)
+        for d, _ in pairs:
+            d.linked = {**(d.linked or {}), "lot_id": lot_id}
+        results.append({"email": {"id": mail.id, "name": mail.name, "attachments": [d.name for d, _ in pairs]},
+                        "message": f"Courriel « {mail.name} » conservé dans les documents du projet ; "
+                                   f"{len(pairs)} pièce(s) jointe(s) analysée(s) ici.",
+                        "warnings": warns})
+    else:
+        pairs = (docsvc.add_document(db, user, name, read(), project_id=project_id, category=None,
+                                     confidential=project.confidential, linked={"lot_id": lot_id}) for name, read in items)
+    for doc, ex in pairs:
+        cls = doc.classification or {}
+        kind = doc.doc_kind or "a_classer"
+        pending = bool(doc.doc_kind_status == "a_valider" or kind == "a_classer")
+        offer_possible = kind in kinds.OFFER_KINDS or any(a.get("kind") in kinds.OFFER_KINDS for a in cls.get("alternatives", []))
+        if not pending and kind not in kinds.OFFER_KINDS:
+            # Pièce financière ou contractuelle : jamais dans le tableau de comparaison des offres
+            parsed = parse_quote(ex)
+            company = match_company(db, user.agency_id, parsed.company_name, parsed.siret)
+            doc.linked = {**(doc.linked or {}), **({"company_id": company.id} if company else {})}
+            audit(db, user, "classify", "documents", doc.id, f"{doc.name} : {kinds.KINDS.get(kind, kind)} – orienté vers le suivi financier",
+                  request, project_id=project_id)
+            piece = _lire_piece(db, user, doc, ex, parsed, kind, lot_id, company, project_id, request)
+            results.append({"redirected": "finances", "document": {"id": doc.id, "name": doc.name, "doc_kind": kind,
+                                                                      "doc_kind_label": kinds.KINDS.get(kind, kind)},
+                            "classification": cls, "finance_proposal": {**finance_proposal(parsed, kind, lot_id, company), "document_id": doc.id},
+                            "message": f"« {doc.name} » est identifié comme {kinds.KINDS.get(kind, kind).lower()} : il n'entre pas "
+                                       "dans la comparaison des offres. Vérifiez puis enregistrez-le dans le suivi financier.",
+                            "piece": piece, "extraction": ex.to_dict()})
+            continue
+        q = create_obj(db, Quote, {"project_id": project_id, "lot_id": lot_id or None, "document_id": doc.id,
+                                   "doc_kind": kind if kind in kinds.OFFER_KINDS and offer_possible else "a_classer",
+                                   "classification": {**cls, "pending": pending}}, user, request)
+        parsed = None
+        if method == "ia":
+            parsed = llm_extract(db, user, ex.text, project.confidential or doc.confidential)
+            if parsed is not None:
+                complete_from_extraction(parsed, ex)
+        if parsed is None:
+            parsed = parse_quote(ex)
+        apply_parsed(db, user, q, parsed)
+        doc.linked = {**(doc.linked or {}), "quote_id": q.id}
+        notice = None
+        previous = _previous_offers(db, user, q)
+        if previous:
+            if q.doc_kind == "devis_rectificatif" and len(previous) == 1 and not pending:
+                q.supersedes_id = previous[0].id
+                notice = (f"Devis rectificatif : il remplace l'offre {previous[0].reference or previous[0].id[:6]} de la même entreprise, "
+                          "qui reste consultable mais n'est plus comparée par défaut. Vous pouvez défaire ce lien.")
+                record_change(db, q, "update", user, {"supersedes_id": previous[0].id})
+            else:
+                q.classification = {**(q.classification or {}), "previous_candidates": [
+                    {"id": x.id, "reference": x.reference, "date": x.quote_date.isoformat() if x.quote_date else None} for x in previous]}
+                notice = ("Une offre antérieure de la même entreprise existe pour ce lot : indiquez si ce devis la remplace "
+                          "(devis rectificatif) ou s'il s'agit d'une offre distincte (variante).")
+        results.append({"quote": quote_out(db, q), "classification": q.classification, "notice": notice,
+                        "pending_classification": pending, "extraction": ex.to_dict()})
 
 
 @router.post("/quotes/{quote_id}/classify")
@@ -753,7 +767,7 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     sources = []
     for q in quotes:
         doc = db.get(Document, q.document_id) if q.document_id else None
-        sources.append({"quote_id": q.id, "quote_version": q.version, "company": next(p["company"] for p in payloads if p["id"] == q.id),
+        sources.append({"quote_id": q.id, "quote_version": q.version, "lines_lots": lines_lots_digest(db, q), "company": next(p["company"] for p in payloads if p["id"] == q.id),
                         "reference": q.reference, "doc_kind": q.doc_kind, "status": q.status,
                         "declared_ht": _num(q.declared_ht), "computed_ht": (q.computed or {}).get("total_ht"),
                         "document_id": q.document_id, "document_name": doc.name if doc else None,
@@ -775,6 +789,16 @@ def list_comparisons(project_id: str | None = None, user: User = Depends(require
             for c in q.order_by(Comparison.created_at.desc()).all()]
 
 
+def lines_lots_digest(db: Session, q: Quote) -> str:
+    """Empreinte du lot de chaque ligne d'un devis (audit de mission B40). Accepter ou corriger le lot d'une ligne
+    change QuoteLine.lot_id sans changer la version du devis ; la part d'un lot comparée, elle, change."""
+    import hashlib
+
+    rows = (db.query(QuoteLine.id, QuoteLine.lot_id).filter(QuoteLine.quote_id == q.id, QuoteLine.deleted.is_(False))
+            .order_by(QuoteLine.id).all())
+    return hashlib.sha256(";".join(f"{i}={l or ''}" for i, l in rows).encode()).hexdigest()[:32]
+
+
 def comparison_staleness(db: Session, cmp: Comparison) -> list[str]:
     """Devis modifiés, reclassés ou supprimés depuis l'analyse : la comparaison ne reflète plus les pièces actuelles."""
     out = []
@@ -784,6 +808,10 @@ def comparison_staleness(db: Session, cmp: Comparison) -> list[str]:
             out.append(f"{src.get('company')} : devis supprimé ou reclassé depuis l'analyse.")
         elif q.version != src.get("quote_version"):
             out.append(f"{src.get('company')} : devis modifié depuis l'analyse (version {src.get('quote_version')} → {q.version}).")
+        elif src.get("lines_lots") and src["lines_lots"] != lines_lots_digest(db, q):
+            # comparaisons antérieures à la correction : sans empreinte, seule la version du devis est contrôlée
+            out.append(f"{src.get('company')} : le lot d'une ou plusieurs lignes a changé depuis l'analyse "
+                       "(ligne acceptée, corrigée ou rejetée dans la file « À valider »).")
     return out
 
 

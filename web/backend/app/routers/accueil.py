@@ -101,7 +101,9 @@ def put_layout(payload: dict, user: User = Depends(get_current_user), db: Sessio
     if str(user.id).startswith("guest:"):
         raise HTTPException(403, "Réservé aux comptes de l'agence.")
     main = payload.get("principal")
-    if not isinstance(main, list) or len(main) > len(BLOCKS) or any(b not in BLOCKS for b in main) or len(set(main)) != len(main):
+    # audit de mission B32 : un élément non textuel ({"x": 1}) levait TypeError au test d'appartenance (erreur 500)
+    if (not isinstance(main, list) or not all(isinstance(b, str) for b in main) or len(main) > len(BLOCKS)
+            or any(b not in BLOCKS for b in main) or len(set(main)) != len(main)):
         raise HTTPException(422, "Disposition invalide : blocs inconnus ou en double.")
     u = db.get(User, user.id)
     u.preferences = {**(u.preferences or {}), "accueil": {"principal": main}}

@@ -77,7 +77,17 @@ def put_catalog(payload: dict, request: Request, user: User = Depends(require("a
 
 
 # ======================================================================================== PHASES D'UNE OPÉRATION
-def _phase_out(db: Session, r: MissionPhase, names: dict, docs: dict | None = None) -> dict:
+def _deliverable_docs(db: Session, user: User, ids: set) -> dict:
+    """Documents liés aux livrables, tels que la personne peut les voir (audit de mission, même famille que S02) :
+    module Documents fermé → aucun nom ; sinon les documents visibles (projets, rapports et factures d'un module fermé
+    exclus, B41). Les identifiants restent dans `deliverables[].document_ids`."""
+    if not ids or user is None or module_level(user, "documents") == "none":
+        return {}
+    return {x.id: {"id": x.id, "name": x.name, "status": x.status, "current_version": x.current_version, "revision": x.revision}
+            for x in scoped_query(db, Document, user).filter(Document.id.in_(ids))}
+
+
+def _phase_out(db: Session, r: MissionPhase, names: dict, docs: dict | None = None, user: User | None = None) -> dict:
     d = to_dict(r)
     d["responsible_name"] = names.get(r.responsible_id)
     d["members"] = [{**m, "name": names.get(m.get("user_id"), "—")} for m in (r.members or [])]
@@ -85,9 +95,7 @@ def _phase_out(db: Session, r: MissionPhase, names: dict, docs: dict | None = No
     d["planned_hours_total"] = r.planned_hours if r.planned_hours is not None else (members_hours or None)
     d["validated_by_name"] = names.get(r.validated_by)
     if docs is None:
-        ids = {i for dl in r.deliverables or [] for i in dl.get("document_ids") or []}
-        docs = {x.id: {"id": x.id, "name": x.name, "status": x.status, "current_version": x.current_version, "revision": x.revision}
-                for x in db.query(Document).filter(Document.id.in_(ids), Document.deleted.is_(False))} if ids else {}
+        docs = _deliverable_docs(db, user, {i for dl in r.deliverables or [] for i in dl.get("document_ids") or []})
     out = []
     for dl in r.deliverables or []:
         items = [docs.get(i) for i in dl.get("document_ids") or [] if docs and docs.get(i)]
@@ -111,8 +119,7 @@ def list_phases(pid: str, user: User = Depends(require("read")), db: Session = D
         db.commit()  # reprise de l'existant : la liste historique n'est pas modifiée
     names = _names(db, user.agency_id)
     doc_ids = {i for r in rows for dl in r.deliverables or [] for i in dl.get("document_ids") or []}
-    docs = {x.id: {"id": x.id, "name": x.name, "status": x.status, "current_version": x.current_version, "revision": x.revision}
-            for x in db.query(Document).filter(Document.id.in_(doc_ids), Document.deleted.is_(False))} if doc_ids else {}
+    docs = _deliverable_docs(db, user, doc_ids)
     from .timesheets import phase_hours
 
     hours = phase_hours(db, p.id)
@@ -219,7 +226,7 @@ def update_phase(phid: str, payload: dict, request: Request, user: User = Depend
     update_obj(db, r, data, user, payload.get("version"), request)
     _after_phase_change(db, p, user, request, r, before)
     db.commit()
-    return _phase_out(db, r, _names(db, user.agency_id))
+    return _phase_out(db, r, _names(db, user.agency_id), user=user)
 
 
 @router.post("/projects/{pid}/phases", status_code=201)
@@ -248,7 +255,7 @@ def add_phase(pid: str, payload: dict, request: Request, user: User = Depends(re
                                           "sort_order": order, "enabled": True, "folder": cat.get(code, {}).get("folder")}, user, request)
     _after_phase_change(db, p, user, request, r, set())
     db.commit()
-    return _phase_out(db, r, _names(db, user.agency_id))
+    return _phase_out(db, r, _names(db, user.agency_id), user=user)
 
 
 @router.post("/projects/{pid}/phases/reorder")
@@ -309,7 +316,7 @@ def validate_phase(phid: str, payload: dict, request: Request, user: User = Depe
           project_id=p.id, module="projets")
     _after_phase_change(db, p, user, request, r, {m.get("user_id") for m in r.members or []} | {r.responsible_id})
     db.commit()
-    return _phase_out(db, r, _names(db, user.agency_id))
+    return _phase_out(db, r, _names(db, user.agency_id), user=user)
 
 
 # ======================================================================================== INTERVENANTS

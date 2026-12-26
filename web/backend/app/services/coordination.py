@@ -13,6 +13,7 @@ import secrets
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func
+from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from ..db import utcnow
@@ -75,9 +76,25 @@ def labels(db: Session, agency_id: str) -> dict:
 
 
 # ------------------------------------------------------------------ numérotation
+def _serialize_numbering(db: Session, model, row_id: str) -> None:
+    """Audit de mission B11 : deux créations simultanées lisaient le même plus grand numéro et obtenaient le même
+    numéro. Une écriture neutre sur la ligne parente (« SET id = id ») prend son verrou d'écriture jusqu'à la fin de la
+    transaction : la seconde création attend la première, puis lit son numéro. Portable : verrou de ligne sous
+    PostgreSQL, verrou d'écriture de la base sous SQLite. Pas d'index unique en base : les postes hors connexion
+    numérotent localement et la synchronisation échouerait sur un doublon (numérotation hors ligne inchangée)."""
+    tbl = model.__table__
+    values = {"id": tbl.c.id}
+    if "updated_at" in tbl.c:  # pas de date de modification : la ligne n'est pas modifiée
+        values["updated_at"] = tbl.c.updated_at
+    db.execute(sql_update(tbl).where(tbl.c.id == row_id).values(**values).execution_options(synchronize_session=False))
+
+
 def next_transmittal_number(db: Session, agency_id: str) -> str:
     """Numéro suivant d'après le plus grand numéro de l'année (audit de mission B11 : « nombre + 1 » redonnait un numéro
     existant après une suppression définitive). Lecture numérique : « BT-2026-10000 » suit « BT-2026-9999 »."""
+    from ..models import Agency
+
+    _serialize_numbering(db, Agency, agency_id)
     year = date.today().year
     prefix = f"BT-{year}-"
     nums = [int(x[len(prefix):]) for (x,) in db.query(Transmittal.number).filter(Transmittal.agency_id == agency_id,
@@ -87,6 +104,9 @@ def next_transmittal_number(db: Session, agency_id: str) -> str:
 
 
 def next_observation_number(db: Session, agency_id: str, project_id: str) -> int:
+    from ..models import Project
+
+    _serialize_numbering(db, Project, project_id)
     m = db.query(func.max(Observation.number)).filter(Observation.agency_id == agency_id, Observation.project_id == project_id).scalar()
     return int(m or 0) + 1
 

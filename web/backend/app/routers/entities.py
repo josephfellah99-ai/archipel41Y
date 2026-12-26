@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.calc import ttc_from_ht
@@ -100,9 +101,11 @@ def client_related(client_id: str, user: User = Depends(require("read")), db: Se
     c = get_owned(db, Client, client_id, user)
     projects = scoped_query(db, Project, user).filter(Project.client_id == c.id).all()
     pids = [p.id for p in projects]
-    docs = scoped_query(db, Document, user).all()
+    # audit de mission B17 : filtre en SQL (champ JSON « linked », portable SQLite / PostgreSQL) au lieu de charger tous
+    # les documents de l'agence (mesuré : 500 ms pour 20 000 documents)
+    docs = scoped_query(db, Document, user).filter(Document.linked["client_id"].as_string() == c.id).limit(100).all()
     return {"projects": [to_dict(p) for p in projects],
-            "documents": [to_dict(d) for d in docs if (d.linked or {}).get("client_id") == c.id][:100],
+            "documents": [to_dict(d) for d in docs],
             "events": [to_dict(e) for e in scoped_query(db, Event, user).filter(Event.project_id.in_(pids)).order_by(Event.start.desc()).limit(30)] if pids else []}
 
 
@@ -114,8 +117,10 @@ def company_related(company_id: str, user: User = Depends(require("read")), db: 
     entries = scoped_query(db, FinanceEntry, user).filter(FinanceEntry.company_id == c.id, FinanceEntry.kind.in_(["marche", "travaux_supp"])).all()
     pids = {q.project_id for q in quotes} | {l.project_id for l in lots}
     projects = {p.id: p for p in scoped_query(db, Project, user).filter(Project.id.in_(pids))} if pids else {}
-    docs = [d for d in scoped_query(db, Document, user) if (d.linked or {}).get("company_id") == c.id or
-            any(d.id == q.document_id for q in quotes)]
+    # audit de mission B17 : filtre en SQL au lieu de parcourir tous les documents pour chaque devis (850 ms mesurés)
+    qdocs = [q.document_id for q in quotes if q.document_id]
+    docs = scoped_query(db, Document, user).filter(or_(Document.linked["company_id"].as_string() == c.id,
+                                                       Document.id.in_(qdocs))).limit(100).all()
     return {"quotes": [to_dict(q) | {"project": projects[q.project_id].name if q.project_id in projects else None} for q in quotes],
             "lots": [to_dict(l) | {"project": projects[l.project_id].name if l.project_id in projects else None} for l in lots],
             "markets": [to_dict(e) for e in entries], "projects": [to_dict(p) for p in projects.values()],

@@ -9,13 +9,13 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import inspect, or_
+from sqlalchemy import inspect, or_, select
 from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db, utcnow
-from .models import AuditLog, ChangeLog, Project, SYNC_MODELS, User
+from .models import AuditLog, ChangeLog, Document, FeeInvoice, Project, Report, SYNC_MODELS, User
 from .security import accessible_project_ids, check_project_access, require
 
 INTERNAL_FIELDS = {"dirty", "base_version", "password_hash"}
@@ -238,6 +238,8 @@ def get_owned(db: Session, model, obj_id: str, user: User, allow_deleted: bool =
     pid = obj.id if isinstance(obj, Project) else getattr(obj, "project_id", None)
     if pid:
         check_project_access(db, user, pid)
+    if isinstance(obj, (Document, Report)):
+        check_report_access(db, user, obj)
     return obj
 
 
@@ -379,7 +381,107 @@ def scoped_query(db: Session, model, user: User):
                 q = q.filter(model.id.in_(allowed))
             else:
                 q = q.filter(or_(model.project_id.is_(None), model.project_id.in_(allowed)))
+    if model is Document or model is Report:
+        q = without_hidden_reports(db, q, model, user.agency_id, closed_modules(user))
     return q
+
+
+# ------------------------------------------------------------------ rapports édités (audit de mission B41)
+# Décision du propriétaire : un rapport édité reste classé dans les documents du projet (guide d'utilisation, module 11),
+# mais seules les personnes qui ont le module dont il reprend le contenu peuvent le voir dans une liste, l'ouvrir ou le
+# télécharger. L'origine se lit dans la fiche du rapport (reports.kind, reports.document_id) : les rapports déjà classés
+# sont couverts sans réécrire aucune donnée.
+REPORT_MODULES = {"chantier": "projets", "synthese": "projets", "financier": "finances", "devis": "devis",
+                  "urbanisme": "terrain", "compte_rendu": "agenda"}
+SYNTHESE_PARTS = ("devis", "finances")  # parties reprises par une synthèse quand son auteur avait ces modules
+
+
+def report_modules(kind: str | None, params: dict | None = None) -> set[str] | None:
+    """Modules dont relève le contenu d'un rapport. None : type inconnu (alors lisible des seules personnes à qui aucun
+    module n'est fermé). Synthèse : le module Projets, plus les parties qu'elle reprend — enregistrées à l'édition
+    (`modules_inclus`) ; une synthèse plus ancienne, sans cette trace, est réputée les reprendre toutes."""
+    from .services.rapport_analyse import KINDS as ANALYSES
+
+    if kind in ANALYSES:
+        return {"devis"}
+    if kind not in REPORT_MODULES:
+        return None
+    mods = {REPORT_MODULES[kind]}
+    if kind == "synthese":
+        inclus = (params or {}).get("modules_inclus") if isinstance(params, dict) else None
+        mods |= ({m for m in inclus if m in SYNTHESE_PARTS} if isinstance(inclus, list) else set(SYNTHESE_PARTS))
+    return mods
+
+
+def report_readable(kind: str | None, params: dict | None, closed: set[str]) -> bool:
+    mods = report_modules(kind, params)
+    return not closed if mods is None else not (mods & closed)
+
+
+def closed_modules(user) -> set[str]:
+    from .security import MODULES, module_level
+
+    return {m for m in MODULES if module_level(user, m) == "none"}
+
+
+def hidden_reports_clause(db: Session, agency_id: str, closed: set[str]):
+    """Condition SQL (sur reports) des rapports illisibles avec ces modules fermés ; None quand tout est lisible."""
+    if not closed:
+        return None
+    from .services.rapport_analyse import KINDS as ANALYSES
+
+    known = list(REPORT_MODULES) + list(ANALYSES)
+    strict = [k for k in known if k != "synthese" and report_modules(k) & closed]
+    conds = [Report.kind.notin_(known)]  # type inconnu : la règle la plus sûre
+    if strict:
+        conds.append(Report.kind.in_(strict))
+    if "projets" in closed:
+        conds.append(Report.kind == "synthese")
+    elif closed & set(SYNTHESE_PARTS):
+        ids = [rid for rid, params in db.query(Report.id, Report.params).filter(Report.agency_id == agency_id, Report.kind == "synthese")
+               if not report_readable("synthese", params, closed)]
+        if ids:
+            conds.append(Report.id.in_(ids))
+    return or_(*conds)
+
+
+def without_hidden_reports(db: Session, q, model, agency_id: str, closed: set[str]):
+    """Retire d'une requête sur Document ou Report les rapports illisibles (documents liés compris, même supprimés),
+    et, module Honoraires fermé, les PDF des factures d'honoraires émises (même règle, liés par fee_invoices.document_id)."""
+    clause = hidden_reports_clause(db, agency_id, closed)
+    if clause is None:
+        return q
+    if model is Report:
+        return q.filter(~clause)
+    hidden = select(Report.document_id).where(Report.agency_id == agency_id, Report.document_id.isnot(None), clause)
+    q = q.filter(model.id.notin_(hidden))
+    if "honoraires" in closed:
+        q = q.filter(model.id.notin_(select(FeeInvoice.document_id).where(FeeInvoice.agency_id == agency_id,
+                                                                          FeeInvoice.document_id.isnot(None))))
+    return q
+
+
+def check_report_access(db: Session, user, obj) -> None:
+    """403 quand un document est un rapport édité (ou un rapport) dont le module d'origine est fermé à la personne."""
+    closed = closed_modules(user)
+    if not closed:
+        return
+    if isinstance(obj, Document) and "honoraires" in closed and db.query(FeeInvoice.id).filter(
+            FeeInvoice.agency_id == obj.agency_id, FeeInvoice.document_id == obj.id).first():
+        from .security import MODULES
+
+        raise HTTPException(403, f"Ce document est une facture d'honoraires : il relève du module « {MODULES['honoraires']} », "
+                                 "qui ne fait pas partie de vos accès.")
+    rows = ([(obj.kind, obj.params)] if isinstance(obj, Report) else
+            db.query(Report.kind, Report.params).filter(Report.agency_id == obj.agency_id, Report.document_id == obj.id).all())
+    for kind, params in rows:
+        if not report_readable(kind, params, closed):
+            from .security import MODULES
+
+            mods = sorted((report_modules(kind, params) or set(MODULES)) & closed)
+            names = ", ".join(f"« {MODULES[m]} »" for m in mods)
+            what = f"le module {names}, qui ne fait" if len(mods) == 1 else f"les modules {names}, qui ne font"
+            raise HTTPException(403, f"Ce rapport reprend {what} pas partie de vos accès.")
 
 
 def crud_router(

@@ -707,7 +707,12 @@ def invoice_pdf(iid: str, user: User = Depends(require("read")), db: Session = D
         tmp.issuer, tmp.customer = _issuer(db, user.agency_id), _customer(db, p, db.get(FeeContract, inv.contract_id) if inv.contract_id else None)
         data = _invoice_pdf(tmp, p, db.get(FeeContract, inv.contract_id) if inv.contract_id else None)
         name = "Brouillon_facture.pdf"
-    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    # audit de mission (B33) : le numéro suit un préfixe réglable (lettres accentuées admises) ou vient d'un poste hors ligne ;
+    # le nom est assaini puis encodé (RFC 5987), comme au téléchargement d'un document
+    from .documents import _disposition
+    from ..services import storage as _storage
+
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": _disposition("attachment", _storage.safe_filename(name.replace("/", "-").replace("\\", "-")))})
 
 
 # ======================================================================================== COÛTS

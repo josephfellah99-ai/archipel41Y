@@ -219,8 +219,9 @@ def update_layer(lid: str, payload: dict, request: Request, user: User = Depends
         data["service"] = {**l.service, **{k: v for k, v in (payload["service"] or {}).items() if k in ("opacity", "attribution")}}
     if "data" in payload and l.kind == "annotations":
         fc = payload["data"] or {}
-        if fc.get("type") != "FeatureCollection":
-            raise HTTPException(422, "FeatureCollection attendue.")
+        err = geoformats.feature_collection_error(fc)
+        if err:
+            raise HTTPException(422, err)
         data["data"] = fc
         data["bounds"] = geoformats.bounds(fc.get("features", []))
     update_obj(db, l, data, user, payload.get("version"), request)
@@ -288,18 +289,29 @@ def export_layers(pid: str, fmt: str = "geojson", user: User = Depends(require("
             feats.append({**f, "properties": {**(f.get("properties") or {}), "couche": l.name}})
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
     fname = f"{p.code}_terrain_{stamp}"
+    # audit de mission B33 : le code brut du projet coupait l'en-tête (guillemet) ou en faisait échouer l'encodage
+    # (caractère hors Latin-1, « Œ » par exemple : erreur 500). Nom assaini et encodé selon la RFC 5987.
+    from .documents import _disposition
+
+    safe = storage.safe_filename(fname)
     if fmt == "geojson":
         body = json.dumps({"type": "FeatureCollection", "name": fname, "features": feats}, ensure_ascii=False)
-        return Response(body, media_type="application/geo+json", headers={"Content-Disposition": f'attachment; filename="{fname}.geojson"'})
+        return Response(body, media_type="application/geo+json", headers={"Content-Disposition": _disposition("attachment", f"{safe}.geojson")})
     if fmt == "kml":
         pms = []
         for f in feats:
+            try:
+                geom = _kml_geom(f["geometry"])
+            except (KeyError, TypeError, IndexError, AttributeError):
+                # audit de mission B31 : entité mal formée enregistrée avant le contrôle à la saisie — écartée du KML
+                # (l'export entier échouait, erreur 500)
+                continue
             props = f.get("properties") or {}
             label = props.get("label") or props.get("name") or props.get("texte") or props.get("couche") or ""
             desc = "<br/>".join(f"{escape(str(k))} : {escape(str(v))}" for k, v in props.items() if v not in (None, ""))
-            pms.append(f"<Placemark><name>{escape(str(label))}</name><description><![CDATA[{desc}]]></description>{_kml_geom(f['geometry'])}</Placemark>")
+            pms.append(f"<Placemark><name>{escape(str(label))}</name><description><![CDATA[{desc}]]></description>{geom}</Placemark>")
         body = f'<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>{escape(fname)}</name>{"".join(pms)}</Document></kml>'
-        return Response(body, media_type="application/vnd.google-earth.kml+xml", headers={"Content-Disposition": f'attachment; filename="{fname}.kml"'})
+        return Response(body, media_type="application/vnd.google-earth.kml+xml", headers={"Content-Disposition": _disposition("attachment", f"{safe}.kml")})
     raise HTTPException(422, "Format d'export : geojson ou kml.")
 
 
