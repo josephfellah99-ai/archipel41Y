@@ -760,3 +760,21 @@ def test_b41_tout_type_de_rapport_a_un_module_d_origine():
     from app.routers.reports import KINDS
 
     assert all(report_modules(k) for k in KINDS), [k for k in KINDS if not report_modules(k)]
+
+
+# ---------------------------------------------------------------- S02 (suite) : noms des documents liés à une tâche
+def test_s02_tache_ne_divulgue_pas_les_documents_sans_le_module_documents(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "S02A")
+    d = client.post("/api/documents/upload", data={"project_id": p["id"]},
+                    files={"files": ("Note_confidentielle_S02.txt", b"Texte fictif")}, headers=h)
+    assert d.status_code == 201, d.text[:300]
+    did = d.json()["documents"][0]["id"]
+    act = client.post("/api/actions", json={"project_id": p["id"], "title": "Tâche S02", "document_ids": [did]}, headers=h)
+    assert act.status_code == 201, act.text[:300]
+    aid = act.json()["id"]
+    assert [x["id"] for x in client.get(f"/api/actions/{aid}", headers=a["member"]).json()["documents"]] == [did]
+    _perms(client, h, a["member_id"], {"documents": "none"})
+    r = client.get(f"/api/actions/{aid}", headers=a["member"])
+    assert r.status_code == 200 and r.json()["documents"] == [] and "Note_confidentielle_S02" not in r.text, r.text[:400]
