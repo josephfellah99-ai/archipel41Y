@@ -592,3 +592,43 @@ def test_b17_fiches_client_et_entreprise_documents_lies(client):
     assert [d["id"] for d in rc["documents"]] == [ids[0]]
     re_ = client.get(f"/api/companies/{co}/related", headers=h).json()
     assert sorted(d["id"] for d in re_["documents"]) == sorted([ids[1], ids[2]])
+
+
+# ---------------------------------------------------------------- B33 bis : nom du PDF d'une facture d'honoraires
+def _facture_emise(client, h, code):
+    p = _project(client, h, code)
+    client.put("/api/agency", json={"siret": "12345678900011", "address": "1 rue Fictive"}, headers=h)
+    k = client.post("/api/fee-contracts", json={"project_id": p["id"], "lines": [{"phase_code": "ESQ", "amount_ht": 1000}]}, headers=h).json()
+    client.post(f"/api/fee-contracts/{k['id']}/sign", json={}, headers=h)
+    cl = client.post("/api/clients", json={"name": "MOA fictive"}, headers=h).json()
+    client.put(f"/api/projects/{p['id']}", json={"client_id": cl["id"], "version": client.get(f"/api/projects/{p['id']}", headers=h).json()["version"]},
+               headers=h)
+    inv = client.post("/api/fee-invoices", json={"project_id": p["id"], "contract_id": k["id"], "lines": [{"phase_code": "ESQ", "amount_ht": 1000}]},
+                      headers=h).json()
+    r = client.post(f"/api/fee-invoices/{inv['id']}/issue", json={}, headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_b33bis_pdf_de_facture_nom_de_fichier_encode(client):
+    from urllib.parse import unquote
+
+    from app.db import SessionLocal
+    from app.models import FeeInvoice
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    assert client.put("/api/fees/settings", json={"prefix": "HŒ"}, headers=h).status_code == 200  # lettre acceptée par le contrôle
+    inv = _facture_emise(client, h, "B33F")
+    assert inv["number"].startswith("HŒ"), inv["number"]
+    r = client.get(f"/api/fee-invoices/{inv['id']}/pdf", headers=h)
+    assert r.status_code == 200 and r.content[:4] == b"%PDF", r.status_code
+    cd = r.headers["content-disposition"]
+    assert cd.startswith("attachment; ") and unquote(cd.split("filename*=UTF-8''")[1]) == f"{inv['number']}.pdf", cd
+    # numéro venu d'ailleurs (poste hors ligne, ancienne version) avec un guillemet et une barre oblique : l'en-tête reste entier
+    db = SessionLocal()
+    db.get(FeeInvoice, inv["id"]).number = 'F"1/2'
+    db.commit()
+    db.close()
+    cd = client.get(f"/api/fee-invoices/{inv['id']}/pdf", headers=h).headers["content-disposition"]
+    assert cd.count('"') == 2 and unquote(cd.split("filename*=UTF-8''")[1]) == "F_1-2.pdf", cd
