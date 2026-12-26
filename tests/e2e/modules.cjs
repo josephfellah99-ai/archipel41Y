@@ -4,8 +4,9 @@
  * L'interface ne lui propose rien que le serveur refuserait et n'affiche aucun bloc vide dû à un module fermé :
  *  - accueil (tous les blocs affichés d'emblée) : pas de bloc « Budgets », pas de lien vers les transmissions, ni dans
  *    les vues détaillées ni dans « Personnaliser » ; la disposition enregistrée garde la place du bloc masqué ;
- *  - rapports : aucun type qui reprend un module fermé (rapport financier), génération et téléchargement non proposés
- *    sans le module Documents, avec l'explication ;
+ *  - rapports : aucun type qui reprend un module fermé (rapport financier) ; sans le module Documents, génération et
+ *    téléchargement restent proposés depuis l'écran Rapports (module Rapports et module d'origine), avec l'explication,
+ *    et le serveur les accepte ;
  *  - fiche d'une opération : pas d'onglet Documents (un lien « ?onglet=documents » mène à la vue d'ensemble) ;
  *  - recherche, coordination, tâches : pas de bloc ni de lien vers les documents ou les transmissions ;
  *  - aucune réponse d'API en erreur, aucun bandeau d'erreur, aucune erreur JavaScript sur ces écrans.
@@ -99,8 +100,24 @@ async function main() {
   const kinds = await page.locator("main button.card .font-medium").allInnerTexts();
   check("Rapports : le rapport financier (module fermé) n'est pas proposé", kinds.length > 0 && !kinds.includes("Rapport financier"), kinds.join(" ; "));
   check("Rapports : les rapports d'un module ouvert restent proposés", kinds.includes("Rapport de chantier") && kinds.includes("Synthèse de projet"));
-  check("Rapports : sans le module Documents, la génération n'est pas proposée et l'explication est donnée",
-    (await page.getByRole("button", { name: /Générer et télécharger/ }).isDisabled()) && (await page.getByText("Le module « Documents » ne fait pas partie de vos accès").count()) > 0);
+  check("Rapports : sans le module Documents, l'explication est donnée", (await page.getByText("Le module « Documents » ne fait pas partie de vos accès").count()) > 0);
+  // revue du cycle 2 : le serveur accepte génération et téléchargement sans Documents (download_url, B41) — l'interface
+  // les propose donc ; le module d'origine reste exigé (le rapport financier n'est toujours pas proposé, ci-dessus)
+  await page.locator("main button.card", { hasText: "Rapport de chantier" }).click();
+  const gen = page.getByRole("button", { name: /Générer et télécharger/ });
+  check("Rapports : sans le module Documents, la génération d'un rapport d'un module ouvert est proposée", !(await gen.isDisabled()));
+  const posted = page.waitForResponse((r) => r.url().endsWith("/api/reports") && r.request().method() === "POST", { timeout: 30000 });
+  const fetched = page.waitForResponse((r) => /\/api\/reports\/[^/]+\/download/.test(r.url()), { timeout: 30000 });
+  const file = page.waitForEvent("download", { timeout: 30000 }).catch(() => null);
+  await gen.click();
+  const [pr, fr, dl] = await Promise.all([posted, fetched, file]);
+  check("Rapports : génération puis téléchargement acceptés sans le module Documents (201, 200, fichier remis)", pr.status() === 201 && fr.status() === 200 && !!dl,
+    `${pr.status()} ${fr.status()} ${dl ? dl.suggestedFilename() : "aucun fichier"}`);
+  const row = page.locator("main table button[aria-label='Télécharger']").first();
+  await row.waitFor({ timeout: 10000 });
+  const again = page.waitForResponse((r) => /\/api\/reports\/[^/]+\/download/.test(r.url()), { timeout: 30000 });
+  await row.click();
+  check("Rapports générés : téléchargement proposé et accepté sans le module Documents", (await again).status() === 200);
   check("Rapports : aucune réponse en erreur, aucun bandeau d'erreur", !bad.length && !(await alerts()).length, [...bad, ...(await alerts())].join(" | "));
   await shot("modules_rapports");
 

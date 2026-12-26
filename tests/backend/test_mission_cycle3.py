@@ -318,3 +318,18 @@ def test_r05_lecture_de_la_meteo_ne_provoque_pas_de_conflit(client, monkeypatch)
     with SessionLocal() as s:  # trace de synchronisation conservée
         logs = s.query(ChangeLog).filter(ChangeLog.entity_id == p["id"]).all()
         assert any("latitude" in (c.changes or {}) for c in logs)
+
+
+# ---------------------------------------------------------------- R06 : génération d'un rapport sans le module Documents
+def test_r06_generation_et_telechargement_sans_le_module_documents(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R06")
+    _perms(client, h, a["member_id"], {"documents": "none"})
+    m = a["member"]
+    rep = client.post("/api/reports", json={"kind": "chantier", "fmt": "csv", "project_id": p["id"]}, headers=m)
+    assert rep.status_code == 201, rep.text[:300]
+    rep = rep.json()
+    r = client.get(rep["download_url"], headers=m)
+    assert r.status_code == 200 and r.content
+    assert client.get(f"/api/documents/{rep['document_id']}", headers=m).status_code == 403  # Documents fermé : inchangé
