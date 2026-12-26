@@ -652,3 +652,111 @@ def test_b30_adresse_ip_du_journal_reservee_aux_administrateurs(client):
         assert '"ip"' not in r.text, url
     exp = client.get("/api/history/activity/export?fmt=csv", headers=a["member"])
     assert exp.status_code == 200 and "testclient" not in exp.content.decode("utf-8-sig")
+
+
+# ---------------------------------------------------------------- B41 : rapport édité lisible par le seul module d'origine (décision)
+def _perms(client, h, uid, modules):
+    u = next(x for x in client.get("/api/users", headers=h).json() if x["id"] == uid)
+    r = client.put(f"/api/users/{uid}", json={"permissions": {"modules": modules}, "version": u["version"]}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+
+
+def _guest_headers(client, h, pid, **kw):
+    r = client.post("/api/invitations", json={"kind": "projet", "label": "MOA fictive", "project_ids": [pid], **kw}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+    r = client.post("/api/guest/redeem", json={"code": r.json()["code"]})
+    assert r.status_code == 200, r.text[:300]
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def test_b41_rapport_financier_reserve_au_module_finances(client):
+    a = new_agency(("admin", "member", "viewer"))
+    h = a["admin"]
+    p = _project(client, h, "B41")
+    rep = client.post("/api/reports", json={"kind": "financier", "fmt": "csv", "project_id": p["id"]}, headers=h)
+    assert rep.status_code == 201, rep.text[:300]
+    rep = rep.json()
+    did = rep["document_id"]
+    plan = client.post("/api/documents/upload", data={"project_id": p["id"], "category": "plan"},
+                       files={"files": ("plan_b41.txt", b"Plan fictif B41")}, headers=h)
+    assert plan.status_code == 201, plan.text[:300]
+    _perms(client, h, a["member_id"], {"finances": "none"})  # Documents ouvert, Finances fermé
+    m = a["member"]
+    docs = client.get(f"/api/documents?project_id={p['id']}", headers=m)
+    assert docs.status_code == 200
+    ids = {d["id"] for d in (docs.json()["items"] if isinstance(docs.json(), dict) else docs.json())}
+    assert did not in ids and len(ids) == 1, ids  # le plan reste listé, le rapport financier non
+    for url in (f"/api/documents/{did}", f"/api/documents/{did}/download", f"/api/documents/{did}/download?inline=true",
+                f"/api/documents/{did}/text", f"/api/documents/{did}/view", f"/api/documents/{did}/history",
+                f"/api/reports/{rep['id']}/download"):
+        r = client.get(url, headers=m)
+        assert r.status_code in (403, 404), (url, r.status_code)
+    assert client.post("/api/documents/export", json={"ids": [did]}, headers=m).status_code in (403, 404)
+    assert rep["id"] not in {r["id"] for r in client.get("/api/reports", headers=m).json()}  # « Rapports générés »
+    hits = client.get("/api/documents/search?q=financier", headers=m).json()
+    assert all(x["document_id"] != did for x in hits), hits
+    found = client.get("/api/search", params={"q": "Rapport financier"}, headers=m).json()["results"]
+    assert all(x["id"] != did for x in found), found  # recherche transversale
+    # la personne qui a le module d'origine garde l'accès (lecteur : Finances en lecture)
+    v = a["viewer"]
+    assert did in {d["id"] for d in (lambda j: j["items"] if isinstance(j, dict) else j)(
+        client.get(f"/api/documents?project_id={p['id']}", headers=v).json())}
+    assert client.get(f"/api/documents/{did}/download", headers=v).status_code == 200
+    # rapport supprimé de la liste : le document reste protégé (rien n'est effacé)
+    assert client.get(f"/api/documents/{did}", headers=h).status_code == 200
+
+
+def test_b41_telechargement_depuis_l_ecran_rapports_sans_le_module_documents(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "B41R")
+    rep = client.post("/api/reports", json={"kind": "financier", "fmt": "csv", "project_id": p["id"]}, headers=h).json()
+    assert rep["download_url"] == f"/api/reports/{rep['id']}/download"
+    _perms(client, h, a["member_id"], {"documents": "none"})  # Rapports et Finances ouverts, Documents fermé
+    m = a["member"]
+    listed = {r["id"]: r for r in client.get("/api/reports", headers=m).json()}
+    assert rep["id"] in listed
+    r = client.get(listed[rep["id"]]["download_url"], headers=m)
+    assert r.status_code == 200 and r.content, r.status_code
+    assert client.get(f"/api/documents/{rep['document_id']}/download", headers=m).status_code == 403  # Documents fermé : inchangé
+    # Rapports ouvert mais module d'origine fermé : refusé
+    _perms(client, h, a["member_id"], {"documents": "none", "finances": "none"})
+    assert client.get(f"/api/reports/{rep['id']}/download", headers=m).status_code == 403
+
+
+def test_b41_synthese_existante_et_portail_invite(client):
+    from app.db import SessionLocal
+    from app.models import Report
+
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "B41S")
+    old = client.post("/api/reports", json={"kind": "synthese", "fmt": "csv", "project_id": p["id"]}, headers=h).json()
+    db = SessionLocal()  # synthèse classée avant la correction : aucune trace des parties reprises
+    r = db.get(Report, old["id"])
+    r.params = {k: v for k, v in (r.params or {}).items() if k != "modules_inclus"}
+    db.commit()
+    db.close()
+    _perms(client, h, a["member_id"], {"finances": "none"})
+    m = a["member"]
+    assert client.get(f"/api/documents/{old['document_id']}", headers=m).status_code == 403  # règle la plus sûre
+    new = client.post("/api/reports", json={"kind": "synthese", "fmt": "csv", "project_id": p["id"]}, headers=m)
+    assert new.status_code == 201, new.text[:300]
+    new = new.json()  # éditée sans Finances : n'en reprend rien, lisible par qui n'a pas Finances
+    assert client.get(f"/api/documents/{new['document_id']}", headers=m).status_code == 200
+    assert {old["id"], new["id"]} & {x["id"] for x in client.get("/api/reports", headers=m).json()} == {new["id"]}
+    # portail invité : catégorie « rapport » partagée, mais seul le rapport dont le module est partagé est visible
+    fin = client.post("/api/reports", json={"kind": "financier", "fmt": "csv", "project_id": p["id"]}, headers=h).json()
+    ch = client.post("/api/reports", json={"kind": "chantier", "fmt": "csv", "project_id": p["id"]}, headers=h).json()
+    g = _guest_headers(client, h, p["id"], modules=["fiche", "documents"], doc_categories=["rapport"])
+    seen = {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=g).json()}
+    assert ch["document_id"] in seen and fin["document_id"] not in seen and old["document_id"] not in seen, seen
+    r = client.get(f"/api/guest/documents/{fin['document_id']}/file", headers=g)
+    assert r.status_code in (403, 404), r.status_code
+
+
+def test_b41_tout_type_de_rapport_a_un_module_d_origine():
+    from app.crud import report_modules
+    from app.routers.reports import KINDS
+
+    assert all(report_modules(k) for k in KINDS), [k for k in KINDS if not report_modules(k)]

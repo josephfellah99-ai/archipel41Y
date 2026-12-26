@@ -25,11 +25,11 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..crud import audit, to_dict
+from ..crud import audit, to_dict, without_hidden_reports
 from ..db import get_db, utcnow
 from ..models import Agency, Comment, Document, GuestSession, Invitation, Project, Task, User
 from ..schemas import InvitationIn
-from ..security import GuestPrincipal, create_access_token, get_principal, require
+from ..security import MODULES, GuestPrincipal, create_access_token, get_principal, require
 from ..services.journal import aware, log_connection
 
 router = APIRouter(prefix="/api", tags=["invitations"])
@@ -242,7 +242,14 @@ def _visible_docs(db: Session, g: GuestPrincipal, project_id: str):
                                   Document.confidential.is_(False), Document.category.in_(cats), Document.status != "archive")
     if not g.invitation.doc_categories:
         q = q.filter(Document.status == "valide")  # par défaut : uniquement les documents validés
-    return q
+    # audit de mission B41 : un rapport édité ne se partage qu'avec le module dont il reprend le contenu
+    # (fiche → Projets, planning → Planning, terrain → Terrain ; Finances, Devis, Agenda… ne se partagent jamais)
+    shared = set(g.invitation.modules or [])
+    closed = {m for m in MODULES if GUEST_MODULE_EQUIV.get(m) not in shared}
+    return without_hidden_reports(db, q, Document, g.agency_id, closed)
+
+
+GUEST_MODULE_EQUIV = {"projets": "fiche", "planning": "planning", "terrain": "terrain"}
 
 
 def _log_view(db: Session, g: GuestPrincipal, request: Request, what: str, entity: str | None = None, entity_id: str | None = None):

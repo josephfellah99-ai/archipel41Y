@@ -157,6 +157,9 @@ def trash(project_id: str | None = None, user: User = Depends(require("read")), 
     q = db.query(Document).filter(Document.agency_id == user.agency_id, Document.deleted.is_(True), Document.purged_at.is_(None))
     if project_id:
         q = q.filter(Document.project_id == project_id)
+    from ..crud import closed_modules, without_hidden_reports
+
+    q = without_hidden_reports(db, q, Document, user.agency_id, closed_modules(user))  # B41 : rapport d'un module fermé
     allowed = accessible_project_ids(db, user)
     names = {u.id: u.full_name for u in db.query(User).filter(User.agency_id == user.agency_id)}
     return [doc_out(db, d) | {"deleted_by": names.get(d.updated_by, "—"), "deleted_at": d.updated_at.isoformat()}

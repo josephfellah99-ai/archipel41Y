@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from ..crud import create_obj, get_owned, scoped_query, to_dict
+from ..crud import REPORT_MODULES, SYNTHESE_PARTS, create_obj, get_owned, scoped_query, to_dict
 from ..db import get_db
 from ..models import (Agency, Client, Company, Comparison, Document, Event, Incident, Lot, ParcelAnalysis, Project, Quote,
                       Report, Task, User)
@@ -125,9 +125,8 @@ def blocks_synthese(db: Session, user: User, p: Project) -> list[dict]:
     return b
 
 
-# module dont relève le contenu de chaque rapport (la route /api/reports relève, elle, du module Rapports)
-REPORT_MODULES = {"chantier": "projets", "synthese": "projets", "financier": "finances", "devis": "devis",
-                  "urbanisme": "terrain", "compte_rendu": "agenda"}
+# module dont relève le contenu de chaque rapport (la route /api/reports relève, elle, du module Rapports) :
+# REPORT_MODULES, défini dans crud (il règle aussi la lecture des rapports classés, audit de mission B41)
 
 
 def _module_open(user: User, module: str) -> bool:
@@ -272,10 +271,13 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
     # pas — elle lisait « Facturé » dans le rapport financier et proposait « Facture à confirmer ».
     doc.doc_kind, doc.doc_kind_status = None, None
     doc.classification = {"origine": "Rapport édité par Archipel41 : nature connue, sans analyse automatique."}
+    params = {k: v for k, v in payload.items() if k.endswith("_id") or k == "entreprise"}
+    if kind == "synthese":  # B41 : parties reprises (selon les modules de l'auteur), qui règlent la lecture du rapport classé
+        params["modules_inclus"] = [m for m in SYNTHESE_PARTS if _module_open(user, m)]
     rep = create_obj(db, Report, {"project_id": project.id if project else None, "kind": kind, "title": title, "fmt": fmt,
-                                  "document_id": doc.id, "params": {k: v for k, v in payload.items() if k.endswith("_id") or k == "entreprise"}}, user, request)
+                                  "document_id": doc.id, "params": params}, user, request)
     db.commit()
-    out = {**to_dict(rep), "download_url": f"/api/documents/{doc.id}/download"}
+    out = {**to_dict(rep), "download_url": _download_url(rep)}
     if meta.get("references") is not None:
         out["references"] = meta["references"]  # références d'observation citées (contrôle de la recette)
     return out
@@ -286,4 +288,23 @@ def list_reports(project_id: str | None = None, user: User = Depends(require("re
     q = scoped_query(db, Report, user)
     if project_id:
         q = q.filter(Report.project_id == project_id)
-    return [to_dict(r) | {"download_url": f"/api/documents/{r.document_id}/download"} for r in q.order_by(Report.created_at.desc()).limit(300)]
+    return [to_dict(r) | {"download_url": _download_url(r)} for r in q.order_by(Report.created_at.desc()).limit(300)]
+
+
+def _download_url(r: Report) -> str:
+    return f"/api/reports/{r.id}/download"
+
+
+@router.get("/{rid}/download")
+def download_report(rid: str, request: Request, inline: bool = False, user: User = Depends(require("read")),
+                    db: Session = Depends(get_db)):
+    """Téléchargement depuis l'écran Rapports (audit de mission B41). Il relève du module Rapports et du module d'origine
+    du rapport, pas du module Documents : qui a le module d'origine télécharge le rapport même sans Documents ; qui a
+    Documents sans le module d'origine ne le peut ni ici, ni par /api/documents (contrôle commun de get_owned)."""
+    from .documents import download
+
+    rep = get_owned(db, Report, rid, user)
+    if not rep.document_id:
+        raise HTTPException(404, "Ce rapport n'a pas de fichier classé.")
+    doc = get_owned(db, Document, rep.document_id, user)
+    return download(doc.id, request, None, inline, user, db)
