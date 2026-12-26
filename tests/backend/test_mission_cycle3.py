@@ -240,7 +240,8 @@ def test_r03_cycle_sans_lien_ne_bloque_pas_le_decalage(client):
     assert tasks[ta]["start_date"] == "2026-03-02" and tasks[tb]["start_date"] == "2026-03-04"  # le cycle n'a pas bougé
     # tâche prise dans le cycle : le décalage reste refusé, rien n'est modifié
     r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], ta, '2026-03-20')}/accept", headers=h)
-    assert r.status_code == 409 and "A en cycle" in r.json()["detail"], r.text[:300]
+    # le message nomme la tâche où le cycle est détecté (A ou B selon l'ordre de lecture de la base)
+    assert r.status_code == 409 and ("A en cycle" in r.json()["detail"] or "B en cycle" in r.json()["detail"]), r.text[:300]
     assert client.get(f"/api/tasks/{ta}", headers=h).json()["start_date"] == "2026-03-02"
 
 
