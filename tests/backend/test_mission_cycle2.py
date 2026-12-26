@@ -471,3 +471,63 @@ def test_b16_archive_refusee_en_entier_sans_rien_enregistrer(client):
     r = client.post("/api/documents/upload", files={"files": ("Lot.zip", buf.getvalue())}, data={"project_id": p["id"]}, headers=h)
     assert r.status_code == 422 and "Faux.pdf" in r.json()["detail"], r.text[:300]
     assert client.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []  # le lot n'est jamais importé à moitié
+
+
+# ---------------------------------------------------------------- B11 : numérotation en ligne sous deux requêtes simultanées
+def _concurrent_numbers(make_number, insert, delay=0.6):
+    """Deux transactions simultanées : la première calcule son numéro puis tarde à l'enregistrer ; la seconde démarre
+    pendant ce délai. Sans verrou, elles obtiennent le même numéro."""
+    import threading
+    import time
+
+    from app.db import SessionLocal
+
+    out, errors = {}, []
+
+    def run(tag, wait_before, wait_after):
+        s = SessionLocal()
+        try:
+            time.sleep(wait_before)
+            n = make_number(s)
+            time.sleep(wait_after)
+            insert(s, n)
+            s.commit()
+            out[tag] = n
+        except Exception as exc:  # noqa: BLE001
+            errors.append(repr(exc))
+            s.rollback()
+        finally:
+            s.close()
+
+    t1 = threading.Thread(target=run, args=("premiere", 0, delay))
+    t2 = threading.Thread(target=run, args=("seconde", delay / 3, 0))
+    t1.start(), t2.start()
+    t1.join(30), t2.join(30)
+    assert not errors, errors
+    return out
+
+
+def test_b11_numero_de_reserve_unique_sous_deux_requetes_simultanees(client):
+    from app.models import Observation
+    from app.services import coordination as co
+
+    a = new_agency(("admin",))
+    p = _project(client, a["admin"], "B11-O")
+    out = _concurrent_numbers(
+        lambda s: co.next_observation_number(s, a["agency_id"], p["id"]),
+        lambda s, n: s.add(Observation(agency_id=a["agency_id"], project_id=p["id"], number=n, title=f"Réserve fictive {n}",
+                                         observed_at=date.today())))
+    assert sorted(out.values()) == [1, 2], out
+
+
+def test_b11_numero_de_bordereau_unique_sous_deux_requetes_simultanees(client):
+    from app.models import Transmittal
+    from app.services import coordination as co
+
+    a = new_agency(("admin",))
+    p = _project(client, a["admin"], "B11-T")
+    out = _concurrent_numbers(
+        lambda s: co.next_transmittal_number(s, a["agency_id"]),
+        lambda s, n: s.add(Transmittal(agency_id=a["agency_id"], project_id=p["id"], number=n, subject="Envoi fictif")))
+    year = date.today().year
+    assert sorted(out.values()) == [f"BT-{year}-0001", f"BT-{year}-0002"], out
