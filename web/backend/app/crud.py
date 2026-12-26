@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db, utcnow
-from .models import AuditLog, ChangeLog, Document, Project, Report, SYNC_MODELS, User
+from .models import AuditLog, ChangeLog, Document, FeeInvoice, Project, Report, SYNC_MODELS, User
 from .security import accessible_project_ids, check_project_access, require
 
 INTERNAL_FIELDS = {"dirty", "base_version", "password_hash"}
@@ -446,14 +446,19 @@ def hidden_reports_clause(db: Session, agency_id: str, closed: set[str]):
 
 
 def without_hidden_reports(db: Session, q, model, agency_id: str, closed: set[str]):
-    """Retire d'une requête sur Document ou Report les rapports illisibles (documents liés compris, même supprimés)."""
+    """Retire d'une requête sur Document ou Report les rapports illisibles (documents liés compris, même supprimés),
+    et, module Honoraires fermé, les PDF des factures d'honoraires émises (même règle, liés par fee_invoices.document_id)."""
     clause = hidden_reports_clause(db, agency_id, closed)
     if clause is None:
         return q
     if model is Report:
         return q.filter(~clause)
     hidden = select(Report.document_id).where(Report.agency_id == agency_id, Report.document_id.isnot(None), clause)
-    return q.filter(model.id.notin_(hidden))
+    q = q.filter(model.id.notin_(hidden))
+    if "honoraires" in closed:
+        q = q.filter(model.id.notin_(select(FeeInvoice.document_id).where(FeeInvoice.agency_id == agency_id,
+                                                                          FeeInvoice.document_id.isnot(None))))
+    return q
 
 
 def check_report_access(db: Session, user, obj) -> None:
@@ -461,6 +466,12 @@ def check_report_access(db: Session, user, obj) -> None:
     closed = closed_modules(user)
     if not closed:
         return
+    if isinstance(obj, Document) and "honoraires" in closed and db.query(FeeInvoice.id).filter(
+            FeeInvoice.agency_id == obj.agency_id, FeeInvoice.document_id == obj.id).first():
+        from .security import MODULES
+
+        raise HTTPException(403, f"Ce document est une facture d'honoraires : il relève du module « {MODULES['honoraires']} », "
+                                 "qui ne fait pas partie de vos accès.")
     rows = ([(obj.kind, obj.params)] if isinstance(obj, Report) else
             db.query(Report.kind, Report.params).filter(Report.agency_id == obj.agency_id, Report.document_id == obj.id).all())
     for kind, params in rows:

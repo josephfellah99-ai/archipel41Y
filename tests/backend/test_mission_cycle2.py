@@ -778,3 +778,34 @@ def test_s02_tache_ne_divulgue_pas_les_documents_sans_le_module_documents(client
     _perms(client, h, a["member_id"], {"documents": "none"})
     r = client.get(f"/api/actions/{aid}", headers=a["member"])
     assert r.status_code == 200 and r.json()["documents"] == [] and "Note_confidentielle_S02" not in r.text, r.text[:400]
+
+
+# ---------------------------------------------------------------- B41 (suite) : facture d'honoraires classée dans les documents
+def test_b41bis_facture_d_honoraires_reservee_au_module_honoraires(client):
+    a = new_agency(("admin", "manager", "member"))
+    h = a["admin"]
+    inv = _facture_emise(client, h, "B41H")
+    did = inv["document_id"]
+    pid = inv["project_id"]
+    fourn = client.post("/api/documents/upload", data={"project_id": pid, "category": "facture"},
+                        files={"files": ("facture_fournisseur_fictive.txt", b"Facture fournisseur fictive")}, headers=h)
+    assert fourn.status_code == 201, fourn.text[:300]
+    fid = fourn.json()["documents"][0]["id"]
+    m = a["member"]  # Documents ouvert, Honoraires fermé (réglage par défaut du rôle)
+    lst = (lambda j: j["items"] if isinstance(j, dict) else j)(client.get(f"/api/documents?project_id={pid}", headers=m).json())
+    ids = {d["id"] for d in lst}
+    assert fid in ids and did not in ids, ids  # la facture d'un fournisseur reste visible, celle de l'agence non
+    for url in (f"/api/documents/{did}", f"/api/documents/{did}/download", f"/api/documents/{did}/text", f"/api/documents/{did}/view"):
+        assert client.get(url, headers=m).status_code in (403, 404), url
+    assert client.post("/api/documents/export", json={"ids": [did]}, headers=m).status_code in (403, 404)
+    found = client.get("/api/search", params={"q": inv["number"]}, headers=m).json()["results"]
+    assert all(x["id"] != did for x in found), found
+    hits = client.get("/api/documents/search", params={"q": "honoraires"}, headers=m).json()
+    assert all(x["document_id"] != did for x in hits), hits
+    # le module Honoraires ouvert (gestionnaire) garde l'accès
+    assert client.get(f"/api/documents/{did}/download", headers=a["manager"]).status_code == 200
+    # portail invité : la catégorie « facture » partagée ne montre pas la facture d'honoraires
+    g = _guest_headers(client, h, pid, modules=["fiche", "documents"], doc_categories=["facture"])
+    seen = {d["id"] for d in client.get(f"/api/guest/projects/{pid}/documents", headers=g).json()}
+    assert fid in seen and did not in seen, seen
+    assert client.get(f"/api/guest/documents/{did}/file", headers=g).status_code in (403, 404)
