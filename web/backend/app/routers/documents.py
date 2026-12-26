@@ -262,7 +262,10 @@ async def _upload(stack: ExitStack, files, project_id, category, confidential, t
             stack.callback(tmp.unlink, missing_ok=True)
             del data
             try:
-                items += [(m.name, m.read) for m in stack.enter_context(open_zip(tmp))]
+                members = stack.enter_context(open_zip(tmp))
+                for m in members:  # revue du cycle 2 : fichier altéré (CRC faux) refusé ici, avant toute lecture ou écriture
+                    m.verify()
+                items += [(m.name, m.read) for m in members]
             except (zipfile.BadZipFile, ValueError) as exc:
                 raise HTTPException(422, f"Archive ZIP « {f.filename} » invalide : {exc}. Aucun fichier n'a été enregistré.")
         else:

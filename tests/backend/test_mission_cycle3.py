@@ -156,3 +156,42 @@ def test_r01_commentaires_d_un_rapport_d_un_module_ferme(client):
     _perms(client, h, a["member_id"], {"finances": "none"})
     r = client.get(f"/api/comments?entity=documents&entity_id={rep['document_id']}", headers=a["member"])
     assert r.status_code == 403 and "Remarque secrète R01" not in r.text, r.text[:300]
+
+
+# ---------------------------------------------------------------- R02 : archive dont un fichier a une somme de contrôle fausse
+def _zip_crc_faux() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("CR_valide_R02.txt", "Compte rendu fictif valide.")
+        z.writestr("note_R02.txt", "Contenu de test " * 50)
+    raw = bytearray(buf.getvalue())
+    i = raw.find(b"Contenu de test")
+    raw[i] = ord("X")  # données modifiées après coup : CRC-32 faux
+    return bytes(raw)
+
+
+def test_r02_zip_crc_faux_documents_refuse_sans_rien_enregistrer(app):
+    from fastapi.testclient import TestClient
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    with TestClient(app, raise_server_exceptions=False) as c:
+        p = _project(c, h, "R02D")
+        r = c.post("/api/documents/upload", files={"files": ("Lot_R02.zip", _zip_crc_faux())}, data={"project_id": p["id"]}, headers=h)
+        assert r.status_code == 422, (r.status_code, r.text[:300])
+        assert "Lot_R02.zip" in r.json()["detail"] and "Aucun fichier n'a été enregistré" in r.json()["detail"], r.text[:300]
+        assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []
+
+
+def test_r02_zip_crc_faux_devis_refuse_sans_rien_enregistrer(app):
+    from fastapi.testclient import TestClient
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    with TestClient(app, raise_server_exceptions=False) as c:
+        p = _project(c, h, "R02Q")
+        r = c.post("/api/quotes/import", files={"files": ("Devis_R02.zip", _zip_crc_faux())}, data={"project_id": p["id"]}, headers=h)
+        assert r.status_code == 422, (r.status_code, r.text[:300])
+        assert r.json()["detail"].startswith("Archive ZIP invalide"), r.text[:300]
+        assert c.get(f"/api/quotes?project_id={p['id']}", headers=h).json() == []
+        assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []

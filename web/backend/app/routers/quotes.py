@@ -284,7 +284,12 @@ async def _import_one(stack: ExitStack, f: UploadFile, results: list, project: P
         stack.callback(tmp.unlink, missing_ok=True)
         del data
         try:
-            items = [(m.name, m.read) for m in stack.enter_context(open_zip(tmp))]
+            members = stack.enter_context(open_zip(tmp))
+            # revue du cycle 2 : chaque fichier est contrôlé (CRC) avant le premier enregistrement — un fichier altéré
+            # découvert en cours d'import répondait par une erreur 500 après l'enregistrement des précédents
+            for m in members:
+                m.verify()
+            items = [(m.name, m.read) for m in members]
         except (zipfile.BadZipFile, ValueError) as exc:
             raise HTTPException(422, f"Archive ZIP invalide : {exc}")
     if (f.filename or "").lower().endswith(".eml"):
