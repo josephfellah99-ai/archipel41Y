@@ -294,3 +294,27 @@ def test_r04_annotation_ajoutee_a_une_couche_ancienne_mal_formee(client):
     r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": {**cur["data"], "features": [changed, *cur["data"]["features"][1:]]},
                                                         "version": cur["version"]}, headers=h)
     assert r.status_code == 422 and "n° 1" in r.json()["detail"], r.text[:300]
+
+
+# ---------------------------------------------------------------- R05 : coordonnées géocodées sans changer la version de la fiche
+def test_r05_lecture_de_la_meteo_ne_provoque_pas_de_conflit(client, monkeypatch):
+    from test_mission_cycle2 import _mock_weather
+
+    a = new_agency(("admin", "member"))
+    p = _project(client, a["admin"], "R05", address="5 rue Fictive", city="Testville")
+    _mock_weather(monkeypatch)
+    assert client.get(f"/api/projects/{p['id']}/weather", headers=a["member"]).status_code == 200
+    after = client.get(f"/api/projects/{p['id']}", headers=a["admin"]).json()
+    assert (after["latitude"], after["longitude"]) == (47.21, -1.55)  # coordonnées enregistrées (donnée dérivée)
+    assert after["version"] == p["version"]
+    # la fiche projet restée ouverte sur l'autre poste s'enregistre sans faux conflit
+    r = client.put(f"/api/projects/{p['id']}", json={"name": "Projet R05 renommé", "version": p["version"]}, headers=a["admin"])
+    assert r.status_code == 200, r.text[:300]
+    hist = client.get(f"/api/history/activity?entity_id={p['id']}", headers=a["admin"]).json()["items"]
+    assert any("latitude" in (e.get("changes") or {}) for e in hist), hist  # journalisé
+    from app.db import SessionLocal
+    from app.models import ChangeLog
+
+    with SessionLocal() as s:  # trace de synchronisation conservée
+        logs = s.query(ChangeLog).filter(ChangeLog.entity_id == p["id"]).all()
+        assert any("latitude" in (c.changes or {}) for c in logs)

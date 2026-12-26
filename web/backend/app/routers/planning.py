@@ -136,16 +136,30 @@ def set_baseline(project_id: str, user: User = Depends(require("validate")), db:
 def _save_coordinates(db: Session, user: User, project: Project, lat: float, lon: float) -> None:
     """Enregistre les coordonnées géocodées du chantier (reprises par la météo du tableau de bord).
 
-    Audit de mission B26 : l'écriture se faisait directement (db.commit()), même pour un lecteur, sans version, sans
-    marque de synchronisation ni journal. Elle passe désormais par update_obj, et seulement pour une personne qui peut
-    modifier la fiche projet ; sinon la météo est servie avec les coordonnées calculées, sans rien écrire."""
+    Audit de mission B26 : l'écriture se faisait directement (db.commit()), même pour un lecteur, sans marque de
+    synchronisation ni journal ; elle n'a lieu que pour une personne qui peut modifier la fiche projet (sinon la météo
+    est servie avec les coordonnées calculées, sans rien écrire).
+    Revue du cycle 2 : par update_obj, la simple lecture de la météo incrémentait la version de la fiche → faux conflit
+    (409) à l'enregistrement d'une fiche projet ouverte ailleurs. Les coordonnées sont une donnée DÉRIVÉE de l'adresse :
+    elles sont enregistrées sans changer la version, avec la trace de synchronisation (change_log, marque « à
+    synchroniser » en mode bureau) et le journal d'activité. Un poste qui a déjà cette version ne les reçoit pas par la
+    synchronisation : il les recalcule à sa propre lecture de la météo (même adresse, même résultat)."""
+    from ..crud import audit, jsonable
+
     if _rank(module_level(user, "projets")) < _rank("write"):
         return
     try:
         check_project_access(db, user, project.id, write=True)
     except HTTPException:
         return
-    update_obj(db, project, {"latitude": lat, "longitude": lon}, user, None)
+    changes = {k: {"avant": jsonable(getattr(project, k)), "apres": v} for k, v in (("latitude", lat), ("longitude", lon))
+               if getattr(project, k) != v}
+    if not changes:
+        return
+    project.latitude, project.longitude = lat, lon
+    record_change(db, project, "update", user, changes)
+    audit(db, user, "update", "projects", project.id, f"{project.name} : coordonnées du chantier géocodées (latitude, longitude)",
+          changes=changes, project_id=project.id)
     db.commit()
 
 
