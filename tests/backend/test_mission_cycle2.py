@@ -531,3 +531,64 @@ def test_b11_numero_de_bordereau_unique_sous_deux_requetes_simultanees(client):
         lambda s, n: s.add(Transmittal(agency_id=a["agency_id"], project_id=p["id"], number=n, subject="Envoi fictif")))
     year = date.today().year
     assert sorted(out.values()) == [f"BT-{year}-0001", f"BT-{year}-0002"], out
+
+
+# ---------------------------------------------------------------- B17 : filtres de la liste des documents et fiches liées
+def _bulk_docs(agency_id, project_id, specs):
+    """Documents fictifs insérés en bloc, du plus ancien au plus récent : specs = [(tags, linked)]."""
+    import uuid
+    from datetime import timedelta
+
+    from sqlalchemy import insert
+
+    from app.db import SessionLocal, utcnow
+    from app.models import Document
+
+    now = utcnow()
+    rows = [{"id": str(uuid.uuid4()), "agency_id": agency_id, "project_id": project_id, "name": f"Doc fictif {i}.pdf",
+             "category": "autre", "tags": tags, "linked": linked, "size": 1, "current_version": 1, "confidential": False,
+             "text_status": "ok", "status": "travail", "related_ids": [], "classification": {},
+             "created_at": now - timedelta(minutes=len(specs) - i), "updated_at": now - timedelta(minutes=len(specs) - i),
+             "version": 1, "deleted": False, "dirty": False, "base_version": 0} for i, (tags, linked) in enumerate(specs)]
+    with SessionLocal() as s:
+        s.execute(insert(Document), rows)
+        s.commit()
+    return [r["id"] for r in rows]
+
+
+def test_b17_filtres_de_la_liste_des_documents_avant_la_limite(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B17-L")
+    co = client.post("/api/companies", json={"name": "Entreprise fictive B17"}, headers=h).json()["id"]
+    lot = client.post("/api/lots", json={"project_id": p["id"], "code": "09", "name": "Peinture"}, headers=h).json()["id"]
+    # les documents cherchés sont les plus anciens : la limite (5) ne doit pas les écarter AVANT le filtre
+    ids = _bulk_docs(a["agency_id"], p["id"], [(["plan"], {"company_id": co}), (["plan", "Façade é"], {"lot_id": lot})]
+                     + [([], {})] * 8)
+    for qs, want in ((f"tag=plan", ids[:2]), ("tag=Façade é", ids[1:2]), (f"company_id={co}", ids[:1]), (f"lot_id={lot}", ids[1:2])):
+        r = client.get(f"/api/documents?project_id={p['id']}&limit=5&{qs}", headers=h)
+        assert r.status_code == 200, r.text[:200]
+        assert sorted(d["id"] for d in r.json()) == sorted(want), qs
+    assert len(client.get(f"/api/documents?project_id={p['id']}&limit=5", headers=h).json()) == 5
+
+
+def test_b17_fiches_client_et_entreprise_documents_lies(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    cl = client.post("/api/clients", json={"name": "Client fictif B17"}, headers=h).json()["id"]
+    p = _project(client, h, "B17-F", client_id=cl)
+    co = client.post("/api/companies", json={"name": "Entreprise fictive B17-F"}, headers=h).json()["id"]
+    q = client.post("/api/quotes", json={"project_id": p["id"], "company_name_raw": "Entreprise fictive B17-F"}, headers=h).json()
+    client.put(f"/api/quotes/{q['id']}", json={"company_id": co, "version": q["version"]}, headers=h)
+    ids = _bulk_docs(a["agency_id"], p["id"], [([], {"client_id": cl}), ([], {"company_id": co}), ([], {"quote_id": q["id"]}),
+                                               ([], {}), ([], {"client_id": "autre"})])
+    from app.db import SessionLocal
+    from app.models import Quote
+
+    with SessionLocal() as s:  # devis lu depuis le document n° 3
+        s.get(Quote, q["id"]).document_id = ids[2]
+        s.commit()
+    rc = client.get(f"/api/clients/{cl}/related", headers=h).json()
+    assert [d["id"] for d in rc["documents"]] == [ids[0]]
+    re_ = client.get(f"/api/companies/{co}/related", headers=h).json()
+    assert sorted(d["id"] for d in re_["documents"]) == sorted([ids[1], ids[2]])

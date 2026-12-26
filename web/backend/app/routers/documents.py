@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from contextlib import ExitStack
 from datetime import date as DateType
@@ -11,7 +12,7 @@ from urllib.parse import quote as urlquote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import or_
+from sqlalchemy import Text, cast, or_, select
 from sqlalchemy.orm import Session
 
 from ai.document_analysis.extract import open_zip
@@ -74,14 +75,31 @@ def list_documents(project_id: str | None = None, category: str | None = None, q
         ids = [r[0] for r in db.query(DocumentVersion.document_id).filter(
             DocumentVersion.agency_id == user.agency_id, DocumentVersion.text.ilike(like)).limit(500)]
         query = query.filter(or_(Document.name.ilike(like), Document.description.ilike(like), Document.id.in_(ids)))
-    rows = query.order_by(Document.updated_at.desc()).limit(min(limit, 2000)).all()
-    if tag:
-        rows = [r for r in rows if tag in (r.tags or [])]
+    # audit de mission B17 : étiquette, entreprise et lot étaient filtrés en Python APRÈS la limite — seuls les 500 documents
+    # les plus récents étaient examinés (mesuré : 10 documents rendus sur 400 étiquetés, pour 20 000 documents). Entreprise
+    # et lot sont filtrés en SQL (champ JSON « linked », portable SQLite / PostgreSQL) ; l'étiquette est présélectionnée
+    # en SQL sur le texte JSON, puis contrôlée exactement, avant la limite.
     if company_id:
-        rows = [r for r in rows if (r.linked or {}).get("company_id") == company_id or _quote_company(db, r) == company_id]
+        from ..models import Quote
+
+        quote_ids = select(Quote.id).where(Quote.agency_id == user.agency_id, Quote.company_id == company_id)
+        query = query.filter(or_(Document.linked["company_id"].as_string() == company_id,
+                                 Document.linked["quote_id"].as_string().in_(quote_ids)))
     if lot_id:
-        rows = [r for r in rows if (r.linked or {}).get("lot_id") == lot_id]
+        query = query.filter(Document.linked["lot_id"].as_string() == lot_id)
+    cap = min(limit, 2000)
+    query = query.order_by(Document.updated_at.desc())
+    if tag:
+        forms = {json.dumps(tag), json.dumps(tag, ensure_ascii=False)}  # élément tel qu'il est écrit dans le JSON
+        query = query.filter(or_(*(cast(Document.tags, Text).like("%" + _like_escape(f) + "%", escape="!") for f in forms)))
+        rows = [r for r in query.all() if tag in (r.tags or [])][:cap]
+    else:
+        rows = query.limit(cap).all()
     return [doc_out(db, d) for d in rows]
+
+
+def _like_escape(s: str) -> str:
+    return s.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
 
 def _next_revision(rev: str | None) -> str | None:
@@ -128,16 +146,6 @@ def _after_new_version(db: Session, user: User, d: Document, previous: DocumentV
         notify(db, d.agency_id, users, kind="nouvelle_version", title=f"Nouvelle version de « {d.name} » (v{v.number}{' – indice ' + rev if rev else ''})",
                body="Les transmissions antérieures portent sur une version désormais remplacée.", link=f"/documents?doc={d.id}",
                project_id=d.project_id, actor_id=user.id, module="documents", level="action")
-
-
-def _quote_company(db: Session, d: Document) -> str | None:
-    qid = (d.linked or {}).get("quote_id")
-    if not qid:
-        return None
-    from ..models import Quote
-
-    q = db.get(Quote, qid)
-    return q.company_id if q else None
 
 
 # ------------------------------------------------------------------ corbeille, restauration, suppression définitive
