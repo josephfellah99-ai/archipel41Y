@@ -11,6 +11,8 @@
  *    serveur ≠ écran de connexion ;
  *  - aperçu d'un document Word contenant du HTML : affiché comme texte, aucun script exécuté ;
  *  - son propre mot de passe : changé par « change-password » avec le mot de passe actuel (jamais par PUT /api/users) ;
+ *  - V (cycle 2) : verrous optimistes — transition de tâche, de réserve et compte d'un collaborateur envoient la version
+ *    lue ; un changement fait entre-temps ailleurs est refusé (409), signalé, et la saisie est conservée ;
  *  - aucune erreur JavaScript.
  *   node tests/e2e/integrite.cjs [--shots dossier]
  */
@@ -502,6 +504,76 @@ d.save(sys.argv[1])
   await page.getByRole("button", { name: "Réessayer" }).click();
   await page.waitForSelector("text=/Bon(jour|soir) Claire/");
   check("F13 : « Réessayer » reprend la session sans nouvelle connexion", true);
+  });
+
+  // ---------------------------------------------------------- V (cycle 2) : verrous optimistes, l'interface envoie la version lue
+  // Un autre appareil (ici l'API, sous le même compte) modifie l'élément pendant que sa fiche est ouverte : l'action faite
+  // ensuite à l'écran est refusée (409) au lieu d'écraser ce changement ; le message est clair, la saisie reste.
+  await etape("V", async () => {
+  const P = await api("POST", "/api/projects", { code: "VER-01", name: "Projet Verrous (fictif)" });
+  const co = await api("POST", "/api/companies", { name: "Entreprise Verrous (fictive)" });
+  await rafraichir();
+  await page.evaluate((pid) => localStorage.setItem("a41.project", pid), P.id);
+  const transitions = [];
+  const onResp = (r) => { if (/\/transition$/.test(r.url()) && r.request().method() === "POST") transitions.push({ status: r.status(), body: r.request().postData() || "" }); };
+  page.on("response", onResp);
+  // tâche : ouverte « À faire », bloquée ailleurs, puis « Démarrer » depuis la fiche restée ouverte
+  const t = await api("POST", "/api/actions", { project_id: P.id, title: "Tâche verrou (fictive)", responsible_id: claireId });
+  await page.goto(BASE + `#/taches?vue=toutes&tache=${t.id}`);
+  await page.reload();
+  const dlgT = page.getByRole("dialog");
+  await dlgT.getByRole("button", { name: "Démarrer" }).waitFor();
+  await api("POST", `/api/actions/${t.id}/transition`, { to: "bloquee", comment: "Bloquée depuis un autre appareil (fictif)" });
+  await dlgT.getByLabel("Motif").fill("Pris en charge sur le chantier (fictif)");
+  await dlgT.getByRole("button", { name: "Démarrer" }).click();
+  await page.waitForTimeout(1200);
+  const t1 = await api("GET", `/api/actions/${t.id}`);
+  check("V : la transition de tâche envoie la version lue", transitions.length > 0 && JSON.parse(transitions[0].body).version === t.version, transitions[0]?.body);
+  check("V : tâche modifiée entre-temps → refus 409, le blocage fait ailleurs n'est pas écrasé", transitions[0]?.status === 409 && t1.status === "bloquee", `${transitions[0]?.status} ${t1.status}`);
+  check("V : tâche — message de conflit affiché, motif saisi conservé, fiche rechargée",
+    (await page.getByText(/Conflit : cet élément a été modifié entre-temps/).count()) > 0 && (await dlgT.getByLabel("Motif").inputValue()) === "Pris en charge sur le chantier (fictif)"
+    && (await dlgT.getByRole("button", { name: "Débloquer" }).count()) > 0);
+  // réserve : ouverte « Responsable désigné », déclarée corrigée ailleurs, puis « Intervention programmée » depuis l'écran
+  transitions.length = 0;
+  const o = await api("POST", "/api/observations", { project_id: P.id, title: "Réserve verrou (fictive)", kind: "reserve", company_id: co.id });
+  await page.goto(BASE + `#/reserves?obs=${o.id}`);
+  await page.reload();
+  const dlgO = page.getByRole("dialog");
+  await dlgO.getByRole("button", { name: "Intervention programmée" }).waitFor();
+  await api("POST", `/api/observations/${o.id}/transition`, { to: "correction_declaree", comment: "Déclarée depuis un autre appareil (fictif)" });
+  await dlgO.getByLabel("Commentaire de l'étape").fill("Passage prévu jeudi (fictif)");
+  await dlgO.getByRole("button", { name: "Intervention programmée" }).click();
+  await page.waitForTimeout(1200);
+  const o1 = await api("GET", `/api/observations/${o.id}`);
+  check("V : réserve modifiée entre-temps → refus 409, la correction déclarée ailleurs n'est pas écrasée", transitions[0]?.status === 409 && o1.status === "correction_declaree"
+    && JSON.parse(transitions[0]?.body || "{}").version === o.version, `${transitions[0]?.status} ${o1.status}`);
+  check("V : réserve — message de conflit affiché, commentaire conservé", (await page.getByText(/Conflit : cet élément a été modifié entre-temps/).count()) > 0
+    && (await dlgO.getByLabel("Commentaire de l'étape").inputValue()) === "Passage prévu jeudi (fictif)");
+  page.off("response", onResp);
+  // compte d'un collaborateur : fonction changée ailleurs, téléphone changé dans la fenêtre restée ouverte
+  const userPuts = [];
+  const onUser = (r) => { if (r.request().method() === "PUT" && r.url().includes(`/api/users/${paul.id}`)) userPuts.push({ status: r.status(), body: r.request().postData() || "" }); };
+  page.on("response", onUser);
+  await page.goto(BASE + "#/equipe");
+  await page.reload();
+  await page.getByRole("button", { name: "Modifier le compte de Paul Fictif" }).click();
+  const dlgU = page.getByRole("dialog");
+  await field(dlgU, "Téléphone").waitFor();
+  await api("PUT", `/api/users/${paul.id}`, { job_title: "Chef de projet (modifié ailleurs)" });
+  await field(dlgU, "Téléphone").fill("01 00 00 00 00");
+  await dlgU.getByRole("button", { name: "Enregistrer" }).click();
+  await page.waitForTimeout(1200);
+  const u1 = (await api("GET", "/api/users")).find((x) => x.id === paul.id);
+  check("V : compte modifié entre-temps → refus 409, la fonction changée ailleurs n'est pas écrasée", userPuts[0]?.status === 409 && u1.job_title === "Chef de projet (modifié ailleurs)",
+    `${userPuts[0]?.status} ${u1.job_title}`);
+  check("V : compte — fenêtre restée ouverte avec la saisie, message de conflit", (await dlgU.count()) > 0 && (await field(dlgU, "Téléphone").inputValue()) === "01 00 00 00 00"
+    && (await page.getByText(/Conflit : ce compte a été modifié entre-temps/).count()) > 0);
+  await dlgU.getByRole("button", { name: "Enregistrer" }).click();
+  await page.waitForSelector("text=Compte enregistré.");
+  const u2 = (await api("GET", "/api/users")).find((x) => x.id === paul.id);
+  check("V : compte — le nouvel essai n'applique que le champ changé, sur la dernière version (les deux modifications sont gardées)",
+    userPuts[1]?.status === 200 && u2.phone === "01 00 00 00 00" && u2.job_title === "Chef de projet (modifié ailleurs)", `${userPuts[1]?.status} ${u2.phone} ${u2.job_title} ${userPuts[1]?.body}`);
+  page.off("response", onUser);
   });
 
   // ---------------------------------------------------------- A : son propre mot de passe (en dernier : ferme les autres sessions)

@@ -2,7 +2,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Circle,
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { useApi, useApp } from "../lib/app";
+import { canModule, useApi, useApp } from "../lib/app";
 import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, STATUS_PROJECT_TONE, timeFr } from "../lib/format";
 import { CoordinationPanel } from "./Coordination";
 import { eur as eurFmt } from "../lib/format";
@@ -14,7 +14,7 @@ function AgencyEconomy() {
   const t = data.totals;
   const urgent = data.alerts.filter((a: any) => a.level === "urgent").length;
   return (
-    <Card title="Économie" actions={<Link to="/pilotage-economique" className="text-xs text-sage">Rentabilité</Link>}>
+    <Card title="Économie" actions={<Link to="/pilotage-economique" className="text-xs text-sage py-1 -my-1">Rentabilité</Link>}>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Stat label="Honoraires (part agence)" value={eurFmt(t.honoraires_agence_ht, 0)} /><Stat label="Facturé HT" value={eurFmt(t.facture_ht, 0)} tone="info" />
         <Stat label="Créances TTC" value={eurFmt(t.creances_ttc, 0)} tone="danger" /><Stat label="Marge prévisionnelle" value={t.marge_prev == null ? "—" : eurFmt(t.marge_prev, 0)} hint={t.marge_prev == null ? "incomplète : coûts horaires ou contrat manquants" : undefined} tone={t.marge_prev != null && t.marge_prev < 0 ? "danger" : "ok"} />
@@ -109,7 +109,7 @@ function Demarrage({ data, onHide }: { data: any; onHide: () => void }) {
             <li key={st.id} data-step={st.id} data-done={st.done ? "1" : "0"} className="py-2 flex items-center gap-3 text-sm">
               {st.done ? <CheckCircle2 size={18} className="text-ok shrink-0" aria-label="Fait" /> : <Circle size={18} className="text-muted shrink-0" aria-label="À faire" />}
               <div className="min-w-0 flex-1"><div className={st.done ? "text-muted" : "font-medium"}>{st.label}</div><div className="text-xs text-muted">{st.detail}</div></div>
-              <Link to={st.link} className="text-xs text-sage shrink-0">{st.done ? "Voir" : "Ouvrir"}</Link>
+              <Link to={st.link} className="text-xs text-sage shrink-0 py-1 -my-1">{st.done ? "Voir" : "Ouvrir"}</Link>
             </li>))}
         </ul>
         <div className="text-mini text-muted mt-2">Les étapes se cochent seules lorsque l'action est réellement faite. La liste peut être réaffichée depuis « Personnaliser ».</div>
@@ -117,6 +117,13 @@ function Demarrage({ data, onHide }: { data: any; onHide: () => void }) {
     </Card>
   );
 }
+
+/** Module dont relève chaque bloc de l'accueil : un bloc d'un module fermé (« Aucun accès ») n'est ni affiché, ni proposé
+ *  dans les vues détaillées ou « Personnaliser » (le serveur en renvoie déjà les données vides). */
+const BLOCK_MODULE: Record<string, string> = {
+  projets: "projets", urgences: "planning", charge: "planning", coordination: "planning", meteo: "planning", planning: "planning",
+  budgets: "finances", rendez_vous: "agenda", devis: "devis",
+};
 
 const URG: { id: string; label: string; dot: string }[] = [
   { id: "retard", label: "En retard", dot: "bg-danger" }, { id: "semaine", label: "Sous 7 jours", dot: "bg-warn" },
@@ -134,7 +141,7 @@ function Urgences({ s }: { s: any }) {
           <div className="flex items-center gap-2 text-xs font-medium mb-1.5"><span className={`h-2 w-2 rounded-full ${g.dot}`} />{g.label}<span className="text-muted tabular-nums ml-auto">{s.urgences[g.id].n}</span></div>
           {s.urgences[g.id].n === 0 ? <div className="text-xs text-muted">—</div> : (
             <ul className="space-y-1">{s.urgences[g.id].items.map((t: any) => (
-              <li key={t.id}><Link to={`/taches?tache=${t.id}`} className="text-sm flex gap-2 hover:text-sage">
+              <li key={t.id}><Link to={`/taches?tache=${t.id}`} className="py-0.5 -my-0.5 text-sm flex gap-2 hover:text-sage">
                 <span className="truncate flex-1">{t.title}</span><span className="text-xs text-muted shrink-0">{t.due_date ? dateFr(t.due_date) : ""}</span></Link>
                 <div className="text-mini text-muted truncate">{[t.project, t.responsible_name].filter(Boolean).join(" · ") || "Sans projet ni responsable"}</div></li>))}</ul>)}
           {s.urgences[g.id].n > s.urgences[g.id].items.length && <Link to="/taches" className="text-mini text-sage">et {s.urgences[g.id].n - s.urgences[g.id].items.length} autre(s)</Link>}
@@ -179,21 +186,25 @@ export default function Dashboard() {
   const [opened, setOpened] = useState<string[]>([]);
   const [custom, setCustom] = useState<string[] | null>(null);
   const hello = new Date().getHours() < 18 ? "Bonjour" : "Bonsoir";
-  const main: string[] = layout.data?.principal || ["projets", "urgences", "charge", "activite"];
-  const blocks: Record<string, string> = layout.data?.blocs || {};
+  // modules ouverts : réponse du tableau de bord (champ « modules ») quand elle le donne, sinon autorisations de la session
+  const open = (m: string) => (data?.modules && m in data.modules ? !!data.modules[m] : canModule(perms, m));
+  const visible = (b: string) => !BLOCK_MODULE[b] || open(BLOCK_MODULE[b]);
+  const savedMain: string[] = layout.data?.principal || ["projets", "urgences", "charge", "activite"];
+  const main = savedMain.filter(visible);
+  const blocks: Record<string, string> = Object.fromEntries(Object.entries(layout.data?.blocs || {}).filter(([b]) => visible(b))) as Record<string, string>;
   const s = synth.data;
   const setDemarrage = async (masque: boolean) => {
     try { demarrage.setData(await api.call("PUT", "/api/demarrage", { masque })); } catch (e) { toastError(e); }
   };
   const saveLayout = async () => {
-    try { layout.setData(await api.call("PUT", "/api/me/accueil", { principal: custom })); setCustom(null); toast("Disposition de l'accueil enregistrée."); } catch (e) { toastError(e); }
+    try { layout.setData(await api.call("PUT", "/api/me/accueil", { principal: [...(custom || []), ...savedMain.filter((b) => !visible(b))] })); setCustom(null); toast("Disposition de l'accueil enregistrée."); } catch (e) { toastError(e); }
   };
 
   const render = (id: string) => {
-    if (!data) return null;
+    if (!data || !visible(id)) return null;
     switch (id) {
       case "projets": return (
-        <Card key={id} title="Projets actifs" actions={<Link to="/projets" className="text-xs text-sage">Tous les projets</Link>}>
+        <Card key={id} title="Projets actifs" actions={<Link to="/projets" className="text-xs text-sage py-1 -my-1">Tous les projets</Link>}>
           {data.projects.length === 0 ? <Empty title="Aucun projet actif" /> : (
             <div className="grid sm:grid-cols-2 gap-3">
               {data.projects.slice(0, 6).map((p: any) => (
@@ -205,19 +216,19 @@ export default function Dashboard() {
                   <div className="mt-2"><Progress value={p.progress} /></div>
                 </Link>))}
             </div>)}
-          {data.projects.length > 6 && <Link to="/projets" className="text-xs text-sage mt-2 inline-block">et {data.projects.length - 6} autre(s) projet(s)</Link>}
+          {data.projects.length > 6 && <Link to="/projets" className="text-xs text-sage mt-1 -mb-1 py-1 inline-block">et {data.projects.length - 6} autre(s) projet(s)</Link>}
         </Card>);
-      case "urgences": return <Card key={id} title="Tâches par urgence" actions={<Link to="/taches" className="text-xs text-sage">Tâches</Link>}><Urgences s={s} /></Card>;
-      case "charge": return <Card key={id} title="Charge par collaborateur" actions={<Link to="/charge" className="text-xs text-sage">Charge détaillée</Link>}><Charge s={s} /></Card>;
+      case "urgences": return <Card key={id} title="Tâches par urgence" actions={<Link to="/taches" className="text-xs text-sage py-1 -my-1">Tâches</Link>}><Urgences s={s} /></Card>;
+      case "charge": return <Card key={id} title="Charge par collaborateur" actions={<Link to="/charge" className="text-xs text-sage py-1 -my-1">Charge détaillée</Link>}><Charge s={s} /></Card>;
       case "activite": return (
-        <Card key={id} title="Activité récente" actions={<Link to="/historique" className="text-xs text-sage">Historique</Link>}>
+        <Card key={id} title="Activité récente" actions={<Link to="/historique" className="text-xs text-sage py-1 -my-1">Historique</Link>}>
           {data.activity.length === 0 ? <Empty title="Aucune activité récente" /> : (
             <ul className="space-y-2">{data.activity.slice(0, 8).map((a: any, i: number) => (
               <li key={i} className="text-xs [overflow-wrap:anywhere]"><span className="font-medium">{a.user}</span> {ACTIONS[a.action] || (a.action || "").replace(/_/g, " ")} {ENTITIES[a.entity] || "un élément"} <span className="text-ink/80">{/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test((a.summary || "").trim()) ? "" : (a.summary || "").split(" : ")[0]}</span>
                 <div className="text-muted">{dateFr(a.at)} {timeFr(a.at)}</div></li>))}</ul>)}
         </Card>);
       case "coordination": return (
-        <Card key={id} title="Coordination : à faire, à valider, en attente" actions={<span className="flex gap-3 text-xs"><Link to="/taches" className="text-sage">Tâches</Link><Link to="/transmissions" className="text-sage">Transmissions</Link><Link to="/pilotage" className="text-sage">Pilotage</Link></span>}>
+        <Card key={id} title="Coordination : à faire, à valider, en attente" actions={<span className="flex gap-3 text-xs"><Link to="/taches" className="text-sage">Tâches</Link>{canModule(perms, "documents") && <Link to="/transmissions" className="text-sage">Transmissions</Link>}<Link to="/pilotage" className="text-sage">Pilotage</Link></span>}>
           <CoordinationPanel projectId={pid || null} />
         </Card>);
       case "economie": return <AgencyEconomy key={id} />;
@@ -247,7 +258,7 @@ export default function Dashboard() {
         </Card>);
       case "meteo": return <Card key={id} title="Météo des chantiers"><Weather /></Card>;
       case "rendez_vous": return (
-        <Card key={id} title="Prochains rendez-vous" actions={<Link to="/agenda" className="text-xs text-sage">Agenda</Link>}>
+        <Card key={id} title="Prochains rendez-vous" actions={<Link to="/agenda" className="text-xs text-sage py-1 -my-1">Agenda</Link>}>
           {data.events.length === 0 ? <Empty title="Aucun rendez-vous" /> : (
             <ul className="space-y-2.5">{data.events.slice(0, 7).map((e: any) => (
               <li key={e.id} className="flex gap-3 text-sm">
@@ -257,7 +268,7 @@ export default function Dashboard() {
               </li>))}</ul>)}
         </Card>);
       case "devis": return (
-        <Card key={id} title="Devis en attente" actions={<Link to="/devis" className="text-xs text-sage">Devis</Link>}>
+        <Card key={id} title="Devis en attente" actions={<Link to="/devis" className="text-xs text-sage py-1 -my-1">Devis</Link>}>
           {data.quotes.length === 0 ? <Empty title="Aucun devis à vérifier" /> : (
             <ul className="space-y-2">{data.quotes.map((qq: any) => (
               <li key={qq.id}><Link to={`/devis/${qq.id}`} className="text-sm flex justify-between gap-2 hover:text-sage">
@@ -266,7 +277,7 @@ export default function Dashboard() {
                 {qq.anomalies > 0 && <div className="text-xs text-warn">{qq.anomalies} anomalie(s) détectée(s)</div>}</li>))}</ul>)}
         </Card>);
       case "planning": return (
-        <Card key={id} title="Tâches du planning" actions={<Link to="/planning" className="text-xs text-sage">Planning</Link>}>
+        <Card key={id} title="Tâches du planning" actions={<Link to="/planning" className="text-xs text-sage py-1 -my-1">Planning</Link>}>
           {data.tasks.length === 0 ? <Empty title="Aucune tâche prioritaire" /> : (
             <ul className="space-y-2">{data.tasks.slice(0, 8).map((t: any) => (
               <li key={t.id} className="text-sm flex items-start gap-2">
@@ -301,12 +312,14 @@ export default function Dashboard() {
       {loading && !data ? <Spinner /> : data && (
         <div className="space-y-6">
           {demarrage.data && !demarrage.data.masque && <Demarrage data={demarrage.data} onHide={() => setDemarrage(true)} />}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" data-testid="kpis">
-            <Stat label="Projets actifs" to="/projets" value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
+          <div className={`grid grid-cols-2 md:grid-cols-3 gap-3 ${open("planning") ? "xl:grid-cols-6" : ""}`} data-testid="kpis">
+            <Stat label="Projets actifs" to={open("projets") ? "/projets" : undefined} value={data.kpis.projets_actifs} hint={data.kpis.suspendus ? `dont ${data.kpis.suspendus} suspendu${data.kpis.suspendus > 1 ? "s" : ""}` : undefined} icon={<FolderKanban size={18} />} />
             <Stat label="Chantiers en cours" value={data.kpis.chantiers} icon={<HardHat size={18} />} tone="sage" />
+            {open("planning") && <>
             <Stat label="Tâches en retard" to="/taches?vue=retard" value={na(s?.counts?.retard ?? "…")} hint={naHint} icon={<AlertTriangle size={18} />} tone="danger" />
             <Stat label="Échéance sous 7 jours" value={na(s?.counts?.semaine ?? "…")} hint={naHint} icon={<CalendarClock size={18} />} tone="warn" />
             <Stat label="À valider par moi" to="/taches?vue=a_valider" value={na(s?.counts?.a_valider_moi ?? "…")} hint={naHint || (s?.counts?.bloquees ? `${s.counts.bloquees} tâche(s) bloquée(s)` : undefined)} icon={<ListChecks size={18} />} tone="info" />
+            </>}
             <Stat label="Alertes" value={data.kpis.alertes} icon={<ShieldAlert size={18} />} tone="danger" onClick={voirAlertes} />
           </div>
           <div className="grid lg:grid-cols-2 gap-6 items-start" data-testid="blocs-principaux">{main.map(render)}</div>
@@ -325,7 +338,7 @@ export default function Dashboard() {
         </div>
       )}
       <Modal open={!!custom} onClose={() => setCustom(null)} title="Personnaliser l'accueil"
-        footer={<><button className="btn-ghost" onClick={() => setCustom(layout.data?.defaut || [])}>Disposition par défaut</button><button className="btn-ghost" onClick={() => setCustom(null)}>Annuler</button><button className="btn-primary" onClick={saveLayout}>Enregistrer</button></>}>
+        footer={<><button className="btn-ghost" onClick={() => setCustom((layout.data?.defaut || []).filter(visible))}>Disposition par défaut</button><button className="btn-ghost" onClick={() => setCustom(null)}>Annuler</button><button className="btn-primary" onClick={saveLayout}>Enregistrer</button></>}>
         {custom && (
           <div className="space-y-3" data-testid="personnaliser">
             <p className="text-sm text-muted">Les blocs cochés s'affichent d'emblée, dans cet ordre ; les autres restent accessibles dans « Vues détaillées ». Cette disposition n'est enregistrée que pour vous.</p>

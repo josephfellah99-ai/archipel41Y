@@ -145,7 +145,7 @@ function Gantt({ sched, onEdit, onMove, canEdit }: { sched: any; onEdit: (t: any
                     <div className="absolute h-3.5 w-3.5 rotate-45 bg-forest cursor-pointer" style={{ left: g.x - 7, top: row / 2 - 7 }} onClick={() => onEdit(t)}
                       onPointerDown={(e) => canEdit && setDrag({ id: t.id, mode: "move", x0: e.clientX, dd: 0 })} title={`${t.name} – ${dateFr(t.start_date)}`} />
                   ) : (
-                    <div className={`absolute rounded-md overflow-hidden select-none ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} ${t.late ? "bg-warn/80" : "bg-sage/85"} ${t.critical ? "ring-2 ring-danger" : ""}`}
+                    <div className={`absolute rounded-md overflow-hidden select-none ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} ${t.late ? "bg-warn/90" : "bg-sage/90"} ${t.critical ? "ring-2 ring-danger" : ""}`}
                       style={{ left: g.x, width: g.w, top: 8, height: row - 18, touchAction: "none" }} title={`${t.name}\n${dateFr(t.start_date)} → ${dateFr(t.end_date)} · ${t.duration_days} j · ${t.progress} %${t.late ? `\nEn retard (attendu ${t.expected_progress} %)` : ""}`}
                       onPointerDown={(e) => canEdit && setDrag({ id: t.id, mode: "move", x0: e.clientX, dd: 0 })} onDoubleClick={() => onEdit(t)}>
                       <div className="h-full bg-forest/70" style={{ width: `${t.progress}%` }} />

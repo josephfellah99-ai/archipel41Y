@@ -23,7 +23,9 @@ const SUITES = [
   ["tracabilite.cjs", "analyse des marchés, phase 5 : observation ⇄ document sur 20 observations, file au clavier, annotations"],
   ["rapports.cjs", "analyse des marchés, phase 6 : rapports général, lot, technique, synthèse, courriers ; numéros cliquables"],
   ["niveaux.cjs", "analyse des marchés, phase 7 : trois niveaux (vues 1 à 4, fondements, ligne citée), scénarios livrés et personnalisés"],
-  ["integrite.cjs", "intégrité entre projets : saisie et route à identifiant, réponses périmées, fiche partielle, sélection de devis, liens des notifications"],
+  ["integrite.cjs", "intégrité entre projets : saisie et route à identifiant, réponses périmées, fiche partielle, sélection de devis, liens des notifications, verrous optimistes"],
+  ["modules.cjs", "modules fermés : accueil, rapports, fiche d'opération, recherche et coordination sans bloc vide ni action refusée"],
+  ["adaptations_serveur.cjs", "réponses du serveur du cycle 2 : règlements d'urbanisme du projet (B27), part « sans lot » confirmée (B39), message de restauration (B29)"],
 ];
 const extra = process.argv.slice(2);
 const out = [];

@@ -47,6 +47,10 @@ function AnalysisView({ id, onDeleted }: { id: string; onDeleted: () => void }) 
   const r = a.results || {};
   const plu = a.rules?.plu;
   const feas = a.rules?.feasibility;
+  // B27 : seuls les règlements du projet de l'analyse et ceux de l'agence sans projet sont proposés (le serveur refuse
+  // un document d'un autre projet : ses extraits deviendraient visibles de personnes sans accès à ce projet)
+  const reglements = (docs.data || []).filter((d) => !d.project_id || d.project_id === (a.project_id || null));
+  const ecartes = (docs.data || []).length - reglements.length;
   const analyse = async () => {
     setBusy(true);
     try { setData(await api.call("POST", `/api/urbanisme/analyses/${id}/plu`, { document_id: docId, zone: zone || null, use_ai: useAi })); toast("Règlement analysé."); } catch (e) { toastError(e); } finally { setBusy(false); }
@@ -97,12 +101,13 @@ function AnalysisView({ id, onDeleted }: { id: string; onDeleted: () => void }) 
       <Card title="Analyse du règlement écrit du PLU">
         {perms.write && (
           <div className="grid sm:grid-cols-4 gap-3 items-end mb-4">
-            <Field label="Règlement (document importé)" className="sm:col-span-2" hint={!docs.data?.length ? "Importez le règlement écrit dans Documents (catégorie Urbanisme)." : undefined}>
-              <Select value={docId} onChange={setDocId} placeholder="— Choisir —" options={(docs.data || []).map((d) => ({ value: d.id, label: d.name }))} /></Field>
+            <Field label="Règlement (document importé)" className="sm:col-span-2" hint={!reglements.length ? `Importez le règlement écrit dans Documents (catégorie Urbanisme)${a.project_id ? ", dans le projet de cette analyse ou sans projet" : ", sans projet"}.`
+                : ecartes ? `Seuls les règlements ${a.project_id ? "de ce projet et ceux " : ""}sans projet sont proposés (${ecartes} document(s) d'autres projets non proposé(s)).` : undefined}>
+              <Select value={docId} onChange={setDocId} placeholder="— Choisir —" options={reglements.map((d) => ({ value: d.id, label: d.name }))} /></Field>
             <Field label="Zone"><input className="input" value={zone} onChange={(e) => setZone(e.target.value)} placeholder="ex. UB" /></Field>
             <div className="flex flex-col gap-2">
               <label className="text-xs flex items-center gap-1.5"><input type="checkbox" disabled={!ai.data?.available} checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> Synthèse rédigée par l'IA</label>
-              <button className="btn-primary" disabled={!docId || busy} onClick={analyse}><Search size={15} /> {busy ? "Analyse…" : "Analyser"}</button></div>
+              <button className="btn-primary" disabled={!reglements.some((d) => d.id === docId) || busy} onClick={analyse}><Search size={15} /> {busy ? "Analyse…" : "Analyser"}</button></div>
           </div>)}
         {!plu ? <Empty title="Aucun règlement analysé">Les dispositions sont recherchées article par article ; seuls des extraits réellement présents dans le document sont affichés.</Empty> : (
           <div>

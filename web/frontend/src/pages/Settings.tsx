@@ -186,6 +186,7 @@ function BackupTab() {
   const [file, setFile] = useState<File | null>(null);
   const [manifest, setManifest] = useState<any>(null);
   const [confirm, setConfirm] = useState("");
+  const [restored, setRestored] = useState<any>(null);
   const ref = useRef<HTMLInputElement>(null);
   const make = async () => { setBusy(true); try { const r = await api.call("POST", "/api/backups"); toast(`Sauvegarde créée (${bytes(r.size)}).`); list.reload(); await download(`/api/backups/${r.name}`, r.name); } catch (e) { toastError(e); } finally { setBusy(false); } };
   const inspect = async (f: File) => { setFile(f); const fd = new FormData(); fd.append("file", f); try { setManifest(await api.upload("/api/backups/inspect", fd)); } catch (e) { toastError(e); setManifest(null); } };
@@ -193,7 +194,13 @@ function BackupTab() {
     if (!file) return;
     const fd = new FormData(); fd.append("file", file);
     setBusy(true);
-    try { await api.upload(`/api/restore?confirm=${encodeURIComponent(confirm)}`, fd); toast("Restauration terminée. Reconnectez-vous."); setTimeout(logout, 1500); } catch (e) { toastError(e); } finally { setBusy(false); }
+    try {
+      const r = await api.upload(`/api/restore?confirm=${encodeURIComponent(confirm)}`, fd);
+      // B29 : la réponse peut signaler des fichiers écartés (empreinte différente) ou la double authentification
+      // désactivée : la personne doit le lire avant de se reconnecter, donc pas de déconnexion automatique dans ce cas
+      if (r?.notice) { setRestored(r); setManifest(null); setFile(null); setConfirm(""); toast("Restauration terminée : lisez les points signalés, puis reconnectez-vous."); }
+      else { toast("Restauration terminée. Reconnectez-vous."); setTimeout(logout, 1500); }
+    } catch (e) { toastError(e); } finally { setBusy(false); }
   };
   return (
     <div className="space-y-6">
@@ -205,6 +212,8 @@ function BackupTab() {
       </Card>
       <Card title="Restaurer une sauvegarde">
         <Notice tone="danger">La restauration <b>remplace</b> toutes les données actuelles de l'agence. Une sauvegarde de sécurité est créée automatiquement juste avant.</Notice>
+        {restored?.notice && <div className="mt-3 space-y-2" data-testid="restauration-notice"><Notice tone="warn"><b>Restauration terminée{restored.files_rejected ? ` – ${restored.files_rejected} fichier(s) écarté(s)` : ""}.</b> {restored.notice}</Notice>
+          <button className="btn-primary" onClick={logout}>Se reconnecter</button></div>}
         <input ref={ref} type="file" accept=".zip" hidden onChange={(e) => e.target.files?.[0] && inspect(e.target.files[0])} />
         <button className="btn-secondary mt-3" onClick={() => ref.current?.click()}><Upload size={15} /> Choisir une archive…</button>
         {manifest && <div className="mt-3 text-sm space-y-2">

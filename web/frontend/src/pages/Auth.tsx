@@ -19,7 +19,7 @@ function Shell({ children, title, subtitle }: { children: React.ReactNode; title
           <p className="text-3xl font-light leading-snug max-w-md">Le logiciel de gestion des agences d'architecture.</p>
           <p className="mt-4 text-white/70 max-w-md text-sm dark:text-bg/70">Projets, chantiers, devis, urbanisme, planning, finances et documents – réunis, analysés et sécurisés.</p>
         </div>
-        <p className="text-xs text-white/50 dark:text-bg/60">Version {__APP_VERSION__} · Données hébergées par votre agence</p>
+        <p className="text-xs text-white/60 dark:text-bg/70">Version {__APP_VERSION__} · Données hébergées par votre agence</p>
       </div>
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md">
@@ -110,7 +110,7 @@ function Login({ hasDemo, demoLogin, demoEnv, desktop, onSetup }: { hasDemo: boo
             <p className="text-xs text-muted" data-testid="aide-mot-de-passe">Mot de passe oublié : un administrateur le réinitialise depuis Équipe › Collaborateurs.
               {desktop ? " Administrateur seul sur ce poste : menu Démarrer › « Archipel41 – Réinitialiser un mot de passe »." : ""}
               {" "}Ne cochez pas « Rester connecté » sur un poste partagé.</p>
-            <div className="border-t border-line pt-3"><button type="button" className="text-sm text-sage hover:underline" onClick={() => changer("invite")}>J'ai un code d'invitation</button></div>
+            <div className="border-t border-line pt-3"><button type="button" className="py-0.5 -my-0.5 text-sm text-sage hover:underline" onClick={() => changer("invite")}>J'ai un code d'invitation</button></div>
             {onSetup && <button type="button" className="btn-secondary w-full" onClick={onSetup}>Créer mon agence réelle</button>}
             {demoEnv ? <p className="text-xs text-muted" data-testid="demo-env">Environnement de <b>démonstration</b> (données fictives, base séparée) : identifiants dans le fichier IDENTIFIANTS-DEMO.txt du dossier de démonstration.</p>
               : hasDemo && demoLogin && <p className="text-xs text-muted">Espace de démonstration disponible : compte <b>{demoLogin}</b> avec le mot de passe choisi lors de sa création.</p>}

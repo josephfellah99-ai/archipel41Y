@@ -1,7 +1,7 @@
 import { Users, Plus, Mail, Phone, KeyRound, Copy, Ban, ShieldCheck, UserX, Activity, Link2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, isVersionConflict } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, ROLE_LABELS } from "../lib/format";
 import { AsyncButton, Card, Confirm, Empty, ErrorBox, Field, Modal, Notice, PageHeader, Select, Spinner, Tabs } from "../components/ui";
@@ -108,17 +108,26 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
   // « Changer mon mot de passe », qui exige le mot de passe actuel ; l'administrateur qui réinitialise le mot de passe
   // d'un AUTRE compte garde PUT /api/users/{id}
   const self = !!f.id && f.id === user?.id;
+  // verrou optimiste : la version lue part avec la modification. Seuls les champs changés dans la fenêtre sont envoyés :
+  // après un conflit (compte modifié entre-temps), la saisie reste affichée et « Enregistrer » ne réécrit que ces champs,
+  // sur la version la plus récente, sans effacer ce que l'autre personne a changé ailleurs dans la fiche.
+  const version = useRef<number | undefined>(edit.version);
+  const fields = (x: any) => ({ full_name: x.full_name, role: x.role, active: x.active, job_title: x.job_title || null, phone: x.phone || null,
+    color: x.color || null, permissions: x.role === "admin" ? {} : (x.permissions || {}), position: x.position || null, skills: x.skills || [],
+    weekly_hours: x.weekly_hours === "" || x.weekly_hours == null ? null : Number(String(x.weekly_hours).replace(",", ".")) });
   const save = async () => {
     try {
       const perms = f.role === "admin" ? {} : (f.permissions || {});
       if (self && f.password) {
         await api.call("POST", "/api/auth/change-password", { current_password: f.current_password || "", new_password: f.password });
+        // le changement de mot de passe incrémente la version du compte : sa propre modification n'est pas un conflit
+        if (version.current != null) version.current += 1;
         setF((x: any) => ({ ...x, password: "", current_password: "" }));
       }
       if (f.id) {
-        await api.call("PUT", `/api/users/${f.id}`, { full_name: f.full_name, role: f.role, active: f.active, job_title: f.job_title || null,
-          phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
-          weekly_hours: f.weekly_hours === "" || f.weekly_hours == null ? null : Number(String(f.weekly_hours).replace(",", ".")), ...(f.password && !self ? { password: f.password } : {}) });
+        const before = fields(edit), after: Record<string, any> = fields(f);
+        const changed = Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((before as any)[k])));
+        await api.call("PUT", `/api/users/${f.id}`, { ...changed, ...(f.password && !self ? { password: f.password } : {}), version: version.current });
       } else {
         await api.call("POST", "/api/users", { email: f.email, full_name: f.full_name, role: f.role, password: f.password, must_change_password: true,
           job_title: f.job_title || null, phone: f.phone || null, color: f.color || null, permissions: perms, position: f.position || null, skills: f.skills || [],
@@ -127,7 +136,13 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
       toast("Compte enregistré.");
       onSaved();
       onClose();
-    } catch (e) { toastError(e); }
+    } catch (e: any) {
+      if (isVersionConflict(e)) {
+        version.current = e.data?.detail?.current?.version ?? version.current;
+        toast("Conflit : ce compte a été modifié entre-temps par une autre personne. Votre saisie est conservée : « Enregistrer » n'appliquera que les champs que vous avez changés, sur sa version la plus récente.", "error");
+        onSaved();
+      } else toastError(e);
+    }
   };
   return (
     <Modal open onClose={onClose} title={f.id ? f.full_name : "Nouveau collaborateur"} wide
@@ -212,7 +227,7 @@ function MemberPanel({ id, onDelete }: { id: string | null; onDelete?: () => voi
       <div className="flex items-center gap-3"><Avatar name={u.full_name} color={u.color} size={12} />
         <div><div className="font-semibold">{u.full_name}</div><div className="text-xs text-muted">{[u.job_title, u.role_label].filter(Boolean).join(" · ")}</div></div></div>
       <div className="mt-3 space-y-1 text-sm">
-        <div className="flex items-center gap-2"><Mail size={14} className="text-muted" /><a className="hover:text-sage" href={`mailto:${u.email}`}>{u.email}</a></div>
+        <div className="flex items-center gap-2"><Mail size={14} className="text-muted" /><a className="py-0.5 -my-0.5 hover:text-sage" href={`mailto:${u.email}`}>{u.email}</a></div>
         {u.phone && <div className="flex items-center gap-2"><Phone size={14} className="text-muted" /><a className="hover:text-sage" href={`tel:${u.phone}`}>{u.phone}</a></div>}
       </div>
       <div className="label mt-4">Projets attribués</div>

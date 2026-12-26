@@ -135,7 +135,7 @@ function Specs({ projectId, lotId, lots }: { projectId: string; lotId: string; l
 /* ---------------------------------------------------------------- phase 2 : lot de chaque ligne */
 const MOTIF_TONE: Record<string, string> = {
   confiance_insuffisante: "bg-warn/15 text-warn", ambigue: "bg-warn/15 text-warn", lot_different: "bg-danger/15 text-danger",
-  commune: "bg-info/15 text-info", sans_lot: "bg-sunken text-muted", non_reconnue: "bg-sunken text-muted",
+  commune: "bg-info/10 text-info", sans_lot: "bg-sunken text-muted", non_reconnue: "bg-sunken text-muted",
 };
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? "—" : `${Math.round(x * 100)} %`);
 const Key = ({ k }: { k: string }) => <kbd className="text-mini border border-line rounded-lg px-1.5">{k}</kbd>;
@@ -854,7 +854,7 @@ export function QuotesPage() {
                     <tr key={q.id} className={`hover:bg-sunken/50 ${replacedBy ? "opacity-60" : ""}`}>
                       <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={sel.has(q.id)} disabled={pending} onChange={() => toggle(q.id)} aria-label="Sélectionner pour comparaison"
                         title={pending ? "Confirmez d'abord la nature de la pièce" : ""} /></label></td>
-                      <td><Link className="font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link>
+                      <td><Link className="py-1 font-medium hover:text-sage" to={`/devis/${q.id}`}>{q.company_name || <span className="text-warn">Entreprise non identifiée</span>}</Link>
                         {replacedBy && <div className="text-mini text-muted">Remplacé par le devis {replacedBy.reference || "rectificatif"}</div>}</td>
                       <td><KindChip q={q} /></td>
                       <td className="text-muted">{q.reference || "—"}</td><td className="text-muted">{dateFr(q.quote_date)}</td>
@@ -1208,8 +1208,8 @@ export function ComparisonView() {
         {!r.sources ? <div className="p-4"><Notice tone="warn">Comparatif antérieur au suivi des versions : relancez la comparaison pour l'obtenir.</Notice></div> : (
           <TableScroll><table className="table"><thead><tr><th>Entreprise</th><th>Référence</th><th>Document</th><th>Version du document</th><th>Version du devis</th><th>Nature</th><th>Statut</th><th className="text-right">HT annoncé</th><th className="text-right">HT recalculé</th></tr></thead>
             <tbody>{r.sources.map((x: any) => <tr key={x.quote_id}>
-              <td><Link className="hover:text-sage" to={`/devis/${x.quote_id}`}>{x.company}</Link></td><td className="text-muted">{x.reference || "—"}</td>
-              <td>{x.document_id ? <Link className="hover:text-sage" to={`/documents?doc=${x.document_id}`}>{x.document_name}</Link> : "—"}</td>
+              <td><Link className="py-1 hover:text-sage" to={`/devis/${x.quote_id}`}>{x.company}</Link></td><td className="text-muted">{x.reference || "—"}</td>
+              <td>{x.document_id ? <Link className="py-1 hover:text-sage" to={`/documents?doc=${x.document_id}`}>{x.document_name}</Link> : "—"}</td>
               <td>v{x.document_version ?? "—"}</td><td>{x.quote_version}</td><td>{DOC_KINDS[x.doc_kind] || x.doc_kind}</td><td>{QUOTE_STATUS[x.status] || x.status}</td>
               <td className="text-right tabular-nums">{eur(x.declared_ht)}</td><td className="text-right tabular-nums">{eur(x.computed_ht)}</td></tr>)}</tbody></table></TableScroll>)}
       </Card>}
@@ -1424,7 +1424,7 @@ function Decision({ c, reload }: { c: any; reload: () => void }) {
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-xs">
           <thead><tr><th>Entreprise</th><th className="text-right">Montant présenté HT</th><th className="text-right">Postes valorisés</th><th className="text-right">Montant recalé HT</th><th className="text-right">Écart</th><th>Non valorisables</th></tr></thead>
           <tbody>{am.recalage.offres.map((o: any) => (
-            <tr key={o.quote_id}><td className="font-medium"><Link className="hover:text-sage" to={`/devis/${o.quote_id}`}>{o.entreprise}</Link></td>
+            <tr key={o.quote_id}><td className="font-medium"><Link className="py-1.5 hover:text-sage" to={`/devis/${o.quote_id}`}>{o.entreprise}</Link></td>
               <td className="text-right tabular-nums">{eur(o.montant_calcule_ht)}</td>
               <td className="text-right tabular-nums">{o.montant_ajoute_ht ? `+ ${eur(o.montant_ajoute_ht)}` : "—"}</td>
               <td className="text-right tabular-nums font-semibold">{eur(o.montant_recale_ht)}</td>
@@ -1611,7 +1611,7 @@ function Remarks({ remarks }: { remarks: any[] }) {
 
 /* ---------------------------------------------------------------- phase 7 : trois niveaux et scénarios */
 const TYPE_CLS: Record<string, string> = {
-  fait: "bg-ok/15 text-ok", calcul: "bg-info/15 text-info", interpretation: "bg-sunken text-muted", hypothese: "bg-warn/15 text-warn",
+  fait: "bg-ok/15 text-ok", calcul: "bg-info/10 text-info", interpretation: "bg-sunken text-muted", hypothese: "bg-warn/15 text-warn",
   estimation: "bg-warn/15 text-warn", recommandation: "bg-forest/15 text-forest", validation: "border border-dashed border-line text-ink",
 };
 const VUES = [{ id: "1", label: "1 · Analyse documentaire" }, { id: "2", label: "2 · Analyse technique" },
@@ -1839,7 +1839,7 @@ function TroisNiveaux({ projectId, lotId, setLotId, lots }: { projectId: string;
               {(ph.fondements || []).length === 0 && <div className="text-xs text-muted">Phrase de cadrage : elle ne s'appuie sur aucun élément chiffré.</div>}
               <ul className="space-y-3">{(ph.fondements || []).map((id: string) => byId[id] && (
                 <li key={id} className="border border-line rounded-md p-3 space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap"><TypeChip e={byId[id]} /><button className="text-xs text-sage hover:underline" title={id} onClick={() => pick(id)}>Ouvrir dans l'{NIVEAU_NOM[byId[id].niveau]}</button></div>
+                  <div className="flex items-center gap-2 flex-wrap"><TypeChip e={byId[id]} /><button className="py-1 -my-1 text-xs text-sage hover:underline" title={id} onClick={() => pick(id)}>Ouvrir dans l'{NIVEAU_NOM[byId[id].niveau]}</button></div>
                   <div className="text-sm">{byId[id].texte}</div>
                   <ElementSources sources={byId[id].sources} />
                 </li>))}</ul>

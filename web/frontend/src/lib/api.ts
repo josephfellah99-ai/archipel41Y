@@ -186,6 +186,13 @@ async function raw(method: string, path: string, body?: any, extraHeaders: Recor
   return data;
 }
 
+/** Modification refusée parce que l'élément a changé depuis qu'il a été lu (verrou optimiste du serveur, HTTP 409) :
+ *  à distinguer des autres 409 (règle métier, ex. « la tâche n'est pas en attente de validation »). */
+export function isVersionConflict(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409 && /entre-temps/.test(e.message);
+}
+export const VERSION_CONFLICT_TEXT = "Conflit : cet élément a été modifié entre-temps par une autre personne. Il vient d'être rechargé : vérifiez-le avant de recommencer.";
+
 export function isNetworkError(e: unknown) {
   return e instanceof TypeError || (e instanceof ApiError && e.status === 0);
 }

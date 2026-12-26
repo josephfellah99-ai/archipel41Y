@@ -137,7 +137,8 @@ function PiecesLues({ projectId, lots, onOpen, tick }: { projectId: string; lots
             <td>{dateFr(p.date)}</td>
             <td><RowLink className="font-medium">{p.label}</RowLink><div className="text-muted">{p.company || "Émetteur non identifié"}{p.document ? ` · ${p.document.name}` : ""}</div></td>
             <td><div className="flex flex-wrap gap-1">{p.ventilation.par_lot.map((v: any) => <span key={v.lot_id} className="chip bg-sunken">{v.lot.split(" ").slice(0, 2).join(" ")} · {eur(num(v.ht), 0)}</span>)}
-              {p.ventilation.non_ventile && <span className="chip bg-warn/15 text-warn">{p.ventilation.non_ventile.lignes.length} ligne(s) sans lot</span>}</div></td>
+              {p.ventilation.non_ventile && <span className="chip bg-warn/15 text-warn">{p.ventilation.non_ventile.lignes.length} ligne(s) sans lot</span>}
+              {p.ventilation.sans_lot && <span className="chip bg-sunken" title="Lignes déclarées « sans lot » lors de la validation du classement : enregistrées dans une écriture à part, sans lot">Sans lot (confirmé) · {eur(num(p.ventilation.sans_lot.ht), 0)}</span>}</div></td>
             <td className="text-right tabular-nums">{eur(num(p.declared_ht))}</td>
             <td>{p.compteurs.alertes ? <span className={`chip ${p.compteurs.hautes ? ALERT_TONE.haute : ALERT_TONE.moyenne}`}>{p.compteurs.alertes} point(s){p.compteurs.hautes ? ` dont ${p.compteurs.hautes} haut(s)` : ""}</span> : <span className="text-muted">—</span>}</td>
             <td><span className={`chip ${PIECE_STATUS[p.status]?.[1]}`}>{PIECE_STATUS[p.status]?.[0] || p.status}</span></td></tr>)}</tbody></table></div>)}
@@ -210,8 +211,11 @@ function PieceModal({ id, lots, onClose, onChanged }: { id: string; lots: any[];
           <thead><tr><th>Lot</th><th>Lignes</th><th className="text-right">HT</th><th className="text-right">TVA</th><th className="text-right">TTC</th></tr></thead>
           <tbody>{d.ventilation.par_lot.map((v: any) => <tr key={v.lot_id}><td>{v.lot}</td><td>{v.lignes.map((i: number) => i + 1).join(", ")}</td>
             <td className="text-right tabular-nums">{eur(num(v.ht))}</td><td className="text-right tabular-nums">{eur(num(v.tva))}</td><td className="text-right tabular-nums">{eur(num(v.ttc))}</td></tr>)}
+            {d.ventilation.sans_lot && <tr data-testid="ventilation-sans-lot"><td>Sans lot (confirmé)</td><td>{d.ventilation.sans_lot.lignes.map((i: number) => i + 1).join(", ")}</td>
+              <td className="text-right tabular-nums">{eur(num(d.ventilation.sans_lot.ht))}</td><td className="text-right tabular-nums">{eur(num(d.ventilation.sans_lot.tva))}</td><td className="text-right tabular-nums">{eur(num(d.ventilation.sans_lot.ttc))}</td></tr>}
             {d.ventilation.non_ventile && <tr className="text-warn"><td>Sans lot (à rattacher)</td><td>{d.ventilation.non_ventile.lignes.map((i: number) => i + 1).join(", ")}</td><td className="text-right tabular-nums">{eur(num(d.ventilation.non_ventile.ht))}</td><td /><td /></tr>}</tbody></table>
-          <div className="p-3 text-mini text-muted">{d.ventilation.multi_lots ? "La pièce couvre plusieurs lots : elle sera enregistrée en une écriture par lot, jamais en entier sur un seul." : "Montants calculés ligne par ligne (quantité × prix unitaire lus), TVA au taux de chaque ligne, arrondis au centime."}</div></Card>
+          <div className="p-3 text-mini text-muted">{d.ventilation.multi_lots ? "La pièce couvre plusieurs lots : elle sera enregistrée en une écriture par lot, jamais en entier sur un seul." : "Montants calculés ligne par ligne (quantité × prix unitaire lus), TVA au taux de chaque ligne, arrondis au centime."}
+            {d.ventilation.sans_lot ? " Les lignes déclarées sans lot forment une écriture à part, sans lot : leur montant n'est versé dans aucun lot." : ""}</div></Card>
 
         <Card title={`Points à examiner (${d.alertes.length})`} pad={false}>
           {!d.alertes.length ? <div className="p-4 text-sm text-ok">Aucun écart relevé par les contrôles (calculs, TVA, pièces contractuelles, situations, retenue, doublons).</div> : (

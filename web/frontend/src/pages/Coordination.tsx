@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, blobUrl, download } from "../lib/api";
+import { api, blobUrl, download, isVersionConflict, VERSION_CONFLICT_TEXT } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
 import { overlayTasks, PendingChip, usePending, useReloadWhenSent, type PendingKind } from "../lib/pending";
 import { MenuPlus } from "../components/MenuPlus";
@@ -22,6 +22,13 @@ import { QuickTimeModal } from "./Erp";
 import { confirmer } from "../lib/confirm";
 
 const today = () => new Date().toISOString().slice(0, 10);
+/** Échec d'un changement de statut : un conflit de version (ou d'état) recharge l'élément pour montrer son état réel ;
+ *  le motif saisi reste dans sa zone de texte. Les autres erreurs s'affichent telles quelles. */
+function conflictOrError(e: any, toast: (t: string, k?: "ok" | "error" | "info") => void, toastError: (e: unknown) => void, reload: () => void, kept: boolean) {
+  if (isVersionConflict(e)) toast(VERSION_CONFLICT_TEXT + (kept ? " Votre commentaire est conservé." : ""), "error");
+  else toastError(e);
+  if (e?.status === 409) reload();
+}
 function useLabels() { return useApi<any>("/api/coordination/labels").data; }
 const Chip = ({ cls = "bg-sunken", children }: { cls?: string; children: ReactNode }) => <span className={`chip ${cls}`}>{children}</span>;
 
@@ -107,9 +114,11 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
   if (!a) return <Modal open onClose={onClose} title="Tâche"><Spinner /></Modal>;
   const go = async (to: string, needs?: boolean) => {
     if (needs && !comment.trim()) { toast("Indiquez le motif dans la zone de texte.", "error"); return; }
-    try { const r = await api.post(`/api/actions/${a.id}/transition`, { to, comment: comment || undefined }, `Statut de « ${a.title} » : ${L?.task_statuses?.[to] || to}`);
+    // verrou optimiste (B10) : la version lue part avec la transition ; une tâche déjà modifiée sur cet appareil (en attente
+    // d'envoi) n'en porte pas, sa version serveur n'étant plus celle affichée. Conflit : message, fiche rechargée, motif conservé.
+    try { const r = await api.post(`/api/actions/${a.id}/transition`, { to, comment: comment || undefined, version: a.__pending ? undefined : a.version }, `Statut de « ${a.title} » : ${L?.task_statuses?.[to] || to}`);
       if (r.__queued) toast("Changement de statut enregistré sur cet appareil : il partira au retour du réseau.", "info");
-      (r.warnings || []).forEach((w: string) => toast(w, "error")); setComment(""); if (!r.__queued) reload(); onChanged?.(); } catch (e) { toastError(e); }
+      (r.warnings || []).forEach((w: string) => toast(w, "error")); setComment(""); if (!r.__queued) reload(); onChanged?.(); } catch (e) { conflictOrError(e, toast, toastError, reload, !!comment.trim()); }
   };
   const isResp = a.responsible_id === user?.id;
   const isValidator = a.validator_id === user?.id || a.creator_id === user?.id || (perms.validate && !isResp);
@@ -133,7 +142,7 @@ export function ActionDetail({ id, onClose, onChanged }: { id: string; onClose: 
           {a.result && <p><b>Résultat déclaré :</b> {a.result}</p>}
           {a.blocked_reason && a.status === "bloquee" && <Notice tone="danger">Blocage : {a.blocked_reason}</Notice>}
           {a.blocking.length > 0 && <Notice tone="warn">Dépend de tâches non terminées : {a.blocking.map((x: any) => x.title).join(", ")}</Notice>}
-          {a.documents.length > 0 && <div><b>Documents :</b> {a.documents.map((d: any) => <Link key={d.id} className="text-sage mr-2" to={`/documents?doc=${d.id}`}>{d.name} (v{d.current_version})</Link>)}</div>}
+          {a.documents.length > 0 && canModule(perms, "documents") && <div><b>Documents :</b> {a.documents.map((d: any) => <Link key={d.id} className="text-sage mr-2" to={`/documents?doc=${d.id}`}>{d.name} (v{d.current_version})</Link>)}</div>}
           {(isResp || isValidator || perms.write) && <div className="border-t border-line pt-3 space-y-2">
             <textarea className="input" rows={2} placeholder="Motif (blocage, attente, refus) ou commentaire de l'étape…" value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Motif" />
             {/* 1.10, lot 3 : l'étape principale reste visible ; les autres changements de statut et la saisie de temps
@@ -292,9 +301,9 @@ function Kanban({ rows, labels, onOpen, onMoved }: { rows: any[]; labels: any; o
   const [ask, setAsk] = useState<{ id: string; title: string; options: string[]; to: string; comment: string } | null>(null);
   const send = async (id: string, to: string, comment: string) => {
     const task = rows.find((x) => x.id === id);
-    try { const r = await api.post(`/api/actions/${id}/transition`, { to, comment: comment || undefined }, `Statut de « ${task?.title || "tâche"} » : ${labels?.task_statuses?.[to] || to}`);
+    try { const r = await api.post(`/api/actions/${id}/transition`, { to, comment: comment || undefined, version: task?.__pending ? undefined : task?.version }, `Statut de « ${task?.title || "tâche"} » : ${labels?.task_statuses?.[to] || to}`);
       if (r.__queued) toast("Changement de statut enregistré sur cet appareil : il partira au retour du réseau.", "info");
-      (r.warnings || []).forEach((w: string) => toast(w, "error")); onMoved(); } catch (e) { toastError(e); }
+      (r.warnings || []).forEach((w: string) => toast(w, "error")); onMoved(); } catch (e) { conflictOrError(e, toast, toastError, onMoved, false); }
   };
   const drop = (id: string, col: (typeof KANBAN_COLUMNS)[number]) => {
     const task = rows.find((x) => x.id === id);
@@ -592,6 +601,7 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
   const { perms, toast, toastError } = useApp();
   const L = useLabels();
   const { data: o, reload } = useApi<any>(`/api/observations/${id}`);
+  const pending = usePending();
   const companies = useApi<any[]>("/api/companies");
   const [tab, setTab] = useState("fiche");
   const [comment, setComment] = useState("");
@@ -600,9 +610,9 @@ function ObservationDetail({ id, onClose, onChanged }: { id: string; onClose: ()
   if (!o) return <Modal open onClose={onClose} title="Observation"><Spinner /></Modal>;
   const S = L?.obs_statuses || {};
   const go = async (to: string) => {
-    try { const r = await api.post(`/api/observations/${o.id}/transition`, { to, comment: comment || undefined }, `Réserve « ${o.title || o.number || ""} » : ${to}`);
+    try { const r = await api.post(`/api/observations/${o.id}/transition`, { to, comment: comment || undefined, version: pending.some((it) => it.url.startsWith(`/api/observations/${o.id}`)) ? undefined : o.version }, `Réserve « ${o.title || o.number || ""} » : ${to}`);
       if (r.__queued) toast("Changement enregistré sur cet appareil : il partira au retour du réseau.", "info");
-      setComment(""); if (!r.__queued) reload(); onChanged(); } catch (e) { toastError(e); }
+      setComment(""); if (!r.__queued) reload(); onChanged(); } catch (e) { conflictOrError(e, toast, toastError, () => { reload(); onChanged(); }, !!comment.trim()); }
   };
   const patch = async (data: any) => { try { await api.call("PUT", `/api/observations/${o.id}`, { ...data, version: o.version }); reload(); onChanged(); return true; } catch (e) { toastError(e); return false; } };
   const addPhotos = async (files: File[], phase: string) => {
@@ -823,30 +833,33 @@ export function MeetingsPage() {
 
 // ============================================================================================== PILOTAGE
 export function CoordinationPanel({ projectId }: { projectId?: string | null }) {
+  const { perms } = useApp();
   const { data } = useApi<any>(`/api/coordination/overview${projectId ? `?project_id=${projectId}` : ""}`);
   if (!data) return <Spinner />;
+  // Transmissions et documents relèvent du module Documents : fermé (« Aucun accès »), ni compteur ni lien qui y mène
+  const docs = canModule(perms, "documents");
   const c = (k: string, list: string) => data.compteurs?.[k] ?? data[list].length;
   // une seule rangée de compteurs (cliquables vers la liste filtrée), puis seulement les listes qui contiennent quelque chose
   const lists = [
     { title: "À faire", rows: data.mes_taches, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <>{r.title} <span className="text-xs text-muted">· {dateFr(r.due_date)}</span></> },
     { title: "En retard", rows: data.taches_en_retard, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <><span className="text-danger">{dateFr(r.due_date)}</span> {r.title} <span className="text-xs text-muted">· {r.responsible || "à attribuer"}</span></> },
     { title: "Bloqué", rows: data.taches_bloquees, link: (r: any) => `/taches?tache=${r.id}`, render: (r: any) => <>{r.title} <span className="text-xs text-muted">· {r.reason}</span></> },
-    { title: "En attente de réponse", rows: data.transmissions_en_attente, link: (r: any) => `/transmissions?bordereau=${r.id}`, render: (r: any) => <>{r.number} {r.subject} <span className={`text-xs ${r.overdue ? "text-danger" : "text-muted"}`}>· {r.pending} en attente</span></> },
-    { title: "À valider", rows: [...data.a_valider_par_moi, ...data.documents_a_valider.map((d: any) => ({ ...d, doc: true }))], link: (r: any) => r.doc ? `/documents?doc=${r.id}` : `/taches?tache=${r.id}`, render: (r: any) => r.doc ? <>Document : {r.name}</> : <>Tâche : {r.title}</> },
-    { title: "Échéances (14 jours)", rows: data.echeances, link: (r: any) => r.kind === "tache" ? `/taches?tache=${r.id}` : r.kind === "reserve" ? `/reserves?obs=${r.id}` : `/transmissions?bordereau=${r.id}`, render: (r: any) => <><CalendarClock size={12} className="inline" /> {dateFr(r.date)} · {r.label}</> },
+    { title: "En attente de réponse", rows: docs ? data.transmissions_en_attente : [], link: (r: any) => `/transmissions?bordereau=${r.id}`, render: (r: any) => <>{r.number} {r.subject} <span className={`text-xs ${r.overdue ? "text-danger" : "text-muted"}`}>· {r.pending} en attente</span></> },
+    { title: "À valider", rows: [...data.a_valider_par_moi, ...(docs ? data.documents_a_valider : []).map((d: any) => ({ ...d, doc: true }))], link: (r: any) => r.doc ? `/documents?doc=${r.id}` : `/taches?tache=${r.id}`, render: (r: any) => r.doc ? <>Document : {r.name}</> : <>Tâche : {r.title}</> },
+    { title: "Échéances (14 jours)", rows: docs ? data.echeances : data.echeances.filter((r: any) => r.kind !== "transmission"), link: (r: any) => r.kind === "tache" ? `/taches?tache=${r.id}` : r.kind === "reserve" ? `/reserves?obs=${r.id}` : `/transmissions?bordereau=${r.id}`, render: (r: any) => <><CalendarClock size={12} className="inline" /> {dateFr(r.date)} · {r.label}</> },
   ].filter((l) => l.rows.length > 0);
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3" data-testid="coordination-compteurs">
+      <div className={`grid grid-cols-2 md:grid-cols-4 gap-3 ${docs ? "xl:grid-cols-8" : "xl:grid-cols-7"}`} data-testid="coordination-compteurs">
         <Stat label="Mes tâches" value={c("mes_taches", "mes_taches")} to={`/taches?vue=mes`} /><Stat label="À valider par moi" value={c("a_valider_par_moi", "a_valider_par_moi")} to={`/taches?vue=a_valider`} />
         <Stat label="En retard" value={c("taches_en_retard", "taches_en_retard")} tone="danger" to={`/taches?vue=retard`} /><Stat label="Bloquées" value={c("taches_bloquees", "taches_bloquees")} tone="danger" to={`/taches?vue=bloquees`} />
-        <Stat label="Sans responsable" value={c("taches_sans_responsable", "taches_sans_responsable")} tone="warn" to={`/taches?vue=sans_responsable`} /><Stat label="Réponses attendues" value={c("transmissions_en_attente", "transmissions_en_attente")} to="/transmissions" />
+        <Stat label="Sans responsable" value={c("taches_sans_responsable", "taches_sans_responsable")} tone="warn" to={`/taches?vue=sans_responsable`} />{docs && <Stat label="Réponses attendues" value={c("transmissions_en_attente", "transmissions_en_attente")} to="/transmissions" />}
         <Stat label="Réserves à vérifier" value={data.reserves.a_verifier} tone="warn" to="/reserves" /><Stat label="Réserves ouvertes" value={data.reserves.ouvertes + data.reserves.en_traitement} to="/reserves" />
       </div>
       {lists.length === 0 ? <Card><Empty title="Rien à traiter pour l'instant">Aucune tâche, réponse, validation ou échéance dans les 14 prochains jours{projectId ? " sur cette opération" : ""}.</Empty></Card> : (
         <div className="grid lg:grid-cols-3 gap-4" data-testid="coordination-listes">
           {lists.map((l) => <Card key={l.title} title={`${l.title} (${l.rows.length})`}>
-            <ul className="space-y-1 text-sm">{l.rows.slice(0, 8).map((r: any, i: number) => <li key={r.id || i}><Link className="hover:text-sage" to={l.link(r)}>{l.render(r)}</Link></li>)}</ul></Card>)}
+            <ul className="space-y-1 text-sm">{l.rows.slice(0, 8).map((r: any, i: number) => <li key={r.id || i}><Link className="py-1 hover:text-sage" to={l.link(r)}>{l.render(r)}</Link></li>)}</ul></Card>)}
         </div>)}
     </div>
   );
