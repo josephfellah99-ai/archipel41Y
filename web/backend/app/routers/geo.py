@@ -219,11 +219,12 @@ def update_layer(lid: str, payload: dict, request: Request, user: User = Depends
         data["service"] = {**l.service, **{k: v for k, v in (payload["service"] or {}).items() if k in ("opacity", "attribution")}}
     if "data" in payload and l.kind == "annotations":
         fc = payload["data"] or {}
-        err = geoformats.feature_collection_error(fc)
+        stored = (l.data or {}).get("features") if isinstance(l.data, dict) else None
+        err = geoformats.feature_collection_error(fc, known=stored if isinstance(stored, list) else None)
         if err:
             raise HTTPException(422, err)
         data["data"] = fc
-        data["bounds"] = geoformats.bounds(fc.get("features", []))
+        data["bounds"] = geoformats.bounds(geoformats.valid_features(fc.get("features", [])))
     update_obj(db, l, data, user, payload.get("version"), request)
     db.commit()
     return _layer_out(l)

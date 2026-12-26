@@ -258,3 +258,39 @@ def test_r03_successeur_atteignable_dans_un_cycle_refuse(client):
     r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], tc, '2026-03-09', source='planning')}/accept", headers=h)
     assert r.status_code == 409, r.text[:300]
     assert client.get(f"/api/tasks/{tc}", headers=h).json()["start_date"] == "2026-03-02"
+
+
+# ---------------------------------------------------------------- R04 : couche d'annotations enregistrée avant B31
+def test_r04_annotation_ajoutee_a_une_couche_ancienne_mal_formee(client):
+    from app.db import SessionLocal
+    from app.models import GeoLayer
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R04")
+    layer = client.post(f"/api/projects/{p['id']}/geo/annotations", headers=h).json()
+    old_bad = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": []}, "properties": {"label": "Ancien"}}
+    old_ok = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-1.5, 47.2]}, "properties": {"label": "Valide"}}
+    with SessionLocal() as s:  # donnée enregistrée avant la correction B31
+        l = s.get(GeoLayer, layer["id"])
+        l.data = {"type": "FeatureCollection", "features": [old_bad, old_ok]}
+        l.version += 1
+        s.commit()
+    cur = client.get(f"/api/projects/{p['id']}/geo/layers", headers=h).json()[0]
+    new = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-1.56, 47.25]}, "properties": {"label": "Nouveau"}}
+    # comme Terrain.tsx : toute la couche est renvoyée, avec le nouvel élément à la fin
+    fc = {**cur["data"], "features": [*cur["data"]["features"], new]}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": fc, "version": cur["version"]}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert [f["properties"]["label"] for f in r.json()["data"]["features"]] == ["Ancien", "Valide", "Nouveau"]  # rien n'est perdu
+    assert r.json()["bounds"] == [-1.56, 47.2, -1.5, 47.25]  # emprise calculée sur les géométries exploitables
+    # un nouvel élément invalide reste refusé, de même qu'un élément ancien modifié en géométrie invalide
+    cur = r.json()
+    bad_new = {"type": "Feature", "geometry": {"type": "Point", "coordinates": ["x", 1]}, "properties": {"label": "Faux"}}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": {**cur["data"], "features": [*cur["data"]["features"], bad_new]},
+                                                        "version": cur["version"]}, headers=h)
+    assert r.status_code == 422 and "n° 4" in r.json()["detail"], r.text[:300]
+    changed = {**old_bad, "properties": {"label": "Ancien modifié"}}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": {**cur["data"], "features": [changed, *cur["data"]["features"][1:]]},
+                                                        "version": cur["version"]}, headers=h)
+    assert r.status_code == 422 and "n° 1" in r.json()["detail"], r.text[:300]
