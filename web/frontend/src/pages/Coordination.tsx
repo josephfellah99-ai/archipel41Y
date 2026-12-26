@@ -859,7 +859,7 @@ export function CoordinationPanel({ projectId }: { projectId?: string | null }) 
       {lists.length === 0 ? <Card><Empty title="Rien à traiter pour l'instant">Aucune tâche, réponse, validation ou échéance dans les 14 prochains jours{projectId ? " sur cette opération" : ""}.</Empty></Card> : (
         <div className="grid lg:grid-cols-3 gap-4" data-testid="coordination-listes">
           {lists.map((l) => <Card key={l.title} title={`${l.title} (${l.rows.length})`}>
-            <ul className="space-y-1 text-sm">{l.rows.slice(0, 8).map((r: any, i: number) => <li key={r.id || i}><Link className="hover:text-sage" to={l.link(r)}>{l.render(r)}</Link></li>)}</ul></Card>)}
+            <ul className="space-y-1 text-sm">{l.rows.slice(0, 8).map((r: any, i: number) => <li key={r.id || i}><Link className="py-1 hover:text-sage" to={l.link(r)}>{l.render(r)}</Link></li>)}</ul></Card>)}
         </div>)}
     </div>
   );

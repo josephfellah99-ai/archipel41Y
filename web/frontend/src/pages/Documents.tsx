@@ -641,7 +641,7 @@ export function DocumentsTable({ projectId, folder = "" }: { projectId?: string 
                 <td><label className="inline-flex h-6 w-6 items-center justify-center"><input type="checkbox" checked={sel.has(d.id)} onChange={() => setSel((s) => { const n = new Set(s); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })} aria-label="Sélectionner" /></label></td>
                 <td><span className="chip bg-sunken text-muted uppercase mr-2">{d.extension}</span>
                   {/* 1.10, lot 3 : le nom ouvre la fiche (bouton atteignable au clavier) ; remplace l'icône « Ouvrir » qui doublait ce geste */}
-                  <button type="button" data-action="ouvrir" className="font-medium text-left hover:text-sage focus-visible:underline" onClick={() => setOpen(d)}>{d.name}</button>{d.confidential && <Lock size={12} className="inline ml-1 text-muted" aria-label="Confidentiel" />}
+                  <button type="button" data-action="ouvrir" className="py-0.5 -my-0.5 font-medium text-left hover:text-sage focus-visible:underline" onClick={() => setOpen(d)}>{d.name}</button>{d.confidential && <Lock size={12} className="inline ml-1 text-muted" aria-label="Confidentiel" />}
                   {(d.tags || []).length > 0 && <div className="flex gap-1 mt-1">{d.tags.map((t: string) => <span key={t} className="chip bg-sage/10 text-sage">{t}</span>)}</div>}</td>
                 {projectId && <td className="text-xs text-muted max-w-[220px] truncate" title={d.folder || ""}>{d.folder ? d.folder.split("/").pop() : <span className="text-warn">non classé</span>}</td>}
                 <td><span className={`chip ${STATUS_CHIP[d.status] || "bg-sunken"}`}>{DOC_STATUS[d.status] || d.status}</span></td>

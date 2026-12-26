@@ -73,7 +73,7 @@ export function useDismiss(open: boolean, close: () => void, ref: { current: HTM
  * Ne pas y imbriquer d'autre élément interactif.
  */
 export function RowLink({ to, children, className = "", label }: { to?: string; children: ReactNode; className?: string; label?: string }) {
-  const cls = `text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50 ${className}`;
+  const cls = `py-1 -my-1 text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50 ${className}`;
   if (to) return <Link to={to} className={cls} aria-label={label} onClick={(e) => e.stopPropagation()}>{children}</Link>;
   return <button type="button" className={cls} aria-label={label}>{children}</button>;
 }
@@ -102,7 +102,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
       {crumbs.length > 1 && (
         <nav aria-label="Fil d'Ariane" className="text-[13px] text-muted mb-2 flex items-center gap-1 flex-wrap">
           {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <ChevronRight size={13} aria-hidden="true" />}
-            {c.to && i < crumbs.length - 1 ? <Link to={c.to} className="hover:text-ink">{c.label}</Link> : <span className={i === crumbs.length - 1 ? "text-ink" : ""}>{c.label}</span>}</Fragment>)}
+            {c.to && i < crumbs.length - 1 ? <Link to={c.to} className="py-1 -my-1 rounded-md hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50">{c.label}</Link> : <span className={i === crumbs.length - 1 ? "text-ink" : ""}>{c.label}</span>}</Fragment>)}
         </nav>
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

@@ -76,7 +76,7 @@ export const CMP_STATUS: Record<string, { label: string; cls: string }> = {
   non_renseigne: { label: "Non renseigné", cls: "bg-warn/15 text-warn" },
   compris_ailleurs: { label: "Compris dans un autre poste", cls: "bg-ok/10 text-ok" },
   optionnel: { label: "Optionnel", cls: "bg-info/15 text-info" },
-  variante: { label: "Variante", cls: "bg-[#7C5FA8]/15 text-[#7C5FA8] dark:text-[#B9A3DD]" },
+  variante: { label: "Variante", cls: "bg-[#7C5FA8]/10 text-[#7C5FA8] dark:text-[#B9A3DD]" },
   non_comparable: { label: "Non comparable", cls: "bg-muted/15 text-muted" },
   a_verifier: { label: "À vérifier", cls: "bg-warn/20 text-warn" },
 };

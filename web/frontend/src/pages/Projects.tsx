@@ -140,7 +140,7 @@ function Lots({ projectId, companies }: { projectId: string; companies: any[] })
           <thead><tr><th>Lot</th><th>Désignation</th><th>Entreprise</th><th>Statut</th><th className="text-right">Budget HT</th><th className="text-right">Marché HT</th><th>Avancement</th></tr></thead>
           <tbody>{data.map((l) => (
             <tr key={l.id} className="hover:bg-sunken/50 cursor-pointer" onClick={() => perms.write && setEdit({ ...l, budget: l.budget ?? "", contract_amount: l.contract_amount ?? "", company_id: l.company_id || "" })}>
-              <td className="font-medium">{perms.write ? <RowLink label={`Modifier le lot ${l.code} – ${l.name}`}>{l.code}</RowLink> : l.code}</td><td>{l.name}</td><td className="text-muted">{l.company_id ? <Link className="hover:text-sage" onClick={(e) => e.stopPropagation()} to={`/annuaire/entreprises/${l.company_id}`}>{company[l.company_id]}</Link> : "Non attribué"}</td>
+              <td className="font-medium">{perms.write ? <RowLink className="px-2 -mx-2" label={`Modifier le lot ${l.code} – ${l.name}`}>{l.code}</RowLink> : l.code}</td><td>{l.name}</td><td className="text-muted">{l.company_id ? <Link className="hover:text-sage" onClick={(e) => e.stopPropagation()} to={`/annuaire/entreprises/${l.company_id}`}>{company[l.company_id]}</Link> : "Non attribué"}</td>
               <td><span className="chip bg-sunken">{LOT_STATUS[l.status]}</span></td><td className="text-right tabular-nums">{eur(l.budget, 0)}</td><td className="text-right tabular-nums">{eur(l.contract_amount, 0)}</td>
               <td className="w-32"><Progress value={l.progress} /></td></tr>))}</tbody>
         </table></div>
@@ -252,12 +252,12 @@ function OperationSummary({ projectId }: { projectId: string }) {
       <div className="grid lg:grid-cols-2 gap-6">
         <Card title={`Actions en attente (${data.actions.length})`}>
           {!data.actions.length ? <div className="text-sm text-ok">Rien en attente.</div> : <ul className="space-y-1.5 text-sm">{data.actions.map((a: any) => (
-            <li key={a.kind}><Link className="hover:text-sage" to={a.link}>{a.label} →</Link></li>))}</ul>}
+            <li key={a.kind}><Link className="py-1 hover:text-sage" to={a.link}>{a.label} →</Link></li>))}</ul>}
         </Card>
         <Card title="Documents récents">
           {!data.visible.documents ? <div className="text-sm text-muted">Module non autorisé.</div> : !data.recent_documents.length ? <Empty title="Aucun document" /> : (
             <ul className="space-y-1 text-sm">{data.recent_documents.map((d: any) => <li key={d.id} className="flex gap-2">
-              <Link className="hover:text-sage truncate" to={`/documents?doc=${d.id}`}>{d.name}</Link><span className="text-xs text-muted ml-auto whitespace-nowrap">{dateFr(d.updated_at)}</span></li>)}</ul>)}
+              <Link className="py-0.5 -my-0.5 hover:text-sage truncate" to={`/documents?doc=${d.id}`}>{d.name}</Link><span className="text-xs text-muted ml-auto whitespace-nowrap">{dateFr(d.updated_at)}</span></li>)}</ul>)}
         </Card>
       </div>
       <Card title="Par lot : offres, marché, facturation" pad={false}>
@@ -351,7 +351,7 @@ export function ProjectDetail() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         <div className="card p-4"><div className="text-xs text-muted">Avancement</div><div className="text-xl font-semibold">{p.progress} %</div><Progress value={p.progress} /></div>
         <div className="card p-4"><div className="text-xs text-muted">Budget initial</div><div className="text-xl font-semibold">{eur(p.budget_initial, 0)}</div></div>
-        <div className="card p-4"><div className="text-xs text-muted">Maître d'ouvrage</div><div className="text-sm font-medium mt-1">{data.client ? <Link className="hover:text-sage" to={`/annuaire/clients/${data.client.id}`}>{data.client.name}</Link> : "—"}</div></div>
+        <div className="card p-4"><div className="text-xs text-muted">Maître d'ouvrage</div><div className="text-sm font-medium mt-1">{data.client ? <Link className="py-1 hover:text-sage" to={`/annuaire/clients/${data.client.id}`}>{data.client.name}</Link> : "—"}</div></div>
         <div className="card p-4"><div className="text-xs text-muted">Échéance</div><div className="text-sm font-medium mt-1">{dateFr(p.start_date)} → {dateFr(p.end_date)}</div></div>
       </div>
       )}
@@ -364,8 +364,8 @@ export function ProjectDetail() {
         </Card>
       )}
       {tab === "ensemble" && <OperationSummary projectId={p.id} />}
-      {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage" to="/taches">Tâches</Link>{canModule(perms, "documents") && <Link className="text-sage" to="/transmissions">Transmissions</Link>}
-        <Link className="text-sage" to="/reserves">Observations et réserves</Link><Link className="text-sage" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
+      {tab === "coordination" && <div className="space-y-3"><div className="flex flex-wrap gap-3 text-sm"><Link className="text-sage py-0.5 -my-0.5" to="/taches">Tâches</Link>{canModule(perms, "documents") && <Link className="text-sage py-0.5 -my-0.5" to="/transmissions">Transmissions</Link>}
+        <Link className="text-sage py-0.5 -my-0.5" to="/reserves">Observations et réserves</Link><Link className="text-sage py-0.5 -my-0.5" to="/reunions">Réunions</Link></div><CoordinationPanel projectId={p.id} /></div>}
       {tab === "mission" && <MissionPhases projectId={p.id} onChanged={reload} />}
       {tab === "intervenants" && <PartiesPanel projectId={p.id} />}
       {tab === "honoraires" && <FeesPanel projectId={p.id} />}

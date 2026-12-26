@@ -277,7 +277,7 @@ export function ProductionPanel({ projectId }: { projectId: string }) {
       actions={canModule(perms, "temps", "write") && <button className="btn-secondary py-1" onClick={() => setAdd(true)}><Timer size={13} /> Saisir du temps</button>}>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Phase</th><th className="text-right">Prévu</th><th className="text-right">Saisi</th><th className="text-right">Validé</th><th className="text-right">Reste</th><th>Consommation</th></tr></thead>
         <tbody>{data.phases.map((p: any) => [<tr key={p.code} className="cursor-pointer hover:bg-sunken/40" onClick={() => setOpen(open === p.code ? null : p.code)}>
-          <td><button type="button" className="text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50" aria-expanded={open === p.code}><b>{p.code}</b> <span className="text-muted">{p.label}</span></button></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
+          <td><button type="button" className="py-0.5 -my-0.5 text-left rounded-md hover:text-sage focus:outline-none focus-visible:ring-2 focus-visible:ring-sage/50" aria-expanded={open === p.code}><b>{p.code}</b> <span className="text-muted">{p.label}</span></button></td><td className="text-right tabular-nums">{h(p.planned_hours)}</td><td className="text-right tabular-nums">{h(p.spent_hours)}</td>
           <td className="text-right tabular-nums">{h(p.validated_hours)}</td><td className={`text-right tabular-nums ${p.overrun ? "text-danger font-medium" : ""}`}>{h(p.remaining_hours)}</td>
           <td className="w-40">{p.consumed_pct != null ? <><div className="h-1.5 bg-sunken rounded-lg"><div className={`h-1.5 rounded-lg ${p.overrun ? "bg-danger" : p.consumed_pct > 90 ? "bg-warn" : "bg-sage"}`} style={{ width: `${Math.min(100, p.consumed_pct)}%` }} /></div>
             <span className="text-mini text-muted">{p.consumed_pct} % du temps · avancement {p.progress} %</span></> : <span className="text-xs text-muted">pas de temps prévu</span>}</td></tr>,
@@ -445,7 +445,7 @@ export function WorkloadPage() {
       <PageHeader title="Charge et absences" icon={<Timer size={22} />} subtitle="Heures prévues comparées à la capacité de chacun." />
       <div className="flex flex-wrap gap-2 mb-4 items-center"><input type="date" className="input w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Début" />
         <Select className="w-40" value={weeks} onChange={setWeeks} options={[["1", "1 semaine"], ["4", "4 semaines"], ["8", "8 semaines"], ["13", "Trimestre"]].map(([value, label]) => ({ value, label }))} aria-label="Durée" />
-        <Link to="/temps?vue=absences" className="text-sage text-sm ml-auto">Gérer les absences</Link></div>
+        <Link to="/temps?vue=absences" className="py-0.5 -my-0.5 text-sage text-sm ml-auto">Gérer les absences</Link></div>
       <ErrorBox error={error} />
       {!data ? <Spinner /> : <Card title={`${dateFr(data.date_from)} → ${dateFr(data.date_to)} · ${data.workdays} jours ouvrés`} pad={false}>
         <TableScroll><table className="table text-sm"><thead><tr><th>Collaborateur</th><th className="text-right">Capacité</th><th className="text-right">Absences</th><th className="text-right">Prévu</th><th className="text-right">Saisi</th><th>Charge</th><th>Par opération</th></tr></thead>
@@ -480,7 +480,7 @@ export function HonorairesPage() {
               options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} />
             <button className="btn-primary" disabled={!cible} onClick={() => nav(`/projets/${cible}?onglet=honoraires`)}><Plus size={15} /> Créer le contrat</button></div>}</Empty> :
           <TableScroll><table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right">Actuel HT</th><th className="text-right">Facturé HT</th><th className="text-right">Encaissé TTC</th><th className="text-right">Reste à facturer</th><th className="text-right">Créances</th><th>Retards</th></tr></thead>
-            <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="hover:text-sage" to={`/projets/${r.project_id}?onglet=honoraires`}>{r.project}</Link></td>
+            <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="py-1 hover:text-sage" to={`/projets/${r.project_id}?onglet=honoraires`}>{r.project}</Link></td>
               <td className="text-right tabular-nums">{money(r.actuel_ht)}</td><td className="text-right tabular-nums">{money(r.facture_ht)}</td><td className="text-right tabular-nums">{money(r.encaisse_ttc)}</td>
               <td className="text-right tabular-nums">{money(r.reste_a_facturer_ht)}</td><td className="text-right tabular-nums">{money(r.creances_ttc)}</td>
               <td className="text-xs">{[r.factures_en_retard.length && `${r.factures_en_retard.length} facture(s) échue(s)`, r.facturation_en_retard.length && `${r.facturation_en_retard.length} échéance(s) non facturée(s)`].filter(Boolean).join(" · ") || "—"}</td></tr>)}</tbody></table></TableScroll>}</Card>
@@ -507,7 +507,7 @@ export function EconomicsPage() {
         <div className="grid xl:grid-cols-[1fr_420px] gap-4 items-start">
           <Card title="Par opération" pad={false}>{!data.rows.length ? <Empty title="Aucune opération visible">Le tableau économique d'une opération est visible de son équipe et des personnes habilitées (Coûts et rentabilité).</Empty> :
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)"><table className="table text-sm"><thead><tr><th>Opération</th><th className="text-right">Honoraires</th><th className="text-right">Facturé</th><th className="text-right">Heures</th><th className="text-right">Coûts</th><th className="text-right">Marge prév.</th><th>Alertes</th></tr></thead>
-              <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="hover:text-sage" to={`/projets/${r.project_id}?onglet=economie`}>{r.project}</Link></td>
+              <tbody>{data.rows.map((r: any) => <tr key={r.project_id}><td><Link className="py-1 hover:text-sage" to={`/projets/${r.project_id}?onglet=economie`}>{r.project}</Link></td>
                 <td className="text-right tabular-nums">{money(r.honoraires_agence_ht)}</td><td className="text-right tabular-nums">{money(r.facture_ht)}</td>
                 <td className="text-right tabular-nums">{h(r.heures_saisies)} / {h(r.heures_prevues)}</td><td className="text-right tabular-nums">{money(sumKnown(r.cout_interne, r.cout_externe))}</td>
                 <td className={`text-right tabular-nums ${r.marge_prev != null && r.marge_prev < 0 ? "text-danger font-medium" : ""}`}>{money(r.marge_prev)}{r.marge_pct != null && <div className="text-mini text-muted">{String(r.marge_pct).replace(".", ",")} %</div>}</td>

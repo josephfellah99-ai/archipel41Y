@@ -225,7 +225,7 @@ function MemberPanel({ id, onDelete }: { id: string | null; onDelete?: () => voi
       <div className="flex items-center gap-3"><Avatar name={u.full_name} color={u.color} size={12} />
         <div><div className="font-semibold">{u.full_name}</div><div className="text-xs text-muted">{[u.job_title, u.role_label].filter(Boolean).join(" · ")}</div></div></div>
       <div className="mt-3 space-y-1 text-sm">
-        <div className="flex items-center gap-2"><Mail size={14} className="text-muted" /><a className="hover:text-sage" href={`mailto:${u.email}`}>{u.email}</a></div>
+        <div className="flex items-center gap-2"><Mail size={14} className="text-muted" /><a className="py-0.5 -my-0.5 hover:text-sage" href={`mailto:${u.email}`}>{u.email}</a></div>
         {u.phone && <div className="flex items-center gap-2"><Phone size={14} className="text-muted" /><a className="hover:text-sage" href={`tel:${u.phone}`}>{u.phone}</a></div>}
       </div>
       <div className="label mt-4">Projets attribués</div>

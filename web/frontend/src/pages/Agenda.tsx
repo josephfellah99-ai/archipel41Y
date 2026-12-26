@@ -163,7 +163,7 @@ export default function Agenda() {
       className={`w-full text-left rounded-md px-2 py-1 text-mini leading-tight text-white mb-1 hover:opacity-90 relative ${e.readonly ? "opacity-90 border border-dashed border-white/60" : ""}`}
       style={{ background: EVENT_COLORS[e.kind] || EVENT_COLORS.autre }}>
       {overlapping.has(e.id) && <AlertTriangle size={11} className="absolute right-1 top-1" />}
-      <div className="font-medium truncate pr-3">{e.title}</div><div className="opacity-80">{e.readonly ? "échéance" : `${timeFr(e.start)}–${timeFr(e.end)}`}{e.source && e.source !== "archipel" ? ` · ${e.source === "google" ? "Google" : "Outlook"}` : ""}</div>
+      <div className="font-medium truncate pr-3">{e.title}</div><div className="opacity-90">{e.readonly ? "échéance" : `${timeFr(e.start)}–${timeFr(e.end)}`}{e.source && e.source !== "archipel" ? ` · ${e.source === "google" ? "Google" : "Outlook"}` : ""}</div>
     </button>
   );
   return (
