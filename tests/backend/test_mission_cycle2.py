@@ -632,3 +632,23 @@ def test_b33bis_pdf_de_facture_nom_de_fichier_encode(client):
     db.close()
     cd = client.get(f"/api/fee-invoices/{inv['id']}/pdf", headers=h).headers["content-disposition"]
     assert cd.count('"') == 2 and unquote(cd.split("filename*=UTF-8''")[1]) == "F_1-2.pdf", cd
+
+
+# ---------------------------------------------------------------- B30 : adresse IP du journal d'activité (décision : administrateurs seulement)
+def test_b30_adresse_ip_du_journal_reservee_aux_administrateurs(client):
+    a = new_agency(("admin", "member"))
+    p = _project(client, a["member"], "B30")
+    client.put(f"/api/projects/{p['id']}", json={"name": "Projet B30 modifié", "version": p["version"]}, headers=a["member"])
+    adm = client.get(f"/api/history/activity?project_id={p['id']}", headers=a["admin"]).json()["items"]
+    assert adm and all("ip" in e for e in adm) and any(e["ip"] for e in adm), adm  # l'administrateur garde l'adresse
+    mem = client.get(f"/api/history/activity?project_id={p['id']}", headers=a["member"])
+    assert mem.status_code == 200 and mem.json()["items"], mem.text
+    assert all(e.get("ip") is None for e in mem.json()["items"]), mem.text[:400]  # adresse absente pour un non-administrateur
+    assert {e["id"] for e in mem.json()["items"]} == {e["id"] for e in adm}
+    # les autres routes qui lisent ce journal n'exposent pas l'adresse non plus
+    for url in ("/api/team/activity/recent", f"/api/team/{a['admin_id']}", "/api/dashboard"):
+        r = client.get(url, headers=a["member"])
+        assert r.status_code in (200, 404), (url, r.status_code)
+        assert '"ip"' not in r.text, url
+    exp = client.get("/api/history/activity/export?fmt=csv", headers=a["member"])
+    assert exp.status_code == 200 and "testclient" not in exp.content.decode("utf-8-sig")

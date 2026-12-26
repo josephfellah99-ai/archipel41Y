@@ -140,12 +140,17 @@ def _names(db: Session, agency_id: str):
     return users, projects
 
 
-def _activity_row(a: AuditLog, users: dict, projects: dict) -> dict:
-    return {"id": a.id, "at": a.at.isoformat(), "user_id": a.user_id, "user": users.get(a.user_id) or a.actor_label or "Système",
+def _activity_row(a: AuditLog, users: dict, projects: dict, with_ip: bool = False) -> dict:
+    """Une entrée du journal d'activité. Audit de mission B30 (décision du propriétaire) : l'adresse IP n'est renvoyée
+    qu'aux administrateurs, comme le journal des connexions ; le reste de l'entrée est identique pour tous."""
+    row = {"id": a.id, "at": a.at.isoformat(), "user_id": a.user_id, "user": users.get(a.user_id) or a.actor_label or "Système",
             "action": a.action, "action_label": action_label(a.action), "module": a.module,
             "module_label": MODULE_LABELS.get(a.module or "", a.module or "—"), "entity": a.entity, "entity_id": a.entity_id,
             "project_id": a.project_id, "project": projects.get(a.project_id), "summary": a.summary, "changes": a.changes,
-            "result": a.result or "succes", "ip": a.ip}
+            "result": a.result or "succes"}
+    if with_ip:
+        row["ip"] = a.ip
+    return row
 
 
 @router.get("/activity")
@@ -158,7 +163,7 @@ def activity(user_id: str | None = None, project_id: str | None = None, module: 
     limit = max(1, min(limit, 200))
     rows = qy.order_by(AuditLog.at.desc(), AuditLog.id.desc()).offset((max(page, 1) - 1) * limit).limit(limit).all()
     users, projects = _names(db, user.agency_id)
-    return {"total": total, "page": page, "limit": limit, "items": [_activity_row(a, users, projects) for a in rows],
+    return {"total": total, "page": page, "limit": limit, "items": [_activity_row(a, users, projects, with_ip=user.role == "admin") for a in rows],
             "filters": {"actions": ACTION_LABELS, "modules": MODULE_LABELS,
                         "levels": {"sensible": "Actions sensibles", "echec": "Échecs"}}}
 
@@ -353,7 +358,7 @@ def error_detail(ref: str, admin: User = Depends(require("admin")), db: Session 
                                       AuditLog.at <= e.at + timedelta(minutes=2))
             .filter(AuditLog.user_id == e.user_id if e.user_id else True).order_by(AuditLog.at.desc()).limit(15).all())
     _, projects = _names(db, admin.agency_id)
-    d["related_activity"] = [_activity_row(a, users, projects) for a in near]
+    d["related_activity"] = [_activity_row(a, users, projects, with_ip=True) for a in near]  # route réservée aux administrateurs
     return d
 
 
