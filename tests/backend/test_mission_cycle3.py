@@ -195,3 +195,66 @@ def test_r02_zip_crc_faux_devis_refuse_sans_rien_enregistrer(app):
         assert r.json()["detail"].startswith("Archive ZIP invalide"), r.text[:300]
         assert c.get(f"/api/quotes?project_id={p['id']}", headers=h).json() == []
         assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []
+
+
+# ---------------------------------------------------------------- R03 : cycle de dépendances sans lien avec la tâche décalée
+def _cycle_tasks(agency_id, project_id):
+    from app.db import SessionLocal
+    from app.models import Task
+
+    with SessionLocal() as s:
+        ta = Task(agency_id=agency_id, project_id=project_id, name="A en cycle", start_date=date(2026, 3, 2), duration_days=2, version=1)
+        tb = Task(agency_id=agency_id, project_id=project_id, name="B en cycle", start_date=date(2026, 3, 4), duration_days=2, version=1)
+        tc = Task(agency_id=agency_id, project_id=project_id, name="C indépendante", start_date=date(2026, 3, 2), duration_days=3, version=1)
+        td = Task(agency_id=agency_id, project_id=project_id, name="D après C", start_date=date(2026, 3, 5), duration_days=2, version=1)
+        s.add_all([ta, tb, tc, td])
+        s.flush()
+        ta.depends_on, tb.depends_on, td.depends_on = [tb.id], [ta.id], [tc.id]  # cycle ancien, enregistré avant le contrôle B20
+        s.commit()
+        return ta.id, tb.id, tc.id, td.id
+
+
+def _proposal(agency_id, project_id, task_id, to, source="meteo"):
+    from app.db import SessionLocal
+    from app.models import Proposal
+
+    with SessionLocal() as s:
+        p = Proposal(agency_id=agency_id, project_id=project_id, source=source, kind="decaler_tache", target_id=task_id,
+                     payload={"from": "2026-03-02", "to": to}, reason="Météo défavorable (fictif).", status="en_attente", version=1)
+        s.add(p)
+        s.commit()
+        return p.id
+
+
+def test_r03_cycle_sans_lien_ne_bloque_pas_le_decalage(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R03")
+    ta, tb, tc, td = _cycle_tasks(a["agency_id"], p["id"])
+    # proposition météo acceptée pour la tâche C : son successeur D suit, le cycle A ↔ B n'est pas concerné
+    r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], tc, '2026-03-09')}/accept", headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert r.json()["moved_tasks"] == ["C indépendante", "D après C"]
+    tasks = {t["id"]: t for t in client.get(f"/api/tasks?project_id={p['id']}", headers=h).json()}
+    assert tasks[tc]["start_date"] == "2026-03-09" and tasks[td]["start_date"] == "2026-03-12"
+    assert tasks[ta]["start_date"] == "2026-03-02" and tasks[tb]["start_date"] == "2026-03-04"  # le cycle n'a pas bougé
+    # tâche prise dans le cycle : le décalage reste refusé, rien n'est modifié
+    r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], ta, '2026-03-20')}/accept", headers=h)
+    assert r.status_code == 409 and "A en cycle" in r.json()["detail"], r.text[:300]
+    assert client.get(f"/api/tasks/{ta}", headers=h).json()["start_date"] == "2026-03-02"
+
+
+def test_r03_successeur_atteignable_dans_un_cycle_refuse(client):
+    from app.db import SessionLocal
+    from app.models import Task
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R03B")
+    ta, tb, tc, td = _cycle_tasks(a["agency_id"], p["id"])
+    with SessionLocal() as s:  # A dépend aussi de D : le cycle A ↔ B devient atteignable depuis C (C → D → A)
+        s.get(Task, ta).depends_on = [tb, td]
+        s.commit()
+    r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], tc, '2026-03-09', source='planning')}/accept", headers=h)
+    assert r.status_code == 409, r.text[:300]
+    assert client.get(f"/api/tasks/{tc}", headers=h).json()["start_date"] == "2026-03-02"

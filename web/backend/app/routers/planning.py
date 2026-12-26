@@ -225,8 +225,21 @@ def _shift_with_successors(db: Session, user: User, task: Task, new_start: date,
     tasks = {t.id: t for t in db.query(Task).filter(Task.project_id == task.project_id, Task.deleted.is_(False))}
     if delta > 0:
         # audit de mission (passe 2) : sur des dépendances circulaires (A → B → A), le report des successeurs ne
-        # s'arrêtait jamais (chaque tâche repoussait l'autre, des milliers d'écritures dans une seule requête)
-        cycles = schedule([to_dict(t) for t in tasks.values()])["cycles"]
+        # s'arrêtait jamais (chaque tâche repoussait l'autre, des milliers d'écritures dans une seule requête).
+        # Revue du cycle 2 : seul compte un cycle que le report peut atteindre — la tâche décalée et ses successeurs,
+        # directs ou non. Un cycle ailleurs dans le projet ne bloque plus tout décalage.
+        succ: dict[str, list[str]] = {}
+        for t in tasks.values():
+            for dep in t.depends_on or []:
+                succ.setdefault(dep, []).append(t.id)
+        reach, todo = {task.id}, [task.id]
+        while todo:
+            for nxt in succ.get(todo.pop(), []):
+                if nxt not in reach and nxt in tasks:
+                    reach.add(nxt)
+                    todo.append(nxt)
+        # l'ensemble atteint est fermé pour les successeurs : tout cycle passant par l'un de ses éléments y est contenu
+        cycles = schedule([to_dict(tasks[i]) for i in reach])["cycles"]
         if cycles:
             names = ", ".join(sorted({tasks[c].name for c in cycles if c in tasks}))
             raise HTTPException(409, f"Le planning contient des dépendances circulaires ({names}) : corrigez-les avant de décaler.")
