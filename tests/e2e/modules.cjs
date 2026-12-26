@@ -105,19 +105,24 @@ async function main() {
   // les propose donc ; le module d'origine reste exigé (le rapport financier n'est toujours pas proposé, ci-dessus)
   await page.locator("main button.card", { hasText: "Rapport de chantier" }).click();
   const gen = page.getByRole("button", { name: /Générer et télécharger/ });
-  check("Rapports : sans le module Documents, la génération d'un rapport d'un module ouvert est proposée", !(await gen.isDisabled()));
-  const posted = page.waitForResponse((r) => r.url().endsWith("/api/reports") && r.request().method() === "POST", { timeout: 30000 });
-  const fetched = page.waitForResponse((r) => /\/api\/reports\/[^/]+\/download/.test(r.url()), { timeout: 30000 });
-  const file = page.waitForEvent("download", { timeout: 30000 }).catch(() => null);
-  await gen.click();
-  const [pr, fr, dl] = await Promise.all([posted, fetched, file]);
-  check("Rapports : génération puis téléchargement acceptés sans le module Documents (201, 200, fichier remis)", pr.status() === 201 && fr.status() === 200 && !!dl,
-    `${pr.status()} ${fr.status()} ${dl ? dl.suggestedFilename() : "aucun fichier"}`);
-  const row = page.locator("main table button[aria-label='Télécharger']").first();
-  await row.waitFor({ timeout: 10000 });
-  const again = page.waitForResponse((r) => /\/api\/reports\/[^/]+\/download/.test(r.url()), { timeout: 30000 });
-  await row.click();
-  check("Rapports générés : téléchargement proposé et accepté sans le module Documents", (await again).status() === 200);
+  const canGen = !(await gen.isDisabled());
+  check("Rapports : sans le module Documents, la génération d'un rapport d'un module ouvert est proposée", canGen);
+  if (canGen) {
+    const isDl = (r) => /\/api\/reports\/[^/]+\/download/.test(r.url());
+    const posted = page.waitForResponse((r) => r.url().endsWith("/api/reports") && r.request().method() === "POST", { timeout: 30000 }).catch(() => null);
+    const fetched = page.waitForResponse(isDl, { timeout: 30000 }).catch(() => null);
+    const file = page.waitForEvent("download", { timeout: 30000 }).catch(() => null);
+    await gen.click();
+    const [pr, fr, dl] = await Promise.all([posted, fetched, file]);
+    check("Rapports : génération puis téléchargement acceptés sans le module Documents (201, 200, fichier remis)", pr?.status() === 201 && fr?.status() === 200 && !!dl,
+      `${pr?.status()} ${fr?.status()} ${dl ? dl.suggestedFilename() : "aucun fichier"}`);
+    const row = page.locator("main table button[aria-label='Télécharger']").first();
+    const listed = await row.waitFor({ timeout: 10000 }).then(() => true, () => false);
+    const again = listed ? page.waitForResponse(isDl, { timeout: 30000 }).catch(() => null) : null;
+    if (listed) await row.click();
+    const ar = again && (await again);
+    check("Rapports générés : téléchargement proposé et accepté sans le module Documents", listed && ar?.status() === 200, listed ? String(ar?.status()) : "aucun bouton");
+  }
   check("Rapports : aucune réponse en erreur, aucun bandeau d'erreur", !bad.length && !(await alerts()).length, [...bad, ...(await alerts())].join(" | "));
   await shot("modules_rapports");
 
