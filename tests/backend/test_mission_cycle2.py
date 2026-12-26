@@ -355,3 +355,53 @@ def test_b39_ligne_rejetee_sans_lot_n_empeche_pas_l_enregistrement(client):
     assert sum(e["amount_ht"] for e in entries) == 380.0  # le montant de la pièce est repris en entier, rien n'est perdu
     sans = next(e for e in entries if e["lot_id"] is None)
     assert "sans lot" in sans["label"] and "lignes 3" in sans["notes"], sans
+
+
+# ---------------------------------------------------------------- B40 : comparaison périmée par le reclassement des lignes
+def test_b40_reclassement_d_une_ligne_rend_la_comparaison_perimee(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B40")
+    l02 = client.post("/api/lots", json={"project_id": p["id"], "code": "02", "name": "Gros oeuvre"}, headers=h).json()["id"]
+    l03 = client.post("/api/lots", json={"project_id": p["id"], "code": "03", "name": "Charpente"}, headers=h).json()["id"]
+    qs = []
+    for name, prix in (("Entreprise fictive A", 100), ("Entreprise fictive B", 120)):
+        q = client.post("/api/quotes", json={"project_id": p["id"], "lot_id": l02, "company_name_raw": name}, headers=h).json()
+        r = client.put(f"/api/quotes/{q['id']}/lines", json={"version": q["version"], "lines": [
+            {"designation": "Béton de fondation", "status": "inclus", "quantity": 1, "unit_price": prix, "total_ht": prix},
+            {"designation": "Fermettes bois", "status": "inclus", "quantity": 1, "unit_price": prix, "total_ht": prix}]}, headers=h)
+        assert r.status_code == 200, r.text[:300]
+        qs.append(r.json())
+    r = client.post("/api/comparisons", json={"project_id": p["id"], "lot_id": l02, "quote_ids": [q["id"] for q in qs]}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+    cmp = r.json()
+    assert client.get(f"/api/comparisons/{cmp['id']}", headers=h).json()["stale"] == []
+    # une personne rattache une ligne du devis A au lot 03 : la part du lot 02 comparée n'est plus la même
+    ln = next(x for x in qs[0]["lines"] if x["designation"] == "Fermettes bois")
+    r = client.post(f"/api/analysis/lignes/{ln['id']}/lot", json={"action": "corriger", "lot_id": l03}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert client.get(f"/api/quotes/{qs[0]['id']}", headers=h).json()["version"] == qs[0]["version"]  # version du devis inchangée
+    stale = client.get(f"/api/comparisons/{cmp['id']}", headers=h).json()["stale"]
+    assert stale and "Entreprise fictive A" in stale[0] and "lot" in stale[0], stale
+    r = client.post(f"/api/comparisons/{cmp['id']}/validate", json={}, headers=h)
+    assert r.status_code == 409, r.text[:300]
+    # comparaison relancée : à jour, validable
+    cmp2 = client.post("/api/comparisons", json={"project_id": p["id"], "lot_id": l02, "quote_ids": [q["id"] for q in qs]}, headers=h).json()
+    assert client.get(f"/api/comparisons/{cmp2['id']}", headers=h).json()["stale"] == []
+    assert client.post(f"/api/comparisons/{cmp2['id']}/validate", json={}, headers=h).status_code == 200
+
+
+def test_b40_comparaison_anterieure_sans_empreinte_reste_lisible(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "B40-A")
+    qs = [client.post("/api/quotes", json={"project_id": p["id"], "company_name_raw": n}, headers=h).json() for n in ("X", "Y")]
+    cmp = client.post("/api/comparisons", json={"project_id": p["id"], "quote_ids": [q["id"] for q in qs]}, headers=h).json()
+    from app.db import SessionLocal
+    from app.models import Comparison
+
+    with SessionLocal() as s:  # comparaison enregistrée avant la correction : pas d'empreinte des lots des lignes
+        c = s.get(Comparison, cmp["id"])
+        c.result = {**c.result, "sources": [{k: v for k, v in src.items() if k != "lines_lots"} for src in c.result["sources"]]}
+        s.commit()
+    assert client.get(f"/api/comparisons/{cmp['id']}", headers=h).json()["stale"] == []

@@ -758,7 +758,7 @@ def run_comparison(payload: dict, request: Request, user: User = Depends(require
     sources = []
     for q in quotes:
         doc = db.get(Document, q.document_id) if q.document_id else None
-        sources.append({"quote_id": q.id, "quote_version": q.version, "company": next(p["company"] for p in payloads if p["id"] == q.id),
+        sources.append({"quote_id": q.id, "quote_version": q.version, "lines_lots": lines_lots_digest(db, q), "company": next(p["company"] for p in payloads if p["id"] == q.id),
                         "reference": q.reference, "doc_kind": q.doc_kind, "status": q.status,
                         "declared_ht": _num(q.declared_ht), "computed_ht": (q.computed or {}).get("total_ht"),
                         "document_id": q.document_id, "document_name": doc.name if doc else None,
@@ -780,6 +780,16 @@ def list_comparisons(project_id: str | None = None, user: User = Depends(require
             for c in q.order_by(Comparison.created_at.desc()).all()]
 
 
+def lines_lots_digest(db: Session, q: Quote) -> str:
+    """Empreinte du lot de chaque ligne d'un devis (audit de mission B40). Accepter ou corriger le lot d'une ligne
+    change QuoteLine.lot_id sans changer la version du devis ; la part d'un lot comparée, elle, change."""
+    import hashlib
+
+    rows = (db.query(QuoteLine.id, QuoteLine.lot_id).filter(QuoteLine.quote_id == q.id, QuoteLine.deleted.is_(False))
+            .order_by(QuoteLine.id).all())
+    return hashlib.sha256(";".join(f"{i}={l or ''}" for i, l in rows).encode()).hexdigest()[:32]
+
+
 def comparison_staleness(db: Session, cmp: Comparison) -> list[str]:
     """Devis modifiés, reclassés ou supprimés depuis l'analyse : la comparaison ne reflète plus les pièces actuelles."""
     out = []
@@ -789,6 +799,10 @@ def comparison_staleness(db: Session, cmp: Comparison) -> list[str]:
             out.append(f"{src.get('company')} : devis supprimé ou reclassé depuis l'analyse.")
         elif q.version != src.get("quote_version"):
             out.append(f"{src.get('company')} : devis modifié depuis l'analyse (version {src.get('quote_version')} → {q.version}).")
+        elif src.get("lines_lots") and src["lines_lots"] != lines_lots_digest(db, q):
+            # comparaisons antérieures à la correction : sans empreinte, seule la version du devis est contrôlée
+            out.append(f"{src.get('company')} : le lot d'une ou plusieurs lignes a changé depuis l'analyse "
+                       "(ligne acceptée, corrigée ou rejetée dans la file « À valider »).")
     return out
 
 
