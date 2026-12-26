@@ -120,6 +120,8 @@ function UserModal({ edit, onClose, onSaved }: { edit: any; onClose: () => void;
       const perms = f.role === "admin" ? {} : (f.permissions || {});
       if (self && f.password) {
         await api.call("POST", "/api/auth/change-password", { current_password: f.current_password || "", new_password: f.password });
+        // le changement de mot de passe incrémente la version du compte : sa propre modification n'est pas un conflit
+        if (version.current != null) version.current += 1;
         setF((x: any) => ({ ...x, password: "", current_password: "" }));
       }
       if (f.id) {
