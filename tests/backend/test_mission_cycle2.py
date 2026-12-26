@@ -809,3 +809,24 @@ def test_b41bis_facture_d_honoraires_reservee_au_module_honoraires(client):
     seen = {d["id"] for d in client.get(f"/api/guest/projects/{pid}/documents", headers=g).json()}
     assert fid in seen and did not in seen, seen
     assert client.get(f"/api/guest/documents/{did}/file", headers=g).status_code in (403, 404)
+
+
+# ---------------------------------------------------------------- S02 (suite) : documents liés aux livrables d'une phase de mission
+def test_s02_livrables_de_mission_sans_le_module_documents(client):
+    a = new_agency(("admin", "manager"))
+    h = a["admin"]
+    p = _project(client, h, "S02M")
+    pro = next(x for x in client.get(f"/api/projects/{p['id']}/phases", headers=h).json()["phases"] if x["code"] == "PRO")
+    doc = client.post("/api/documents/upload", files={"files": ("Livrable_confidentiel_S02.txt", b"Texte fictif")}, data={"project_id": p["id"]},
+                      headers=h).json()["documents"][0]
+    r = client.put(f"/api/mission-phases/{pro['id']}", json={"deliverables": [{"label": "Plans PRO", "document_ids": [doc["id"]]}],
+                                                             "version": pro["version"]}, headers=h)
+    assert r.status_code == 200 and r.json()["deliverables"][0]["documents"][0]["name"] == "Livrable_confidentiel_S02.txt", r.text[:300]
+    _perms(client, h, a["manager_id"], {"documents": "none"})
+    m = a["manager"]
+    lst = client.get(f"/api/projects/{p['id']}/phases", headers=m)
+    assert lst.status_code == 200 and "Livrable_confidentiel_S02" not in lst.text, lst.text[:300]
+    ph = next(x for x in lst.json()["phases"] if x["code"] == "PRO")
+    assert ph["deliverables"][0]["label"] == "Plans PRO" and ph["deliverables"][0]["documents"] == []  # le livrable reste, sans nom
+    r = client.put(f"/api/mission-phases/{pro['id']}", json={"services": "Plans", "version": ph["version"]}, headers=m)
+    assert r.status_code == 200 and "Livrable_confidentiel_S02" not in r.text, r.text[:300]
