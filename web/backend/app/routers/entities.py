@@ -79,48 +79,66 @@ def overview(project_id: str, user: User = Depends(require("read")), db: Session
     companies = {c.id: to_dict(c) for c in scoped_query(db, Company, user)}
     lots = [to_dict(l) | {"company": companies.get(l.company_id, {}).get("name")}
             for l in scoped_query(db, Lot, user).filter(Lot.project_id == p.id).order_by(Lot.code)]
-    count = lambda m: scoped_query(db, m, user).filter(m.project_id == p.id).count()  # noqa: E731
+    # audit de mission (revue du cycle 2, même famille que S02) : chaque compteur suit l'autorisation du module dont il
+    # relève ; module fermé → None (l'interface n'affiche alors ni le compteur ni le lien)
+    from ..security import module_level
+
+    count = lambda m, mod: scoped_query(db, m, user).filter(m.project_id == p.id).count() if module_level(user, mod) != "none" else None  # noqa: E731
     team_ids = [m.get("user_id") for m in p.team or []]
     team = [{"id": u.id, "full_name": u.full_name, "role": next((m.get("role") for m in p.team if m.get("user_id") == u.id), None)}
             for u in db.query(User).filter(User.id.in_(team_ids), User.agency_id == user.agency_id)] if team_ids else []  # mission B15
     # audit de mission T01 : les entreprises lues dans les devis ne sont citées que si le module Devis est ouvert
-    from ..security import module_level
-
     quoted = ({q.company_name_raw for q in scoped_query(db, Quote, user).filter(Quote.project_id == p.id) if q.company_name_raw}
               if module_level(user, "devis") != "none" else set())
     involved = sorted({l["company"] for l in lots if l.get("company")} | quoted)
     return {"project": to_dict(p), "client": to_dict(client) if client else None, "lots": lots, "team": team,
             "companies": involved,
-            "counts": {"documents": count(Document), "quotes": count(Quote), "tasks": count(Task), "incidents": count(Incident),
-                       "events": count(Event), "comparisons": count(Comparison)},
+            "counts": {"documents": count(Document, "documents"), "quotes": count(Quote, "devis"), "tasks": count(Task, "planning"),
+                       "incidents": count(Incident, "projets"), "events": count(Event, "agenda"), "comparisons": count(Comparison, "devis")},
             "incidents": [to_dict(i) for i in scoped_query(db, Incident, user).filter(Incident.project_id == p.id).order_by(Incident.date.desc()).limit(50)]}
+
+
+def _open_modules(user: User, *modules: str) -> dict[str, bool]:
+    from ..security import module_level
+
+    return {m: module_level(user, m) != "none" for m in modules}
 
 
 @extra.get("/clients/{client_id}/related")
 def client_related(client_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Projets, documents et rendez-vous liés à un client. Audit de mission (revue du cycle 2, même famille que S02) :
+    chaque section suit l'autorisation de son module — module fermé → section vide (les documents sont lus par
+    scoped_query : rapports et factures d'honoraires d'un module fermé exclus, règle B41)."""
     c = get_owned(db, Client, client_id, user)
+    see = _open_modules(user, "documents", "agenda")
     projects = scoped_query(db, Project, user).filter(Project.client_id == c.id).all()
     pids = [p.id for p in projects]
     # audit de mission B17 : filtre en SQL (champ JSON « linked », portable SQLite / PostgreSQL) au lieu de charger tous
     # les documents de l'agence (mesuré : 500 ms pour 20 000 documents)
-    docs = scoped_query(db, Document, user).filter(Document.linked["client_id"].as_string() == c.id).limit(100).all()
+    docs = scoped_query(db, Document, user).filter(Document.linked["client_id"].as_string() == c.id).limit(100).all() if see["documents"] else []
     return {"projects": [to_dict(p) for p in projects],
             "documents": [to_dict(d) for d in docs],
-            "events": [to_dict(e) for e in scoped_query(db, Event, user).filter(Event.project_id.in_(pids)).order_by(Event.start.desc()).limit(30)] if pids else []}
+            "events": [to_dict(e) for e in scoped_query(db, Event, user).filter(Event.project_id.in_(pids)).order_by(Event.start.desc()).limit(30)]
+            if pids and see["agenda"] else []}
 
 
 @extra.get("/companies/{company_id}/related")
 def company_related(company_id: str, user: User = Depends(require("read")), db: Session = Depends(get_db)):
+    """Devis, lots attribués, marchés, projets et documents d'une entreprise. Audit de mission (revue du cycle 2) : devis
+    (module Devis), marchés (Finances) et documents (Documents) suivent l'autorisation de leur module — module fermé →
+    section vide ; les lots et les projets relèvent du module Projets (listes de choix communes)."""
     c = get_owned(db, Company, company_id, user)
-    quotes = scoped_query(db, Quote, user).filter(Quote.company_id == c.id).all()
+    see = _open_modules(user, "devis", "finances", "documents")
+    quotes = scoped_query(db, Quote, user).filter(Quote.company_id == c.id).all() if see["devis"] else []
     lots = scoped_query(db, Lot, user).filter(Lot.company_id == c.id).all()
-    entries = scoped_query(db, FinanceEntry, user).filter(FinanceEntry.company_id == c.id, FinanceEntry.kind.in_(["marche", "travaux_supp"])).all()
+    entries = (scoped_query(db, FinanceEntry, user).filter(FinanceEntry.company_id == c.id, FinanceEntry.kind.in_(["marche", "travaux_supp"])).all()
+               if see["finances"] else [])
     pids = {q.project_id for q in quotes} | {l.project_id for l in lots}
     projects = {p.id: p for p in scoped_query(db, Project, user).filter(Project.id.in_(pids))} if pids else {}
     # audit de mission B17 : filtre en SQL au lieu de parcourir tous les documents pour chaque devis (850 ms mesurés)
     qdocs = [q.document_id for q in quotes if q.document_id]
-    docs = scoped_query(db, Document, user).filter(or_(Document.linked["company_id"].as_string() == c.id,
-                                                       Document.id.in_(qdocs))).limit(100).all()
+    docs = (scoped_query(db, Document, user).filter(or_(Document.linked["company_id"].as_string() == c.id,
+                                                        Document.id.in_(qdocs))).limit(100).all() if see["documents"] else [])
     return {"quotes": [to_dict(q) | {"project": projects[q.project_id].name if q.project_id in projects else None} for q in quotes],
             "lots": [to_dict(l) | {"project": projects[l.project_id].name if l.project_id in projects else None} for l in lots],
             "markets": [to_dict(e) for e in entries], "projects": [to_dict(p) for p in projects.values()],

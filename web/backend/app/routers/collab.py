@@ -117,6 +117,10 @@ def _target(db: Session, user: User, entity: str, entity_id: str):
             raise HTTPException(404, "Élément introuvable.")
     if entity == "documents" and module_level(user, "documents") == "none":
         raise HTTPException(403, "Accès aux documents non autorisé.")
+    if entity == "documents":  # audit de mission (revue du cycle 2) : rapport ou facture d'honoraires d'un module fermé (B41)
+        from ..crud import check_report_access
+
+        check_report_access(db, user, obj)
     return obj, pid
 
 
@@ -285,10 +289,12 @@ def chantiers(all: bool = False, user: User = Depends(require("read")), db: Sess
     projects = [p for p in _visible_projects(db, user)
                 if all or p.status in ("chantier", "reception") or (p.status == "suspendu" and (p.current_phase or "") in works)]
     today = _date.today()
+    see_planning = module_level(user, "planning") != "none"
     out = []
     for p in sorted(projects, key=lambda x: (x.status != "chantier", x.code)):
         incidents = db.query(Incident).filter(Incident.project_id == p.id, Incident.deleted.is_(False), Incident.status != "clos").all()
-        tasks = db.query(Task).filter(Task.project_id == p.id, Task.deleted.is_(False)).all()
+        # audit de mission (revue du cycle 2, même famille que S02) : tâches du module Planning ; fermé → ni nombre ni nom
+        tasks = db.query(Task).filter(Task.project_id == p.id, Task.deleted.is_(False)).all() if see_planning else []
         late = [t for t in tasks if t.start_date and t.progress < 100 and (t.start_date + timedelta(days=t.duration_days or 0)) < today]
         upcoming = sorted([t for t in tasks if t.progress < 100 and t.start_date and t.start_date >= today], key=lambda t: t.start_date)[:3]
         nxt = None
@@ -299,6 +305,7 @@ def chantiers(all: bool = False, user: User = Depends(require("read")), db: Sess
         out.append({"id": p.id, "code": p.code, "name": p.name, "status": p.status, "city": p.city, "progress": p.progress,
                     "current_phase": p.current_phase, "color": getattr(p, "color", None),
                     "incidents": len(incidents), "incidents_graves": sum(1 for i in incidents if i.severity in ("haute", "critique")),
-                    "tasks": len(tasks), "late": [{"name": t.name, "start_date": t.start_date.isoformat()} for t in late[:5]], "late_count": len(late),
+                    "tasks": len(tasks) if see_planning else None, "late": [{"name": t.name, "start_date": t.start_date.isoformat()} for t in late[:5]],
+                    "late_count": len(late) if see_planning else None,
                     "upcoming": [{"name": t.name, "start_date": t.start_date.isoformat()} for t in upcoming], "next_event": nxt})
     return out

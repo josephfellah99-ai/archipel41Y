@@ -100,7 +100,10 @@ def finance_control(project_id: str, user: User = Depends(require("read")), db: 
     lots = {l.id: l for l in scoped_query(db, Lot, user).filter(Lot.project_id == project.id)}
     companies = {c.id: c for c in db.query(Company).filter(Company.agency_id == user.agency_id)}
     qids = {e.quote_id for e in entries if e.quote_id}
-    quotes = {q.id: q for q in db.query(Quote).filter(Quote.id.in_(qids))} if qids else {}
+    # audit de mission (revue du cycle 2) : le montant du devis retenu n'est cité (écart devis / marché) que si le module
+    # Devis est ouvert, comme dans la synthèse d'opération
+    quotes = ({q.id: q for q in scoped_query(db, Quote, user).filter(Quote.id.in_(qids))}
+              if qids and module_level(user, "devis") != "none" else {})
     return control(entries, lots, companies, quotes)
 
 
