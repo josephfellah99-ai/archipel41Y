@@ -333,3 +333,55 @@ def test_r06_generation_et_telechargement_sans_le_module_documents(client):
     r = client.get(rep["download_url"], headers=m)
     assert r.status_code == 200 and r.content
     assert client.get(f"/api/documents/{rep['document_id']}", headers=m).status_code == 403  # Documents fermé : inchangé
+
+
+# ---------------------------------------------------------------- R07 : rapport sans type (NULL) — liste (SQL) et accès direct (Python) alignés
+def test_r07_rapport_sans_type_meme_regle_en_liste_et_en_acces_direct():
+    """La colonne reports.kind est déclarée NOT NULL (modèle et migration 0001) : une fiche sans type ne peut venir que d'une
+    base modifiée à la main. La règle est vérifiée sur une base en mémoire dont la colonne accepte NULL, avec les fonctions
+    mêmes de l'application : type inconnu → lisible seulement par une personne à qui aucun module n'est fermé."""
+    from types import SimpleNamespace
+
+    import pytest
+    from fastapi import HTTPException
+    from sqlalchemy import MetaData, create_engine, insert
+    from sqlalchemy.orm import Session
+
+    from app.crud import check_report_access, closed_modules, without_hidden_reports
+    from app.db import utcnow
+    from app.models import Document, FeeInvoice, Report
+
+    md = MetaData()
+    for model in (Report, Document, FeeInvoice):
+        model.__table__.to_metadata(md)
+    md.tables["reports"].c.kind.nullable = True
+    eng = create_engine("sqlite://")
+    md.create_all(eng)
+    now = utcnow()
+    base = {"agency_id": "ag-r07", "title": "Rapport fictif", "fmt": "csv", "params": {}, "created_at": now, "updated_at": now,
+            "version": 1, "deleted": False, "dirty": False, "base_version": 0}
+    member = SimpleNamespace(role="member", permissions={})  # Commercial, Honoraires, Coûts fermés par défaut
+    admin = SimpleNamespace(role="admin", permissions={})
+    assert closed_modules(member) and not closed_modules(admin)
+    with Session(eng) as s:
+        s.execute(insert(md.tables["reports"]), [{**base, "id": "r-null", "kind": None, "document_id": "d-null"},
+                                                 {**base, "id": "r-chantier", "kind": "chantier", "document_id": "d-chantier"}])
+        s.execute(insert(md.tables["documents"]), [{"id": d, "agency_id": "ag-r07", "name": d, "created_at": now, "updated_at": now,
+                                                    "version": 1, "deleted": False, "dirty": False, "base_version": 0}
+                                                   for d in ("d-null", "d-chantier")])
+        s.commit()
+
+        def listed(model, user):
+            q = s.query(model.id).filter(model.agency_id == "ag-r07")
+            return {i for (i,) in without_hidden_reports(s, q, model, "ag-r07", closed_modules(user))}
+
+        assert listed(Report, admin) == {"r-null", "r-chantier"} and listed(Document, admin) == {"d-null", "d-chantier"}
+        assert listed(Report, member) == {"r-chantier"}  # liste des rapports
+        assert listed(Document, member) == {"d-chantier"}  # liste des documents (rapport classé)
+        rep, doc = s.get(Report, "r-null"), s.get(Document, "d-null")
+        for obj in (rep, doc):  # accès direct : même décision que la liste
+            check_report_access(s, admin, obj)
+            with pytest.raises(HTTPException) as exc:
+                check_report_access(s, member, obj)
+            assert exc.value.status_code == 403
+        check_report_access(s, member, s.get(Report, "r-chantier"))

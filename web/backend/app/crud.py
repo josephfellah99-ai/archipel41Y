@@ -432,7 +432,9 @@ def hidden_reports_clause(db: Session, agency_id: str, closed: set[str]):
 
     known = list(REPORT_MODULES) + list(ANALYSES)
     strict = [k for k in known if k != "synthese" and report_modules(k) & closed]
-    conds = [Report.kind.notin_(known)]  # type inconnu : la règle la plus sûre
+    # type inconnu : la règle la plus sûre. Revue du cycle 2 : « kind NOT IN (…) » est NULL (donc faux) pour un type
+    # absent ; le rapport échappait au filtre des listes alors que check_report_access le refusait — NULL est inconnu.
+    conds = [Report.kind.notin_(known), Report.kind.is_(None)]
     if strict:
         conds.append(Report.kind.in_(strict))
     if "projets" in closed:
