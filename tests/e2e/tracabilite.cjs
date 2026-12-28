@@ -127,6 +127,7 @@ with httpx.Client(base_url=base, timeout=900) as c:
     const [bi, bc] = [await img.boundingBox(), await cible.boundingBox()];
     const okPos = bi && bc && Math.abs((bc.x - bi.x) / bi.width - s.bbox.x) < 0.01 && Math.abs((bc.y - bi.y) / bi.height - s.bbox.y) < 0.01;
     if (okPos) position++;
+    else echecs.push(`position n° ${numero[o.id]} (image ${bi ? "mesurée" : "absente"}, cadre ${bc ? `x ${((bc.x - bi?.x) / bi?.width).toFixed(3)} / ${s.bbox.x}, y ${((bc.y - bi?.y) / bi?.height).toFixed(3)} / ${s.bbox.y}` : "absent"})`);
     if (okNav && flash === "1" && okPos) aller++; else echecs.push(`aller n° ${numero[o.id]} (${nav} ; flash ${flash})`);
     // sens inverse : depuis le document, un clic sur l'annotation affiche ses observations ; le lien rouvre l'observation
     const ann = panel.locator(`[data-annot-id]`).filter({ hasText: new RegExp(`(^|,)${numero[o.id]}(,|\\D|$)`) }).first();
@@ -144,8 +145,10 @@ with httpx.Client(base_url=base, timeout=900) as c:
     if (proposee && nLien === 1 && reouvert && focus === "source-panel" && (await current(page)) === o.id) retour++;
     else echecs.push(`retour n° ${numero[o.id]} (proposée ${proposee}, lien ${nLien}, rouverte ${reouvert})`);
   }
-  check("20 observations : document ouvert à la version et à la page citées, ligne surlignée puis entourée", aller === 20, `${aller}/20`);
-  check("20 observations : la zone est à la position lue de la ligne (écart < 1 % de la page)", position === 20, `${position}/20`);
+  check("20 observations : document ouvert à la version et à la page citées, ligne surlignée puis entourée", aller === 20,
+    `${aller}/20` + (echecs.length ? ` — ${echecs.join(" | ")}` : ""));
+  check("20 observations : la zone est à la position lue de la ligne (écart < 1 % de la page)", position === 20,
+    `${position}/20` + (position < 20 ? ` — ${echecs.filter((e) => e.startsWith("position")).join(" | ")}` : ""));
   check("20 annotations proposées (pointillés) : un clic ramène à leur observation", retour === 20, `${retour}/20` + (echecs.length ? ` — ${echecs.slice(0, 3).join(" | ")}` : ""));
   await item(page, posees[0].id).click(); await page.waitForTimeout(400);
   check("Surlignage temporaire (2 s) puis contour", (await page.getByTestId("cible").getAttribute("data-flash")) === "1"
