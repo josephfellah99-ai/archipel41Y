@@ -80,11 +80,13 @@ function queued<T>(job: () => Promise<T>): Promise<T> {
 export function PageImage({ docId, n, version, overlay }: { docId: string; n: number; version?: number; overlay?: ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let u: string | null = null;
     let alive = true;
     setFailed(false);
+    setLoaded(false);
     queued(() => (alive ? blobUrl(`/api/documents/${docId}/page/${n}?scale=1.6${version ? `&version=${version}` : ""}`) : Promise.resolve(null)))
       .then((x) => { if (!x) return; if (alive) { u = x; setUrl(x); } else URL.revokeObjectURL(x); })
       .catch(() => alive && setFailed(true));
@@ -92,8 +94,13 @@ export function PageImage({ docId, n, version, overlay }: { docId: string; n: nu
   }, [docId, n, version, attempt]);
   if (failed) return <div className="aspect-[1/1.41] w-full rounded-md bg-sunken flex flex-col items-center justify-center gap-2 text-sm text-muted">
     Aperçu de la page indisponible.<button className="btn-secondary py-1" onClick={() => setAttempt(attempt + 1)}>Réessayer</button></div>;
-  return url ? <div className="relative"><img src={url} alt={`Page ${n}`} className="w-full rounded-md border border-line bg-white select-none" draggable={false} loading="lazy" />{overlay}</div>
-    : <div className="aspect-[1/1.41] w-full rounded-md bg-sunken animate-pulse" />;
+  // tant que l'image n'est pas chargée, elle n'a pas de hauteur : l'emplacement garde sa place et les annotations
+  // (positionnées en fractions de la page) attendent la page chargée, sans saut de mise en page
+  const placeholder = <div className="aspect-[1/1.41] w-full rounded-md bg-sunken animate-pulse" />;
+  return url ? <div className="relative">{!loaded && placeholder}
+    <img src={url} alt={`Page ${n}`} className={`w-full rounded-md border border-line bg-white select-none ${loaded ? "" : "absolute inset-0 h-full opacity-0"}`}
+      draggable={false} loading="lazy" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />{loaded && overlay}</div>
+    : placeholder;
 }
 
 /** Aperçu PDF rendu par le serveur, page par page (indépendant de la visionneuse du navigateur). */

@@ -110,6 +110,17 @@ with httpx.Client(base_url=base, timeout=900) as c:
   const sha0 = (await api(page, "GET", `/api/documents/${docSrc(posees[0]).document_id}`)).data.versions.find((v) => v.number === 1).sha256;
 
   // ---------------------------------------------------------- 20 observations dans les deux sens
+  // à l'instant même où le cadre de la ligne citée est inséré, la page doit être chargée : avant, l'image n'a pas de
+  // hauteur (2 px, sa bordure), le cadre et les annotations se dessinent sur un bloc vide et la page « saute »
+  await page.evaluate(() => {
+    window.__cadres = [];
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) {
+      const c = n.nodeType === 1 && (n.matches?.("[data-testid=cible]") ? n : n.querySelector?.("[data-testid=cible]"));
+      if (!c) continue;
+      const img = document.querySelector("[data-testid=source-panel] img[alt^='Page']");
+      window.__cadres.push(!!img && img.complete && img.naturalHeight > 0 && img.getBoundingClientRect().height > 10);
+    } }).observe(document.body, { childList: true, subtree: true });
+  });
   let aller = 0, retour = 0, position = 0;
   const echecs = [];
   for (const o of posees.slice(0, 20)) {
@@ -149,6 +160,9 @@ with httpx.Client(base_url=base, timeout=900) as c:
     `${aller}/20` + (echecs.length ? ` — ${echecs.join(" | ")}` : ""));
   check("20 observations : la zone est à la position lue de la ligne (écart < 1 % de la page)", position === 20,
     `${position}/20` + (position < 20 ? ` — ${echecs.filter((e) => e.startsWith("position")).join(" | ")}` : ""));
+  const cadres = await page.evaluate(() => window.__cadres);
+  check("Cadre et annotations dessinés seulement sur la page chargée (aucun saut de mise en page)",
+    cadres.length >= 20 && cadres.every(Boolean), `${cadres.filter(Boolean).length}/${cadres.length} sur une page chargée`);
   check("20 annotations proposées (pointillés) : un clic ramène à leur observation", retour === 20, `${retour}/20` + (echecs.length ? ` — ${echecs.slice(0, 3).join(" | ")}` : ""));
   await item(page, posees[0].id).click(); await page.waitForTimeout(400);
   check("Surlignage temporaire (2 s) puis contour", (await page.getByTestId("cible").getAttribute("data-flash")) === "1"
