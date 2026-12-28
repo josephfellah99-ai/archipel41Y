@@ -386,3 +386,41 @@ def test_r07_rapport_sans_type_meme_regle_en_liste_et_en_acces_direct():
                 check_report_access(s, member, obj)
             assert exc.value.status_code == 403
         check_report_access(s, member, s.get(Report, "r-chantier"))
+
+
+# ---------------------------------------------------------------- R08 : commentaires d'une tâche, d'une action, d'un rendez-vous ou d'un bordereau
+def test_r08_commentaires_suivent_le_module_de_l_element(client):
+    """Les commentaires passent par /api/comments (module Équipe) : sans contrôle propre, un membre sans Planning, Agenda
+    ou Documents lisait et écrivait les commentaires d'une tâche, d'une action, d'un rendez-vous ou d'un bordereau."""
+    a = new_agency(("admin", "member"))
+    h, m = a["admin"], a["member"]
+    p = _project(client, h, "R08")
+    today = date.today()
+    task = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche R08", "start_date": today.isoformat(), "duration_days": 2},
+                       headers=h).json()["id"]
+    action = client.post("/api/actions", json={"project_id": p["id"], "title": "Action R08", "responsible_id": a["member_id"]}, headers=h).json()["id"]
+    start = datetime.now(timezone.utc) + timedelta(days=2)
+    event = client.post("/api/events", json={"title": "Rendez-vous R08", "project_id": p["id"], "start": start.isoformat(),
+                                             "end": (start + timedelta(hours=1)).isoformat()}, headers=h).json()["event"]["id"]
+    doc = client.post("/api/documents/upload", data={"project_id": p["id"]}, files={"files": ("Plan_R08.txt", b"Texte fictif")},
+                      headers=h).json()["documents"][0]
+    tr = client.post("/api/transmittals", json={"project_id": p["id"], "subject": "Envoi R08", "items": [{"document_id": doc["id"]}],
+                                               "recipients": [{"user_id": a["member_id"]}]}, headers=h)
+    assert tr.status_code == 201, tr.text[:300]
+    targets = {"tasks": (task, "planning"), "actions": (action, "planning"), "events": (event, "agenda"),
+               "transmittals": (tr.json()["id"], "documents")}
+    for entity, (eid, _) in targets.items():
+        r = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": f"Note secrète {entity} R08"}, headers=h)
+        assert r.status_code == 201, (entity, r.text[:300])
+        assert client.get(f"/api/comments?entity={entity}&entity_id={eid}", headers=m).status_code == 200, entity  # modules ouverts
+    _perms(client, h, a["member_id"], {"planning": "none", "agenda": "none", "documents": "none"})
+    for entity, (eid, module) in targets.items():
+        r = client.get(f"/api/comments?entity={entity}&entity_id={eid}", headers=m)
+        assert r.status_code == 403, (entity, module, r.status_code, r.text[:200])
+        assert f"Note secrète {entity}" not in r.text
+        w = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": "Réponse R08"}, headers=m)
+        assert w.status_code == 403, (entity, w.status_code)
+    # un seul module fermé : seuls ses éléments sont refusés
+    _perms(client, h, a["member_id"], {"agenda": "none"})
+    assert client.get(f"/api/comments?entity=tasks&entity_id={task}", headers=m).status_code == 200
+    assert client.get(f"/api/comments?entity=events&entity_id={event}", headers=m).status_code == 403

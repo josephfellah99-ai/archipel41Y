@@ -20,6 +20,12 @@ from ..models import Action, MeetingPoint, Observation, Transmittal  # noqa: E40
 # Échanges contextualisés : chaque commentaire reste rattaché à son élément (document, tâche, réserve, transmission…)
 COMMENTABLE = {"projects": Project, "documents": Document, "tasks": Task, "events": Event, "actions": Action, "observations": Observation,
                "transmittals": Transmittal, "meeting_points": MeetingPoint}
+# Les commentaires passent par /api/comments (module Équipe) : l'élément commenté garde le module de sa propre route
+# (security.PATH_RULES), sinon un membre sans ce module lirait et écrirait ses commentaires (audit de mission, R08).
+COMMENT_MODULE = {"documents": "documents", "transmittals": "documents", "tasks": "planning", "actions": "planning",
+                  "events": "agenda"}
+COMMENT_MODULE_REFUS = {"documents": "Accès aux documents non autorisé.", "planning": "Accès au planning non autorisé.",
+                        "agenda": "Accès à l'agenda non autorisé."}
 
 
 # ------------------------------------------------------------------ notifications
@@ -115,8 +121,9 @@ def _target(db: Session, user: User, entity: str, entity_id: str):
 
         if not transmittal_visible(db, user, obj):
             raise HTTPException(404, "Élément introuvable.")
-    if entity == "documents" and module_level(user, "documents") == "none":
-        raise HTTPException(403, "Accès aux documents non autorisé.")
+    module = COMMENT_MODULE.get(entity)  # audit de mission (R08) : même module que la route de l'élément lui-même
+    if module and module_level(user, module) == "none":
+        raise HTTPException(403, COMMENT_MODULE_REFUS[module])
     if entity == "documents":  # audit de mission (revue du cycle 2) : rapport ou facture d'honoraires d'un module fermé (B41)
         from ..crud import check_report_access
 
