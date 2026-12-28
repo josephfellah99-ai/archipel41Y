@@ -197,6 +197,42 @@ def test_r02_zip_crc_faux_devis_refuse_sans_rien_enregistrer(app):
         assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []
 
 
+def _zip_chiffre(nested: bool = False) -> bytes:
+    """Archive dont le fichier porte le drapeau « chiffré » (bit 0) : zipfile refuse de l'ouvrir sans mot de passe."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("note_R02C.txt", "Contenu fictif " * 20)
+    raw = bytearray(buf.getvalue())
+    raw[raw.find(b"PK\x03\x04") + 6] |= 1
+    raw[raw.find(b"PK\x01\x02") + 8] |= 1
+    if not nested:
+        return bytes(raw)
+    out = io.BytesIO()  # la même archive chiffrée, incluse dans une archive ordinaire
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("interne.zip", bytes(raw))
+    return out.getvalue()
+
+
+def test_r02_zip_chiffre_refuse_par_une_422_sans_rien_enregistrer(app):
+    """Revue indépendante (phase 2) : un fichier chiffré (ou compressé par une méthode non gérée) levait RuntimeError
+    (NotImplementedError) et répondait par une erreur 500, au premier niveau comme dans une archive incluse."""
+    from fastapi.testclient import TestClient
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    with TestClient(app, raise_server_exceptions=False) as c:
+        p = _project(c, h, "R02C")
+        for nested in (False, True):
+            r = c.post("/api/documents/upload", files={"files": ("Lot_R02C.zip", _zip_chiffre(nested))}, data={"project_id": p["id"]}, headers=h)
+            assert r.status_code == 422, (nested, r.status_code, r.text[:300])
+            assert "mot de passe" in r.json()["detail"] and "Aucun fichier n'a été enregistré" in r.json()["detail"], r.text[:300]
+            q = c.post("/api/quotes/import", files={"files": ("Devis_R02C.zip", _zip_chiffre(nested))}, data={"project_id": p["id"]}, headers=h)
+            assert q.status_code == 422, (nested, q.status_code, q.text[:300])
+            assert q.json()["detail"].startswith("Archive ZIP invalide") and "mot de passe" in q.json()["detail"], q.text[:300]
+        assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []
+        assert c.get(f"/api/quotes?project_id={p['id']}", headers=h).json() == []
+
+
 # ---------------------------------------------------------------- R03 : cycle de dépendances sans lien avec la tâche décalée
 def _cycle_tasks(agency_id, project_id):
     from app.db import SessionLocal

@@ -713,11 +713,23 @@ class ZipMember:
         compressées) : lève zipfile.BadZipFile si le fichier est altéré. Audit de mission (revue du cycle 2) : un fichier
         altéré n'était découvert qu'à sa lecture, après le contrôle de l'archive, et répondait par une erreur 500."""
         try:
-            with self._zf.open(self._info) as fh:
+            with _open_member(self._zf, self._info, self.name) as fh:
                 while fh.read(1024 * 1024):
                     pass
         except (zlib.error, EOFError) as exc:
             raise zipfile.BadZipFile(f"données compressées illisibles pour « {self.name} » ({exc})") from exc
+
+
+def _open_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, name: str):
+    """Ouvre un fichier de l'archive ; un fichier chiffré (RuntimeError) ou compressé par une méthode non gérée
+    (NotImplementedError) devient zipfile.BadZipFile, refusé par une 422 comme toute archive illisible (revue
+    indépendante, phase 2 : ces deux cas répondaient par une erreur 500)."""
+    try:
+        return zf.open(info)
+    except RuntimeError as exc:
+        raise zipfile.BadZipFile(f"« {name} » est protégé par un mot de passe : archive non lisible") from exc
+    except NotImplementedError as exc:
+        raise zipfile.BadZipFile(f"« {name} » utilise une méthode de compression non gérée ({exc})") from exc
 
 
 @contextmanager
@@ -751,7 +763,7 @@ def open_zip(path: str | Path, max_files: int = 200, max_total_mb: int = 500):
                 ext = Path(base).suffix.lower()
                 if ext == ".zip" and depth < 2:
                     inner = tmpdir / f"{len(list(tmpdir.iterdir()))}.zip"
-                    with zf.open(info) as src, open(inner, "wb") as dst:
+                    with _open_member(zf, info, prefix + base) as src, open(inner, "wb") as dst:
                         shutil.copyfileobj(src, dst, 1024 * 1024)
                     walk(stack.enter_context(zipfile.ZipFile(inner)), prefix + Path(base).stem + "/", depth + 1)
                 elif ext in SUPPORTED_EXT | BINARY_ONLY_EXT:
