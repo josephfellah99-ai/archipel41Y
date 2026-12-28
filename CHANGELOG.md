@@ -1,5 +1,88 @@
 # Journal des versions
 
+## En cours – Audit, débogage et consolidation de l'application (branche `analyse-marches`)
+Aucune nouvelle bibliothèque, aucune migration, aucune donnée existante réécrite ni supprimée. Chaque correction
+part d'une reproduction : un test qui échoue avant la correction et réussit après (back end) ou un scénario
+navigateur qui échoue sur l'interface d'origine (front end). Les décisions de conception ont été prises par le
+propriétaire (B30, B39, B41, react-router 6).
+
+### Sécurité et droits d'accès
+- Changer son propre mot de passe exige le mot de passe actuel, quel que soit l'écran (B02, S01, A).
+- Un module à « Aucun accès » est respecté partout : recherche, tableau de bord, synchronisation hors ligne, rapports
+  (403), noms de documents liés à une tâche ou à un livrable de mission (S02, S06, B18, T01).
+- Rapports édités : rangés dans les documents du projet comme le prévoit le guide, mais lisibles seulement avec le
+  module dont ils reprennent le contenu ; téléchargeables depuis l'écran Rapports sans le module Documents. Le PDF
+  d'une facture d'honoraires relève du module Honoraires (B41).
+- L'adresse IP du journal d'activité n'est renvoyée qu'aux administrateurs (B30).
+- Portail invité : l'invité ne lit plus les commentaires internes ; l'équipe coche « Visible des invités du portail »
+  pour lui répondre (B07). Sans droit de téléchargement, plus de fichier source (S05).
+- Création de l'espace de démonstration réservée à l'administrateur après l'installation (S03) ; adresse réelle du
+  client derrière le proxy et purge des échecs de connexion (S04) ; limite de taille aussi sans Content-Length (S07) ;
+  adresses de services de l'administrateur soumises au contrôle des requêtes sortantes (S08) ; pas de rejeu
+  anti-doublon pour une session fermée (S09) ; connexion à temps constant pour une adresse inconnue (S10) ; retour
+  OAuth sans script en ligne (S11) ; équipe d'un projet limitée aux comptes de l'agence (B15).
+- Analyse du règlement d'urbanisme : un document d'un autre projet est refusé (B27) ; restauration d'une sauvegarde :
+  empreinte des fichiers et identifiants vérifiés avant toute suppression, fichiers écartés signalés (B29).
+
+### Intégrité des données et des calculs
+- NaN, Infinity et montants hors capacité refusés à l'écriture ; une valeur déjà enregistrée ne bloque plus les
+  écrans (B01, B28). Taux bornés à 0–100 %, corps mal formés en 422 au lieu de 500 (B08, B09, B14, B32, B31).
+- Verrous optimistes : le serveur refuse une modification faite sur une version périmée (B10, B12) et l'interface
+  envoie la version lue ; le conflit est affiché, la saisie conservée.
+- Numérotation des bordereaux et des réserves sans doublon sous deux requêtes simultanées (B11).
+- Devis : comparaison limitée au projet, droit d'écriture vérifié, classement des lignes sous point de sauvegarde
+  (B03, B04, B38) ; une comparaison devient périmée quand le lot d'une ligne comparée change (B40).
+- Pièce financière : une ligne déclarée « sans lot » par une personne n'empêche plus l'enregistrement ; son montant
+  est enregistré à part, hors de tout lot (B39, règle confirmée par le propriétaire).
+- Coordination, planning et mission : portail, bordereaux hors projet, transitions, cycle de dépendances, décision
+  sur une proposition, phases (B05, B06, B13, B19–B25) ; la météo d'un projet n'écrit plus la fiche lors d'une
+  lecture (B26) ; météo simulée stable d'une création à l'autre.
+- Rapports, scénarios et annotations d'analyse (B34–B37) ; noms de fichiers assainis et encodés (B33).
+
+### Revue indépendante (cycle 3)
+- Fiches client et entreprise, compteurs de la fiche d'opération, liste des chantiers, contrôle des finances et
+  commentaires d'un document : les données d'un module fermé ne sont plus renvoyées (R01). Commentaires d'une tâche,
+  d'une action, d'un rendez-vous ou d'un bordereau soumis au module de l'élément (R08).
+- Archive ZIP dont un fichier est altéré : 422 sans rien enregistrer, au lieu d'une erreur 500 (R02).
+- Planning : un cycle de dépendances sans lien avec la tâche décalée ne bloque plus le décalage (R03). Calque
+  d'annotations ancien : seuls les éléments nouveaux ou modifiés sont contrôlés (R04). Coordonnées trouvées par la
+  météo enregistrées sans changer la version de la fiche projet, donc sans faux conflit (R05). Écran Rapports :
+  génération et téléchargement proposés sans le module Documents (R06). Rapport sans type : même règle dans les listes
+  et à l'ouverture (R07).
+- Commentaires d'une réserve, d'un point de réunion ou d'un projet soumis au module Projets ; fichier chiffré ou
+  compression non gérée dans une archive ZIP refusé par une 422 (constats de la phase 2 de la revue, corrigés).
+
+### Performance
+- Archives ZIP dépliées fichier par fichier : pic mémoire stable (22–30 Mo) quel que soit le nombre de fichiers (B16).
+- Filtres en SQL : fiches client et entreprise de 495–922 ms à 21–32 ms sur 20 000 documents ; la liste filtrée
+  par étiquette ou entreprise rend tous les documents, plus seulement ceux des 10 premiers (B17).
+
+### Interface
+- Un écran à identifiant ne mélange plus deux projets ; notifications et liens ouvrent le bon projet ; erreurs
+  signalées au lieu d'être ignorées (F01–F14).
+- L'interface ne propose plus ce que le serveur refuse : blocs et types de rapport d'un module fermé masqués.
+- Clavier et lecteur d'écran : lignes ouvrables au clavier, fenêtres et tiroirs qui gèrent le focus, Échap, lien
+  « Aller au contenu », erreurs annoncées (U01–U03, U10, U21).
+- Petit écran : plus aucun défilement horizontal à 390 px (16 écrans auparavant), projet actif modifiable (U04–U08,
+  U22) ; cibles d'au moins 24 px (U09, U16, liens texte) ; contrastes portés à 4,5:1 ; finitions U11–U20.
+
+### Dépendances
+- pypdfium2 déclaré et figé, pypdf de test en 7.2.0 (D03, D04).
+- Risques acceptés, documentés : react-router-dom reste en 6 (décision du propriétaire ; HashRouter, pas de rendu
+  serveur, redirect() non utilisé) ; glob et minimatch, outils de construction uniquement, sans version corrigée
+  compatible avec workbox-build 7.4.1 ; Pillow, sans correctif disponible, ImageMath non utilisé.
+
+### Limites connues et questions ouvertes
+- Portail invité : la règle « un rapport édité ne se lit qu'avec son module d'origine » (B41) rend invisibles des
+  invités les comptes rendus de réunion, analyses de devis et synthèses, même partagés. Question posée au
+  propriétaire, sans réponse : la règle stricte reste appliquée (réversible dans `GUEST_MODULE_EQUIV`).
+- Coordonnées géocodées (R05) : comme la version de la fiche ne change pas, un poste de bureau déjà synchronisé ne les
+  reçoit pas par la synchronisation ; il les recalcule à sa propre lecture de la météo (donnée dérivée de l'adresse).
+
+### Tests
+- Suites ajoutées : `integrite`, `ergonomie`, `modules`, `adaptations_serveur` (navigateur) ;
+  `test_mission_validation.py`, `test_mission_cycle2.py`, `test_mission_cycle3.py` (back end).
+
 ## En cours – Analyse des marchés, phase 7 : scénarios, raisonnement à trois niveaux, base de connaissances (branche `analyse-marches`)
 Aucune nouvelle bibliothèque. Une migration (0021, table `market_scenarios`, réversible, vérifiée sur SQLite et
 PostgreSQL). Les comparatifs, offres et décisions existants ne changent pas : les trois niveaux et les scénarios se
