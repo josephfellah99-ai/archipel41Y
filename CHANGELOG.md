@@ -77,8 +77,10 @@ propriétaire (B30, B39, B41, react-router 6).
   invités les comptes rendus de réunion, même partagés. Décision du propriétaire (« Rouvrir comptes rendus ») : un
   compte rendu partagé est de nouveau visible de l'invité qui a la fiche du projet (R09). Analyses de devis, rapports
   financiers et synthèses restent réservés à l'agence.
-- Coordonnées géocodées (R05) : comme la version de la fiche ne change pas, un poste de bureau déjà synchronisé ne les
-  reçoit pas par la synchronisation ; il les recalcule à sa propre lecture de la météo (donnée dérivée de l'adresse).
+- Coordonnées géocodées (R05) : enregistrées sans changer la version de la fiche (pas de faux conflit), elles
+  n'atteignaient pas un poste de bureau déjà synchronisé. Corrigé : à version égale et sans modification locale en
+  attente, le poste applique les données du serveur ; une modification locale en attente reste protégée. Une fiche
+  restée ouverte n'efface pas les coordonnées (seuls les champs modifiés sont envoyés), désormais vérifié par test.
 
 ### Tests
 - Suites ajoutées : `integrite`, `ergonomie`, `modules`, `adaptations_serveur` (navigateur) ;

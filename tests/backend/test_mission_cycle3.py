@@ -347,6 +347,7 @@ def test_r05_lecture_de_la_meteo_ne_provoque_pas_de_conflit(client, monkeypatch)
     # la fiche projet restée ouverte sur l'autre poste s'enregistre sans faux conflit
     r = client.put(f"/api/projects/{p['id']}", json={"name": "Projet R05 renommé", "version": p["version"]}, headers=a["admin"])
     assert r.status_code == 200, r.text[:300]
+    assert (r.json()["latitude"], r.json()["longitude"]) == (47.21, -1.55)  # et sans effacer les coordonnées lues
     hist = client.get(f"/api/history/activity?entity_id={p['id']}", headers=a["admin"]).json()["items"]
     assert any("latitude" in (e.get("changes") or {}) for e in hist), hist  # journalisé
     from app.db import SessionLocal
@@ -518,3 +519,36 @@ def test_r09_compte_rendu_partage_visible_de_l_invite_qui_a_la_fiche(client):
     sans_fiche = _guest_headers(client, h, p["id"], modules=["documents"], doc_categories=["rapport"])
     seen = {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=sans_fiche).json()}
     assert rep["compte_rendu"] not in seen and rep["chantier"] not in seen, seen
+
+
+# ---------------------------------------------------------------- R05 (suite) : la synchronisation apporte les coordonnées
+def test_r05_poste_a_jour_recoit_les_coordonnees_enregistrees_sans_changement_de_version(client):
+    """Le serveur enregistre les coordonnées géocodées sans changer la version de la fiche (pas de faux conflit).
+    Un poste déjà synchronisé ignorait alors le changement (« même version ») : la fiche n'y avait jamais ses
+    coordonnées. À version égale et sans modification locale en attente, les données du serveur s'appliquent ;
+    une modification locale en attente reste, elle, protégée."""
+    from app.db import SessionLocal
+    from app.models import Project
+    from app.services.sync import SyncClient, row_payload
+
+    a = new_agency(("admin",))
+    p = _project(client, a["admin"], "R05S", address="5 rue Fictive", city="Testville")
+    with SessionLocal() as db:
+        obj = db.get(Project, p["id"])
+        serveur = {**row_payload(obj), "latitude": 47.21, "longitude": -1.55}
+        ch = {"entity": "projects", "id": obj.id, "version": obj.version, "data": serveur}
+        obj.dirty, obj.base_version = False, obj.version  # poste à jour, rien en attente
+        db.commit()
+        sc = SyncClient(db, obj.agency_id)
+        assert sc._apply(ch) == "applied"
+        db.commit()
+        obj = db.get(Project, p["id"])
+        assert (obj.latitude, obj.longitude) == (47.21, -1.55) and obj.version == ch["version"] and not obj.dirty
+        assert sc._apply(ch) == "skipped"  # reçu une seconde fois : rien à faire
+        obj.name, obj.dirty = "Renommé sur le poste, pas encore envoyé", True
+        db.commit()
+        ch2 = {**ch, "data": {**serveur, "latitude": 48.0}}
+        sc._apply(ch2)
+        db.commit()
+        obj = db.get(Project, p["id"])
+        assert obj.name == "Renommé sur le poste, pas encore envoyé" and obj.latitude == 47.21 and obj.dirty

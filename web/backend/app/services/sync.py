@@ -381,6 +381,15 @@ class SyncClient:
             obj.version = obj.base_version = ch["version"]
             obj.dirty = False
             return "applied"
+        if not obj.dirty and ch["version"] == obj.version:
+            # même version, rien en attente sur le poste : le serveur fait foi. Une donnée dérivée y est enregistrée
+            # sans changer la version (coordonnées géocodées, revue R05) ; sans cela le poste ne la recevait jamais.
+            diff = {k: v for k, v in data.items() if k != "id" and getattr(obj, k, None) != v}
+            if diff:
+                for k, v in diff.items():
+                    setattr(obj, k, v)
+                obj.base_version = ch["version"]
+                return "applied"
         return "skipped"
 
     def _download_file(self, version_id: str) -> int:
