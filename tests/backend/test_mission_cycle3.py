@@ -424,3 +424,26 @@ def test_r08_commentaires_suivent_le_module_de_l_element(client):
     _perms(client, h, a["member_id"], {"agenda": "none"})
     assert client.get(f"/api/comments?entity=tasks&entity_id={task}", headers=m).status_code == 200
     assert client.get(f"/api/comments?entity=events&entity_id={event}", headers=m).status_code == 403
+
+
+def test_r08_commentaires_d_une_reserve_d_un_point_ou_d_un_projet_suivent_le_module_projets(client):
+    """Revue indépendante (phase 2) : /api/observations, /api/meeting-points et /api/projects/{id} relèvent du module
+    Projets ; sans contrôle propre, un membre dont ce module est fermé lisait et écrivait leurs commentaires."""
+    a = new_agency(("admin", "member"))
+    h, m = a["admin"], a["member"]
+    p = _project(client, h, "R08B")
+    obs = client.post("/api/observations", json={"project_id": p["id"], "title": "Réserve R08B"}, headers=h)
+    assert obs.status_code == 201, obs.text[:300]
+    targets = {"observations": obs.json()["id"], "projects": p["id"]}
+    for entity, eid in targets.items():
+        r = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": f"Note secrète {entity} R08B"}, headers=h)
+        assert r.status_code == 201, (entity, r.text[:300])
+        assert client.get(f"/api/comments?entity={entity}&entity_id={eid}", headers=m).status_code == 200, entity
+    _perms(client, h, a["member_id"], {"projets": "none"})
+    assert client.get("/api/observations", headers=m).status_code == 403  # la route du module elle-même
+    for entity, eid in targets.items():
+        r = client.get(f"/api/comments?entity={entity}&entity_id={eid}", headers=m)
+        assert r.status_code == 403, (entity, r.status_code, r.text[:200])
+        assert f"Note secrète {entity}" not in r.text
+        w = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": "Réponse R08B"}, headers=m)
+        assert w.status_code == 403, (entity, w.status_code)
