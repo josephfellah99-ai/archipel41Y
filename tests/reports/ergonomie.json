@@ -20,5 +20,58 @@
  "clavier": {
   "elements_atteints": 25,
   "sans_focus_visible": []
+ },
+ "interactions": {
+  "echap_Notifications": {
+   "trouve": true,
+   "ouvert": true,
+   "ferme": true,
+   "retour": true
+  },
+  "echap_Réglages du module": {
+   "trouve": true,
+   "ouvert": true,
+   "ferme": true,
+   "retour": true
+  },
+  "echap_Menu personnel": {
+   "trouve": true,
+   "ouvert": true,
+   "ferme": true,
+   "retour": true
+  },
+  "assistant": {
+   "trouve": true,
+   "dialog": true,
+   "focus_dedans": true,
+   "ferme": true,
+   "retour": true
+  },
+  "modale": {
+   "trouvee": true,
+   "focus_a_l_ouverture": true,
+   "sortie_apres_tab": -1,
+   "fermee": true,
+   "retour": true
+  },
+  "clavier_ligne": {
+   "premier_arret": "Aller au contenu",
+   "lien_vers_main": true,
+   "ligne": "ERG-1",
+   "url_apres_entree": "/projets/cf4a0c30-34f6-4a73-978c-88d61ff814f1"
+  },
+  "cases": {
+   "mesurees": 28,
+   "sous_24px": []
+  },
+  "tiroir_mobile": {
+   "trouve": true,
+   "dialog": true,
+   "focus_dedans": true,
+   "sortie_apres_tab": -1,
+   "ferme": true,
+   "retour": true
+  },
+  "debordement_main_390": []
  }
 }

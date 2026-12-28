@@ -82,6 +82,13 @@ propriétaire (B30, B39, B41, react-router 6).
 ### Tests
 - Suites ajoutées : `integrite`, `ergonomie`, `modules`, `adaptations_serveur` (navigateur) ;
   `test_mission_validation.py`, `test_mission_cycle2.py`, `test_mission_cycle3.py` (back end).
+- Avant la mission (a7e000d) : SQLite 428 réussis ; PostgreSQL 427 réussis, 1 ignoré ; navigateur 475/475 (19 suites).
+- Revue indépendante, phase 2 (3274446) : build sans erreur ; navigateur 583/583 (22 suites) ; SQLite 533 réussis ;
+  PostgreSQL 532 réussis, 1 ignoré.
+- Run final (code de 6c8a69f) : build sans erreur ; SQLite 535 réussis ; PostgreSQL 534 réussis, 1 ignoré ;
+  navigateur 581/583 : `tracabilite` 23/25, une observation sur 20 dont la ligne citée n'a pas été vue surlignée à sa
+  position. Relancée seule, puis sous charge processeur artificielle : 25/25 à chaque fois ; non reproduit, cause non
+  établie. La suite détaille désormais l'observation et l'écart mesuré en cas d'échec.
 
 ## En cours – Analyse des marchés, phase 7 : scénarios, raisonnement à trois niveaux, base de connaissances (branche `analyse-marches`)
 Aucune nouvelle bibliothèque. Une migration (0021, table `market_scenarios`, réversible, vérifiée sur SQLite et
