@@ -202,12 +202,14 @@ def blocks_cr(db: Session, user: User, e: Event) -> list[dict]:
         b += [{"type": "h2", "text": "Ordre du jour"}, {"type": "markdown", "text": e.description}]
     b += [{"type": "h2", "text": "Compte rendu"}, {"type": "markdown", "text": e.minutes or "Compte rendu non rédigé."}]
     docs = [d for d in (db.get(Document, i) for i in e.document_ids or []) if d and not d.deleted]
-    # un compte rendu peut être partagé (portail invité) : les pièces confidentielles sont comptées, jamais nommées
-    # (revue indépendante, décision « Rouvrir comptes rendus »)
-    noms = [d.name for d in docs if not d.confidential]
-    conf = len(docs) - len(noms)
-    if noms or conf:
-        items = noms + ([f"{conf} document{'s' if conf > 1 else ''} confidentiel{'s' if conf > 1 else ''}, non nommé{'s' if conf > 1 else ''}"] if conf else [])
+    # un compte rendu peut être partagé (portail invité) : seules les pièces non confidentielles du projet de la
+    # réunion sont nommées ; les autres (confidentielles, d'un autre projet) sont comptées, jamais nommées
+    # (revues indépendantes, décision « Rouvrir comptes rendus »)
+    noms = [d.name for d in docs if not d.confidential and d.project_id == e.project_id]
+    autres = len(docs) - len(noms)
+    if noms or autres:
+        items = noms + ([f"{autres} document{'s' if autres > 1 else ''} non nommé{'s' if autres > 1 else ''} "
+                         "(confidentiel ou d'un autre projet)"] if autres else [])
         b += [{"type": "h2", "text": "Documents associés"}, {"type": "bullets", "items": items}]
     return b
 

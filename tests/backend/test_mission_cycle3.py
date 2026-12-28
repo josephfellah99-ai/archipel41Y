@@ -559,7 +559,8 @@ def test_r05_poste_a_jour_recoit_les_coordonnees_enregistrees_sans_changement_de
 # ---------------------------------------------------------------- R09 (suite) : un compte rendu ne nomme pas les pièces confidentielles
 def test_r09_compte_rendu_ne_liste_pas_les_documents_confidentiels(client):
     """Revue indépendante : le compte rendu listait le nom de chaque document associé à la réunion, confidentiels
-    compris ; partagé aux invités, il les leur révélait. Seuls les documents non confidentiels sont nommés."""
+    compris ; partagé aux invités, il les leur révélait. Seuls les documents non confidentiels du projet de la réunion
+    sont nommés ; les autres sont comptés."""
     from datetime import datetime, timedelta, timezone
 
     from app.db import SessionLocal
@@ -575,6 +576,11 @@ def test_r09_compte_rendu_ne_liste_pas_les_documents_confidentiels(client):
                         files={"files": (nom, b"Texte fictif")}, headers=h)
         assert r.status_code == 201, r.text[:300]
         ids.append(r.json()["documents"][0]["id"])
+    autre = _project(client, h, "R09D")  # pièce d'un autre projet, non confidentielle (revue indépendante n° 2)
+    r = client.post("/api/documents/upload", data={"project_id": autre["id"]},
+                    files={"files": ("Pièce_autre_projet_R09.txt", b"Texte fictif")}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+    ids.append(r.json()["documents"][0]["id"])
     start = datetime.now(timezone.utc) + timedelta(days=1)
     ev = client.post("/api/events", json={"title": "Réunion R09C", "kind": "reunion_chantier", "project_id": p["id"],
                                           "start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat(),
@@ -585,4 +591,5 @@ def test_r09_compte_rendu_ne_liste_pas_les_documents_confidentiels(client):
         user = db.query(User).filter(User.agency_id == e.agency_id).first()
         texte = repr(blocks_cr(db, user, e))
     assert "Plan_de_masse_R09" in texte and "Analyse_offres_confidentielle_R09" not in texte, texte
-    assert "confidentiel" in texte  # leur nombre est indiqué, sans leur nom
+    assert "Pièce_autre_projet_R09" not in texte, texte
+    assert "2 documents non nommés" in texte, texte  # leur nombre est indiqué, sans leur nom

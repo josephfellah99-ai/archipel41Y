@@ -75,8 +75,8 @@ propriétaire (B30, B39, B41, react-router 6).
 ### Limites connues et questions ouvertes
 - Portail invité : la règle « un rapport édité ne se lit qu'avec son module d'origine » (B41) rendait invisibles des
   invités les comptes rendus de réunion, même partagés. Décision du propriétaire (« Rouvrir comptes rendus ») : un
-  compte rendu partagé est de nouveau visible de l'invité qui a la fiche du projet (R09) ; il compte les documents
-  confidentiels associés sans les nommer. Analyses de devis et rapports financiers restent réservés à l'agence, comme
+  compte rendu partagé est de nouveau visible de l'invité qui a la fiche du projet (R09) ; il ne nomme que les
+  documents non confidentiels du projet de la réunion et compte les autres. Analyses de devis et rapports financiers restent réservés à l'agence, comme
   une synthèse qui reprend les devis ou les finances ; une synthèse sans ces parties relève du module Projets et se
   partage avec la fiche (règle B41, inchangée).
 - Question ouverte : le rapport de chantier et la synthèse indiquent le « Budget initial », que la fiche du portail
