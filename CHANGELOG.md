@@ -73,9 +73,10 @@ propriétaire (B30, B39, B41, react-router 6).
   compatible avec workbox-build 7.4.1 ; Pillow, sans correctif disponible, ImageMath non utilisé.
 
 ### Limites connues et questions ouvertes
-- Portail invité : la règle « un rapport édité ne se lit qu'avec son module d'origine » (B41) rend invisibles des
-  invités les comptes rendus de réunion, analyses de devis et synthèses, même partagés. Question posée au
-  propriétaire, sans réponse : la règle stricte reste appliquée (réversible dans `GUEST_MODULE_EQUIV`).
+- Portail invité : la règle « un rapport édité ne se lit qu'avec son module d'origine » (B41) rendait invisibles des
+  invités les comptes rendus de réunion, même partagés. Décision du propriétaire (« Rouvrir comptes rendus ») : un
+  compte rendu partagé est de nouveau visible de l'invité qui a la fiche du projet (R09). Analyses de devis, rapports
+  financiers et synthèses restent réservés à l'agence.
 - Coordonnées géocodées (R05) : comme la version de la fiche ne change pas, un poste de bureau déjà synchronisé ne les
   reçoit pas par la synchronisation ; il les recalcule à sa propre lecture de la météo (donnée dérivée de l'adresse).
 

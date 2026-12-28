@@ -483,3 +483,38 @@ def test_r08_commentaires_d_une_reserve_d_un_point_ou_d_un_projet_suivent_le_mod
         assert f"Note secrète {entity}" not in r.text
         w = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": "Réponse R08B"}, headers=m)
         assert w.status_code == 403, (entity, w.status_code)
+
+
+# ---------------------------------------------------------------- R09 : comptes rendus partagés aux invités qui ont la fiche
+def test_r09_compte_rendu_partage_visible_de_l_invite_qui_a_la_fiche(client):
+    """Décision du propriétaire (« Rouvrir comptes rendus ») : la règle B41 rendait les comptes rendus de réunion
+    invisibles de tout invité (un invité n'a jamais le module Agenda), même partagés par l'agence. Un compte rendu
+    partagé redevient visible de l'invité qui a la fiche du projet ; analyses de devis, rapports financiers et
+    synthèses restent réservés à l'agence."""
+    import sys
+
+    sys.path.insert(0, __import__("os").path.dirname(__file__))
+    from test_mission_cycle2 import _guest_headers
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R09")
+    start = datetime.now(timezone.utc) + timedelta(days=1)
+    ev = client.post("/api/events", json={"title": "Réunion de chantier R09", "kind": "reunion_chantier", "project_id": p["id"],
+                                          "start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat()}, headers=h)
+    assert ev.status_code == 201, ev.text[:300]
+    rep = {}
+    for kind in ("compte_rendu", "financier", "synthese", "chantier"):
+        extra = {"event_id": ev.json()["event"]["id"], "fmt": "docx"} if kind == "compte_rendu" else {"fmt": "csv"}
+        r = client.post("/api/reports", json={"kind": kind, "project_id": p["id"], **extra}, headers=h)
+        assert r.status_code == 201, (kind, r.text[:300])
+        rep[kind] = r.json()["document_id"]
+    avec_fiche = _guest_headers(client, h, p["id"], modules=["fiche", "documents"], doc_categories=["rapport"], can_download=True)
+    seen = {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=avec_fiche).json()}
+    assert rep["compte_rendu"] in seen and rep["chantier"] in seen, seen
+    assert rep["financier"] not in seen and rep["synthese"] not in seen, seen
+    assert client.get(f"/api/guest/documents/{rep['compte_rendu']}/file", headers=avec_fiche).status_code == 200
+    assert client.get(f"/api/guest/documents/{rep['financier']}/file", headers=avec_fiche).status_code in (403, 404)
+    sans_fiche = _guest_headers(client, h, p["id"], modules=["documents"], doc_categories=["rapport"])
+    seen = {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=sans_fiche).json()}
+    assert rep["compte_rendu"] not in seen and rep["chantier"] not in seen, seen

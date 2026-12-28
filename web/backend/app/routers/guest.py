@@ -243,13 +243,16 @@ def _visible_docs(db: Session, g: GuestPrincipal, project_id: str):
     if not g.invitation.doc_categories:
         q = q.filter(Document.status == "valide")  # par défaut : uniquement les documents validés
     # audit de mission B41 : un rapport édité ne se partage qu'avec le module dont il reprend le contenu
-    # (fiche → Projets, planning → Planning, terrain → Terrain ; Finances, Devis, Agenda… ne se partagent jamais)
+    # (fiche → Projets et comptes rendus de réunion, planning → Planning, terrain → Terrain ; Finances, Devis… ne se
+    # partagent jamais)
     shared = set(g.invitation.modules or [])
     closed = {m for m in MODULES if GUEST_MODULE_EQUIV.get(m) not in shared}
     return without_hidden_reports(db, q, Document, g.agency_id, closed)
 
 
-GUEST_MODULE_EQUIV = {"projets": "fiche", "planning": "planning", "terrain": "terrain"}
+# Décision du propriétaire (« Rouvrir comptes rendus ») : un compte rendu de réunion (module Agenda) partagé par l'agence
+# est visible de l'invité qui a la fiche du projet ; seul l'usage pour les rapports en dépend (_visible_docs).
+GUEST_MODULE_EQUIV = {"projets": "fiche", "agenda": "fiche", "planning": "planning", "terrain": "terrain"}
 
 
 def _log_view(db: Session, g: GuestPrincipal, request: Request, what: str, entity: str | None = None, entity_id: str | None = None):
