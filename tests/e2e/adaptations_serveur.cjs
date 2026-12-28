@@ -100,13 +100,23 @@ async function main() {
   const fdoc = await upload(A, "Devis_BatiOuest_Lot02_GrosOeuvre.pdf", "Facture_BatiOuest_Lot02_FICTIF.pdf", { project_id: p.id, category: "facture" });
   const piece = await call(A, "POST", "/api/analysis/pieces/lire", { document_id: fdoc.id, kind: "facture", lot_id: lot02.id });
   const real = await call(A, "GET", `/api/analysis/pieces/${piece.id}`);
-  check("Préparation : pièce lue, ventilée par lot (réponse actuelle sans « sans_lot »)", real.ventilation && !("sans_lot" in real.ventilation) && real.ventilation.par_lot.length > 0,
+  // réponse réelle du serveur (B39) : la clé « sans_lot » est toujours présente, nulle tant qu'aucune ligne n'est
+  // déclarée « sans lot » par une personne
+  check("Préparation : pièce lue, ventilée par lot (réponse du serveur : « sans_lot » présent et vide)",
+    real.ventilation && ("sans_lot" in real.ventilation) && real.ventilation.sans_lot === null && real.ventilation.par_lot.length > 0,
     `${real.lignes?.length ?? "?"} ligne(s)`);
-  // ancienne réponse : rien de nouveau
+  // ancienne réponse (serveur d'avant B39) simulée : la clé « sans_lot » est retirée, l'écran doit rester comme avant
+  const withoutSans = (v) => { if (!v) return v; const { sans_lot, ...rest } = v; return rest; };
+  const LIST_OLD = (u) => u.pathname === "/api/analysis/pieces";
+  await page.route(LIST_OLD, async (route) => {
+    const r = await route.fetch(); const j = await r.json();
+    await route.fulfill({ response: r, json: j.map((x) => ({ ...x, ventilation: withoutSans(x.ventilation) })) });
+  });
   await go("/finances");
   await page.click("[role=tab]:has-text('Pièces lues')");
   await page.waitForSelector("text=Facture", { timeout: 15000 });
   check("B39 (ancienne réponse) : aucune mention « Sans lot (confirmé) » dans la liste", (await page.locator("main >> text=Sans lot (confirmé)").count()) === 0);
+  await page.unroute(LIST_OLD);
   // nouvelle réponse simulée : une ligne déclarée « sans lot » forme la part sans_lot, la pièce reste enregistrable
   const SANS = { lot_id: null, lot: "Sans lot", ht: "1250.00", tva: "250.00", ttc: "1500.00", lignes: [0], taux: { "20": "1250.00" }, sans_montant: [] };
   const withSans = (v) => ({ ...v, sans_lot: SANS, non_ventile: null, complete: true });
