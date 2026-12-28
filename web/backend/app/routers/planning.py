@@ -136,16 +136,30 @@ def set_baseline(project_id: str, user: User = Depends(require("validate")), db:
 def _save_coordinates(db: Session, user: User, project: Project, lat: float, lon: float) -> None:
     """Enregistre les coordonnées géocodées du chantier (reprises par la météo du tableau de bord).
 
-    Audit de mission B26 : l'écriture se faisait directement (db.commit()), même pour un lecteur, sans version, sans
-    marque de synchronisation ni journal. Elle passe désormais par update_obj, et seulement pour une personne qui peut
-    modifier la fiche projet ; sinon la météo est servie avec les coordonnées calculées, sans rien écrire."""
+    Audit de mission B26 : l'écriture se faisait directement (db.commit()), même pour un lecteur, sans marque de
+    synchronisation ni journal ; elle n'a lieu que pour une personne qui peut modifier la fiche projet (sinon la météo
+    est servie avec les coordonnées calculées, sans rien écrire).
+    Revue du cycle 2 : par update_obj, la simple lecture de la météo incrémentait la version de la fiche → faux conflit
+    (409) à l'enregistrement d'une fiche projet ouverte ailleurs. Les coordonnées sont une donnée DÉRIVÉE de l'adresse :
+    elles sont enregistrées sans changer la version, avec la trace de synchronisation (change_log, marque « à
+    synchroniser » en mode bureau) et le journal d'activité. Un poste qui a déjà cette version ne les reçoit pas par la
+    synchronisation : il les recalcule à sa propre lecture de la météo (même adresse, même résultat)."""
+    from ..crud import audit, jsonable
+
     if _rank(module_level(user, "projets")) < _rank("write"):
         return
     try:
         check_project_access(db, user, project.id, write=True)
     except HTTPException:
         return
-    update_obj(db, project, {"latitude": lat, "longitude": lon}, user, None)
+    changes = {k: {"avant": jsonable(getattr(project, k)), "apres": v} for k, v in (("latitude", lat), ("longitude", lon))
+               if getattr(project, k) != v}
+    if not changes:
+        return
+    project.latitude, project.longitude = lat, lon
+    record_change(db, project, "update", user, changes)
+    audit(db, user, "update", "projects", project.id, f"{project.name} : coordonnées du chantier géocodées (latitude, longitude)",
+          changes=changes, project_id=project.id)
     db.commit()
 
 
@@ -225,8 +239,21 @@ def _shift_with_successors(db: Session, user: User, task: Task, new_start: date,
     tasks = {t.id: t for t in db.query(Task).filter(Task.project_id == task.project_id, Task.deleted.is_(False))}
     if delta > 0:
         # audit de mission (passe 2) : sur des dépendances circulaires (A → B → A), le report des successeurs ne
-        # s'arrêtait jamais (chaque tâche repoussait l'autre, des milliers d'écritures dans une seule requête)
-        cycles = schedule([to_dict(t) for t in tasks.values()])["cycles"]
+        # s'arrêtait jamais (chaque tâche repoussait l'autre, des milliers d'écritures dans une seule requête).
+        # Revue du cycle 2 : seul compte un cycle que le report peut atteindre — la tâche décalée et ses successeurs,
+        # directs ou non. Un cycle ailleurs dans le projet ne bloque plus tout décalage.
+        succ: dict[str, list[str]] = {}
+        for t in tasks.values():
+            for dep in t.depends_on or []:
+                succ.setdefault(dep, []).append(t.id)
+        reach, todo = {task.id}, [task.id]
+        while todo:
+            for nxt in succ.get(todo.pop(), []):
+                if nxt not in reach and nxt in tasks:
+                    reach.add(nxt)
+                    todo.append(nxt)
+        # l'ensemble atteint est fermé pour les successeurs : tout cycle passant par l'un de ses éléments y est contenu
+        cycles = schedule([to_dict(tasks[i]) for i in reach])["cycles"]
         if cycles:
             names = ", ".join(sorted({tasks[c].name for c in cycles if c in tasks}))
             raise HTTPException(409, f"Le planning contient des dépendances circulaires ({names}) : corrigez-les avant de décaler.")

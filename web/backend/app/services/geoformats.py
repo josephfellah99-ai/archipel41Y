@@ -110,13 +110,23 @@ def geometry_error(g) -> str | None:
     return None
 
 
-def feature_collection_error(fc) -> str | None:
+def _feature_key(f) -> str:
+    return json.dumps(f, sort_keys=True, ensure_ascii=False, default=str)
+
+
+def feature_collection_error(fc, known: list | None = None) -> str | None:
+    """Motif du refus d'une collection saisie, ou None. `known` : entités déjà enregistrées dans la couche — celles qui
+    reviennent à l'identique ne sont pas recontrôlées (revue du cycle 2 : une couche enregistrée avant le contrôle B31
+    avec un élément mal formé refusait ensuite toute nouvelle annotation, l'interface renvoyant la couche entière)."""
     if not isinstance(fc, dict) or fc.get("type") != "FeatureCollection":
         return "FeatureCollection attendue."
     feats = fc.get("features", [])
     if not isinstance(feats, list):
         return "« features » doit être une liste d'entités."
+    unchanged = {_feature_key(f) for f in known or []}
     for i, f in enumerate(feats, 1):
+        if unchanged and _feature_key(f) in unchanged:
+            continue
         if not isinstance(f, dict) or f.get("type", "Feature") != "Feature":
             return f"Entité n° {i} : objet « Feature » attendu."
         if f.get("properties") is not None and not isinstance(f["properties"], dict):
@@ -144,6 +154,11 @@ def reproject_features(features: list, epsg: int) -> None:
                 gg["coordinates"] = _walk(gg["coordinates"], conv)
         else:
             g["coordinates"] = _walk(g["coordinates"], conv)
+
+
+def valid_features(features: list) -> list:
+    """Entités dont la géométrie est exploitable (emprise, export) ; les autres sont conservées mais ignorées."""
+    return [f for f in features if isinstance(f, dict) and not geometry_error(f.get("geometry"))]
 
 
 def bounds(features: list) -> list | None:

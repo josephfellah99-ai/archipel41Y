@@ -1,0 +1,426 @@
+"""Mission d'audit, cycle 3 : constats de la relecture indépendante du cycle 2.
+
+Chaque test échouait avant la correction du constat qu'il cite (données fictives uniquement)."""
+import io
+import zipfile
+from datetime import date, datetime, timedelta, timezone
+
+from conftest import new_agency
+
+
+def _project(client, h, code, **kw):
+    r = client.post("/api/projects", json={"code": code, "name": f"Projet {code}", **kw}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _perms(client, h, uid, modules):
+    u = next(x for x in client.get("/api/users", headers=h).json() if x["id"] == uid)
+    r = client.put(f"/api/users/{uid}", json={"permissions": {"modules": modules}, "version": u["version"]}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+
+
+# ---------------------------------------------------------------- R01 : fiches client et entreprise, vues agrégées et modules fermés
+def _fiches(client, h, agency_id):
+    from app.db import SessionLocal
+    from app.models import Document
+
+    cl = client.post("/api/clients", json={"name": "Client fictif R01"}, headers=h).json()["id"]
+    p = _project(client, h, "R01", client_id=cl)
+    co = client.post("/api/companies", json={"name": "Entreprise fictive R01"}, headers=h).json()["id"]
+    q = client.post("/api/quotes", json={"project_id": p["id"], "company_id": co, "company_name_raw": "Entreprise fictive R01",
+                                         "reference": "DEVIS-SECRET-R01", "declared_ht": 123456.78}, headers=h)
+    assert q.status_code == 201, q.text[:300]
+    fe = client.post("/api/finance-entries", json={"project_id": p["id"], "company_id": co, "kind": "marche", "label": "Marché SECRET R01",
+                                                  "amount_ht": 98765.43, "entry_date": "2026-03-02"}, headers=h)
+    assert fe.status_code == 201, fe.text[:300]
+    lot = client.post("/api/lots", json={"project_id": p["id"], "code": "02", "name": "Gros œuvre", "company_id": co}, headers=h)
+    assert lot.status_code == 201, lot.text[:300]
+    docs = []
+    for name, linked in (("Courrier_client_R01.txt", {"client_id": cl}), ("Courrier_entreprise_R01.txt", {"company_id": co})):
+        d = client.post("/api/documents/upload", data={"project_id": p["id"]}, files={"files": (name, b"Texte fictif")}, headers=h)
+        assert d.status_code == 201, d.text[:300]
+        docs.append(d.json()["documents"][0]["id"])
+        with SessionLocal() as s:
+            s.get(Document, docs[-1]).linked = linked
+            s.commit()
+    start = datetime.now(timezone.utc) + timedelta(days=2)
+    ev = client.post("/api/events", json={"title": "Réunion secrète R01", "project_id": p["id"], "start": start.isoformat(),
+                                          "end": (start + timedelta(hours=1)).isoformat()}, headers=h)
+    assert ev.status_code == 201, ev.text[:300]
+    return cl, co, p, docs
+
+
+def test_r01_fiche_entreprise_et_client_suivent_les_modules(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    cl, co, p, docs = _fiches(client, h, a["agency_id"])
+    m = a["member"]
+    rel = client.get(f"/api/companies/{co}/related", headers=m).json()  # tous modules ouverts : tout est montré
+    assert len(rel["quotes"]) == 1 and len(rel["markets"]) == 1 and len(rel["lots"]) == 1 and [d["id"] for d in rel["documents"]] == [docs[1]]
+    rc = client.get(f"/api/clients/{cl}/related", headers=m).json()
+    assert [d["id"] for d in rc["documents"]] == [docs[0]] and len(rc["events"]) == 1 and len(rc["projects"]) == 1
+    _perms(client, h, a["member_id"], {"devis": "none", "finances": "none", "documents": "none", "agenda": "none"})
+    r = client.get(f"/api/companies/{co}/related", headers=m)
+    assert r.status_code == 200, r.text[:300]
+    body = r.json()
+    assert body["quotes"] == [] and body["markets"] == [] and body["documents"] == [], r.text[:400]
+    for secret in ("DEVIS-SECRET-R01", "123456.78", "Marché SECRET R01", "98765.43", "Courrier_entreprise_R01"):
+        assert secret not in r.text, secret
+    assert len(body["lots"]) == 1 and [x["id"] for x in body["projects"]] == [p["id"]]  # lots et projets : module Projets, ouvert
+    r = client.get(f"/api/clients/{cl}/related", headers=m)
+    assert r.status_code == 200 and r.json()["documents"] == [] and r.json()["events"] == [], r.text[:400]
+    assert "Réunion secrète R01" not in r.text and "Courrier_client_R01" not in r.text
+    assert len(r.json()["projects"]) == 1
+    # un seul module fermé : seule sa section disparaît
+    _perms(client, h, a["member_id"], {"finances": "none"})
+    body = client.get(f"/api/companies/{co}/related", headers=m).json()
+    assert len(body["quotes"]) == 1 and body["markets"] == [] and len(body["documents"]) == 1
+
+
+def test_r01_fiche_entreprise_rapport_d_un_module_ferme(client):
+    """Documents ouverts, Finances fermé : un rapport financier lié à l'entreprise n'apparaît pas (règle B41)."""
+    from app.db import SessionLocal
+    from app.models import Document
+
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R01B")
+    co = client.post("/api/companies", json={"name": "Entreprise fictive R01B"}, headers=h).json()["id"]
+    rep = client.post("/api/reports", json={"kind": "financier", "fmt": "csv", "project_id": p["id"]}, headers=h).json()
+    with SessionLocal() as s:
+        s.get(Document, rep["document_id"]).linked = {"company_id": co}
+        s.commit()
+    assert [d["id"] for d in client.get(f"/api/companies/{co}/related", headers=a["member"]).json()["documents"]] == [rep["document_id"]]
+    _perms(client, h, a["member_id"], {"finances": "none"})
+    assert client.get(f"/api/companies/{co}/related", headers=a["member"]).json()["documents"] == []
+
+
+def test_r01_fiche_projet_compteurs_des_modules_fermes(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    cl, co, p, docs = _fiches(client, h, a["agency_id"])
+    m = a["member"]
+    counts = client.get(f"/api/projects/{p['id']}/overview", headers=m).json()["counts"]
+    assert counts["quotes"] == 1 and counts["documents"] == 2 and counts["events"] == 1
+    _perms(client, h, a["member_id"], {"devis": "none", "documents": "none", "agenda": "none", "planning": "none"})
+    r = client.get(f"/api/projects/{p['id']}/overview", headers=m)
+    assert r.status_code == 200, r.text[:300]
+    counts = r.json()["counts"]
+    assert counts["quotes"] is None and counts["comparisons"] is None and counts["documents"] is None
+    assert counts["events"] is None and counts["tasks"] is None and counts["incidents"] == 0  # Projets : ouvert
+    assert r.json()["companies"] == ["Entreprise fictive R01"]  # attributaire du lot (module Projets), pas les devis
+
+
+def test_r01_chantiers_sans_les_modules_planning_et_agenda(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R01C", status="chantier")
+    t = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche secrète R01", "start_date": (date.today() - timedelta(days=10)).isoformat(),
+                                        "duration_days": 2}, headers=h)
+    assert t.status_code == 201, t.text[:300]
+    row = next(x for x in client.get("/api/chantiers", headers=a["member"]).json() if x["id"] == p["id"])
+    assert row["tasks"] == 1 and row["late_count"] == 1 and row["late"][0]["name"] == "Tâche secrète R01"
+    _perms(client, h, a["member_id"], {"planning": "none"})
+    r = client.get("/api/chantiers", headers=a["member"])
+    assert r.status_code == 200 and "Tâche secrète R01" not in r.text, r.text[:300]
+    row = next(x for x in r.json() if x["id"] == p["id"])
+    assert row["tasks"] is None and row["late_count"] is None and row["late"] == [] and row["upcoming"] == []
+
+
+def test_r01_controle_financier_sans_le_module_devis(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R01F")
+    q = client.post("/api/quotes", json={"project_id": p["id"], "company_name_raw": "Entreprise fictive R01F", "declared_ht": 77777.77},
+                    headers=h).json()
+    fe = client.post("/api/finance-entries", json={"project_id": p["id"], "kind": "marche", "label": "Marché R01F", "amount_ht": 70000,
+                                                  "entry_date": "2026-03-02", "quote_id": q["id"]}, headers=h)
+    assert fe.status_code == 201, fe.text[:300]
+    codes = lambda: [x["code"] for x in client.get(f"/api/finances/control?project_id={p['id']}", headers=a["member"]).json()["alerts"]]  # noqa: E731
+    assert "ecart_devis_marche" in codes()  # montant du devis retenu cité dans l'alerte
+    _perms(client, h, a["member_id"], {"devis": "none"})
+    r = client.get(f"/api/finances/control?project_id={p['id']}", headers=a["member"])
+    assert r.status_code == 200, r.text[:300]
+    assert "ecart_devis_marche" not in codes() and "777,77" not in r.text, r.text[:500]
+
+
+def test_r01_commentaires_d_un_rapport_d_un_module_ferme(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R01K")
+    rep = client.post("/api/reports", json={"kind": "financier", "fmt": "csv", "project_id": p["id"]}, headers=h).json()
+    c = client.post("/api/comments", json={"entity": "documents", "entity_id": rep["document_id"], "body": "Remarque secrète R01"}, headers=h)
+    assert c.status_code == 201, c.text[:300]
+    assert client.get(f"/api/comments?entity=documents&entity_id={rep['document_id']}", headers=a["member"]).status_code == 200
+    _perms(client, h, a["member_id"], {"finances": "none"})
+    r = client.get(f"/api/comments?entity=documents&entity_id={rep['document_id']}", headers=a["member"])
+    assert r.status_code == 403 and "Remarque secrète R01" not in r.text, r.text[:300]
+
+
+# ---------------------------------------------------------------- R02 : archive dont un fichier a une somme de contrôle fausse
+def _zip_crc_faux() -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("CR_valide_R02.txt", "Compte rendu fictif valide.")
+        z.writestr("note_R02.txt", "Contenu de test " * 50)
+    raw = bytearray(buf.getvalue())
+    i = raw.find(b"Contenu de test")
+    raw[i] = ord("X")  # données modifiées après coup : CRC-32 faux
+    return bytes(raw)
+
+
+def test_r02_zip_crc_faux_documents_refuse_sans_rien_enregistrer(app):
+    from fastapi.testclient import TestClient
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    with TestClient(app, raise_server_exceptions=False) as c:
+        p = _project(c, h, "R02D")
+        r = c.post("/api/documents/upload", files={"files": ("Lot_R02.zip", _zip_crc_faux())}, data={"project_id": p["id"]}, headers=h)
+        assert r.status_code == 422, (r.status_code, r.text[:300])
+        assert "Lot_R02.zip" in r.json()["detail"] and "Aucun fichier n'a été enregistré" in r.json()["detail"], r.text[:300]
+        assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []
+
+
+def test_r02_zip_crc_faux_devis_refuse_sans_rien_enregistrer(app):
+    from fastapi.testclient import TestClient
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    with TestClient(app, raise_server_exceptions=False) as c:
+        p = _project(c, h, "R02Q")
+        r = c.post("/api/quotes/import", files={"files": ("Devis_R02.zip", _zip_crc_faux())}, data={"project_id": p["id"]}, headers=h)
+        assert r.status_code == 422, (r.status_code, r.text[:300])
+        assert r.json()["detail"].startswith("Archive ZIP invalide"), r.text[:300]
+        assert c.get(f"/api/quotes?project_id={p['id']}", headers=h).json() == []
+        assert c.get(f"/api/documents?project_id={p['id']}", headers=h).json() == []
+
+
+# ---------------------------------------------------------------- R03 : cycle de dépendances sans lien avec la tâche décalée
+def _cycle_tasks(agency_id, project_id):
+    from app.db import SessionLocal
+    from app.models import Task
+
+    with SessionLocal() as s:
+        ta = Task(agency_id=agency_id, project_id=project_id, name="A en cycle", start_date=date(2026, 3, 2), duration_days=2, version=1)
+        tb = Task(agency_id=agency_id, project_id=project_id, name="B en cycle", start_date=date(2026, 3, 4), duration_days=2, version=1)
+        tc = Task(agency_id=agency_id, project_id=project_id, name="C indépendante", start_date=date(2026, 3, 2), duration_days=3, version=1)
+        td = Task(agency_id=agency_id, project_id=project_id, name="D après C", start_date=date(2026, 3, 5), duration_days=2, version=1)
+        s.add_all([ta, tb, tc, td])
+        s.flush()
+        ta.depends_on, tb.depends_on, td.depends_on = [tb.id], [ta.id], [tc.id]  # cycle ancien, enregistré avant le contrôle B20
+        s.commit()
+        return ta.id, tb.id, tc.id, td.id
+
+
+def _proposal(agency_id, project_id, task_id, to, source="meteo"):
+    from app.db import SessionLocal
+    from app.models import Proposal
+
+    with SessionLocal() as s:
+        p = Proposal(agency_id=agency_id, project_id=project_id, source=source, kind="decaler_tache", target_id=task_id,
+                     payload={"from": "2026-03-02", "to": to}, reason="Météo défavorable (fictif).", status="en_attente", version=1)
+        s.add(p)
+        s.commit()
+        return p.id
+
+
+def test_r03_cycle_sans_lien_ne_bloque_pas_le_decalage(client):
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R03")
+    ta, tb, tc, td = _cycle_tasks(a["agency_id"], p["id"])
+    # proposition météo acceptée pour la tâche C : son successeur D suit, le cycle A ↔ B n'est pas concerné
+    r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], tc, '2026-03-09')}/accept", headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert r.json()["moved_tasks"] == ["C indépendante", "D après C"]
+    tasks = {t["id"]: t for t in client.get(f"/api/tasks?project_id={p['id']}", headers=h).json()}
+    assert tasks[tc]["start_date"] == "2026-03-09" and tasks[td]["start_date"] == "2026-03-12"
+    assert tasks[ta]["start_date"] == "2026-03-02" and tasks[tb]["start_date"] == "2026-03-04"  # le cycle n'a pas bougé
+    # tâche prise dans le cycle : le décalage reste refusé, rien n'est modifié
+    r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], ta, '2026-03-20')}/accept", headers=h)
+    # le message nomme la tâche où le cycle est détecté (A ou B selon l'ordre de lecture de la base)
+    assert r.status_code == 409 and ("A en cycle" in r.json()["detail"] or "B en cycle" in r.json()["detail"]), r.text[:300]
+    assert client.get(f"/api/tasks/{ta}", headers=h).json()["start_date"] == "2026-03-02"
+
+
+def test_r03_successeur_atteignable_dans_un_cycle_refuse(client):
+    from app.db import SessionLocal
+    from app.models import Task
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R03B")
+    ta, tb, tc, td = _cycle_tasks(a["agency_id"], p["id"])
+    with SessionLocal() as s:  # A dépend aussi de D : le cycle A ↔ B devient atteignable depuis C (C → D → A)
+        s.get(Task, ta).depends_on = [tb, td]
+        s.commit()
+    r = client.post(f"/api/proposals/{_proposal(a['agency_id'], p['id'], tc, '2026-03-09', source='planning')}/accept", headers=h)
+    assert r.status_code == 409, r.text[:300]
+    assert client.get(f"/api/tasks/{tc}", headers=h).json()["start_date"] == "2026-03-02"
+
+
+# ---------------------------------------------------------------- R04 : couche d'annotations enregistrée avant B31
+def test_r04_annotation_ajoutee_a_une_couche_ancienne_mal_formee(client):
+    from app.db import SessionLocal
+    from app.models import GeoLayer
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R04")
+    layer = client.post(f"/api/projects/{p['id']}/geo/annotations", headers=h).json()
+    old_bad = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": []}, "properties": {"label": "Ancien"}}
+    old_ok = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-1.5, 47.2]}, "properties": {"label": "Valide"}}
+    with SessionLocal() as s:  # donnée enregistrée avant la correction B31
+        l = s.get(GeoLayer, layer["id"])
+        l.data = {"type": "FeatureCollection", "features": [old_bad, old_ok]}
+        l.version += 1
+        s.commit()
+    cur = client.get(f"/api/projects/{p['id']}/geo/layers", headers=h).json()[0]
+    new = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-1.56, 47.25]}, "properties": {"label": "Nouveau"}}
+    # comme Terrain.tsx : toute la couche est renvoyée, avec le nouvel élément à la fin
+    fc = {**cur["data"], "features": [*cur["data"]["features"], new]}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": fc, "version": cur["version"]}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert [f["properties"]["label"] for f in r.json()["data"]["features"]] == ["Ancien", "Valide", "Nouveau"]  # rien n'est perdu
+    assert r.json()["bounds"] == [-1.56, 47.2, -1.5, 47.25]  # emprise calculée sur les géométries exploitables
+    # un nouvel élément invalide reste refusé, de même qu'un élément ancien modifié en géométrie invalide
+    cur = r.json()
+    bad_new = {"type": "Feature", "geometry": {"type": "Point", "coordinates": ["x", 1]}, "properties": {"label": "Faux"}}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": {**cur["data"], "features": [*cur["data"]["features"], bad_new]},
+                                                        "version": cur["version"]}, headers=h)
+    assert r.status_code == 422 and "n° 4" in r.json()["detail"], r.text[:300]
+    changed = {**old_bad, "properties": {"label": "Ancien modifié"}}
+    r = client.put(f"/api/geo/layers/{layer['id']}", json={"data": {**cur["data"], "features": [changed, *cur["data"]["features"][1:]]},
+                                                        "version": cur["version"]}, headers=h)
+    assert r.status_code == 422 and "n° 1" in r.json()["detail"], r.text[:300]
+
+
+# ---------------------------------------------------------------- R05 : coordonnées géocodées sans changer la version de la fiche
+def test_r05_lecture_de_la_meteo_ne_provoque_pas_de_conflit(client, monkeypatch):
+    from test_mission_cycle2 import _mock_weather
+
+    a = new_agency(("admin", "member"))
+    p = _project(client, a["admin"], "R05", address="5 rue Fictive", city="Testville")
+    _mock_weather(monkeypatch)
+    assert client.get(f"/api/projects/{p['id']}/weather", headers=a["member"]).status_code == 200
+    after = client.get(f"/api/projects/{p['id']}", headers=a["admin"]).json()
+    assert (after["latitude"], after["longitude"]) == (47.21, -1.55)  # coordonnées enregistrées (donnée dérivée)
+    assert after["version"] == p["version"]
+    # la fiche projet restée ouverte sur l'autre poste s'enregistre sans faux conflit
+    r = client.put(f"/api/projects/{p['id']}", json={"name": "Projet R05 renommé", "version": p["version"]}, headers=a["admin"])
+    assert r.status_code == 200, r.text[:300]
+    hist = client.get(f"/api/history/activity?entity_id={p['id']}", headers=a["admin"]).json()["items"]
+    assert any("latitude" in (e.get("changes") or {}) for e in hist), hist  # journalisé
+    from app.db import SessionLocal
+    from app.models import ChangeLog
+
+    with SessionLocal() as s:  # trace de synchronisation conservée
+        logs = s.query(ChangeLog).filter(ChangeLog.entity_id == p["id"]).all()
+        assert any("latitude" in (c.changes or {}) for c in logs)
+
+
+# ---------------------------------------------------------------- R06 : génération d'un rapport sans le module Documents
+def test_r06_generation_et_telechargement_sans_le_module_documents(client):
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R06")
+    _perms(client, h, a["member_id"], {"documents": "none"})
+    m = a["member"]
+    rep = client.post("/api/reports", json={"kind": "chantier", "fmt": "csv", "project_id": p["id"]}, headers=m)
+    assert rep.status_code == 201, rep.text[:300]
+    rep = rep.json()
+    r = client.get(rep["download_url"], headers=m)
+    assert r.status_code == 200 and r.content
+    assert client.get(f"/api/documents/{rep['document_id']}", headers=m).status_code == 403  # Documents fermé : inchangé
+
+
+# ---------------------------------------------------------------- R07 : rapport sans type (NULL) — liste (SQL) et accès direct (Python) alignés
+def test_r07_rapport_sans_type_meme_regle_en_liste_et_en_acces_direct():
+    """La colonne reports.kind est déclarée NOT NULL (modèle et migration 0001) : une fiche sans type ne peut venir que d'une
+    base modifiée à la main. La règle est vérifiée sur une base en mémoire dont la colonne accepte NULL, avec les fonctions
+    mêmes de l'application : type inconnu → lisible seulement par une personne à qui aucun module n'est fermé."""
+    from types import SimpleNamespace
+
+    import pytest
+    from fastapi import HTTPException
+    from sqlalchemy import MetaData, create_engine, insert
+    from sqlalchemy.orm import Session
+
+    from app.crud import check_report_access, closed_modules, without_hidden_reports
+    from app.db import utcnow
+    from app.models import Document, FeeInvoice, Report
+
+    md = MetaData()
+    for model in (Report, Document, FeeInvoice):
+        model.__table__.to_metadata(md)
+    md.tables["reports"].c.kind.nullable = True
+    eng = create_engine("sqlite://")
+    md.create_all(eng)
+    now = utcnow()
+    base = {"agency_id": "ag-r07", "title": "Rapport fictif", "fmt": "csv", "params": {}, "created_at": now, "updated_at": now,
+            "version": 1, "deleted": False, "dirty": False, "base_version": 0}
+    member = SimpleNamespace(role="member", permissions={})  # Commercial, Honoraires, Coûts fermés par défaut
+    admin = SimpleNamespace(role="admin", permissions={})
+    assert closed_modules(member) and not closed_modules(admin)
+    with Session(eng) as s:
+        s.execute(insert(md.tables["reports"]), [{**base, "id": "r-null", "kind": None, "document_id": "d-null"},
+                                                 {**base, "id": "r-chantier", "kind": "chantier", "document_id": "d-chantier"}])
+        s.execute(insert(md.tables["documents"]), [{"id": d, "agency_id": "ag-r07", "name": d, "created_at": now, "updated_at": now,
+                                                    "version": 1, "deleted": False, "dirty": False, "base_version": 0}
+                                                   for d in ("d-null", "d-chantier")])
+        s.commit()
+
+        def listed(model, user):
+            q = s.query(model.id).filter(model.agency_id == "ag-r07")
+            return {i for (i,) in without_hidden_reports(s, q, model, "ag-r07", closed_modules(user))}
+
+        assert listed(Report, admin) == {"r-null", "r-chantier"} and listed(Document, admin) == {"d-null", "d-chantier"}
+        assert listed(Report, member) == {"r-chantier"}  # liste des rapports
+        assert listed(Document, member) == {"d-chantier"}  # liste des documents (rapport classé)
+        rep, doc = s.get(Report, "r-null"), s.get(Document, "d-null")
+        for obj in (rep, doc):  # accès direct : même décision que la liste
+            check_report_access(s, admin, obj)
+            with pytest.raises(HTTPException) as exc:
+                check_report_access(s, member, obj)
+            assert exc.value.status_code == 403
+        check_report_access(s, member, s.get(Report, "r-chantier"))
+
+
+# ---------------------------------------------------------------- R08 : commentaires d'une tâche, d'une action, d'un rendez-vous ou d'un bordereau
+def test_r08_commentaires_suivent_le_module_de_l_element(client):
+    """Les commentaires passent par /api/comments (module Équipe) : sans contrôle propre, un membre sans Planning, Agenda
+    ou Documents lisait et écrivait les commentaires d'une tâche, d'une action, d'un rendez-vous ou d'un bordereau."""
+    a = new_agency(("admin", "member"))
+    h, m = a["admin"], a["member"]
+    p = _project(client, h, "R08")
+    today = date.today()
+    task = client.post("/api/tasks", json={"project_id": p["id"], "name": "Tâche R08", "start_date": today.isoformat(), "duration_days": 2},
+                       headers=h).json()["id"]
+    action = client.post("/api/actions", json={"project_id": p["id"], "title": "Action R08", "responsible_id": a["member_id"]}, headers=h).json()["id"]
+    start = datetime.now(timezone.utc) + timedelta(days=2)
+    event = client.post("/api/events", json={"title": "Rendez-vous R08", "project_id": p["id"], "start": start.isoformat(),
+                                             "end": (start + timedelta(hours=1)).isoformat()}, headers=h).json()["event"]["id"]
+    doc = client.post("/api/documents/upload", data={"project_id": p["id"]}, files={"files": ("Plan_R08.txt", b"Texte fictif")},
+                      headers=h).json()["documents"][0]
+    tr = client.post("/api/transmittals", json={"project_id": p["id"], "subject": "Envoi R08", "items": [{"document_id": doc["id"]}],
+                                               "recipients": [{"user_id": a["member_id"]}]}, headers=h)
+    assert tr.status_code == 201, tr.text[:300]
+    targets = {"tasks": (task, "planning"), "actions": (action, "planning"), "events": (event, "agenda"),
+               "transmittals": (tr.json()["id"], "documents")}
+    for entity, (eid, _) in targets.items():
+        r = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": f"Note secrète {entity} R08"}, headers=h)
+        assert r.status_code == 201, (entity, r.text[:300])
+        assert client.get(f"/api/comments?entity={entity}&entity_id={eid}", headers=m).status_code == 200, entity  # modules ouverts
+    _perms(client, h, a["member_id"], {"planning": "none", "agenda": "none", "documents": "none"})
+    for entity, (eid, module) in targets.items():
+        r = client.get(f"/api/comments?entity={entity}&entity_id={eid}", headers=m)
+        assert r.status_code == 403, (entity, module, r.status_code, r.text[:200])
+        assert f"Note secrète {entity}" not in r.text
+        w = client.post("/api/comments", json={"entity": entity, "entity_id": eid, "body": "Réponse R08"}, headers=m)
+        assert w.status_code == 403, (entity, w.status_code)
+    # un seul module fermé : seuls ses éléments sont refusés
+    _perms(client, h, a["member_id"], {"agenda": "none"})
+    assert client.get(f"/api/comments?entity=tasks&entity_id={task}", headers=m).status_code == 200
+    assert client.get(f"/api/comments?entity=events&entity_id={event}", headers=m).status_code == 403

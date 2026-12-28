@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+import zlib
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -706,6 +707,17 @@ class ZipMember:
 
     def read(self) -> bytes:
         return self._zf.read(self._info)
+
+    def verify(self) -> None:
+        """Lit le fichier par blocs, sans le garder en mémoire, pour contrôler son intégrité (somme CRC-32, données
+        compressées) : lève zipfile.BadZipFile si le fichier est altéré. Audit de mission (revue du cycle 2) : un fichier
+        altéré n'était découvert qu'à sa lecture, après le contrôle de l'archive, et répondait par une erreur 500."""
+        try:
+            with self._zf.open(self._info) as fh:
+                while fh.read(1024 * 1024):
+                    pass
+        except (zlib.error, EOFError) as exc:
+            raise zipfile.BadZipFile(f"données compressées illisibles pour « {self.name} » ({exc})") from exc
 
 
 @contextmanager

@@ -25,7 +25,8 @@ const FORMATS = [{ value: "pdf", label: "PDF" }, { value: "xlsx", label: "Excel 
 export default function Reports() {
   const { projectId, projects, perms, toast, toastError } = useApp();
   const kinds = KINDS.filter((x) => canModule(perms, x.module));
-  // le rapport est remis comme un document de l'opération : sans le module Documents, il ne pourrait pas être téléchargé
+  // le rapport est classé dans les documents de l'opération ; sans le module Documents, il se génère et se télécharge
+  // d'ici (download_url : module Rapports et module d'origine, contrôlés par le serveur — audit de mission B41)
   const docs = canModule(perms, "documents");
   const [kind, setKind] = useState(() => (kinds.some((x) => x.code === "synthese") ? "synthese" : kinds[0]?.code || ""));
   const [fmt, setFmt] = useState("pdf");
@@ -57,7 +58,7 @@ export default function Reports() {
       if (k.needs === "lot") { body.project_id = pid; body.lot_id = target; }
       if (kind === "courriers" && entreprise) body.entreprise = entreprise;
       const r = await api.call("POST", "/api/reports", body);
-      toast("Rapport généré et classé dans les documents.");
+      toast(docs ? "Rapport généré et classé dans les documents." : "Rapport généré.");
       await download(r.download_url);
       list.reload();
     } catch (e) { toastError(e); } finally { setBusy(false); }
@@ -71,7 +72,7 @@ export default function Reports() {
             <div className="font-medium text-sm">{x.label}</div><div className="text-xs text-muted mt-1">{x.desc}</div></button>))}</div>
         <Card title="Paramètres du rapport">
           <div className="space-y-3">
-            {!docs && <Notice tone="warn">Un rapport est remis sous la forme d'un document classé dans les documents de l'opération. Le module « Documents » ne fait pas partie de vos accès : la génération n'est pas disponible. Un administrateur peut vous l'ouvrir.</Notice>}
+            {!docs && <Notice>Un rapport est classé dans les documents de l'opération. Le module « Documents » ne fait pas partie de vos accès : vous générez et téléchargez vos rapports depuis cet écran.</Notice>}
             <Field label="Projet"><Select value={pid} onChange={(v) => { setPid(v); setTarget(""); setEntreprise(""); }} placeholder="— Tous —" options={projects.map((p) => ({ value: p.id, label: `${p.code} – ${p.name}` }))} /></Field>
             {k.needs !== "project" && <Field label={k.needs === "comparison" ? "Comparatif" : k.needs === "analysis" ? "Analyse urbanistique" : k.needs === "lot" ? "Lot" : "Rendez-vous"}>
               <Select value={target} onChange={setTarget} placeholder="— Choisir —" options={options} /></Field>}
@@ -79,14 +80,14 @@ export default function Reports() {
             {kind === "courriers" && pid && <Field label="Entreprise"><Select value={entreprise} onChange={setEntreprise} placeholder="— Toutes, un courrier chacune —" options={companies.map((c) => ({ value: c, label: c }))} /></Field>}
             {(k.needs === "project" && !pid && ["analyse_generale", "synthese_moa", "courriers"].includes(kind)) && <Notice>Choisissez le projet dont les offres ont été comparées.</Notice>}
             <Field label="Format"><Select value={fmt} onChange={setFmt} options={FORMATS} /></Field>
-            <button className="btn-primary w-full" disabled={!ready || busy || !perms.write || !docs || !k.code} onClick={gen}><Download size={15} /> {busy ? "Génération…" : "Générer et télécharger"}</button>
+            <button className="btn-primary w-full" disabled={!ready || busy || !perms.write || !k.code} onClick={gen}><Download size={15} /> {busy ? "Génération…" : "Générer et télécharger"}</button>
           </div>
         </Card>
       </div>
       <div className="mt-6"><Card title="Rapports générés" pad={false}>
         {!list.data?.length ? <Empty title="Aucun rapport généré" /> : <table className="table"><thead><tr><th>Titre</th><th>Format</th><th>Date</th><th /></tr></thead>
           <tbody>{list.data.map((r) => <tr key={r.id}><td>{r.title}</td><td className="uppercase text-xs">{r.fmt}</td><td className="text-muted">{dateTimeFr(r.created_at)}</td>
-            <td>{docs && <button className="btn-ghost p-1" onClick={() => download(r.download_url).catch(toastError)} aria-label="Télécharger"><Download size={15} /></button>}</td></tr>)}</tbody></table>}
+            <td><button className="btn-ghost p-1" onClick={() => download(r.download_url).catch(toastError)} aria-label="Télécharger"><Download size={15} /></button></td></tr>)}</tbody></table>}
       </Card></div>
     </div>
   );
