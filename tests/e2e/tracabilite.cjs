@@ -168,12 +168,13 @@ with httpx.Client(base_url=base, timeout=900) as c:
   // précédente, révoquée, redéclenchait « Aperçu indisponible » et la nouvelle image n'était jamais montrée)
   {
     const PAGE_IMG = /\/api\/documents\/[^/]+\/page\/\d+/;
-    let une = true;
-    await page.route(PAGE_IMG, (r) => (une ? (une = false, r.fulfill({ status: 200, contentType: "image/png", body: "pas une image" })) : r.continue()));
+    let casse = true;  // toutes les images de page sont illisibles jusqu'au clic sur « Réessayer »
+    await page.route(PAGE_IMG, (r) => (casse ? r.fulfill({ status: 200, contentType: "image/png", body: "pas une image" }) : r.continue()));
     const autre = posees.find((o) => docSrc(o).document_id !== docSrc(posees[0]).document_id) || posees[1];
     await item(page, autre.id).click();
     const panel = page.getByTestId("source-panel");
     const indispo = await panel.getByText(/Aperçu de la page indisponible/).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+    casse = false;
     await panel.getByRole("button", { name: "Réessayer" }).click().catch(() => null);
     const affichee = await page.waitForFunction(() => {
       const i = document.querySelector("[data-testid=source-panel] img[alt^='Page']");
@@ -186,12 +187,16 @@ with httpx.Client(base_url=base, timeout=900) as c:
   // page lente (plus de 2 s) : le surlignage commence quand la ligne devient visible, pas au clic (revue indépendante)
   {
     const PAGE_IMG = /\/api\/documents\/[^/]+\/page\/\d+/;
-    await page.route(PAGE_IMG, async (r) => { await sleep(2500); await r.continue(); });
-    await item(page, posees[2].id).click();
+    let servies = 0;
+    await page.route(PAGE_IMG, async (r) => { servies++; await sleep(2500); await r.continue(); });
+    const affiche = await current(page);
+    const docAffiche = docSrc(posees.find((x) => x.id === affiche) || {}).document_id;
+    const lente = posees.find((x) => x.id !== affiche && docSrc(x).document_id !== docAffiche) || posees[2];
+    await item(page, lente.id).click();
     await page.waitForSelector("[data-testid=source-panel] [data-testid=cible]", { timeout: 20000 }).catch(() => null);
     const f = await page.getByTestId("cible").getAttribute("data-flash").catch(() => null);
     await page.unroute(PAGE_IMG);
-    check("Page lente (> 2 s) : la ligne citée est encore surlignée quand elle apparaît", f === "1", `data-flash ${f}`);
+    check("Page lente (> 2 s) : la ligne citée est encore surlignée quand elle apparaît", f === "1" && servies > 0, `data-flash ${f}, images retardées ${servies}`);
   }
   await item(page, posees[0].id).click(); await page.waitForTimeout(400);
   check("Surlignage temporaire (2 s) puis contour", (await page.getByTestId("cible").getAttribute("data-flash")) === "1"
@@ -300,6 +305,17 @@ with httpx.Client(base_url=base, timeout=900) as c:
   check("Bandeau « Observation établie sur la version 1 ; une version 2 existe »",
     await page.getByText("Observation établie sur la version 1 ; une version 2 existe.").isVisible());
   await shot(page, "p5_05_a_revoir");
+  {
+    const panel = page.getByTestId("source-panel");
+    await panel.getByRole("button", { name: /Voir la version 2/ }).click().catch(() => null);
+    await page.waitForTimeout(800);
+    const surV2 = /version 2/.test(await panel.getByRole("navigation").innerText().catch(() => ""));
+    await item(page, cible.id).click();
+    const revenu = await page.waitForSelector("[data-testid=source-panel] [data-testid=cible]", { timeout: 15000 }).then(() => true).catch(() => false);
+    const nav = await panel.getByRole("navigation").innerText().catch(() => "");
+    check("Recliquer l'observation après avoir consulté la version 2 ramène à la version et à la ligne citées",
+      surV2 && revenu && nav.includes(`version ${docSrc(cible).version}`), `v2 vue ${surV2}, cadre ${revenu}, « ${nav.replace(/\s+/g, " ")} »`);
+  }
 
   // ---------------------------------------------------------- depuis la GED : l'annotation ouvre l'analyse
   await page.goto(BASE + `#/devis?obs=${posees[3].id}`); await page.waitForTimeout(1500);

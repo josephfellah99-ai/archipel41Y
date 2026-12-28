@@ -497,6 +497,9 @@ function SourcePanel({ o, numero, flashKey, tool, setTool, atype, setAtype, pane
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<Annotation | null>(null);
   useEffect(() => { if (s && !s.introuvable) { setVer(s.version); setPage(s.page || 1); } }, [s?.document?.id, s?.version, s?.page]);
+  // rouvrir l'observation (clic, « Ouvrir la source ») ramène à la version et à la page citées, même après avoir
+  // consulté une autre page ou une version plus récente (revue indépendante)
+  useEffect(() => { if (flashKey && s && !s.introuvable) { setVer(s.version); setPage(s.page || 1); } }, [flashKey]);
   const docId = s?.document?.id;
   const ann = useApi<Annotation[]>(docId && ver ? `/api/analysis/documents/${docId}/annotations?version=${ver}` : null);
   if (src.loading && !src.data) return <Card><Spinner /></Card>;
@@ -561,8 +564,8 @@ function SourcePanel({ o, numero, flashKey, tool, setTool, atype, setAtype, pane
             <span>Page {page}{s.document.page_count ? ` / ${s.document.page_count}` : ""}</span>
             <button className="btn-ghost py-0.5" disabled={!!s.document.page_count && page >= s.document.page_count} onClick={() => setPage(page + 1)}>Page suivante ›</button>
           </div>
-          <PageImage docId={docId} n={page} version={ver} overlay={<AnnotLayer page={page} items={items} drawing={false} tool={tool} onCreate={(pg, g, arrow) => create(pg, g, arrow)}
-            onPick={(a) => setPicked(a)} label={label} cible={onCited && s.bbox ? { ...s.bbox, flashKey: `${flashKey}-${s.document?.id}` } : null} />} />
+          <PageImage key={`${docId}-${ver}-${page}`} docId={docId} n={page} version={ver} overlay={<AnnotLayer page={page} items={items} drawing={false} tool={tool} onCreate={(pg, g, arrow) => create(pg, g, arrow)}
+            onPick={(a) => setPicked(a)} label={label} cible={onCited && s.bbox ? { ...s.bbox, flashKey: `${flashKey}-${si}-${s.document?.id}` } : null} />} />
           <div className="text-mini text-muted">Cadre bleu : ligne citée par l'observation. Pointillés : annotation proposée par l'analyse, à valider. Le numéro sur chaque annotation est celui de son observation.</div>
         </> : <div>{s.excerpt && <><div className="label">Texte lu</div><pre className="text-xs whitespace-pre-wrap bg-sunken rounded-md p-3">{s.excerpt}</pre></>}
           <div className="text-xs text-muted mt-1">Aperçu page par page disponible pour les PDF seulement : ouvrez le document dans la GED pour le consulter.</div></div>}
