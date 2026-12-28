@@ -490,8 +490,8 @@ def test_r08_commentaires_d_une_reserve_d_un_point_ou_d_un_projet_suivent_le_mod
 def test_r09_compte_rendu_partage_visible_de_l_invite_qui_a_la_fiche(client):
     """Décision du propriétaire (« Rouvrir comptes rendus ») : la règle B41 rendait les comptes rendus de réunion
     invisibles de tout invité (un invité n'a jamais le module Agenda), même partagés par l'agence. Un compte rendu
-    partagé redevient visible de l'invité qui a la fiche du projet ; analyses de devis, rapports financiers et
-    synthèses restent réservés à l'agence."""
+    partagé redevient visible de l'invité qui a la fiche du projet ; analyses de devis et rapports financiers restent
+    réservés à l'agence, comme une synthèse qui reprend les devis ou les finances (règle B41, inchangée)."""
     import sys
 
     sys.path.insert(0, __import__("os").path.dirname(__file__))
@@ -554,3 +554,35 @@ def test_r05_poste_a_jour_recoit_les_coordonnees_enregistrees_sans_changement_de
         db.commit()
         obj = db.get(Project, p["id"])
         assert obj.name == "Renommé sur le poste, pas encore envoyé" and obj.latitude == 47.21 and obj.dirty
+
+
+# ---------------------------------------------------------------- R09 (suite) : un compte rendu ne nomme pas les pièces confidentielles
+def test_r09_compte_rendu_ne_liste_pas_les_documents_confidentiels(client):
+    """Revue indépendante : le compte rendu listait le nom de chaque document associé à la réunion, confidentiels
+    compris ; partagé aux invités, il les leur révélait. Seuls les documents non confidentiels sont nommés."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.db import SessionLocal
+    from app.models import Event, User
+    from app.routers.reports import blocks_cr
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R09C")
+    ids = []
+    for nom, conf in (("Plan_de_masse_R09.txt", "false"), ("Analyse_offres_confidentielle_R09.txt", "true")):
+        r = client.post("/api/documents/upload", data={"project_id": p["id"], "confidential": conf},
+                        files={"files": (nom, b"Texte fictif")}, headers=h)
+        assert r.status_code == 201, r.text[:300]
+        ids.append(r.json()["documents"][0]["id"])
+    start = datetime.now(timezone.utc) + timedelta(days=1)
+    ev = client.post("/api/events", json={"title": "Réunion R09C", "kind": "reunion_chantier", "project_id": p["id"],
+                                          "start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat(),
+                                          "document_ids": ids}, headers=h)
+    assert ev.status_code == 201, ev.text[:300]
+    with SessionLocal() as db:
+        e = db.get(Event, ev.json()["event"]["id"])
+        user = db.query(User).filter(User.agency_id == e.agency_id).first()
+        texte = repr(blocks_cr(db, user, e))
+    assert "Plan_de_masse_R09" in texte and "Analyse_offres_confidentielle_R09" not in texte, texte
+    assert "confidentiel" in texte  # leur nombre est indiqué, sans leur nom

@@ -142,8 +142,8 @@ def _save_coordinates(db: Session, user: User, project: Project, lat: float, lon
     Revue du cycle 2 : par update_obj, la simple lecture de la météo incrémentait la version de la fiche → faux conflit
     (409) à l'enregistrement d'une fiche projet ouverte ailleurs. Les coordonnées sont une donnée DÉRIVÉE de l'adresse :
     elles sont enregistrées sans changer la version, avec la trace de synchronisation (change_log, marque « à
-    synchroniser » en mode bureau) et le journal d'activité. Un poste qui a déjà cette version ne les reçoit pas par la
-    synchronisation : il les recalcule à sa propre lecture de la météo (même adresse, même résultat)."""
+    synchroniser » en mode bureau) et le journal d'activité. Un poste qui a déjà cette version les reçoit quand même :
+    à version égale et sans modification locale en attente, il applique les données du serveur (SyncClient._apply)."""
     from ..crud import audit, jsonable
 
     if _rank(module_level(user, "projets")) < _rank("write"):
