@@ -495,15 +495,8 @@ function SourcePanel({ o, numero, flashKey, tool, setTool, atype, setAtype, pane
   const s = src.data?.sources?.[si];
   const [ver, setVer] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(1);
-  const [flash, setFlash] = useState(false);
   const [picked, setPicked] = useState<Annotation | null>(null);
   useEffect(() => { if (s && !s.introuvable) { setVer(s.version); setPage(s.page || 1); } }, [s?.document?.id, s?.version, s?.page]);
-  useEffect(() => {
-    if (!s?.bbox) return;
-    setFlash(true);
-    const t = window.setTimeout(() => setFlash(false), 2000);
-    return () => window.clearTimeout(t);
-  }, [flashKey, s?.document?.id]);
   const docId = s?.document?.id;
   const ann = useApi<Annotation[]>(docId && ver ? `/api/analysis/documents/${docId}/annotations?version=${ver}` : null);
   if (src.loading && !src.data) return <Card><Spinner /></Card>;
@@ -569,7 +562,7 @@ function SourcePanel({ o, numero, flashKey, tool, setTool, atype, setAtype, pane
             <button className="btn-ghost py-0.5" disabled={!!s.document.page_count && page >= s.document.page_count} onClick={() => setPage(page + 1)}>Page suivante ›</button>
           </div>
           <PageImage docId={docId} n={page} version={ver} overlay={<AnnotLayer page={page} items={items} drawing={false} tool={tool} onCreate={(pg, g, arrow) => create(pg, g, arrow)}
-            onPick={(a) => setPicked(a)} label={label} cible={onCited && s.bbox ? { ...s.bbox, flash } : null} />} />
+            onPick={(a) => setPicked(a)} label={label} cible={onCited && s.bbox ? { ...s.bbox, flashKey: `${flashKey}-${s.document?.id}` } : null} />} />
           <div className="text-mini text-muted">Cadre bleu : ligne citée par l'observation. Pointillés : annotation proposée par l'analyse, à valider. Le numéro sur chaque annotation est celui de son observation.</div>
         </> : <div>{s.excerpt && <><div className="label">Texte lu</div><pre className="text-xs whitespace-pre-wrap bg-sunken rounded-md p-3">{s.excerpt}</pre></>}
           <div className="text-xs text-muted mt-1">Aperçu page par page disponible pour les PDF seulement : ouvrez le document dans la GED pour le consulter.</div></div>}
@@ -961,8 +954,6 @@ export function QuoteReview() {
   // ouverte depuis une analyse, la fiche est d'abord en lecture : on vient vérifier une ligne, pas la modifier
   const [lecture, setLecture] = useState(!!ligneCitee);
   useEffect(() => { setLecture(!!ligneCitee); }, [ligneCitee]);
-  const [flash, setFlash] = useState(true);
-  useEffect(() => { if (!ligneCitee) return; setFlash(true); const t = window.setTimeout(() => setFlash(false), 2000); return () => window.clearTimeout(t); }, [ligneCitee]);
   const canEdit = perms.write && !lecture;
   const upd = (i: number, k: string, v: any) => { setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l))); setDirty(true); };
   const liveTotal = useMemo(() => lines.reduce((s, l) => {
@@ -1113,7 +1104,7 @@ export function QuoteReview() {
         {showDoc && preview && (
           <div className="card overflow-hidden xl:sticky xl:top-4 h-[80vh]">
             {docExt.toLowerCase() === "pdf" ? <div className="h-full overflow-y-auto scrollbar-thin p-3"><PdfPages docId={q.document_id}
-              overlay={zone ? (n) => n === zone.page ? <AnnotLayer page={n} items={[]} drawing={false} onCreate={() => {}} cible={{ x: zone.x, y: zone.y, w: zone.w, h: zone.h, flash }} /> : null : undefined} /></div>
+              overlay={zone ? (n) => n === zone.page ? <AnnotLayer page={n} items={[]} drawing={false} onCreate={() => {}} cible={{ x: zone.x, y: zone.y, w: zone.w, h: zone.h, flashKey: String(ligneCitee) }} /> : null : undefined} /></div>
               : ["png", "jpg", "jpeg", "webp", "gif"].includes(docExt.toLowerCase())
               ? <div className="h-full overflow-auto p-3"><img src={preview} alt="Document source" className="w-full" /></div>
               : <div className="p-4 overflow-auto h-full"><div className="text-xs text-muted mb-2">Texte extrait du document source</div><pre className="text-xs whitespace-pre-wrap">{docText}</pre></div>}

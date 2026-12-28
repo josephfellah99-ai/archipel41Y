@@ -129,10 +129,21 @@ export function useAnnotations(docId: string, version: number | undefined, enabl
  *  Avec `tool` (phase 5) : l'outil choisi (zone, repère ou flèche) sert une fois. Pointeur : souris, stylet et doigt.
  *  `cible` : zone de la ligne citée par l'observation ouverte (surlignée 2 s, puis entourée). `onPick` : clic sur une
  *  annotation (pour ouvrir ses observations). Une annotation proposée par l'analyse est en pointillés. */
+
+/** Cadre de la ligne citée : surligné 2 s à partir de son apparition (la page est alors chargée), puis entouré.
+ *  Démarrer le surlignage au clic le faisait expirer avant l'affichage d'une page lente (revue indépendante). */
+function Cible({ g, flashKey }: { g: Geo; flashKey: string | number }) {
+  const [flash, setFlash] = useState(true);
+  useEffect(() => { setFlash(true); const t = window.setTimeout(() => setFlash(false), 2000); return () => window.clearTimeout(t); }, [flashKey]);
+  return <div data-testid="cible" data-flash={flash ? "1" : "0"} aria-hidden
+    className={`absolute rounded-sm border-2 border-info transition-colors duration-700 ${flash ? "bg-info/30 animate-pulse" : "bg-transparent"}`}
+    style={{ left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${g.w * 100}%`, height: `${g.h * 100}%` }} />;
+}
+
 export function AnnotLayer({ page, items, drawing, onCreate, highlight, tool, onPick, cible, label }: {
   page: number; items: Annotation[]; drawing: boolean; highlight?: string | null;
   onCreate: (page: number, g: Geo, arrow?: { x1: number; y1: number; x2: number; y2: number }) => void;
-  tool?: Outil; onPick?: (a: Annotation) => void; cible?: (Geo & { flash: boolean }) | null; label?: (a: Annotation, n: number) => string;
+  tool?: Outil; onPick?: (a: Annotation) => void; cible?: (Geo & { flashKey: string | number }) | null; label?: (a: Annotation, n: number) => string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [tmp, setTmp] = useState<{ x0: number; y0: number; x: number; y: number } | null>(null);
@@ -159,9 +170,7 @@ export function AnnotLayer({ page, items, drawing, onCreate, highlight, tool, on
       onPointerDown={(e) => { if (!active) return; e.preventDefault(); ref.current?.setPointerCapture?.(e.pointerId); const p = rel(e); setTmp({ x0: p.x, y0: p.y, x: p.x, y: p.y }); }}
       onPointerMove={(e) => { if (tmp) { const p = rel(e); setTmp({ ...tmp, x: p.x, y: p.y }); } }}
       onPointerUp={finish}>
-      {cible && <div data-testid="cible" data-flash={cible.flash ? "1" : "0"} aria-hidden
-        className={`absolute rounded-sm border-2 border-info transition-colors duration-700 ${cible.flash ? "bg-info/30 animate-pulse" : "bg-transparent"}`}
-        style={{ left: pct(cible.x), top: pct(cible.y), width: pct(cible.w), height: pct(cible.h) }} />}
+      {cible && <Cible g={cible} flashKey={cible.flashKey} />}
       {arrows.length > 0 && <svg className="absolute inset-0 w-full h-full overflow-visible pointer-events-none" aria-hidden>
         <defs>{arrows.map((a) => <marker key={a.id} id={`fl-${a.id}`} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
           <path d="M0,0 L8,4 L0,8 z" fill={a.color} /></marker>)}</defs>

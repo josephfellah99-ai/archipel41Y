@@ -87,6 +87,7 @@ export function PageImage({ docId, n, version, overlay }: { docId: string; n: nu
     let alive = true;
     setFailed(false);
     setLoaded(false);
+    setUrl(null);  // l'adresse précédente est révoquée au nettoyage : ne jamais la réafficher (revue indépendante)
     queued(() => (alive ? blobUrl(`/api/documents/${docId}/page/${n}?scale=1.6${version ? `&version=${version}` : ""}`) : Promise.resolve(null)))
       .then((x) => { if (!x) return; if (alive) { u = x; setUrl(x); } else URL.revokeObjectURL(x); })
       .catch(() => alive && setFailed(true));

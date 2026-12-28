@@ -164,6 +164,35 @@ with httpx.Client(base_url=base, timeout=900) as c:
   check("Cadre et annotations dessinés seulement sur la page chargée (aucun saut de mise en page)",
     cadres.length >= 20 && cadres.every(Boolean), `${cadres.filter(Boolean).length}/${cadres.length} sur une page chargée`);
   check("20 annotations proposées (pointillés) : un clic ramène à leur observation", retour === 20, `${retour}/20` + (echecs.length ? ` — ${echecs.slice(0, 3).join(" | ")}` : ""));
+  // image de page illisible puis « Réessayer » : la page s'affiche (revue indépendante : l'adresse de l'image
+  // précédente, révoquée, redéclenchait « Aperçu indisponible » et la nouvelle image n'était jamais montrée)
+  {
+    const PAGE_IMG = /\/api\/documents\/[^/]+\/page\/\d+/;
+    let une = true;
+    await page.route(PAGE_IMG, (r) => (une ? (une = false, r.fulfill({ status: 200, contentType: "image/png", body: "pas une image" })) : r.continue()));
+    const autre = posees.find((o) => docSrc(o).document_id !== docSrc(posees[0]).document_id) || posees[1];
+    await item(page, autre.id).click();
+    const panel = page.getByTestId("source-panel");
+    const indispo = await panel.getByText(/Aperçu de la page indisponible/).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+    await panel.getByRole("button", { name: "Réessayer" }).click().catch(() => null);
+    const affichee = await page.waitForFunction(() => {
+      const i = document.querySelector("[data-testid=source-panel] img[alt^='Page']");
+      return !!i && i.complete && i.naturalHeight > 0 && !i.className.includes("opacity-0");
+    }, null, { timeout: 15000 }).then(() => true).catch(() => false);
+    await page.unroute(PAGE_IMG);
+    check("Image de page illisible : « Aperçu indisponible », puis « Réessayer » affiche la page", indispo && affichee,
+      `indisponible ${indispo}, affichée après Réessayer ${affichee}`);
+  }
+  // page lente (plus de 2 s) : le surlignage commence quand la ligne devient visible, pas au clic (revue indépendante)
+  {
+    const PAGE_IMG = /\/api\/documents\/[^/]+\/page\/\d+/;
+    await page.route(PAGE_IMG, async (r) => { await sleep(2500); await r.continue(); });
+    await item(page, posees[2].id).click();
+    await page.waitForSelector("[data-testid=source-panel] [data-testid=cible]", { timeout: 20000 }).catch(() => null);
+    const f = await page.getByTestId("cible").getAttribute("data-flash").catch(() => null);
+    await page.unroute(PAGE_IMG);
+    check("Page lente (> 2 s) : la ligne citée est encore surlignée quand elle apparaît", f === "1", `data-flash ${f}`);
+  }
   await item(page, posees[0].id).click(); await page.waitForTimeout(400);
   check("Surlignage temporaire (2 s) puis contour", (await page.getByTestId("cible").getAttribute("data-flash")) === "1"
     && (await sleep(2300), (await page.getByTestId("cible").getAttribute("data-flash")) === "0"));
