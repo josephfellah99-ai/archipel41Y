@@ -384,7 +384,11 @@ class SyncClient:
         if not obj.dirty and ch["version"] == obj.version:
             # même version, rien en attente sur le poste : le serveur fait foi. Une donnée dérivée y est enregistrée
             # sans changer la version (coordonnées géocodées, revue R05) ; sans cela le poste ne la recevait jamais.
-            diff = {k: v for k, v in data.items() if k != "id" and getattr(obj, k, None) != v}
+            # comparaison au format du serveur (jsonable des deux côtés) : sinon dates (UTCDateTime, restées en texte
+            # après _coerce) et montants (Decimal / float) paraissaient toujours différents (revue indépendante)
+            raw = ch["data"]
+            diff = {k: v for k, v in data.items() if k not in ("id", "agency_id") and k in raw
+                    and jsonable(getattr(obj, k, None)) != jsonable(raw[k])}
             if diff:
                 for k, v in diff.items():
                     setattr(obj, k, v)

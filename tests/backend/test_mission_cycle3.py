@@ -532,7 +532,7 @@ def test_r05_poste_a_jour_recoit_les_coordonnees_enregistrees_sans_changement_de
     from app.services.sync import SyncClient, row_payload
 
     a = new_agency(("admin",))
-    p = _project(client, a["admin"], "R05S", address="5 rue Fictive", city="Testville")
+    p = _project(client, a["admin"], "R05S", address="5 rue Fictive", city="Testville", budget_initial=1234.56)
     with SessionLocal() as db:
         obj = db.get(Project, p["id"])
         serveur = {**row_payload(obj), "latitude": 47.21, "longitude": -1.55}
@@ -544,7 +544,9 @@ def test_r05_poste_a_jour_recoit_les_coordonnees_enregistrees_sans_changement_de
         db.commit()
         obj = db.get(Project, p["id"])
         assert (obj.latitude, obj.longitude) == (47.21, -1.55) and obj.version == ch["version"] and not obj.dirty
-        assert sc._apply(ch) == "skipped"  # reçu une seconde fois : rien à faire
+        db.expire_all()  # relu de la base : dates et montants dans leur type, pas les valeurs brutes reçues
+        assert sc._apply(ch) == "skipped"  # reçu une seconde fois : rien à faire (revue : faux écarts dates / décimaux)
+        assert sc._apply({**ch, "data": {**serveur}}) == "skipped"
         obj.name, obj.dirty = "Renommé sur le poste, pas encore envoyé", True
         db.commit()
         ch2 = {**ch, "data": {**serveur, "latitude": 48.0}}
