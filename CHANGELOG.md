@@ -92,10 +92,14 @@ propriétaire (B30, B39, B41, react-router 6).
 - Avant la mission (a7e000d) : SQLite 428 réussis ; PostgreSQL 427 réussis, 1 ignoré ; navigateur 475/475 (19 suites).
 - Revue indépendante, phase 2 (3274446) : build sans erreur ; navigateur 583/583 (22 suites) ; SQLite 533 réussis ;
   PostgreSQL 532 réussis, 1 ignoré.
-- Run final (code de 6c8a69f) : build sans erreur ; SQLite 535 réussis ; PostgreSQL 534 réussis, 1 ignoré ;
-  navigateur 581/583 : `tracabilite` 23/25, une observation sur 20 dont la ligne citée n'a pas été vue surlignée à sa
-  position. Relancée seule, puis sous charge processeur artificielle : 25/25 à chaque fois ; non reproduit, cause non
-  établie. La suite détaille désormais l'observation et l'écart mesuré en cas d'échec.
+- Run du code de 6c8a69f : build sans erreur ; SQLite 535 réussis ; PostgreSQL 534 réussis, 1 ignoré ; navigateur
+  581/583 (`tracabilite` 23/25, une observation sur 20). Cause établie depuis : le cadre de la ligne citée était dessiné
+  avant le chargement de l'image de la page (sonde : 20 fois sur 20) ; corrigée dans l'aperçu (cdc9dc0).
+- Campagne finale (3282e84), dans l'ordre du script `tests/non_regression.sh` : build sans erreur ; serveur SQLite 538
+  réussis ; serveur PostgreSQL 537 réussis, 1 ignoré ; synchronisation SQLite 1/1 et PostgreSQL 1/1 (cette suite ne
+  figurait pas dans les runs précédents de la mission) ; navigateur 587/587 (22 suites, `tracabilite` 29/29).
+- Dépendance d'ordre connue (antérieure) : `test_marches_niveaux.py::test_rapports_remplis_par_la_phase_7` échoue lancé
+  seul ; il lit le scénario créé par la recette du même fichier et passe dans son fichier comme dans la campagne.
 
 ## En cours – Analyse des marchés, phase 7 : scénarios, raisonnement à trois niveaux, base de connaissances (branche `analyse-marches`)
 Aucune nouvelle bibliothèque. Une migration (0021, table `market_scenarios`, réversible, vérifiée sur SQLite et
