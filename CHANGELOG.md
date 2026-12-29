@@ -119,6 +119,12 @@ propriétaire (B30, B39, B41, react-router 6).
 - Campagne après le masquage du budget pour les invités et ses deux revues (7b8f31c), même ordre : build sans erreur ;
   serveur SQLite 541 réussis ; serveur PostgreSQL 540 réussis, 1 ignoré ; synchronisation SQLite 1/1 et PostgreSQL 1/1
   (test étendu : rapport édité sur le poste avant raccordement, rapport édité sur le serveur) ; navigateur 587/587.
+- Contrôle TDD des corrections des revues de R10 : six comportements écrits avant leur test (tirage qui redemande un
+  fichier manquant, synthèse pour invités sans partie financière, document marqué reclassé hors de la liste invité,
+  taille servie, dépôt refusé pour un document supprimé, recopie au raccordement) ont reçu un test, vu échouer sur le
+  code d'avant la correction (ou sans la ligne en cause) puis réussir. Le contrôle hexadécimal de l'empreinte n'a pas de
+  test qui puisse échouer : le stockage refuse déjà tout chemin hors de son dossier (défense en profondeur). Suites :
+  SQLite 544 réussis, PostgreSQL 543 réussis et 1 ignoré, synchronisation 1/1 sur chaque base.
 - Dépendance d'ordre connue (antérieure) : `test_marches_niveaux.py::test_rapports_remplis_par_la_phase_7` échoue lancé
   seul ; il lit le scénario créé par la recette du même fichier et passe dans son fichier comme dans la campagne.
 

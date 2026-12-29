@@ -809,3 +809,94 @@ def test_r10_envoi_de_fichier_en_echec_repris_au_cycle_suivant(client):
         assert st.get("report_files") == 1 and st.get("files_pending") == 0 and st["conflicts"] == 0
         assert settings_store.get(db, agency, "sync")["pending_files"] == []
     assert len(etat["puts"]) == 2
+
+
+def test_r10_tirage_redemande_la_version_pour_invites_manquante(client):
+    """Un fichier de version pour invités absent du poste (pas encore déposé sur le serveur, coupure) est redemandé à
+    chaque tirage, et pas seulement quand la fiche du rapport vient d'arriver."""
+    import httpx
+
+    from app.db import SessionLocal
+    from app.models import Report
+    from app.services import settings_store, storage
+    from app.services.sync import SyncClient
+
+    a = new_agency(("admin",))
+    p = _project(client, a["admin"], "R10T")
+    rid = client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": p["id"]}, headers=a["admin"]).json()["id"]
+    etat = {"disponible": False}
+    with SessionLocal() as db:
+        rep = db.get(Report, rid)
+        key = storage.guest_report_key(rep.agency_id, rep.params)
+        contenu = storage.path_for(key).read_bytes()
+        storage.path_for(key).unlink()  # fiche reçue, fichier pas encore
+        settings_store.put(db, rep.agency_id, "sync", {"server_url": "http://serveur.test", "token": "t", "device_id": "poste"})
+        db.commit()
+
+        def serveur(req: httpx.Request) -> httpx.Response:
+            if req.url.path == "/api/sync/pull":
+                return httpx.Response(200, json={"changes": [], "cursor": 0, "more": False})
+            if req.url.path == f"/api/sync/report-files/{rid}":
+                return httpx.Response(200, content=contenu) if etat["disponible"] else httpx.Response(404, json={})
+            return httpx.Response(404, json={})
+
+        st = SyncClient(db, rep.agency_id, http=httpx.Client(transport=httpx.MockTransport(serveur))).pull()
+        assert not st.get("report_files") and not storage.exists(key)
+        etat["disponible"] = True
+        st = SyncClient(db, rep.agency_id, http=httpx.Client(transport=httpx.MockTransport(serveur))).pull()
+        assert st.get("report_files") == 1 and storage.path_for(key).read_bytes() == contenu
+
+
+def test_r10_version_pour_invites_de_la_synthese_sans_partie_financiere(client):
+    """Une synthèse éditée avec le module Finances reprend la synthèse budgétaire (budget initial compris) ; sa version
+    pour invités n'en reprend rien."""
+    import io
+
+    import openpyxl
+
+    from app.db import SessionLocal
+    from app.models import Report
+    from app.services import storage
+
+    def texte_xlsx(contenu):
+        wb = openpyxl.load_workbook(io.BytesIO(contenu), read_only=True)
+        return " ".join(str(c) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for c in row if c is not None)
+
+    a = new_agency(("admin",))
+    p = _project(client, a["admin"], "R10F", budget_initial=333222.11)
+    rep = client.post("/api/reports", json={"kind": "synthese", "fmt": "xlsx", "project_id": p["id"]}, headers=a["admin"]).json()
+    agence = texte_xlsx(client.get(rep["download_url"], headers=a["admin"]).content)
+    assert "Synthèse budgétaire" in agence and "333" in agence  # témoin : l'agence a la partie financière
+    with SessionLocal() as db:
+        r = db.get(Report, rep["id"])
+        invites = texte_xlsx(storage.path_for(storage.guest_report_key(r.agency_id, r.params)).read_bytes())
+    assert "Synthèse budgétaire" not in invites and "Budget initial" not in invites and "333" not in invites
+    assert "Planning" in invites
+
+
+def test_r10_liste_invite_document_marque_reclasse_et_taille_servie(client):
+    """Liste du portail invité : un rapport marqué, reclassé hors « rapport » et sans fiche (synchronisation en cours)
+    n'y figure pas ; la taille affichée d'un rapport est celle de la version servie à l'invité."""
+    from test_mission_cycle2 import _guest_headers
+
+    from app.db import SessionLocal
+    from app.models import Report
+    from app.services import storage
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R10L", budget_initial=111000.0)
+    d_sans_fiche, d_ok = (client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": p["id"]},
+                                      headers=h).json()["document_id"] for _ in range(2))
+    with SessionLocal() as db:
+        db.delete(db.query(Report).filter(Report.document_id == d_sans_fiche).one())
+        r = db.query(Report).filter(Report.document_id == d_ok).one()
+        taille_invites = storage.path_for(storage.guest_report_key(r.agency_id, r.params)).stat().st_size
+        db.commit()
+    v = client.get(f"/api/documents/{d_sans_fiche}", headers=h).json()["version"]
+    assert client.put(f"/api/documents/{d_sans_fiche}", json={"category": "autre", "version": v}, headers=h).status_code == 200
+    g = _guest_headers(client, h, p["id"], modules=["fiche", "documents"], doc_categories=["rapport", "autre"], can_download=True)
+    liste = {d["id"]: d for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=g).json()}
+    assert d_sans_fiche not in liste
+    assert client.get(f"/api/guest/documents/{d_sans_fiche}/file", headers=g).status_code == 403
+    assert liste[d_ok]["size"] == taille_invites != client.get(f"/api/documents/{d_ok}", headers=h).json()["size"]
