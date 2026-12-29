@@ -269,31 +269,24 @@ def _versions_invites(db: Session, agency_id: str, docs) -> dict:
     for did, params in (db.query(Report.document_id, Report.params)
                         .filter(Report.agency_id == agency_id, Report.kind.in_(RAPPORTS_VERSION_INVITES),
                                 Report.document_id.in_([d[0] for d in docs]))):
-        v = (params or {}).get("version_invites") if isinstance(params, dict) else None
-        ok = isinstance(v, dict) and isinstance(v.get("sha256"), str) and len(v["sha256"]) == 64
-        if ok or did not in vis:
-            vis[did] = v if ok else None
+        key = storage.guest_report_key(agency_id, params)
+        if key or did not in vis:
+            vis[did] = (key, params["version_invites"]) if key else None
     out = {}
     for did, current, classification in docs:
         marque = isinstance(classification, dict) and classification.get("rapport_invites") in RAPPORTS_VERSION_INVITES
         if did not in vis and not marque:
             continue
-        v = vis.get(did)
-        key = f"{agency_id}/{v['sha256'][:2]}/{v['sha256']}" if v else None
+        key, v = vis.get(did) or (None, {})
         out[did] = ({"key": key, "pages": v.get("pages"), "size": v.get("size")}
                     if key and (current or 1) == 1 and storage.exists(key) else None)
     return out
 
 
 def _rapports_a_version_invites(db: Session, agency_id: str, project_id: str) -> dict:
-    """_versions_invites pour les documents du projet qui peuvent être un rapport concerné (catégorie « rapport », ou
-    fiche de rapport de chantier ou de synthèse, même reclassé ou déplacé d'un autre projet)."""
-    from .reports import RAPPORTS_VERSION_INVITES
-
-    rep_docs = db.query(Report.document_id).filter(Report.agency_id == agency_id, Report.kind.in_(RAPPORTS_VERSION_INVITES))
+    """_versions_invites pour tous les documents du projet (un rapport reclassé, déplacé ou marqué sans fiche compris)."""
     docs = (db.query(Document.id, Document.current_version, Document.classification)
-            .filter(Document.agency_id == agency_id, Document.project_id == project_id,
-                    or_(Document.category == "rapport", Document.id.in_(rep_docs))))
+            .filter(Document.agency_id == agency_id, Document.project_id == project_id))
     return _versions_invites(db, agency_id, docs.all())
 
 

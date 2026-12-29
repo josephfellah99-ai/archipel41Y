@@ -270,6 +270,8 @@ class SyncClient:
     # ------------------------------------------------------------- push
     def push(self) -> dict:
         stats = {"sent": 0, "accepted": 0, "conflicts": 0, "rejected": 0, "files": 0}
+        files: list = []
+        self._send_queued_files(stats)  # fichiers restés en attente d'un cycle précédent
         for entity, model in SYNC_MODELS.items():
             while True:
                 dirty = (self.db.query(model).filter(model.agency_id == self.agency_id, model.dirty.is_(True))
@@ -292,10 +294,8 @@ class SyncClient:
                         o.version = o.base_version = res["version"]
                         o.dirty = False
                         stats["accepted"] += 1
-                        if entity == "document_versions":
-                            stats["files"] += self._upload_file(o)
-                        elif entity == "reports":
-                            stats["report_files"] = stats.get("report_files", 0) + self._upload_report_file(o)
+                        if entity in ("document_versions", "reports"):
+                            files.append([entity, o.id])
                     elif res["status"] == "conflict":
                         self._conflict(entity, o, res["server"], res["version"])
                         o.dirty = False
@@ -304,8 +304,53 @@ class SyncClient:
                         o.dirty = False
                         stats["rejected"] += 1
                         log.warning("Synchronisation refusée %s/%s : %s", entity, o.id, res.get("reason"))
+                # le résultat du lot est enregistré AVANT l'envoi des fichiers : un envoi en échec ne l'annule plus
+                # (faux conflits au cycle suivant, fichier jamais renvoyé) ; il reste dans la file, repris à chaque cycle
+                self._queue_files(files)
                 self.db.commit()
+                self._send_queued_files(stats)
         return stats
+
+    def _queue_files(self, items: list) -> None:
+        pending = [x for x in (self.cfg.get("pending_files") or []) if isinstance(x, list) and len(x) == 2]
+        for it in items:
+            if it not in pending:
+                pending.append(it)
+        if items:
+            self._save_cfg(pending_files=pending)
+        items.clear()
+
+    def _send_queued_files(self, stats: dict) -> None:
+        """Envoie les fichiers en attente (versions de document, versions pour invités des rapports). Un échec réseau
+        ou serveur laisse le fichier dans la file ; un refus définitif (empreinte, taille, document supprimé) l'en
+        retire, avec un avertissement au journal."""
+        from ..models import Report
+
+        pending = [x for x in (self.cfg.get("pending_files") or []) if isinstance(x, list) and len(x) == 2]
+        if not pending:
+            return
+        keep = []
+        for i, (entity, oid) in enumerate(pending):
+            obj = self.db.get(DocumentVersion if entity == "document_versions" else Report, oid)
+            if obj is None or obj.agency_id != self.agency_id:
+                continue
+            try:
+                sent = self._upload_file(obj) if entity == "document_versions" else self._upload_report_file(obj)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code in (410, 413, 422):
+                    log.warning("Fichier %s/%s refusé par le serveur (%s) : retiré de la file.", entity, oid,
+                                exc.response.status_code)
+                    continue
+                keep.append([entity, oid])
+                continue
+            except (httpx.ConnectError, httpx.TimeoutException, httpx.TransportError):
+                keep.extend(pending[i:])  # serveur injoignable : tout le reste attend le cycle suivant
+                break
+            stats["files" if entity == "document_versions" else "report_files"] = (
+                stats.get("files" if entity == "document_versions" else "report_files", 0) + sent)
+        self._save_cfg(pending_files=keep)
+        stats["files_pending"] = len(keep)
+        self.db.commit()
 
     def _upload_file(self, v: DocumentVersion) -> int:
         if not storage.exists(v.storage_key):
@@ -317,9 +362,7 @@ class SyncClient:
 
     @staticmethod
     def _report_file_key(agency_id: str, rep) -> str | None:
-        v = (rep.params or {}).get("version_invites") if isinstance(rep.params, dict) else None
-        sha = v.get("sha256") if isinstance(v, dict) else None
-        return f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
+        return storage.guest_report_key(agency_id, rep.params)
 
     def _upload_report_file(self, rep) -> int:
         """Version pour invités d'un rapport (sans budget initial) : fichier hors versions de document, envoyé après la
@@ -379,6 +422,14 @@ class SyncClient:
             self.db.commit()
             if not body["more"]:
                 break
+        # fichiers manquants sur ce poste, reçus à ce tirage ou restés absents d'un précédent (fichier pas encore déposé
+        # sur le serveur, coupure) : redemandés à chaque cycle
+        from ..models import Report
+
+        touched_versions += [vid for (vid,) in self.db.query(DocumentVersion.id).filter(
+            DocumentVersion.agency_id == self.agency_id, DocumentVersion.file_synced.is_(False)) if vid not in touched_versions]
+        touched_reports += [r.id for r in self.db.query(Report).filter(Report.agency_id == self.agency_id)
+                            if r.id not in touched_reports and (k := self._report_file_key(self.agency_id, r)) and not storage.exists(k)]
         for vid in touched_versions:
             stats["files"] += self._download_file(vid)
         for rid in touched_reports:

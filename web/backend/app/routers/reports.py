@@ -126,7 +126,7 @@ def blocks_synthese(db: Session, user: User, p: Project, montants: bool = True) 
         b += [{"type": "h2", "text": "Devis"}, {"type": "table", "columns": ["Référence", "Entreprise", "Total HT (recalculé)", "Statut", "Anomalies"],
               "rows": [[q.reference or "—", q.company_name_raw or "—", eur((q.computed or {}).get("total_ht")), _lbl(q.status),
                         str(len(q.anomalies or []))] for q in quotes]}]
-    if _module_open(user, "finances"):
+    if montants and _module_open(user, "finances"):  # version pour invités : aucune partie financière
         fb, _ = blocks_financier(db, user, p)
         b += [x for x in fb[1:] if x["type"] != "kv" or x is fb[2]]
     b += blocks_chantier(db, user, p)[1:]

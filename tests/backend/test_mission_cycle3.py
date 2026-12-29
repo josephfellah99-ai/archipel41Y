@@ -735,13 +735,77 @@ def test_r10_version_pour_invites_suit_le_document(client):
     assert client.put(f"/api/sync/report-files/{rid}", content=contenu, headers=h).status_code == 200
     assert hashlib.sha256(storage.path_for(key).read_bytes()).hexdigest() == sha
     assert d_purge in {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
+    # 5a. contenu partagé : les rapports 1 et 2 ont la même version pour invités ; purger le 2 la laisse au 1 (vivant)
+    with SessionLocal() as db:
+        sha_1 = db.query(Report).filter(Report.document_id == d_move).one().params["version_invites"]["sha256"]
+        sha_2 = db.query(Report).filter(Report.document_id == d_v2).one().params["version_invites"]["sha256"]
+    assert sha_1 == sha_2  # même contenu, même empreinte (stockage par contenu)
+    cle_1 = f"{agency}/{sha_1[:2]}/{sha_1}"
+
+    def purger(did):
+        assert client.delete(f"/api/documents/{did}", headers=h).status_code in (200, 204)
+        r = client.post(f"/api/documents/{did}/purge", json={"confirm": "SUPPRIMER DÉFINITIVEMENT",
+                                                            "reason": "Essai de suppression définitive R10"}, headers=h)
+        assert r.status_code == 200, r.text[:300]
+
+    purger(d_v2)
+    assert storage.exists(cle_1)
+    assert client.get(f"/api/guest/documents/{d_move}/file", headers=gb).status_code == 200
+    # 5b. son dernier porteur purgé à son tour, il est effacé (un document déjà purgé ne protège plus rien)
+    purger(d_move)
+    assert not storage.exists(cle_1)
+    # 5c. un dépôt par synchronisation pour un document purgé est refusé (contenu effacé jamais redéposé)
+    with SessionLocal() as db:
+        rid_1 = db.query(Report).filter(Report.document_id == d_move).one().id
+    assert client.put(f"/api/sync/report-files/{rid_1}", content=b"x", headers=h).status_code == 410
     # 5. suppression définitive : la version pour invités est effacée avec le document
-    assert client.delete(f"/api/documents/{d_purge}", headers=h).status_code in (200, 204)
-    r = client.post(f"/api/documents/{d_purge}/purge", json={"confirm": "SUPPRIMER DÉFINITIVEMENT",
-                                                              "reason": "Essai de suppression définitive R10"}, headers=h)
-    assert r.status_code == 200, r.text[:300]
+    purger(d_purge)
     assert not storage.exists(key)
-    # un contenu repris par un autre rapport n'est pas effacé (stockage par contenu) : les rapports 1 à 3 sont identiques
-    assert params["version_invites"]["sha256"] != sha
-    autre = params["version_invites"]["sha256"]
-    assert storage.exists(f"{agency}/{autre[:2]}/{autre}")
+    assert params["version_invites"]["sha256"] == sha_1 != sha  # le 4e rapport avait bien un contenu distinct
+
+
+def test_r10_envoi_de_fichier_en_echec_repris_au_cycle_suivant(client):
+    """Revue de R10 (synchronisation) : un envoi de fichier en échec après l'acceptation du lot n'annule plus le lot
+    (pas de faux conflit au cycle suivant) ; le fichier reste en file et part au cycle suivant."""
+    import json
+
+    import httpx
+
+    from app.db import SessionLocal
+    from app.models import Report
+    from app.services import settings_store
+    from app.services.sync import SyncClient
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R10S")
+    rid = client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": p["id"]}, headers=h).json()["id"]
+    etat = {"echec": True, "puts": []}
+
+    def serveur(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/api/sync/push":
+            ch = json.loads(req.content)["changes"]
+            return httpx.Response(200, json={"results": [{"id": c["id"], "status": "accepted", "version": c["base_version"] + 1}
+                                                         for c in ch]})
+        if req.url.path.startswith("/api/sync/report-files/"):
+            etat["puts"].append(req.url.path)
+            return httpx.Response(503 if etat["echec"] else 200, json={})
+        return httpx.Response(200, json={"ok": True})
+
+    with SessionLocal() as db:
+        agency = db.get(Report, rid).agency_id
+        settings_store.put(db, agency, "sync", {"server_url": "http://serveur.test", "token": "t", "device_id": "poste"})
+        db.query(Report).filter(Report.id == rid).update({"dirty": True})
+        db.commit()
+        sc = SyncClient(db, agency, http=httpx.Client(transport=httpx.MockTransport(serveur)))
+        st = sc.push()
+        assert st["conflicts"] == 0 and st.get("files_pending", 0) >= 1 and not st.get("report_files")
+        rep = db.get(Report, rid)
+        db.refresh(rep)
+        assert rep.dirty is False and rep.base_version == rep.version  # le lot accepté reste enregistré
+        assert ["reports", rid] in settings_store.get(db, agency, "sync")["pending_files"]
+        etat["echec"] = False
+        st = SyncClient(db, agency, http=httpx.Client(transport=httpx.MockTransport(serveur))).push()
+        assert st.get("report_files") == 1 and st.get("files_pending") == 0 and st["conflicts"] == 0
+        assert settings_store.get(db, agency, "sync")["pending_files"] == []
+    assert len(etat["puts"]) == 2

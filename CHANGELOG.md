@@ -89,7 +89,13 @@ propriétaire (B30, B39, B41, react-router 6).
   un rapport qui a reçu depuis une nouvelle version (contenu inconnu), un rapport dont la fiche ou le fichier n'est pas
   encore arrivé par synchronisation. Le rééditer le rend partageable. Revue indépendante de R10 : rapport déplacé servi
   complet (majeur), version pour invités absente du serveur pour un rapport édité sur un poste (majeur), suppression
-  définitive incomplète, nouvelle version, nombre de pages et test PDF faussement vert : corrigés et testés.
+  définitive incomplète, nouvelle version, nombre de pages et test PDF faussement vert : corrigés et testés. Seconde
+  revue : un envoi de fichier en échec après l'acceptation d'un lot annulait le lot (faux conflits, fichier jamais
+  renvoyé ; défaut antérieur pour les fichiers des documents, étendu aux rapports) — le lot est enregistré d'abord, les
+  fichiers passent par une file d'attente durable reprise à chaque cycle, et au tirage les fichiers manquants sont
+  redemandés ; un document déjà supprimé définitivement ne protège plus un contenu partagé (le dernier n'était jamais
+  effacé) ; empreinte vérifiée en hexadécimal avant tout chemin ; dépôt refusé pour un document supprimé ; la version
+  pour invités d'une synthèse ne reprend aucune partie financière.
   Hors périmètre, à trancher : un rapport joint à un bordereau de transmission est envoyé complet à son destinataire
   (envoi volontaire de l'agence, pas le portail invité) ; un texte libre (description, incident, compte rendu) peut
   contenir un montant, que rien ne filtre.

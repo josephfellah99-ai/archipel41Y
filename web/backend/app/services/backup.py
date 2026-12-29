@@ -56,8 +56,7 @@ def create_backup(db: Session, agency_id: str, include_files: bool = True) -> tu
             from ..models import Report
 
             for (params,) in db.query(Report.params).filter(Report.agency_id == agency_id):
-                sha = ((params or {}).get("version_invites") or {}).get("sha256") if isinstance(params, dict) else None
-                key = f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
+                key = storage.guest_report_key(agency_id, params)
                 if key and key not in ecrits and storage.exists(key):
                     zf.write(storage.path_for(key), f"files/{key}")
                     ecrits.add(key)

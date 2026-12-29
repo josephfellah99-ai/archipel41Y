@@ -299,11 +299,13 @@ def _version_invites_sha(db: Session, user: User, report_id: str) -> str:
     from ..models import Report
 
     r = db.get(Report, report_id)
-    v = (r.params or {}).get("version_invites") if r and r.agency_id == user.agency_id and isinstance(r.params, dict) else None
-    sha = v.get("sha256") if isinstance(v, dict) else None
-    if not (isinstance(sha, str) and len(sha) == 64):
+    key = storage.guest_report_key(user.agency_id, r.params) if r and r.agency_id == user.agency_id else None
+    if not key:
         raise HTTPException(404, "Version pour invités inconnue : synchronisez d'abord les métadonnées.")
-    return sha
+    d = db.get(Document, r.document_id) if r.document_id else None
+    if d and d.purged_at:  # contenu effacé par une suppression définitive : jamais redéposé
+        raise HTTPException(410, "Document supprimé définitivement.")
+    return key.rsplit("/", 1)[1]
 
 
 @router.get("/sync/report-files/{report_id}")

@@ -218,23 +218,26 @@ def purge(doc_id: str, payload: dict, request: Request, user: User = Depends(req
                                  "(définie par l'agence) est échue avant de la supprimer définitivement.")
     versions = db.query(DocumentVersion).filter(DocumentVersion.document_id == d.id).all()
     keys = {v.storage_key for v in versions}
-    others = {k for (k,) in db.query(DocumentVersion.storage_key).filter(
-        DocumentVersion.agency_id == d.agency_id, DocumentVersion.document_id != d.id, DocumentVersion.storage_key.in_(keys))}
+    # contenus repris par un autre document (stockage par contenu) : jamais effacés ; un document déjà supprimé
+    # définitivement ne protège plus rien (sinon le dernier contenu partagé ne serait jamais effacé)
+    purged = [i for (i,) in db.query(Document.id).filter(Document.agency_id == d.agency_id, Document.purged_at.isnot(None))]
+
+    def _autres_versions(cles):
+        q = db.query(DocumentVersion.storage_key).filter(DocumentVersion.agency_id == d.agency_id,
+                                                         DocumentVersion.document_id != d.id, DocumentVersion.storage_key.in_(cles))
+        return {k for (k,) in (q.filter(DocumentVersion.document_id.notin_(purged)) if purged else q)}
+
+    others = _autres_versions(keys)
     erased = 0
     # versions pour invités (sans budget initial) des rapports de ce document : effacées aussi, sauf contenu repris ailleurs
     from ..models import Report
 
-    def _cle_invites(params):
-        v = (params or {}).get("version_invites") if isinstance(params, dict) else None
-        sha = v.get("sha256") if isinstance(v, dict) else None
-        return f"{d.agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
-
     reps = db.query(Report.document_id, Report.params).filter(Report.agency_id == d.agency_id).all()
-    guest_keys = {k for did, prm in reps if did == d.id and (k := _cle_invites(prm))}
-    others |= {k for did, prm in reps if did != d.id and (k := _cle_invites(prm))} & guest_keys
+    guest_keys = {k for did, prm in reps if did == d.id and (k := storage.guest_report_key(d.agency_id, prm))}
+    others |= {k for did, prm in reps if did != d.id and did not in purged
+               and (k := storage.guest_report_key(d.agency_id, prm))} & (keys | guest_keys)
     if guest_keys:
-        others |= {k for (k,) in db.query(DocumentVersion.storage_key).filter(
-            DocumentVersion.agency_id == d.agency_id, DocumentVersion.document_id != d.id, DocumentVersion.storage_key.in_(guest_keys))}
+        others |= _autres_versions(guest_keys)
     for k in (keys | guest_keys) - others:  # un contenu partagé par un autre document n'est jamais effacé
         try:
             p = storage.path_for(k)

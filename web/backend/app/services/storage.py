@@ -10,6 +10,18 @@ from ..config import get_settings
 SAFE = re.compile(r'[\x00-\x1f\x7f<>:"/\\\\|?*]+')
 
 
+SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+
+
+def guest_report_key(agency_id: str, params) -> str | None:
+    """Clé de stockage de la version pour invités d'un rapport (sans budget initial ; décision « Masquer pour
+    invités »), lue dans Report.params["version_invites"]["sha256"]. None si absente ou mal formée (une empreinte
+    reçue par synchronisation n'est jamais utilisée telle quelle dans un chemin)."""
+    v = params.get("version_invites") if isinstance(params, dict) else None
+    sha = v.get("sha256") if isinstance(v, dict) else None
+    return f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and SHA256_HEX.match(sha) else None
+
+
 WINDOWS_RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.I)
 
 
