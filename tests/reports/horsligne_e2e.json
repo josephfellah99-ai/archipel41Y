@@ -1,10 +1,10 @@
 {
- "date": "2026-12-28T15:35",
+ "date": "2026-12-29T18:24",
  "verifications": [
   {
    "name": "Mise à jour v2 : l'ancien cache commun est effacé",
    "ok": true,
-   "detail": "00684545-c8c7-47d9-a0ae-3bd4c78933f9|/api/auth/me, 00684545-c8c7-47d9-a0ae-3bd4c78933f9|/api/clients, 00684545-c8c7-47d9-a0ae-3bd4c78933f9|/api/dashboard/synthese"
+   "detail": "b5719fe8-7dc2-465d-afed-2980364f670b|/api/auth/me, b5719fe8-7dc2-465d-afed-2980364f670b|/api/clients, b5719fe8-7dc2-465d-afed-2980364f670b|/api/dashboard/synthese"
   },
   {
    "name": "Mise à jour v2 : la modification en attente est conservée",
@@ -59,7 +59,7 @@
   {
    "name": "C2 : à la reconnexion d'Alice, sa modification part sous son nom",
    "ok": true,
-   "detail": "00684545-c8c7-47d9-a0ae-3bd4c78933f9"
+   "detail": "b5719fe8-7dc2-465d-afed-2980364f670b"
   },
   {
    "name": "M2 : session expirée → la modification reste en attente (pas « refusée »)",

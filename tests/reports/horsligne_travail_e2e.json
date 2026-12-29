@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-28T15:35:19.415Z",
+  "date": "2026-12-29T18:25:05.838Z",
   "total": 31,
   "ok": 31,
   "results": [
@@ -111,7 +111,7 @@
     {
       "name": "M6 : comparaison champ par champ — le titre changé par Bruno seul est repris du serveur",
       "ok": true,
-      "detail": "Modification de la tâche « Plan de façade »  Saisie le 28/12/2026 16:35 · Conflit de modification : cet élément a été modifié entre-temps par un autre utilisate"
+      "detail": "Modification de la tâche « Plan de façade »  Saisie le 29/12/2026 19:25 · Conflit de modification : cet élément a été modifié entre-temps par un autre utilisate"
     },
     {
       "name": "M6 : la description changée par Alice seule est reprise de sa version",

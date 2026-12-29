@@ -1,5 +1,5 @@
 {
- "date": "2026-12-28T15:18:56+00:00",
+ "date": "2026-12-29T18:05:48+00:00",
  "objet": "Matrice rôle × route : statuts HTTP obtenus en lecture, avec les identifiants réels de l'agence ; « donnee_marquee » = la réponse contenait une donnée de l'agence (marqueur).",
  "roles": [
   "admin",
@@ -9,7 +9,7 @@
   "member_hors_equipe",
   "guest"
  ],
- "routes": 175,
+ "routes": 176,
  "refus_attendus_non_respectes": [],
  "erreurs_serveur": [],
  "matrice": {
@@ -6176,6 +6176,45 @@
      200
     ],
     "donnee_marquee": true
+   },
+   "manager": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "viewer": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "member_hors_equipe": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   },
+   "guest": {
+    "statuts": [
+     403
+    ],
+    "donnee_marquee": false
+   }
+  },
+  "GET /api/sync/report-files/{report_id}": {
+   "module": "—",
+   "admin": {
+    "statuts": [
+     404
+    ],
+    "donnee_marquee": false
    },
    "manager": {
     "statuts": [

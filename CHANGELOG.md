@@ -116,6 +116,9 @@ propriétaire (B30, B39, B41, react-router 6).
 - Campagne finale (3282e84), dans l'ordre du script `tests/non_regression.sh` : build sans erreur ; serveur SQLite 538
   réussis ; serveur PostgreSQL 537 réussis, 1 ignoré ; synchronisation SQLite 1/1 et PostgreSQL 1/1 (cette suite ne
   figurait pas dans les runs précédents de la mission) ; navigateur 587/587 (22 suites, `tracabilite` 29/29).
+- Campagne après le masquage du budget pour les invités et ses deux revues (7b8f31c), même ordre : build sans erreur ;
+  serveur SQLite 541 réussis ; serveur PostgreSQL 540 réussis, 1 ignoré ; synchronisation SQLite 1/1 et PostgreSQL 1/1
+  (test étendu : rapport édité sur le poste avant raccordement, rapport édité sur le serveur) ; navigateur 587/587.
 - Dépendance d'ordre connue (antérieure) : `test_marches_niveaux.py::test_rapports_remplis_par_la_phase_7` échoue lancé
   seul ; il lit le scénario créé par la recette du même fichier et passe dans son fichier comme dans la campagne.
 
