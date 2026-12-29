@@ -79,8 +79,13 @@ propriétaire (B30, B39, B41, react-router 6).
   documents non confidentiels du projet de la réunion et compte les autres. Analyses de devis et rapports financiers restent réservés à l'agence, comme
   une synthèse qui reprend les devis ou les finances ; une synthèse sans ces parties relève du module Projets et se
   partage avec la fiche (règle B41, inchangée).
-- Question ouverte : le rapport de chantier et la synthèse indiquent le « Budget initial », que la fiche du portail
-  invité n'affiche pas. Partagés à un invité (entreprise comprise), ils le lui montrent (comportement antérieur).
+- Budget initial masqué pour les invités (décision du propriétaire « Masquer pour invités », R10) : le rapport de chantier
+  et la synthèse l'indiquent, alors que la fiche du portail invité ne l'affiche pas. À l'édition, une version sans ce
+  montant est produite pour les seuls invités (fichier, aperçu page par page, téléchargement) ; l'agence garde le
+  rapport complet, et la sauvegarde emporte les deux. Un rapport édité avant cette règle n'a pas de version pour invités :
+  il ne leur est plus montré tant qu'il n'est pas réédité. Si l'agence dépose elle-même une nouvelle version du rapport,
+  c'est ce dépôt qui est servi. Limite : un rapport édité sur un poste de bureau n'a sa version pour invités que sur ce
+  poste ; sur le serveur, il n'est pas montré aux invités tant qu'il n'y est pas réédité.
 - Coordonnées géocodées (R05) : enregistrées sans changer la version de la fiche (pas de faux conflit), elles
   n'atteignaient pas un poste de bureau déjà synchronisé. Corrigé : à version égale et sans modification locale en
   attente, le poste applique les données du serveur ; une modification locale en attente reste protégée. Une fiche

@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..crud import audit, to_dict, without_hidden_reports
 from ..db import get_db, utcnow
-from ..models import Agency, Comment, Document, GuestSession, Invitation, Project, Task, User
+from ..models import Agency, Comment, Document, GuestSession, Invitation, Project, Report, Task, User
 from ..schemas import InvitationIn
 from ..security import MODULES, GuestPrincipal, create_access_token, get_principal, require
 from ..services.journal import aware, log_connection
@@ -247,7 +247,42 @@ def _visible_docs(db: Session, g: GuestPrincipal, project_id: str):
     # partagent jamais)
     shared = set(g.invitation.modules or [])
     closed = {m for m in MODULES if GUEST_MODULE_EQUIV.get(m) not in shared}
+    sans_version = [did for did, rv in _rapports_a_version_invites(db, g.agency_id, project_id).items() if rv is None]
+    if sans_version:  # édités avant le masquage du budget : aucune version pour invités, jamais montrés aux invités
+        q = q.filter(Document.id.notin_(sans_version))
     return without_hidden_reports(db, q, Document, g.agency_id, closed)
+
+
+def _rapports_a_version_invites(db: Session, agency_id: str, project_id: str) -> dict:
+    """Rapports de chantier et synthèses du projet (décision « Masquer pour invités ») : document → version pour invités
+    {"key", "pages"}, ou None si elle manque (rapport édité avant la règle, ou fichier absent de ce serveur)."""
+    from ..services import storage
+    from .reports import RAPPORTS_VERSION_INVITES
+
+    out = {}
+    for did, params in (db.query(Report.document_id, Report.params)
+                        .filter(Report.agency_id == agency_id, Report.project_id == project_id,
+                                Report.kind.in_(RAPPORTS_VERSION_INVITES), Report.document_id.isnot(None))):
+        sha = ((params or {}).get("version_invites") or {}).get("sha256") if isinstance(params, dict) else None
+        key = f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
+        out[did] = {"key": key, "pages": params["version_invites"].get("pages")} if key and storage.exists(key) else None
+    return out
+
+
+def _fichier_invite(db: Session, d: Document):
+    """Fichier servi à l'invité : la version pour invités d'un rapport qui indique le budget initial, sinon la version
+    courante du document. Si quelqu'un de l'agence a déposé une nouvelle version du rapport, c'est ce dépôt (son
+    choix) qui est servi. Retourne (chemin, nom de fichier, nombre de pages ou None)."""
+    from ..routers.documents import _version
+    from ..services import storage
+
+    v = _version(db, d, None)
+    rv = _rapports_a_version_invites(db, d.agency_id, d.project_id).get(d.id, False)
+    if rv is None:
+        raise HTTPException(403, "Ce rapport a été édité avant le masquage du budget pour les invités : rééditez-le pour le partager.")
+    if rv and v.number == 1:
+        return storage.path_for(rv["key"]), v.filename, rv["pages"]
+    return storage.path_for(v.storage_key), v.filename, d.page_count
 
 
 # Décision du propriétaire (« Rouvrir comptes rendus ») : un compte rendu de réunion (module Agenda) partagé par l'agence
@@ -297,8 +332,10 @@ def guest_documents(project_id: str, request: Request, db: Session = Depends(get
     _guest_project(db, g, project_id)
     _need(g, "documents")
     rows = _visible_docs(db, g, project_id).order_by(Document.updated_at.desc()).all()
+    vi = _rapports_a_version_invites(db, g.agency_id, project_id)
     return [{"id": d.id, "name": d.name, "category": d.category, "extension": d.extension, "size": d.size,
-             "updated_at": d.updated_at.isoformat() if d.updated_at else None, "status": d.status, "page_count": d.page_count} for d in rows]
+             "updated_at": d.updated_at.isoformat() if d.updated_at else None, "status": d.status,
+             "page_count": (vi[d.id] or {}).get("pages") or d.page_count if d.id in vi else d.page_count} for d in rows]
 
 
 def _guest_doc(db: Session, g: GuestPrincipal, doc_id: str) -> Document:
@@ -321,14 +358,13 @@ def guest_file(doc_id: str, request: Request, download: bool = False, db: Sessio
         # audit de mission S05 : sans droit de téléchargement, seul l'affichage d'une image passe par le fichier ;
         # les autres documents se consultent page par page (/page/{n}), jamais en récupérant le fichier source
         raise HTTPException(403, "Le téléchargement n'est pas autorisé pour cette invitation : consultez le document page par page.")
-    from ..routers.documents import _disposition, _version
-    from ..services import storage
+    from ..routers.documents import _disposition
 
-    v = _version(db, d, None)
+    chemin, filename, _ = _fichier_invite(db, d)
     _log_view(db, g, request, f"{'téléchargement' if download else 'consultation'} de « {d.name} »", "documents", d.id)
     db.commit()
-    return FileResponse(storage.path_for(v.storage_key), media_type=d.mime or "application/octet-stream",
-                        headers={"Content-Disposition": _disposition("attachment" if download else "inline", v.filename),
+    return FileResponse(chemin, media_type=d.mime or "application/octet-stream",
+                        headers={"Content-Disposition": _disposition("attachment" if download else "inline", filename),
                                  "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
                                  "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"})
 
@@ -337,7 +373,7 @@ def guest_file(doc_id: str, request: Request, download: bool = False, db: Sessio
 def guest_pages(doc_id: str, request: Request, db: Session = Depends(get_db)):
     g = _guest(request, db)
     d = _guest_doc(db, g, doc_id)
-    return {"pages": (d.page_count or 0) if (d.extension or "").lower() == "pdf" else 0}
+    return {"pages": (_fichier_invite(db, d)[2] or 0) if (d.extension or "").lower() == "pdf" else 0}
 
 
 @router.get("/guest/documents/{doc_id}/page/{n}")
@@ -347,12 +383,9 @@ def guest_page(doc_id: str, n: int, request: Request, db: Session = Depends(get_
     d = _guest_doc(db, g, doc_id)
     from ai.document_analysis.pdfium_safe import render_png
 
-    from ..routers.documents import _version
-    from ..services import storage
-
-    v = _version(db, d, None)
+    chemin, _, _ = _fichier_invite(db, d)
     try:
-        png = render_png(storage.path_for(v.storage_key), n, 1.4)
+        png = render_png(chemin, n, 1.4)
     except IndexError:
         raise HTTPException(404, "Page inexistante.")
     if n == 1:

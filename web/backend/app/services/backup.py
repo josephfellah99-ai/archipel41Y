@@ -45,9 +45,22 @@ def create_backup(db: Session, agency_id: str, include_files: bool = True) -> tu
             hashes[name] = hashlib.sha256(raw).hexdigest()
         nfiles = 0
         if include_files:
+            ecrits = set()
             for v in db.query(DocumentVersion).filter(DocumentVersion.agency_id == agency_id):
-                if storage.exists(v.storage_key):
+                if storage.exists(v.storage_key) and v.storage_key not in ecrits:
                     zf.write(storage.path_for(v.storage_key), f"files/{v.storage_key}")
+                    ecrits.add(v.storage_key)
+                    nfiles += 1
+            # versions pour invités des rapports (sans budget initial) : fichiers stockés par contenu, hors versions de
+            # document ; la restauration les replace sous l'agence de destination comme les autres
+            from ..models import Report
+
+            for (params,) in db.query(Report.params).filter(Report.agency_id == agency_id):
+                sha = ((params or {}).get("version_invites") or {}).get("sha256") if isinstance(params, dict) else None
+                key = f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
+                if key and key not in ecrits and storage.exists(key):
+                    zf.write(storage.path_for(key), f"files/{key}")
+                    ecrits.add(key)
                     nfiles += 1
         manifest = {"format": FORMAT, "app_version": APP_VERSION, "created_at": utcnow().isoformat(), "agency_id": agency_id,
                     "agency_name": agency.name, "is_demo": agency.is_demo, "counts": counts, "sha256": hashes, "files": nfiles,

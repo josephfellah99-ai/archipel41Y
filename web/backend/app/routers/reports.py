@@ -15,6 +15,7 @@ from ..schemas import PHASE_LABELS
 from ..security import require
 from ..services import documents as docsvc
 from ..services import exports
+from ..services import storage
 from ..services import rapport_analyse as ra
 from ..services.exports import eur
 from .insights import finance_summary
@@ -47,18 +48,25 @@ def _d(v) -> str:
     return date.fromisoformat(str(v)[:10]).strftime("%d/%m/%Y")
 
 
-def project_header(db: Session, p: Project) -> list[dict]:
+# Rapports partageables avec un invité qui a la fiche du projet, et qui indiquent le budget initial : une version sans
+# ce montant est éditée en même temps, pour les seuls invités (décision du propriétaire « Masquer pour invités »)
+RAPPORTS_VERSION_INVITES = ("chantier", "synthese")
+
+
+def project_header(db: Session, p: Project, montants: bool = True) -> list[dict]:
     client = db.get(Client, p.client_id) if p.client_id else None
-    return [{"type": "kv", "items": [
-        ("Projet", f"{p.code} – {p.name}"), ("Maître d'ouvrage", client.name if client else "—"),
-        ("Adresse", f"{p.address or ''} {p.postal_code or ''} {p.city or ''}".strip() or "—"),
-        ("Statut / phase", f"{STATUS.get(p.status, p.status)} / {p.current_phase or '—'}"),
-        ("Avancement global", f"{p.progress} %"), ("Budget initial", eur(p.budget_initial)),
-        ("Dates", f"{_d(p.start_date)} → {_d(p.end_date)}")]}]
+    items = [("Projet", f"{p.code} – {p.name}"), ("Maître d'ouvrage", client.name if client else "—"),
+             ("Adresse", f"{p.address or ''} {p.postal_code or ''} {p.city or ''}".strip() or "—"),
+             ("Statut / phase", f"{STATUS.get(p.status, p.status)} / {p.current_phase or '—'}"),
+             ("Avancement global", f"{p.progress} %")]
+    if montants:
+        items.append(("Budget initial", eur(p.budget_initial)))
+    items.append(("Dates", f"{_d(p.start_date)} → {_d(p.end_date)}"))
+    return [{"type": "kv", "items": items}]
 
 
-def blocks_chantier(db: Session, user: User, p: Project) -> list[dict]:
-    b = project_header(db, p)
+def blocks_chantier(db: Session, user: User, p: Project, montants: bool = True) -> list[dict]:
+    b = project_header(db, p, montants)
     sched = schedule([to_dict(t) for t in scoped_query(db, Task, user).filter(Task.project_id == p.id).order_by(Task.start_date)])
     b += [{"type": "h2", "text": "Planning"},
           {"type": "p", "text": f"Période : {_d(sched['start'])} → {_d(sched['end'])}. {sched['late_count']} tâche(s) en retard, "
@@ -103,8 +111,8 @@ def blocks_financier(db: Session, user: User, p: Project) -> tuple[list[dict], d
     return b, s
 
 
-def blocks_synthese(db: Session, user: User, p: Project) -> list[dict]:
-    b = project_header(db, p)
+def blocks_synthese(db: Session, user: User, p: Project, montants: bool = True) -> list[dict]:
+    b = project_header(db, p, montants)
     if p.description:
         b += [{"type": "h2", "text": "Description"}, {"type": "p", "text": p.description}]
     if p.phases:
@@ -281,6 +289,19 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
     params = {k: v for k, v in payload.items() if k.endswith("_id") or k == "entreprise"}
     if kind == "synthese":  # B41 : parties reprises (selon les modules de l'auteur), qui règlent la lecture du rapport classé
         params["modules_inclus"] = [m for m in SYNTHESE_PARTS if _module_open(user, m)]
+    if kind in RAPPORTS_VERSION_INVITES:
+        # version pour les invités, sans le budget initial ; seule son empreinte est gardée (fichier stocké par contenu,
+        # emporté par la sauvegarde) : l'agence consulte et télécharge toujours le rapport complet
+        gblocks = (blocks_chantier(db, user, project, montants=False) if kind == "chantier"
+                   else blocks_synthese(db, user, project, montants=False))
+        gdata, _ = exports.render(fmt, title, gblocks, meta)
+        _, sha = storage.store_bytes(user.agency_id, gdata)
+        pages = None
+        if fmt == "pdf":
+            from ai.document_analysis.pdfium_safe import page_count
+
+            pages = page_count(storage.path_for(f"{user.agency_id}/{sha[:2]}/{sha}"))
+        params["version_invites"] = {"sha256": sha, "pages": pages}
     rep = create_obj(db, Report, {"project_id": project.id if project else None, "kind": kind, "title": title, "fmt": fmt,
                                   "document_id": doc.id, "params": params}, user, request)
     db.commit()

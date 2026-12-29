@@ -593,3 +593,64 @@ def test_r09_compte_rendu_ne_liste_pas_les_documents_confidentiels(client):
     assert "Plan_de_masse_R09" in texte and "Analyse_offres_confidentielle_R09" not in texte, texte
     assert "Pièce_autre_projet_R09" not in texte, texte
     assert "2 documents non nommés" in texte, texte  # leur nombre est indiqué, sans leur nom
+
+
+# ---------------------------------------------------------------- R10 : budget initial masqué pour les invités
+def test_r10_rapports_partages_sans_budget_initial_pour_les_invites(client):
+    """Décision du propriétaire (« Masquer pour invités ») : le rapport de chantier et la synthèse indiquent le
+    « Budget initial », que la fiche du portail invité n'affiche pas. L'agence garde le rapport complet ; l'invité
+    reçoit, à l'édition, une version sans ce montant. Un rapport édité avant cette règle n'a pas de version pour
+    invités : il ne leur est plus montré (le rééditer le rend partageable)."""
+    import io
+    import zipfile
+
+    import openpyxl
+
+    from test_mission_cycle2 import _guest_headers
+
+    from app.db import SessionLocal
+    from app.models import Report
+    from app.services.backup import create_backup
+
+    a = new_agency(("admin", "member"))
+    h = a["admin"]
+    p = _project(client, h, "R10", budget_initial=987654.32)
+    # synthèse partageable : éditée sans les modules Devis ni Finances (sinon réservée à l'agence, règle B41)
+    _perms(client, h, a["member_id"], {"devis": "none", "finances": "none"})
+    rep = {}
+    for kind, fmt, qui in (("chantier", "xlsx", h), ("synthese", "xlsx", a["member"]), ("chantier", "pdf", h)):
+        r = client.post("/api/reports", json={"kind": kind, "fmt": fmt, "project_id": p["id"]}, headers=qui)
+        assert r.status_code == 201, r.text[:300]
+        rep[(kind, fmt)] = r.json()
+    def texte_xlsx(contenu):
+        wb = openpyxl.load_workbook(io.BytesIO(contenu), read_only=True)
+        return " ".join(str(c) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for c in row if c is not None)
+
+    agence = texte_xlsx(client.get(rep[("chantier", "xlsx")]["download_url"], headers=h).content)
+    assert "Budget initial" in agence and "987" in agence  # l'agence garde le rapport complet
+    g = _guest_headers(client, h, p["id"], modules=["fiche", "documents"], doc_categories=["rapport"], can_download=True)
+    seen = {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=g).json()}
+    for key in (("chantier", "xlsx"), ("synthese", "xlsx")):
+        did = rep[key]["document_id"]
+        assert did in seen, key
+        r = client.get(f"/api/guest/documents/{did}/file", headers=g)
+        assert r.status_code == 200, (key, r.status_code)
+        texte = texte_xlsx(r.content)
+        assert "Budget initial" not in texte and "987" not in texte, (key, texte[:400])
+        assert "Lots et entreprises" in texte or "Planning" in texte  # le reste du rapport est là
+    pdf = rep[("chantier", "pdf")]["document_id"]
+    assert client.get(f"/api/guest/documents/{pdf}/pages", headers=g).json()["pages"] >= 1
+    assert client.get(f"/api/guest/documents/{pdf}/page/1", headers=g).status_code == 200
+    # la sauvegarde emporte la version pour invités
+    with SessionLocal() as db:
+        r = db.query(Report).filter(Report.document_id == rep[("chantier", "xlsx")]["document_id"]).one()
+        sha = (r.params or {}).get("version_invites", {}).get("sha256")
+        assert sha
+        data, _ = create_backup(db, r.agency_id)
+        assert any(n.endswith(f"/{sha}") for n in zipfile.ZipFile(io.BytesIO(data)).namelist())
+        # rapport édité avant la règle : pas de version pour invités → plus montré aux invités
+        r.params = {k: v for k, v in (r.params or {}).items() if k != "version_invites"}
+        db.commit()
+    ancien = rep[("chantier", "xlsx")]["document_id"]
+    assert ancien not in {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=g).json()}
+    assert client.get(f"/api/guest/documents/{ancien}/file", headers=g).status_code in (403, 404)
