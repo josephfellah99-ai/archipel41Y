@@ -221,7 +221,21 @@ def purge(doc_id: str, payload: dict, request: Request, user: User = Depends(req
     others = {k for (k,) in db.query(DocumentVersion.storage_key).filter(
         DocumentVersion.agency_id == d.agency_id, DocumentVersion.document_id != d.id, DocumentVersion.storage_key.in_(keys))}
     erased = 0
-    for k in keys - others:  # un contenu partagé par un autre document n'est jamais effacé
+    # versions pour invités (sans budget initial) des rapports de ce document : effacées aussi, sauf contenu repris ailleurs
+    from ..models import Report
+
+    def _cle_invites(params):
+        v = (params or {}).get("version_invites") if isinstance(params, dict) else None
+        sha = v.get("sha256") if isinstance(v, dict) else None
+        return f"{d.agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
+
+    reps = db.query(Report.document_id, Report.params).filter(Report.agency_id == d.agency_id).all()
+    guest_keys = {k for did, prm in reps if did == d.id and (k := _cle_invites(prm))}
+    others |= {k for did, prm in reps if did != d.id and (k := _cle_invites(prm))} & guest_keys
+    if guest_keys:
+        others |= {k for (k,) in db.query(DocumentVersion.storage_key).filter(
+            DocumentVersion.agency_id == d.agency_id, DocumentVersion.document_id != d.id, DocumentVersion.storage_key.in_(guest_keys))}
+    for k in (keys | guest_keys) - others:  # un contenu partagé par un autre document n'est jamais effacé
         try:
             p = storage.path_for(k)
             if p.exists():

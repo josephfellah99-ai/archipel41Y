@@ -81,11 +81,18 @@ propriétaire (B30, B39, B41, react-router 6).
   partage avec la fiche (règle B41, inchangée).
 - Budget initial masqué pour les invités (décision du propriétaire « Masquer pour invités », R10) : le rapport de chantier
   et la synthèse l'indiquent, alors que la fiche du portail invité ne l'affiche pas. À l'édition, une version sans ce
-  montant est produite pour les seuls invités (fichier, aperçu page par page, téléchargement) ; l'agence garde le
-  rapport complet, et la sauvegarde emporte les deux. Un rapport édité avant cette règle n'a pas de version pour invités :
-  il ne leur est plus montré tant qu'il n'est pas réédité. Si l'agence dépose elle-même une nouvelle version du rapport,
-  c'est ce dépôt qui est servi. Limite : un rapport édité sur un poste de bureau n'a sa version pour invités que sur ce
-  poste ; sur le serveur, il n'est pas montré aux invités tant qu'il n'y est pas réédité.
+  montant est produite pour les seuls invités (fichier, aperçu page par page, nombre de pages, taille, téléchargement) ;
+  l'agence garde le rapport complet. La version pour invités suit le document (rapport reclassé dans un autre projet
+  compris), la synchronisation poste ↔ serveur (dans les deux sens, empreinte contrôlée), le raccordement d'un poste, la
+  sauvegarde et la restauration, et la suppression définitive (effacée avec le document, sauf contenu repris par un autre
+  rapport). Ne sont pas montrés aux invités, faute de version sans budget servable : un rapport édité avant cette règle,
+  un rapport qui a reçu depuis une nouvelle version (contenu inconnu), un rapport dont la fiche ou le fichier n'est pas
+  encore arrivé par synchronisation. Le rééditer le rend partageable. Revue indépendante de R10 : rapport déplacé servi
+  complet (majeur), version pour invités absente du serveur pour un rapport édité sur un poste (majeur), suppression
+  définitive incomplète, nouvelle version, nombre de pages et test PDF faussement vert : corrigés et testés.
+  Hors périmètre, à trancher : un rapport joint à un bordereau de transmission est envoyé complet à son destinataire
+  (envoi volontaire de l'agence, pas le portail invité) ; un texte libre (description, incident, compte rendu) peut
+  contenir un montant, que rien ne filtre.
 - Coordonnées géocodées (R05) : enregistrées sans changer la version de la fiche (pas de faux conflit), elles
   n'atteignaient pas un poste de bureau déjà synchronisé. Corrigé : à version égale et sans modification locale en
   attente, le poste applique les données du serveur ; une modification locale en attente reste protégée. Une fiche

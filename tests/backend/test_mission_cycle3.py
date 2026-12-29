@@ -641,6 +641,17 @@ def test_r10_rapports_partages_sans_budget_initial_pour_les_invites(client):
     pdf = rep[("chantier", "pdf")]["document_id"]
     assert client.get(f"/api/guest/documents/{pdf}/pages", headers=g).json()["pages"] >= 1
     assert client.get(f"/api/guest/documents/{pdf}/page/1", headers=g).status_code == 200
+
+    def texte_pdf(contenu):
+        import pypdfium2
+
+        doc = pypdfium2.PdfDocument(contenu)
+        return " ".join(doc[i].get_textpage().get_text_range() for i in range(len(doc)))
+
+    # le PDF servi à l'invité est la version sans budget (témoin : le PDF de l'agence l'indique)
+    assert "Budget initial" in texte_pdf(client.get(rep[("chantier", "pdf")]["download_url"], headers=h).content)
+    texte = texte_pdf(client.get(f"/api/guest/documents/{pdf}/file", headers=g).content)
+    assert "Budget initial" not in texte and "987" not in texte and "Planning" in texte, texte[:300]
     # la sauvegarde emporte la version pour invités
     with SessionLocal() as db:
         r = db.query(Report).filter(Report.document_id == rep[("chantier", "xlsx")]["document_id"]).one()
@@ -654,3 +665,83 @@ def test_r10_rapports_partages_sans_budget_initial_pour_les_invites(client):
     ancien = rep[("chantier", "xlsx")]["document_id"]
     assert ancien not in {d["id"] for d in client.get(f"/api/guest/projects/{p['id']}/documents", headers=g).json()}
     assert client.get(f"/api/guest/documents/{ancien}/file", headers=g).status_code in (403, 404)
+
+
+def test_r10_version_pour_invites_suit_le_document(client):
+    """Revue de R10 : la version sans budget est cherchée par document (rapport déplacé dans un autre projet), un rapport
+    qui a reçu une nouvelle version n'est plus montré aux invités, un document marqué dont la fiche du rapport manque
+    (synchronisation en cours) non plus ; la suppression définitive efface aussi la version pour invités ; le fichier
+    passe par la synchronisation (dépôt contrôlé par empreinte, relecture)."""
+    import hashlib
+    import io
+
+    import openpyxl
+
+    from test_mission_cycle2 import _guest_headers
+
+    from app.db import SessionLocal
+    from app.models import Report
+    from app.services import storage
+
+    def texte_xlsx(contenu):
+        wb = openpyxl.load_workbook(io.BytesIO(contenu), read_only=True)
+        return " ".join(str(c) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for c in row if c is not None)
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    pa = _project(client, h, "R10A", budget_initial=555444.33)
+    pb = _project(client, h, "R10B")
+    reps = [client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": pa["id"]}, headers=h).json()
+            for _ in range(3)]
+    # 4e rapport au contenu distinct (avancement modifié) : sa version pour invités n'est partagée par aucun autre
+    v = client.get(f"/api/projects/{pa['id']}", headers=h).json()["version"]
+    assert client.put(f"/api/projects/{pa['id']}", json={"progress": 37, "version": v}, headers=h).status_code == 200
+    reps.append(client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": pa["id"]}, headers=h).json())
+    d_move, d_v2, d_nofiche, d_purge = (r["document_id"] for r in reps)
+    # 1. rapport de A reclassé dans B, partagé avec un invité de B : servi sans budget
+    v = client.get(f"/api/documents/{d_move}", headers=h).json()["version"]
+    assert client.put(f"/api/documents/{d_move}", json={"project_id": pb["id"], "version": v}, headers=h).status_code == 200
+    gb = _guest_headers(client, h, pb["id"], modules=["fiche", "documents"], doc_categories=["rapport"], can_download=True)
+    assert d_move in {d["id"] for d in client.get(f"/api/guest/projects/{pb['id']}/documents", headers=gb).json()}
+    texte = texte_xlsx(client.get(f"/api/guest/documents/{d_move}/file", headers=gb).content)
+    assert "Budget initial" not in texte and "555" not in texte and "Planning" in texte
+    # 2. nouvelle version déposée par l'agence : contenu inconnu, plus montré aux invités
+    nouveau = client.get(reps[1]["download_url"], headers=h).content
+    r = client.post(f"/api/documents/{d_v2}/versions", files={"file": ("rapport.xlsx", nouveau)}, headers=h)
+    assert r.status_code == 201, r.text[:300]
+    ga = _guest_headers(client, h, pa["id"], modules=["fiche", "documents"], doc_categories=["rapport"], can_download=True)
+    seen = {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
+    assert d_v2 not in seen and d_nofiche in seen
+    assert client.get(f"/api/guest/documents/{d_v2}/file", headers=ga).status_code == 403
+    # 3. document marqué arrivé sans la fiche de son rapport (synchronisation en cours) : pas montré aux invités
+    with SessionLocal() as db:
+        rp = db.query(Report).filter(Report.document_id == d_nofiche).one()
+        params = rp.params
+        db.delete(rp)
+        db.commit()
+    assert d_nofiche not in {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
+    assert client.get(f"/api/guest/documents/{d_nofiche}/file", headers=ga).status_code == 403
+    # 4. synchronisation : dépôt et relecture de la version pour invités, empreinte contrôlée
+    rid = reps[3]["id"]
+    with SessionLocal() as db:
+        sha = db.get(Report, rid).params["version_invites"]["sha256"]
+        agency = db.get(Report, rid).agency_id
+    key = f"{agency}/{sha[:2]}/{sha}"
+    contenu = storage.path_for(key).read_bytes()
+    assert client.get(f"/api/sync/report-files/{rid}", headers=h).content == contenu
+    assert client.put(f"/api/sync/report-files/{rid}", content=b"autre contenu", headers=h).status_code == 422
+    storage.path_for(key).unlink()
+    assert d_purge not in {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
+    assert client.put(f"/api/sync/report-files/{rid}", content=contenu, headers=h).status_code == 200
+    assert hashlib.sha256(storage.path_for(key).read_bytes()).hexdigest() == sha
+    assert d_purge in {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
+    # 5. suppression définitive : la version pour invités est effacée avec le document
+    assert client.delete(f"/api/documents/{d_purge}", headers=h).status_code in (200, 204)
+    r = client.post(f"/api/documents/{d_purge}/purge", json={"confirm": "SUPPRIMER DÉFINITIVEMENT",
+                                                              "reason": "Essai de suppression définitive R10"}, headers=h)
+    assert r.status_code == 200, r.text[:300]
+    assert not storage.exists(key)
+    # un contenu repris par un autre rapport n'est pas effacé (stockage par contenu) : les rapports 1 à 3 sont identiques
+    assert params["version_invites"]["sha256"] != sha
+    autre = params["version_invites"]["sha256"]
+    assert storage.exists(f"{agency}/{autre[:2]}/{autre}")

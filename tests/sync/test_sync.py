@@ -28,6 +28,10 @@ def test_full_sync_cycle(server, desktop):
     p = desktop.post("/api/projects", json={"code": "LOC-1", "name": "Projet créé sur le poste"}, headers=hd).json()
     pdf = (ROOT / "database/seeds/demo_files/CCTP_Lot02_GrosOeuvre.pdf").read_bytes()
     doc = desktop.post("/api/documents/upload", files={"files": ("CCTP.pdf", pdf)}, data={"project_id": p["id"]}, headers=hd).json()["documents"][0]
+    # rapport de chantier édité sur le poste : sa version sans budget initial (portail invité) doit suivre la fiche
+    rep = desktop.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": p["id"]}, headers=hd)
+    assert rep.status_code == 201, rep.text
+    rep = rep.json()
     st = desktop.get("/api/sync/status", headers=hd).json()
     assert st["mode"] == "desktop" and not st["configured"] and st["pending_changes"] >= 4
 
@@ -38,7 +42,12 @@ def test_full_sync_cycle(server, desktop):
     r = desktop.post("/api/sync/run", headers=hd)
     assert r.status_code == 200, r.text
     res = r.json()
-    assert res["push"]["accepted"] >= 4 and res["push"]["conflicts"] == 0 and res["push"]["files"] == 1
+    # fichiers : le CCTP et le rapport ; plus la version pour invités du rapport (recopiée au raccordement du poste)
+    assert res["push"]["accepted"] >= 4 and res["push"]["conflicts"] == 0 and res["push"]["files"] == 2
+    assert res["push"].get("report_files") == 1
+    local = desktop.get(f"/api/sync/report-files/{rep['id']}", headers=hd)
+    assert local.status_code == 200
+    assert S.get(f"/api/sync/report-files/{rep['id']}", headers=hs).content == local.content
 
     # le serveur a reçu projet, document et fichier (intégrité vérifiée)
     sp = {x["code"]: x for x in S.get("/api/projects", headers=hs).json()}
@@ -51,6 +60,13 @@ def test_full_sync_cycle(server, desktop):
     assert "Client existant sur le serveur" in names
     # l'utilisateur local est désormais connu du serveur (même mot de passe)
     login(S, "", "archi@agence.fr")
+    # rapport édité sur le serveur : sa version pour invités descend sur le poste avec la fiche
+    srep = S.post("/api/reports", json={"kind": "synthese", "fmt": "xlsx", "project_id": p["id"]}, headers=hs)
+    assert srep.status_code == 201, srep.text
+    res = desktop.post("/api/sync/run", headers=hd).json()
+    assert res["pull"].get("report_files") == 1, res
+    assert (desktop.get(f"/api/sync/report-files/{srep.json()['id']}", headers=hd).content
+            == S.get(f"/api/sync/report-files/{srep.json()['id']}", headers=hs).content)
 
     # --- modification concurrente → conflit détecté, jamais écrasé silencieusement
     sv = S.get(f"/api/projects/{p['id']}", headers=hs).json()

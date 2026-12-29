@@ -286,6 +286,10 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
     # pas — elle lisait « Facturé » dans le rapport financier et proposait « Facture à confirmer ».
     doc.doc_kind, doc.doc_kind_status = None, None
     doc.classification = {"origine": "Rapport édité par Archipel41 : nature connue, sans analyse automatique."}
+    if kind in RAPPORTS_VERSION_INVITES:
+        # marque portée par le document lui-même : il n'est servi aux invités que par sa version sans budget initial, même
+        # arrivé par synchronisation avant la fiche du rapport (sans elle, il ne leur est pas montré)
+        doc.classification["rapport_invites"] = kind
     params = {k: v for k, v in payload.items() if k.endswith("_id") or k == "entreprise"}
     if kind == "synthese":  # B41 : parties reprises (selon les modules de l'auteur), qui règlent la lecture du rapport classé
         params["modules_inclus"] = [m for m in SYNTHESE_PARTS if _module_open(user, m)]
@@ -301,7 +305,7 @@ def generate(payload: dict, request: Request, user: User = Depends(require("writ
             from ai.document_analysis.pdfium_safe import page_count
 
             pages = page_count(storage.path_for(f"{user.agency_id}/{sha[:2]}/{sha}"))
-        params["version_invites"] = {"sha256": sha, "pages": pages}
+        params["version_invites"] = {"sha256": sha, "pages": pages, "size": len(gdata)}
     rep = create_obj(db, Report, {"project_id": project.id if project else None, "kind": kind, "title": title, "fmt": fmt,
                                   "document_id": doc.id, "params": params}, user, request)
     db.commit()

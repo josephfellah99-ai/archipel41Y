@@ -248,39 +248,67 @@ def _visible_docs(db: Session, g: GuestPrincipal, project_id: str):
     shared = set(g.invitation.modules or [])
     closed = {m for m in MODULES if GUEST_MODULE_EQUIV.get(m) not in shared}
     sans_version = [did for did, rv in _rapports_a_version_invites(db, g.agency_id, project_id).items() if rv is None]
-    if sans_version:  # édités avant le masquage du budget : aucune version pour invités, jamais montrés aux invités
+    if sans_version:  # rapports sans version sans budget servable (voir _versions_invites) : jamais montrés aux invités
         q = q.filter(Document.id.notin_(sans_version))
     return without_hidden_reports(db, q, Document, g.agency_id, closed)
 
 
-def _rapports_a_version_invites(db: Session, agency_id: str, project_id: str) -> dict:
-    """Rapports de chantier et synthèses du projet (décision « Masquer pour invités ») : document → version pour invités
-    {"key", "pages"}, ou None si elle manque (rapport édité avant la règle, ou fichier absent de ce serveur)."""
+def _versions_invites(db: Session, agency_id: str, docs) -> dict:
+    """Décision « Masquer pour invités » : pour chaque document qui est un rapport de chantier ou une synthèse (fiche du
+    rapport, cherchée par document et non par projet, ou marque portée par le document), sa version sans budget
+    initial {"key", "pages", "size"} — ou None, et le document n'est pas servi aux invités : rapport édité avant la
+    règle, nouvelle version déposée depuis (contenu inconnu), fiche ou fichier pas encore reçus par synchronisation.
+    `docs` : [(id, current_version, classification)] ; les autres documents sont absents du résultat."""
     from ..services import storage
     from .reports import RAPPORTS_VERSION_INVITES
 
-    out = {}
+    docs = list(docs)
+    if not docs:
+        return {}
+    vis = {}
     for did, params in (db.query(Report.document_id, Report.params)
-                        .filter(Report.agency_id == agency_id, Report.project_id == project_id,
-                                Report.kind.in_(RAPPORTS_VERSION_INVITES), Report.document_id.isnot(None))):
-        sha = ((params or {}).get("version_invites") or {}).get("sha256") if isinstance(params, dict) else None
-        key = f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
-        out[did] = {"key": key, "pages": params["version_invites"].get("pages")} if key and storage.exists(key) else None
+                        .filter(Report.agency_id == agency_id, Report.kind.in_(RAPPORTS_VERSION_INVITES),
+                                Report.document_id.in_([d[0] for d in docs]))):
+        v = (params or {}).get("version_invites") if isinstance(params, dict) else None
+        ok = isinstance(v, dict) and isinstance(v.get("sha256"), str) and len(v["sha256"]) == 64
+        if ok or did not in vis:
+            vis[did] = v if ok else None
+    out = {}
+    for did, current, classification in docs:
+        marque = isinstance(classification, dict) and classification.get("rapport_invites") in RAPPORTS_VERSION_INVITES
+        if did not in vis and not marque:
+            continue
+        v = vis.get(did)
+        key = f"{agency_id}/{v['sha256'][:2]}/{v['sha256']}" if v else None
+        out[did] = ({"key": key, "pages": v.get("pages"), "size": v.get("size")}
+                    if key and (current or 1) == 1 and storage.exists(key) else None)
     return out
 
 
+def _rapports_a_version_invites(db: Session, agency_id: str, project_id: str) -> dict:
+    """_versions_invites pour les documents du projet qui peuvent être un rapport concerné (catégorie « rapport », ou
+    fiche de rapport de chantier ou de synthèse, même reclassé ou déplacé d'un autre projet)."""
+    from .reports import RAPPORTS_VERSION_INVITES
+
+    rep_docs = db.query(Report.document_id).filter(Report.agency_id == agency_id, Report.kind.in_(RAPPORTS_VERSION_INVITES))
+    docs = (db.query(Document.id, Document.current_version, Document.classification)
+            .filter(Document.agency_id == agency_id, Document.project_id == project_id,
+                    or_(Document.category == "rapport", Document.id.in_(rep_docs))))
+    return _versions_invites(db, agency_id, docs.all())
+
+
 def _fichier_invite(db: Session, d: Document):
-    """Fichier servi à l'invité : la version pour invités d'un rapport qui indique le budget initial, sinon la version
-    courante du document. Si quelqu'un de l'agence a déposé une nouvelle version du rapport, c'est ce dépôt (son
-    choix) qui est servi. Retourne (chemin, nom de fichier, nombre de pages ou None)."""
+    """Fichier servi à l'invité : la version sans budget initial d'un rapport de chantier ou d'une synthèse, sinon la
+    version courante du document. Retourne (chemin, nom de fichier, nombre de pages ou None)."""
     from ..routers.documents import _version
     from ..services import storage
 
     v = _version(db, d, None)
-    rv = _rapports_a_version_invites(db, d.agency_id, d.project_id).get(d.id, False)
+    rv = _versions_invites(db, d.agency_id, [(d.id, d.current_version, d.classification)]).get(d.id, False)
     if rv is None:
-        raise HTTPException(403, "Ce rapport a été édité avant le masquage du budget pour les invités : rééditez-le pour le partager.")
-    if rv and v.number == 1:
+        raise HTTPException(403, "Ce rapport n'a pas de version sans budget pour les invités (édité avant cette règle, nouvelle "
+                                 "version déposée depuis, ou pas encore reçu par synchronisation) : rééditez-le pour le partager.")
+    if rv:
         return storage.path_for(rv["key"]), v.filename, rv["pages"]
     return storage.path_for(v.storage_key), v.filename, d.page_count
 
@@ -332,10 +360,11 @@ def guest_documents(project_id: str, request: Request, db: Session = Depends(get
     _guest_project(db, g, project_id)
     _need(g, "documents")
     rows = _visible_docs(db, g, project_id).order_by(Document.updated_at.desc()).all()
-    vi = _rapports_a_version_invites(db, g.agency_id, project_id)
-    return [{"id": d.id, "name": d.name, "category": d.category, "extension": d.extension, "size": d.size,
+    vi = _rapports_a_version_invites(db, g.agency_id, project_id)  # les rapports sans version pour invités sont déjà écartés
+    return [{"id": d.id, "name": d.name, "category": d.category, "extension": d.extension,
+             "size": (vi.get(d.id) or {}).get("size") or d.size,
              "updated_at": d.updated_at.isoformat() if d.updated_at else None, "status": d.status,
-             "page_count": (vi[d.id] or {}).get("pages") or d.page_count if d.id in vi else d.page_count} for d in rows]
+             "page_count": (vi.get(d.id) or {}).get("pages") or d.page_count} for d in rows]
 
 
 def _guest_doc(db: Session, g: GuestPrincipal, doc_id: str) -> Document:

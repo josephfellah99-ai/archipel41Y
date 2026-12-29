@@ -294,6 +294,8 @@ class SyncClient:
                         stats["accepted"] += 1
                         if entity == "document_versions":
                             stats["files"] += self._upload_file(o)
+                        elif entity == "reports":
+                            stats["report_files"] = stats.get("report_files", 0) + self._upload_report_file(o)
                     elif res["status"] == "conflict":
                         self._conflict(entity, o, res["server"], res["version"])
                         o.dirty = False
@@ -313,6 +315,36 @@ class SyncClient:
         r.raise_for_status()
         return 1
 
+    @staticmethod
+    def _report_file_key(agency_id: str, rep) -> str | None:
+        v = (rep.params or {}).get("version_invites") if isinstance(rep.params, dict) else None
+        sha = v.get("sha256") if isinstance(v, dict) else None
+        return f"{agency_id}/{sha[:2]}/{sha}" if isinstance(sha, str) and len(sha) == 64 else None
+
+    def _upload_report_file(self, rep) -> int:
+        """Version pour invités d'un rapport (sans budget initial) : fichier hors versions de document, envoyé après la
+        fiche du rapport. Tant qu'il manque au serveur, le rapport n'y est pas montré aux invités."""
+        key = self._report_file_key(self.agency_id, rep)
+        if not key or not storage.exists(key):
+            return 0
+        r = self.http.put(self._url(f"/api/sync/report-files/{rep.id}"), headers=self._headers(),
+                          content=storage.path_for(key).read_bytes())
+        r.raise_for_status()
+        return 1
+
+    def _download_report_file(self, report_id: str) -> int:
+        from ..models import Report
+
+        rep = self.db.get(Report, report_id)
+        key = self._report_file_key(self.agency_id, rep) if rep else None
+        if not key or storage.exists(key):
+            return 0
+        r = self.http.get(self._url(f"/api/sync/report-files/{report_id}"), headers=self._headers())
+        if r.status_code != 200 or hashlib.sha256(r.content).hexdigest() != key.rsplit("/", 1)[1]:
+            return 0
+        storage.store_bytes(self.agency_id, r.content)
+        return 1
+
     def _conflict(self, entity: str, local, remote: dict, remote_version: int) -> None:
         exists = (self.db.query(SyncConflict).filter(SyncConflict.entity_id == local.id, SyncConflict.status == "ouvert").first())
         if exists:
@@ -327,7 +359,7 @@ class SyncClient:
     def pull(self) -> dict:
         stats = {"received": 0, "applied": 0, "conflicts": 0, "files": 0}
         since = int(self.cfg.get("last_pull_seq") or 0)
-        touched_versions = []
+        touched_versions, touched_reports = [], []
         while True:
             r = self.http.get(self._url("/api/sync/pull"), headers=self._headers(), params={"since": since})
             if r.status_code == 401:
@@ -340,6 +372,8 @@ class SyncClient:
                 stats[res] = stats.get(res, 0) + 1
                 if ch["entity"] == "document_versions" and res == "applied":
                     touched_versions.append(ch["id"])
+                elif ch["entity"] == "reports" and res == "applied":
+                    touched_reports.append(ch["id"])
             since = body["cursor"]
             self._save_cfg(last_pull_seq=since)
             self.db.commit()
@@ -347,6 +381,8 @@ class SyncClient:
                 break
         for vid in touched_versions:
             stats["files"] += self._download_file(vid)
+        for rid in touched_reports:
+            stats["report_files"] = stats.get("report_files", 0) + self._download_report_file(rid)
         self.db.commit()
         return stats
 
@@ -484,6 +520,12 @@ def relink_agency(db: Session, old: str, new: str, name: str) -> str:
         if storage.exists(v.storage_key):
             data = storage.path_for(v.storage_key).read_bytes()
             v.storage_key, _ = storage.store_bytes(new, data)
+    from ..models import Report
+
+    for rep in db.query(Report).filter(Report.agency_id == new):  # versions pour invités des rapports (sans budget initial)
+        key = SyncClient._report_file_key(old, rep)
+        if key and storage.exists(key):
+            storage.store_bytes(new, storage.path_for(key).read_bytes())
     if old_agency:
         db.delete(old_agency)
     db.flush()

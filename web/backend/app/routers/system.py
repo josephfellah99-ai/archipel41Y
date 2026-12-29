@@ -294,6 +294,49 @@ async def sync_file_put(version_id: str, request: Request, user: User = Depends(
     return {"ok": True}
 
 
+def _version_invites_sha(db: Session, user: User, report_id: str) -> str:
+    """Empreinte de la version pour invités d'un rapport (décision « Masquer pour invités ») ; 404 sinon."""
+    from ..models import Report
+
+    r = db.get(Report, report_id)
+    v = (r.params or {}).get("version_invites") if r and r.agency_id == user.agency_id and isinstance(r.params, dict) else None
+    sha = v.get("sha256") if isinstance(v, dict) else None
+    if not (isinstance(sha, str) and len(sha) == 64):
+        raise HTTPException(404, "Version pour invités inconnue : synchronisez d'abord les métadonnées.")
+    return sha
+
+
+@router.get("/sync/report-files/{report_id}")
+def sync_report_file_get(report_id: str, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Version pour invités d'un rapport (sans budget initial), pour un poste synchronisé : compte de synchronisation."""
+    sha = _version_invites_sha(db, user, report_id)
+    key = f"{user.agency_id}/{sha[:2]}/{sha}"
+    if not storage.exists(key):
+        raise HTTPException(404, "Fichier non encore reçu par le serveur.")
+    return FileResponse(storage.path_for(key), media_type="application/octet-stream")
+
+
+@router.put("/sync/report-files/{report_id}")
+async def sync_report_file_put(report_id: str, request: Request, user: User = Depends(require("admin")), db: Session = Depends(get_db)):
+    """Dépôt de la version pour invités d'un rapport par un poste synchronisé : mêmes contrôles que les fichiers des
+    versions de documents (compte de synchronisation, taille plafonnée, empreinte vérifiée avant l'écriture)."""
+    import hashlib
+
+    sha = _version_invites_sha(db, user, report_id)
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(413, f"Fichier trop volumineux (plus de {get_settings().max_upload_mb} Mo).")
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise HTTPException(422, "Empreinte SHA-256 du fichier incorrecte.")
+    storage.store_bytes(user.agency_id, data)
+    return {"ok": True}
+
+
 # ------------------------------------------------------------------ synchronisation (poste)
 @router.get("/sync/status")
 def sync_status(user: User = Depends(require("read")), db: Session = Depends(get_db)):
