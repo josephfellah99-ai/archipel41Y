@@ -716,7 +716,6 @@ def test_r10_version_pour_invites_suit_le_document(client):
     # 3. document marqué arrivé sans la fiche de son rapport (synchronisation en cours) : pas montré aux invités
     with SessionLocal() as db:
         rp = db.query(Report).filter(Report.document_id == d_nofiche).one()
-        params = rp.params
         db.delete(rp)
         db.commit()
     assert d_nofiche not in {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
@@ -735,11 +734,14 @@ def test_r10_version_pour_invites_suit_le_document(client):
     assert client.put(f"/api/sync/report-files/{rid}", content=contenu, headers=h).status_code == 200
     assert hashlib.sha256(storage.path_for(key).read_bytes()).hexdigest() == sha
     assert d_purge in {d["id"] for d in client.get(f"/api/guest/projects/{pa['id']}/documents", headers=ga).json()}
-    # 5a. contenu partagé : les rapports 1 et 2 ont la même version pour invités ; purger le 2 la laisse au 1 (vivant)
+    # 5a. contenu partagé : le rapport 2 reçoit la version pour invités du 1 (même contenu, même empreinte : deux
+    # éditions identiques le sont à l'octet près seulement dans la même seconde, l'horodatage du classeur changeant) ;
+    # purger le 2 la laisse au 1 (vivant)
     with SessionLocal() as db:
         sha_1 = db.query(Report).filter(Report.document_id == d_move).one().params["version_invites"]["sha256"]
-        sha_2 = db.query(Report).filter(Report.document_id == d_v2).one().params["version_invites"]["sha256"]
-    assert sha_1 == sha_2  # même contenu, même empreinte (stockage par contenu)
+        r2 = db.query(Report).filter(Report.document_id == d_v2).one()
+        r2.params = {**r2.params, "version_invites": {**r2.params["version_invites"], "sha256": sha_1}}
+        db.commit()
     cle_1 = f"{agency}/{sha_1[:2]}/{sha_1}"
 
     def purger(did):
@@ -761,7 +763,7 @@ def test_r10_version_pour_invites_suit_le_document(client):
     # 5. suppression définitive : la version pour invités est effacée avec le document
     purger(d_purge)
     assert not storage.exists(key)
-    assert params["version_invites"]["sha256"] == sha_1 != sha  # le 4e rapport avait bien un contenu distinct
+    assert sha != sha_1  # le 4e rapport (avancement modifié) avait bien un contenu distinct
 
 
 def test_r10_envoi_de_fichier_en_echec_repris_au_cycle_suivant(client):
