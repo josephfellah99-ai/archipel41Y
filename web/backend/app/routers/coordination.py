@@ -441,6 +441,7 @@ def create_transmittal(payload: dict, request: Request, user: User = Depends(req
     if not recipients:
         raise HTTPException(422, "Ajoutez au moins un destinataire.")
     kind = "externe" if any(not r.get("user_id") for r in recipients) else "interne"
+    from ..services.version_invites import versions_invites
     t = create_obj(db, Transmittal, {"project_id": pid, "number": co.next_transmittal_number(db, user.agency_id), "kind": kind,
                                      "sender_id": user.id, "subject": subject[:300], "message": payload.get("message"),
                                      "lot_id": payload.get("lot_id") or None, "due_date": _date(payload.get("due_date")),
@@ -458,6 +459,11 @@ def create_transmittal(payload: dict, request: Request, user: User = Depends(req
             if d.confidential or (dp and dp.confidential):
                 raise HTTPException(422, f"« {d.name} » est confidentiel : transmettez-le depuis son opération.")
             check_project_access(db, user, d.project_id, write=True)
+        if kind == "externe" and versions_invites(db, d.agency_id, [(d.id, d.current_version, d.classification)]).get(d.id, False) is None:
+            # décision du propriétaire « Bordereaux sans budget » : un rapport de chantier ou une synthèse ne part chez un
+            # destinataire externe que dans sa version sans budget initial
+            raise HTTPException(422, f"« {d.name} » n'a pas de version sans budget initial (rapport édité avant cette règle ou "
+                                     "nouvelle version déposée depuis) : rééditez le rapport et joignez la nouvelle édition.")
         purpose = it.get("purpose") or "information"
         if purpose not in co.PURPOSES:
             raise HTTPException(422, "Motif de transmission inconnu.")
@@ -784,11 +790,21 @@ def share_download(token: str, item_id: str, request: Request, db: Session = Dep
     # document mis à la corbeille ou purgé : retiré du portail (audit de mission B05)
     if not v or not d or d.deleted or d.purged_at or not storage.exists(v.storage_key):
         raise HTTPException(410, "Ce document n'est plus disponible.")
-    _ext_audit(db, link, "download", "documents", d.id, f"Téléchargement externe de « {v.filename} » (version {v.number}) par {r.name}", request)
+    from ..services.version_invites import versions_invites
+
+    # décision du propriétaire « Bordereaux sans budget » : version sans budget initial d'un rapport de chantier ou d'une
+    # synthèse (celle de la version transmise) ; sans elle, rien n'est servi
+    rv = versions_invites(db, d.agency_id, [(d.id, v.number, d.classification)]).get(d.id, False)
+    if rv is None:
+        raise HTTPException(409, "Ce rapport n'a pas de version sans budget initial pour un destinataire externe : "
+                                 "demandez à l'agence de vous le transmettre à nouveau.")
+    chemin = storage.path_for(rv["key"]) if rv else storage.path_for(v.storage_key)
+    _ext_audit(db, link, "download", "documents", d.id, f"Téléchargement externe de « {v.filename} » (version {v.number}"
+               + (", sans budget initial" if rv else "") + f") par {r.name}", request)
     db.commit()
     from .documents import _disposition
 
-    return FileResponse(storage.path_for(v.storage_key), media_type=d.mime or "application/octet-stream",
+    return FileResponse(chemin, media_type=d.mime or "application/octet-stream",
                         headers={"Content-Disposition": _disposition("attachment", v.filename), "X-Content-Type-Options": "nosniff"})
 
 

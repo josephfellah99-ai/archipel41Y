@@ -96,9 +96,15 @@ propriétaire (B30, B39, B41, react-router 6).
   redemandés ; un document déjà supprimé définitivement ne protège plus un contenu partagé (le dernier n'était jamais
   effacé) ; empreinte vérifiée en hexadécimal avant tout chemin ; dépôt refusé pour un document supprimé ; la version
   pour invités d'une synthèse ne reprend aucune partie financière.
-  Hors périmètre, à trancher : un rapport joint à un bordereau de transmission est envoyé complet à son destinataire
-  (envoi volontaire de l'agence, pas le portail invité) ; un texte libre (description, incident, compte rendu) peut
-  contenir un montant, que rien ne filtre.
+  Limite : un texte libre (description, incident, compte rendu) peut contenir un montant, que rien ne filtre.
+- Bordereaux sans budget (décision du propriétaire, R11) : un rapport de chantier ou une synthèse joint à un bordereau
+  part chez un destinataire externe dans sa version sans budget initial (téléchargement par le lien du bordereau ; le
+  journal le précise). Un rapport sans version sans budget servable (édité avant la règle, autre version que la
+  première) est refusé à la création d'un bordereau externe, avec la marche à suivre (rééditer et joindre la nouvelle
+  édition) ; s'il figure dans un bordereau déjà émis, son téléchargement est refusé avec un message au destinataire.
+  Les destinataires internes (agence) gardent le rapport complet. Règle commune au portail invité et aux bordereaux
+  (services/version_invites.py). Test rouge sur le budget servi au destinataire externe, puis chacun des deux refus vu
+  rouge sans sa ligne.
 - Coordonnées géocodées (R05) : enregistrées sans changer la version de la fiche (pas de faux conflit), elles
   n'atteignaient pas un poste de bureau déjà synchronisé. Corrigé : à version égale et sans modification locale en
   attente, le poste applique les données du serveur ; une modification locale en attente reste protégée. Une fiche

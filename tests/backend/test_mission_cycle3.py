@@ -900,3 +900,56 @@ def test_r10_liste_invite_document_marque_reclasse_et_taille_servie(client):
     assert d_sans_fiche not in liste
     assert client.get(f"/api/guest/documents/{d_sans_fiche}/file", headers=g).status_code == 403
     assert liste[d_ok]["size"] == taille_invites != client.get(f"/api/documents/{d_ok}", headers=h).json()["size"]
+
+
+# ---------------------------------------------------------------- R11 : bordereaux sans budget initial
+def test_r11_bordereau_externe_sert_le_rapport_sans_budget(client):
+    """Décision du propriétaire (« Bordereaux sans budget ») : un rapport de chantier ou une synthèse joint à un bordereau
+    part chez un destinataire externe dans sa version sans budget initial ; un rapport sans version servable (édité avant
+    la règle, autre version que la première) n'est ni joint à un bordereau externe ni téléchargé par son lien. Les
+    destinataires internes (agence) gardent le rapport complet."""
+    import io
+
+    import openpyxl
+
+    from app.db import SessionLocal
+    from app.models import Report
+
+    def texte_xlsx(contenu):
+        wb = openpyxl.load_workbook(io.BytesIO(contenu), read_only=True)
+        return " ".join(str(c) for ws in wb.worksheets for row in ws.iter_rows(values_only=True) for c in row if c is not None)
+
+    a = new_agency(("admin",))
+    h = a["admin"]
+    p = _project(client, h, "R11", budget_initial=777666.55)
+    rep = client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": p["id"]}, headers=h).json()
+    externe = [{"name": "Entreprise fictive", "email": "contact@entreprise.invalid"}]
+    t = client.post("/api/transmittals", json={"project_id": p["id"], "subject": "Rapport de chantier",
+                                               "items": [{"document_id": rep["document_id"]}], "recipients": externe}, headers=h)
+    assert t.status_code == 201, t.text[:300]
+    token, item = t.json()["links"][0]["token"], t.json()["items"][0]["id"]
+    r = client.get(f"/api/share/{token}/documents/{item}")
+    assert r.status_code == 200, r.text[:300]
+    texte = texte_xlsx(r.content)
+    assert "Budget initial" not in texte and "777" not in texte and "Planning" in texte
+    # rapport édité avant la règle (pas de version sans budget) : refusé à la création d'un bordereau externe…
+    ancien = client.post("/api/reports", json={"kind": "chantier", "fmt": "xlsx", "project_id": p["id"]}, headers=h).json()
+    with SessionLocal() as db:
+        r_ = db.get(Report, ancien["id"])
+        r_.params = {k: v for k, v in (r_.params or {}).items() if k != "version_invites"}
+        db.commit()
+    r = client.post("/api/transmittals", json={"project_id": p["id"], "subject": "Ancien rapport",
+                                               "items": [{"document_id": ancien["document_id"]}], "recipients": externe}, headers=h)
+    assert r.status_code == 422 and "réédit" in r.json()["detail"], r.text[:300]
+    # … et au téléchargement d'un bordereau émis avant (version retirée après coup)
+    with SessionLocal() as db:
+        r_ = db.query(Report).filter(Report.document_id == rep["document_id"]).one()
+        r_.params = {k: v for k, v in (r_.params or {}).items() if k != "version_invites"}
+        db.commit()
+    r = client.get(f"/api/share/{token}/documents/{item}")
+    assert r.status_code == 409 and "budget" in r.json()["detail"], r.text[:300]
+    # destinataire interne : le rapport complet, comme dans l'agence
+    interne = [{"user_id": a["admin_id"]}]
+    r = client.post("/api/transmittals", json={"project_id": p["id"], "subject": "Interne",
+                                               "items": [{"document_id": ancien["document_id"]}], "recipients": interne}, headers=h)
+    assert r.status_code == 201, r.text[:300]
