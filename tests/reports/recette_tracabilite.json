@@ -4,286 +4,286 @@
   "verifiees_dans_les_deux_sens": 20,
   "mesures": [
     {
-      "observation": "A41-OBS-7B3BDCB6",
+      "observation": "A41-OBS-E61428D5",
       "regle": "devis.doublon",
       "document": "Devis_Lot11_CouleursDuValSarl.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 11 › Couleurs du Val SARL › p. 1 › l. 4",
-      "annotation": "a247f82d-c758-4dad-a54a-3944e401ce2f",
+      "annotation": "15e6356a-dc81-4526-b208-909eb51e9a42",
       "type": "À vérifier",
       "retour": [
-        "A41-OBS-7B3BDCB6"
+        "A41-OBS-E61428D5"
       ]
     },
     {
-      "observation": "A41-OBS-5575D224",
+      "observation": "A41-OBS-22986237",
       "regle": "lot.metre",
       "document": "Devis_Lot02_GrosUvreLigerien.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 02 › Gros Œuvre Ligérien › p. 1 › l. 3",
-      "annotation": "57e0bbde-808c-47f7-af96-416935fba068",
+      "annotation": "88222205-e4f8-4ed5-9964-4f1461ad83c9",
       "type": "À vérifier",
       "retour": [
-        "A41-OBS-5575D224"
+        "A41-OBS-22986237"
       ]
     },
     {
-      "observation": "A41-OBS-C1BA72DD",
+      "observation": "A41-OBS-72F1EB3C",
       "regle": "lot.cctp",
       "document": "Devis_Lot05_PlatrerieMoreau.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 05 › Plâtrerie Moreau › p. 1 › l. 1",
-      "annotation": "66c67860-b297-4e53-b09d-ff2de7e35f84",
+      "annotation": "cf970cc9-e0d2-483d-a5d2-6cb696f8c751",
       "type": "Question",
       "retour": [
-        "A41-OBS-C1BA72DD"
+        "A41-OBS-72F1EB3C"
       ]
     },
     {
-      "observation": "A41-OBS-FF310817",
-      "regle": "lot.comparabilite",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
-      "annotation": "3002fa82-63ff-406b-bc4f-6f6bd99f145b",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-FF310817",
-        "A41-OBS-FE1BD7C3",
-        "A41-OBS-91C51406",
-        "A41-OBS-5515CBA0",
-        "A41-OBS-E30089E7"
-      ]
-    },
-    {
-      "observation": "A41-OBS-FE1BD7C3",
-      "regle": "lot.comparabilite",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
-      "annotation": "3002fa82-63ff-406b-bc4f-6f6bd99f145b",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-FF310817",
-        "A41-OBS-FE1BD7C3",
-        "A41-OBS-91C51406",
-        "A41-OBS-5515CBA0",
-        "A41-OBS-E30089E7"
-      ]
-    },
-    {
-      "observation": "A41-OBS-91C51406",
-      "regle": "lot.cctp",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
-      "annotation": "3002fa82-63ff-406b-bc4f-6f6bd99f145b",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-FF310817",
-        "A41-OBS-FE1BD7C3",
-        "A41-OBS-91C51406",
-        "A41-OBS-5515CBA0",
-        "A41-OBS-E30089E7"
-      ]
-    },
-    {
-      "observation": "A41-OBS-5515CBA0",
-      "regle": "lot.cctp",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
-      "annotation": "3002fa82-63ff-406b-bc4f-6f6bd99f145b",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-FF310817",
-        "A41-OBS-FE1BD7C3",
-        "A41-OBS-91C51406",
-        "A41-OBS-5515CBA0",
-        "A41-OBS-E30089E7"
-      ]
-    },
-    {
-      "observation": "A41-OBS-E30089E7",
-      "regle": "lot.cctp",
-      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
-      "annotation": "3002fa82-63ff-406b-bc4f-6f6bd99f145b",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-FF310817",
-        "A41-OBS-FE1BD7C3",
-        "A41-OBS-91C51406",
-        "A41-OBS-5515CBA0",
-        "A41-OBS-E30089E7"
-      ]
-    },
-    {
-      "observation": "A41-OBS-5FBD8403",
+      "observation": "A41-OBS-DD0B6D92",
       "regle": "lot.cctp",
       "document": "Devis_Lot05_PlaquesEtJoints49.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 05 › Plaques et Joints 49 › p. 1 › l. 1",
-      "annotation": "e5bcc8e3-6038-4678-a836-94633c949f9b",
+      "annotation": "5211c823-3d86-420e-9612-500efabb5b10",
       "type": "Question",
       "retour": [
-        "A41-OBS-5FBD8403"
+        "A41-OBS-DD0B6D92"
       ]
     },
     {
-      "observation": "A41-OBS-9199CBF9",
+      "observation": "A41-OBS-3DE1AF51",
+      "regle": "lot.comparabilite",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
+      "annotation": "68dc7a48-cd8f-4638-8742-d755db88e574",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-3DE1AF51",
+        "A41-OBS-1E9946FC",
+        "A41-OBS-68DF0721",
+        "A41-OBS-762C2A6D",
+        "A41-OBS-651D5959"
+      ]
+    },
+    {
+      "observation": "A41-OBS-1E9946FC",
+      "regle": "lot.comparabilite",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
+      "annotation": "68dc7a48-cd8f-4638-8742-d755db88e574",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-3DE1AF51",
+        "A41-OBS-1E9946FC",
+        "A41-OBS-68DF0721",
+        "A41-OBS-762C2A6D",
+        "A41-OBS-651D5959"
+      ]
+    },
+    {
+      "observation": "A41-OBS-68DF0721",
+      "regle": "lot.cctp",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
+      "annotation": "68dc7a48-cd8f-4638-8742-d755db88e574",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-3DE1AF51",
+        "A41-OBS-1E9946FC",
+        "A41-OBS-68DF0721",
+        "A41-OBS-762C2A6D",
+        "A41-OBS-651D5959"
+      ]
+    },
+    {
+      "observation": "A41-OBS-762C2A6D",
+      "regle": "lot.cctp",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
+      "annotation": "68dc7a48-cd8f-4638-8742-d755db88e574",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-3DE1AF51",
+        "A41-OBS-1E9946FC",
+        "A41-OBS-68DF0721",
+        "A41-OBS-762C2A6D",
+        "A41-OBS-651D5959"
+      ]
+    },
+    {
+      "observation": "A41-OBS-651D5959",
+      "regle": "lot.cctp",
+      "document": "Devis_Lot05_SarlCloisonsModernes.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 05 › SARL Cloisons Modernes › p. 1 › l. 1",
+      "annotation": "68dc7a48-cd8f-4638-8742-d755db88e574",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-3DE1AF51",
+        "A41-OBS-1E9946FC",
+        "A41-OBS-68DF0721",
+        "A41-OBS-762C2A6D",
+        "A41-OBS-651D5959"
+      ]
+    },
+    {
+      "observation": "A41-OBS-41972C87",
       "regle": "lot.cctp",
       "document": "Devis_Lot05_AtelierStaffLigerien.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 05 › Atelier Staff Ligérien › p. 1 › l. 1",
-      "annotation": "2a392e2b-aae0-438d-9a2e-ce070d5300aa",
+      "annotation": "44f57a2e-30b2-4a16-9d1a-e43483757164",
       "type": "Question",
       "retour": [
-        "A41-OBS-9199CBF9"
+        "A41-OBS-41972C87"
       ]
     },
     {
-      "observation": "A41-OBS-C53910B2",
+      "observation": "A41-OBS-DFC47A82",
       "regle": "lot.comparabilite",
       "document": "Devis_Lot10_SolsEtFaiencesMartineau.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 10 › Sols et Faïences Martineau › p. 1 › l. 5",
-      "annotation": "c8b23514-0221-4bc6-8663-c6ff9e81538d",
+      "annotation": "42fa926a-2618-43f0-ae2b-264f3da05dd6",
       "type": "Question",
       "retour": [
-        "A41-OBS-C53910B2"
+        "A41-OBS-DFC47A82"
       ]
     },
     {
-      "observation": "A41-OBS-6C37094F",
+      "observation": "A41-OBS-35A31562",
       "regle": "lot.comparabilite",
       "document": "Devis_Lot10_CarrelagesDuVal_scan.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 10 › Carrelages du Val › p. 1 › l. 5",
-      "annotation": "b31d5c87-accb-424d-a3ae-273b8ae1aeb1",
+      "annotation": "91bc020f-5276-490c-82ee-976ff7bdabf0",
       "type": "Question",
       "retour": [
-        "A41-OBS-6C37094F"
+        "A41-OBS-35A31562"
       ]
     },
     {
-      "observation": "A41-OBS-CCEC89FC",
-      "regle": "lot.comparabilite",
-      "document": "Devis_Lot10_RevetementsMauges.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 10 › Revêtements Mauges › p. 1 › l. 5",
-      "annotation": "1d0ead80-135f-469c-87f4-b5e8bc4c6d87",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-CCEC89FC",
-        "A41-OBS-4751CB3A"
-      ]
-    },
-    {
-      "observation": "A41-OBS-4751CB3A",
-      "regle": "lot.metre",
-      "document": "Devis_Lot10_RevetementsMauges.pdf",
-      "version": 1,
-      "page": 1,
-      "fil": "Lot 10 › Revêtements Mauges › p. 1 › l. 5",
-      "annotation": "1d0ead80-135f-469c-87f4-b5e8bc4c6d87",
-      "type": "Question",
-      "retour": [
-        "A41-OBS-CCEC89FC",
-        "A41-OBS-4751CB3A"
-      ]
-    },
-    {
-      "observation": "A41-OBS-97741AFA",
+      "observation": "A41-OBS-9FEFA89E",
       "regle": "lot.comparabilite",
       "document": "Devis_Lot10_EtsCollinSols.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 10 › Ets Collin Sols › p. 1 › l. 5",
-      "annotation": "edd5b727-e90c-44d8-ab7d-83c78eaafa7f",
+      "annotation": "c11c2e42-fcb5-4e2d-ad4c-0a39d82481a5",
       "type": "Question",
       "retour": [
-        "A41-OBS-97741AFA"
+        "A41-OBS-9FEFA89E"
       ]
     },
     {
-      "observation": "A41-OBS-24646928",
+      "observation": "A41-OBS-F878B33F",
+      "regle": "lot.comparabilite",
+      "document": "Devis_Lot10_RevetementsMauges.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 10 › Revêtements Mauges › p. 1 › l. 5",
+      "annotation": "fa66c440-60f7-41d4-b21a-591ca9545d89",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-F878B33F",
+        "A41-OBS-DE5C6C50"
+      ]
+    },
+    {
+      "observation": "A41-OBS-DE5C6C50",
+      "regle": "lot.metre",
+      "document": "Devis_Lot10_RevetementsMauges.pdf",
+      "version": 1,
+      "page": 1,
+      "fil": "Lot 10 › Revêtements Mauges › p. 1 › l. 5",
+      "annotation": "fa66c440-60f7-41d4-b21a-591ca9545d89",
+      "type": "Question",
+      "retour": [
+        "A41-OBS-F878B33F",
+        "A41-OBS-DE5C6C50"
+      ]
+    },
+    {
+      "observation": "A41-OBS-7716D0D6",
       "regle": "lot.comparabilite",
       "document": "Devis_Lot10_ParquetsLigeriens.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 10 › Parquets Ligériens › p. 1 › l. 5",
-      "annotation": "48ebb330-ecd8-4507-be70-c218900be07d",
+      "annotation": "163c2e88-df3a-4f2f-a013-105e1f3f6e97",
       "type": "Question",
       "retour": [
-        "A41-OBS-24646928"
+        "A41-OBS-7716D0D6"
       ]
     },
     {
-      "observation": "A41-OBS-6E3D6C7A",
+      "observation": "A41-OBS-78CEA35E",
       "regle": "piece.hors_pieces_contractuelles",
       "document": "Facture_Lot02_F-2027-031.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 02 › Bâtisseurs du Val › p. 1 › l. 1",
-      "annotation": "2fce2d62-1c12-4c28-a255-7215b9f1fb76",
+      "annotation": "9e1489c3-b887-4684-b43b-e3f4f1f3a487",
       "type": "À vérifier",
       "retour": [
-        "A41-OBS-6E3D6C7A"
+        "A41-OBS-78CEA35E"
       ]
     },
     {
-      "observation": "A41-OBS-2264FCBB",
+      "observation": "A41-OBS-3255DA6F",
       "regle": "piece.chevauchement_lots",
       "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 08 › Thermo Plomb SAS › p. 1 › l. 4",
-      "annotation": "bd53eb73-4ee3-48d6-90df-460bf1a90c05",
+      "annotation": "d47eedad-c460-455e-8cd8-f89ebf49f990",
       "type": "Question",
       "retour": [
-        "A41-OBS-2264FCBB",
-        "A41-OBS-CC318234"
+        "A41-OBS-3255DA6F",
+        "A41-OBS-E9089968"
       ]
     },
     {
-      "observation": "A41-OBS-4AEB4EBE",
+      "observation": "A41-OBS-77D6BFFC",
       "regle": "piece.prix_superieur",
       "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 07 › Thermo Plomb SAS › p. 1 › l. 1",
-      "annotation": "712adc37-aff2-40d8-9082-87c3db53c842",
+      "annotation": "fac2b151-d4a6-426a-a941-dcbb8b626769",
       "type": "Prix suspect",
       "retour": [
-        "A41-OBS-4AEB4EBE"
+        "A41-OBS-77D6BFFC"
       ]
     },
     {
-      "observation": "A41-OBS-879D2566",
+      "observation": "A41-OBS-1FBB7C58",
       "regle": "piece.prix_superieur",
       "document": "Facture_ThermoPlomb_F-2027-014_scan.pdf",
       "version": 1,
       "page": 1,
       "fil": "Lot 07 › Thermo Plomb SAS › p. 1 › l. 2",
-      "annotation": "28067f22-0a44-421d-a6ef-db0862056d05",
+      "annotation": "49a9e49a-17fb-4c56-ab0e-5d037644e2db",
       "type": "Prix suspect",
       "retour": [
-        "A41-OBS-879D2566"
+        "A41-OBS-1FBB7C58"
       ]
     }
   ]

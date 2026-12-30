@@ -125,6 +125,12 @@ propriétaire (B30, B39, B41, react-router 6).
 - Campagne après le masquage du budget pour les invités et ses deux revues (7b8f31c), même ordre : build sans erreur ;
   serveur SQLite 541 réussis ; serveur PostgreSQL 540 réussis, 1 ignoré ; synchronisation SQLite 1/1 et PostgreSQL 1/1
   (test étendu : rapport édité sur le poste avant raccordement, rapport édité sur le serveur) ; navigateur 587/587.
+- Campagne après les bordereaux sans budget (5e7beb2, puis a4ec080) : build sans erreur ; serveur SQLite 545 réussis ;
+  navigateur 587/587 ; synchronisation SQLite 1/1. Le service PostgreSQL s'est arrêté en cours de campagne (redémarrage
+  de la machine) : relancé, PostgreSQL 543 réussis, 1 ignoré, 1 échec du test de suppression définitive R10, qui
+  supposait trois éditions identiques à l'octet près alors que le classeur garde son heure de création à la seconde
+  (vérifié) ; test corrigé (a4ec080, empreinte partagée imposée), puis PostgreSQL 544 réussis, 1 ignoré,
+  synchronisation PostgreSQL 1/1, test_mission_cycle3 27/27 en SQLite.
 - Contrôle TDD des corrections des revues de R10 : six comportements écrits avant leur test (tirage qui redemande un
   fichier manquant, synthèse pour invités sans partie financière, document marqué reclassé hors de la liste invité,
   taille servie, dépôt refusé pour un document supprimé, recopie au raccordement) ont reçu un test, vu échouer sur le
