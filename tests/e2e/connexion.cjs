@@ -122,6 +122,9 @@ async function main() {
   await field(page, "Nouveau mot de passe").fill(OWN_PW);
   await field(page, "Confirmation").fill(OWN_PW);
   await page.click("form button.btn-primary");
+  // la page « Choisissez votre mot de passe » dit elle-même « Bonjour Léa » : attendre qu'elle ait disparu (mot de passe
+  // enregistré par le serveur) avant de chercher l'accueil, sinon la déconnexion qui suit coupait l'enregistrement en cours
+  await page.waitForSelector("text=Choisissez votre mot de passe", { state: "detached" });
   await page.waitForSelector("text=/Bon(jour|soir) Léa/");
   check("Mot de passe personnel enregistré, espace de travail ouvert", true);
   const t1 = claims(await token(page));

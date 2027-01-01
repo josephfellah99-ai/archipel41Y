@@ -135,6 +135,12 @@ def restore_backup(db: Session, agency_id: str, data: bytes) -> dict:
     for name in reversed(list(models)):
         db.query(models[name]).filter(models[name].agency_id == agency_id).delete(synchronize_session=False)
     db.flush()
+    # Les objets de l'agence déjà chargés dans la session (dont le compte de l'administrateur qui restaure) viennent d'être
+    # supprimés en masse : ils sont détachés, sans quoi les lignes restaurées, de mêmes identifiants, entraient en conflit
+    # avec eux dans la session (avertissement SQLAlchemy, et risque qu'une modification de l'ancien objet écrase la ligne
+    # restaurée). Ils gardent les valeurs déjà lues.
+    for obj in [o for o in db.identity_map.values() if getattr(o, "agency_id", None) == agency_id]:
+        db.expunge(obj)
     restored = {}
     chain: dict = {}
     prev_hash = None

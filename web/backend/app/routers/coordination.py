@@ -1095,7 +1095,7 @@ def share_reserves(payload: dict, request: Request, user: User = Depends(require
     levée impossible). Les observations attribuées passent « notifiées » (aucun courriel n'est envoyé : le lien est à transmettre)."""
     pid, cid = payload.get("project_id"), payload.get("company_id")
     check_project_access(db, user, pid, write=True)
-    company = db.get(Company, cid)
+    company = db.get(Company, cid) if cid else None  # sans identifiant : introuvable (une lecture par clé vide est refusée par SQLAlchemy)
     if not company or company.agency_id != user.agency_id:
         raise HTTPException(404, "Entreprise introuvable.")
     for old in db.query(ShareLink).filter(ShareLink.agency_id == user.agency_id, ShareLink.kind == "reserves", ShareLink.project_id == pid,

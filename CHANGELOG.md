@@ -1,5 +1,23 @@
 # Journal des versions
 
+## Correctifs du 01/01/2027 (sur 1.12.0, version inchangée)
+Bilan complet refait dans un environnement neuf : serveur SQLite et PostgreSQL, synchronisation, suites navigateur, poste
+Windows, intégration (intranet, restauration), scénarios d'agence, migrations, contrastes. Aucune nouvelle bibliothèque.
+- Connexion : la suite connexion.cjs concluait trop tôt (la page « Choisissez votre mot de passe » affiche elle-même
+  « Bonjour Léa ») ; la déconnexion qui suivait coupait l'enregistrement du nouveau mot de passe. Le test attend désormais
+  que cette page ait disparu : 14/14 (les 3 vérifications suivantes n'étaient plus exécutées). Application inchangée.
+- Accessibilité : le bouton Notifications portait le nom « Notifications (1) » ; le chiffre entre parenthèses n'est pas
+  reconnu comme le texte visible du badge (WCAG 2.5.3, alerte axe à toutes les largeurs). Le nom vient désormais du contenu
+  (« Notifications, non lues : 1 ») ; le bouton indique aussi s'il est ouvert (aria-expanded).
+- Restauration d'une sauvegarde : les objets de l'agence déjà chargés (dont le compte de l'administrateur) sont détachés
+  après la suppression en masse ; ils entraient en conflit avec les lignes restaurées de même identifiant (avertissement
+  SQLAlchemy, risque qu'une modification ultérieure écrase la ligne restaurée).
+- Partage des réserves avec une entreprise : sans entreprise indiquée, réponse « Entreprise introuvable » (404) sans
+  lecture par clé vide, que SQLAlchemy annonce comme une erreur dans ses prochaines versions.
+- Tests : la route de panne simulée de test_history.py est retirée après usage ; laissée en place, elle faisait échouer
+  les tests qui parcourent toutes les routes selon l'ordre d'exécution.
+- package-lock.json : version alignée sur package.json (1.11.0 → 1.12.0).
+
 ## 1.12.0 – 16/12/2026 : architecture restaurée, connexion fiabilisée, refonte suisse, charte des exports
 Version de travail sur la branche `evolution-environnement` (non fusionnée). Document : docs/ARCHITECTURE_ET_FONCTIONNEMENT_ARCHIPEL41.pdf
 (architecture, flux, modules, authentification ; chiffres lus dans tests/reports). Point de sauvegarde avant l'audit : a7325ca.

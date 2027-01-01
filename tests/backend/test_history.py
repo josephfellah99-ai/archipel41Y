@@ -48,12 +48,17 @@ def test_error_log_reference_and_redaction(client, app, agency):
     def boom():
         raise RuntimeError("panne simulée Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghijklmnopqrstuvwxyz password=secret123")
 
-    if not any(getattr(r, "path", "") == "/api/test-crash" for r in app.router.routes):
-        app.router.routes.insert(0, APIRoute("/api/test-crash", boom, methods=["GET"]))
+    # route de panne ajoutée le temps de ce test seulement : laissée en place, elle était parcourue par les tests qui
+    # inventorient toutes les routes (test_audit16_securite) et les faisait échouer selon l'ordre d'exécution
+    crash = APIRoute("/api/test-crash", boom, methods=["GET"])
+    app.router.routes.insert(0, crash)
     from fastapi.testclient import TestClient
 
-    with TestClient(app, raise_server_exceptions=False) as c:
-        r = c.get("/api/test-crash", headers=agency["admin"])
+    try:
+        with TestClient(app, raise_server_exceptions=False) as c:
+            r = c.get("/api/test-crash", headers=agency["admin"])
+    finally:
+        app.router.routes.remove(crash)
     assert r.status_code == 500 and r.json()["ref"].startswith("E-") and r.json()["ref"] in r.json()["detail"]
     e = client.get(f"/api/history/errors/{r.json()['ref']}", headers=agency["admin"]).json()
     assert e["source"] == "python" and e["explanation"]

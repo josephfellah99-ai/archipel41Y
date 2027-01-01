@@ -186,7 +186,7 @@ async function main() {
   // ---------------------------------------------------------- Administratrice : notifications, révocation
   await loginAs(page, "Administrateur", "camille@atelier-acces.fr", PASSWORD);
   await page.waitForSelector("text=/Bon(jour|soir) Camille/");
-  await page.click("button[aria-label^='Notifications']");
+  await page.getByRole("button", { name: /^Notifications/ }).click();
   await page.waitForSelector("text=vous a mentionné");
   check("Notifications : mention par Léa reçue", true);
   check("Notifications : commentaire de l'invité reçu", (await page.locator("text=Nouveau commentaire").count()) > 0);

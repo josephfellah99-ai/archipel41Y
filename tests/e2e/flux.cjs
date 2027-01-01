@@ -420,7 +420,7 @@ Image.new("RGB", (320, 200), (90, 150, 100)).save(d / "Enduit-repris.png")
   await page.waitForSelector("text=Coordination : à faire, à valider, en attente");
   check("Tableau de bord : bloc coordination accessible (vue détaillée, un clic)", true);
   await M.page.goto(BASE + "#/"); await M.page.reload();
-  await M.page.locator("button[aria-label^='Notifications']").click();
+  await M.page.getByRole("button", { name: /^Notifications/ }).click();
   await M.page.locator("button[role=tab]:has-text('Action requise')").click();
   await M.page.waitForTimeout(700);
   await shot(M.page, "116_notifications_niveaux");

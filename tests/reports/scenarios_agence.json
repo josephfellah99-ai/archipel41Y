@@ -1,6 +1,6 @@
 {
- "date": "2026-12-09 08:48",
- "construction_s": 41,
+ "date": "2027-01-01 18:48",
+ "construction_s": 57,
  "demo": {
   "utilisateurs": 20,
   "operations": 20,
@@ -21,62 +21,62 @@
  "echecs": [],
  "performances": {
   "Tableau de bord": {
-   "mediane_ms": 37,
-   "max_ms": 37,
+   "mediane_ms": 46,
+   "max_ms": 47,
    "http": 200
   },
   "Liste des opérations": {
-   "mediane_ms": 10,
-   "max_ms": 11,
+   "mediane_ms": 13,
+   "max_ms": 13,
    "http": 200
   },
   "Pièces de DEMO-20 (331)": {
-   "mediane_ms": 33,
-   "max_ms": 45,
+   "mediane_ms": 43,
+   "max_ms": 146,
    "http": 200
   },
   "Arborescence DEMO-20": {
-   "mediane_ms": 7,
-   "max_ms": 7,
+   "mediane_ms": 9,
+   "max_ms": 9,
    "http": 200
   },
   "Recherche plein texte « chantier »": {
    "mediane_ms": 20,
-   "max_ms": 21,
+   "max_ms": 22,
    "http": 200
   },
   "Recherche documentaire (index)": {
-   "mediane_ms": 95,
-   "max_ms": 149,
+   "mediane_ms": 120,
+   "max_ms": 235,
    "http": 200
   },
   "Recherche globale": {
-   "mediane_ms": 100,
-   "max_ms": 244,
+   "mediane_ms": 126,
+   "max_ms": 251,
    "http": 200
   },
   "Bibliothèque (toutes pièces)": {
-   "mediane_ms": 71,
-   "max_ms": 73,
+   "mediane_ms": 94,
+   "max_ms": 202,
    "http": 200
   },
   "Liste (externe restreint)": {
-   "mediane_ms": 38,
-   "max_ms": 39,
+   "mediane_ms": 49,
+   "max_ms": 51,
    "http": 200
   },
   "Historique d'activité": {
-   "mediane_ms": 17,
-   "max_ms": 19,
+   "mediane_ms": 21,
+   "max_ms": 22,
    "http": 200
   },
   "Suivi de chantier": {
    "mediane_ms": 12,
-   "max_ms": 12,
+   "max_ms": 13,
    "http": 200
   },
   "Dépôt de 20 PDF en un lot": {
-   "total_ms": 237,
+   "total_ms": 259,
    "http": 201
   }
  },
@@ -631,7 +631,7 @@
    "domaine": "classement en lot",
    "scenario": "vue « À classer » : les 10 pièces déposées, cochées d'office (Probable)",
    "attendu": "10 / 10",
-   "obtenu": "10 / 10 · 21 ms",
+   "obtenu": "10 / 10 · 25 ms",
    "ok": true
   },
   {
@@ -659,7 +659,7 @@
    "domaine": "performance",
    "scenario": "vue « À classer » de DEMO-20 (312 pièces sans dossier)",
    "attendu": "200 et < 1 500 ms",
-   "obtenu": "200 · 108 ms",
+   "obtenu": "200 · 147 ms",
    "ok": true
   },
   {
@@ -701,28 +701,28 @@
    "domaine": "performance",
    "scenario": "Tableau de bord",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 37 ms",
+   "obtenu": "200 · 46 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Liste des opérations",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 10 ms",
+   "obtenu": "200 · 13 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Pièces de DEMO-20 (331)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 33 ms",
+   "obtenu": "200 · 43 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Arborescence DEMO-20",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 7 ms",
+   "obtenu": "200 · 9 ms",
    "ok": true
   },
   {
@@ -736,35 +736,35 @@
    "domaine": "performance",
    "scenario": "Recherche documentaire (index)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 95 ms",
+   "obtenu": "200 · 120 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Recherche globale",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 100 ms",
+   "obtenu": "200 · 126 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Bibliothèque (toutes pièces)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 71 ms",
+   "obtenu": "200 · 94 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Liste (externe restreint)",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 38 ms",
+   "obtenu": "200 · 49 ms",
    "ok": true
   },
   {
    "domaine": "performance",
    "scenario": "Historique d'activité",
    "attendu": "200 et médiane < 1 500 ms",
-   "obtenu": "200 · 17 ms",
+   "obtenu": "200 · 21 ms",
    "ok": true
   },
   {
@@ -778,7 +778,7 @@
    "domaine": "performance",
    "scenario": "dépôt de 20 PDF en un lot",
    "attendu": "201",
-   "obtenu": "201 · 237 ms",
+   "obtenu": "201 · 259 ms",
    "ok": true
   }
  ]
