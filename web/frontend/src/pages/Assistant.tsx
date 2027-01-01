@@ -1,6 +1,6 @@
 import { Sparkles, Send, X, Plus, Trash2, FileText, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr } from "../lib/format";

@@ -5,7 +5,7 @@
  */
 import { CheckCircle2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Plus, Trash2, RotateCcw, FolderOpen } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, toNum } from "../lib/format";

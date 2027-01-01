@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, CheckCircle2, Circle, CloudRain, FolderKanban, HardHat, ListChecks, Settings2, ShieldAlert, Sparkles, Wind } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, EVENT_COLORS, STATUS_PROJECT, STATUS_PROJECT_TONE, timeFr } from "../lib/format";

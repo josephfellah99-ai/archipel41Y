@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, AlertTriangle, Sparkles, Trash2, FileText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router";
 import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { addDays, EVENT_COLORS, EVENT_KINDS, isoDate, startOfWeek, timeFr } from "../lib/format";

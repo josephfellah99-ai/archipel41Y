@@ -1,6 +1,6 @@
 import { Users, Plus, Building2, User, Save, Trash2, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, QUOTE_STATUS, STATUS_PROJECT } from "../lib/format";

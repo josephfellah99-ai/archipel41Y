@@ -8,7 +8,7 @@ import {
   ArrowRight, CalendarClock, Columns3, List, CalendarDays, GanttChart,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { api, blobUrl, download } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
 import { overlayTasks, PendingChip, usePending, useReloadWhenSent, type PendingKind } from "../lib/pending";

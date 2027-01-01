@@ -5,7 +5,7 @@
  */
 import { FileDown, Plus, Trash2, Send, CheckCircle2, XCircle, Receipt, Wand2, Timer, LineChart, Handshake, ArrowRight, AlertTriangle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, download } from "../lib/api";
 import { canModule, useApi, useApp } from "../lib/app";
 import { dateFr, eur } from "../lib/format";

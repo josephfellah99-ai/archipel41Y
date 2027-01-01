@@ -1,6 +1,6 @@
 import { X, Loader2, Inbox, ChevronRight, Settings2 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router";
 import { parseNum } from "../lib/format";
 import { canModule, useApp } from "../lib/app";
 import { MODULE_SETTINGS, locate, visibleSections } from "../lib/nav";

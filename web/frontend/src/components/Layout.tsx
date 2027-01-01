@@ -4,7 +4,7 @@ import {
   Loader2, HardDrive,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router";
 import { api, blobUrl, flushOutbox, onSyncChange, SYNC_LABELS, syncMessage, syncStatus, type SyncStatus } from "../lib/api";
 import { helpFor } from "../lib/help";
 import { canModule, useApp } from "../lib/app";

@@ -1,6 +1,6 @@
 import { HardHat, AlertTriangle, CalendarDays, GanttChartSquare, Clock } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, STATUS_PROJECT } from "../lib/format";
 import { Card, Empty, ErrorBox, PageHeader, Progress, Spinner } from "../components/ui";

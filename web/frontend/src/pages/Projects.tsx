@@ -4,7 +4,7 @@ import { EconomicsPanel, FeesPanel, ProductionPanel } from "./Erp";
 import { canModule } from "../lib/app";
 import { FolderKanban, Plus, Trash2, Save, AlertTriangle, Lock, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { dateFr, eur, LOT_STATUS, STATUS_PROJECT, STATUS_PROJECT_TONE, toNum } from "../lib/format";

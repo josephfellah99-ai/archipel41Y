@@ -1,6 +1,6 @@
 import { Save, Plug, Download, Upload, RefreshCw, ShieldCheck, AlertTriangle, Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router";
 import { MissionCatalogTab } from "./Mission";
 import { BillingSettingsTab, CostRatesTab } from "./Erp";
 import { canModule } from "../lib/app";

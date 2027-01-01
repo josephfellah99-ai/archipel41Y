@@ -2,7 +2,7 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { Map as MapIcon, Layers, Ruler, Square, MapPin, Search, Download, Printer, Eye, EyeOff, Trash2, Crosshair, Upload, Globe, Info } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api, apiUrl, download } from "../lib/api";
 import { useApi, useApp, useEditable } from "../lib/app";
 import { DOC_CATEGORIES, dateFr, num } from "../lib/format";

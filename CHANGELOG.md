@@ -17,6 +17,12 @@ Windows, intégration (intranet, restauration), scénarios d'agence, migrations,
 - Tests : la route de panne simulée de test_history.py est retirée après usage ; laissée en place, elle faisait échouer
   les tests qui parcourent toutes les routes selon l'ordre d'exécution.
 - package-lock.json : version alignée sur package.json (1.11.0 → 1.12.0).
+- Navigation : React Router 6.30.6 → 7.18.8 (décision de l'agence du 01/01/2027). Alerte de sécurité « haute » de
+  npm audit supprimée (redirections ouvertes, ReDoS, injection au rendu serveur : non exploitables ici, mais signalées).
+  En v7, react-router-dom est fusionné dans react-router (même éditeur, licence MIT) : le paquet react-router-dom est
+  retiré, les imports passent à « react-router ». Une seule sous-dépendance ajoutée : cookie 1.1.1 (MIT). Routes
+  inchangées (chemins absolus, aucun lien relatif ni route imbriquée) ; +6 Ko compressés. Restent 3 alertes moyennes
+  dans l'outillage de construction (glob, minimatch via workbox-build), jamais livrées aux postes.
 
 ## 1.12.0 – 16/12/2026 : architecture restaurée, connexion fiabilisée, refonte suisse, charte des exports
 Version de travail sur la branche `evolution-environnement` (non fusionnée). Document : docs/ARCHITECTURE_ET_FONCTIONNEMENT_ARCHIPEL41.pdf

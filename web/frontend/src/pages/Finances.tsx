@@ -1,6 +1,6 @@
 import { Wallet, Plus, Trash2, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api, download } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, eur, FIN_ATTACHABLE, FIN_STATUS, FINANCE_KINDS, parseNum, toNum } from "../lib/format";

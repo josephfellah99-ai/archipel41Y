@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router";
 import { Layout, NotFound } from "./components/Layout";
 import { Spinner } from "./components/ui";
 import { useApp } from "./lib/app";

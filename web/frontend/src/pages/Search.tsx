@@ -1,5 +1,5 @@
 import { Search as SearchIcon } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router";
 import { useApi } from "../lib/app";
 import { Card, Empty, PageHeader, Spinner } from "../components/ui";
 

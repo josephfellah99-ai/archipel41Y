@@ -1,6 +1,6 @@
 import { Users, Plus, Mail, Phone, KeyRound, Copy, Ban, ShieldCheck, UserX, Activity, Link2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { api } from "../lib/api";
 import { useApi, useApp } from "../lib/app";
 import { dateFr, dateTimeFr, ROLE_LABELS } from "../lib/format";
